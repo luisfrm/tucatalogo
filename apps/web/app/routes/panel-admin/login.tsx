@@ -1,6 +1,6 @@
 import { loginStore } from "@tucatalogo/api-client";
 import { storeLoginSchema } from "@tucatalogo/types";
-import { Button, Input } from "@tucatalogo/ui";
+import { Button, Input, PasswordInput } from "@tucatalogo/ui";
 import { Form, Link, data, useActionData, useNavigation, useSearchParams } from "react-router";
 
 import type { Route } from "./+types/login";
@@ -165,10 +165,9 @@ export default function PanelLogin({ loaderData }: Route.ComponentProps) {
             error={fieldErrors.password}
             required
           >
-            <Input
+            <PasswordInput
               id="login-password"
               name="password"
-              type="password"
               autoComplete="current-password"
               required
               invalid={Boolean(fieldErrors.password)}

@@ -246,9 +246,7 @@ export default function TwoFactor() {
           name="type"
           label="Tipo de código"
           defaultValue="totp"
-          onChange={(event) =>
-            setCodeType(event.currentTarget.value === "backup" ? "backup" : "totp")
-          }
+          onValueChange={(value) => setCodeType(value === "backup" ? "backup" : "totp")}
           options={[
             { value: "totp", label: "Código TOTP (6 dígitos)" },
             { value: "backup", label: "Código de respaldo" },

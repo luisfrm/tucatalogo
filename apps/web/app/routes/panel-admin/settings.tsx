@@ -16,7 +16,7 @@ import {
   listThemeMetadata,
   renderFontFaceCss,
 } from "@tucatalogo/themes";
-import { Button, Input } from "@tucatalogo/ui";
+import { Button, Checkbox, Input, PasswordInput } from "@tucatalogo/ui";
 import { Form, data, useActionData, useNavigation } from "react-router";
 
 import type { Route } from "./+types/settings";
@@ -402,8 +402,17 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
                   aria-describedby={fieldErrors.reason ? "suspend-reason-error" : "suspend-reason-hint"}
                 />
               </Field>
-              <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" name="confirm" value="suspender" required className="mt-0.5 size-4" />
+              <label
+                htmlFor="suspend-store-confirm"
+                className="flex cursor-pointer items-start gap-2 text-sm"
+              >
+                <Checkbox
+                  id="suspend-store-confirm"
+                  name="confirm"
+                  value="suspender"
+                  required
+                  className="mt-0.5"
+                />
                 Entiendo que la tienda dejará de ser pública (404) hasta que la reactive.
               </label>
               <div>
@@ -435,10 +444,9 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
               error={fieldErrors.password}
               required
             >
-              <Input
+              <PasswordInput
                 id="delete-password"
                 name="password"
-                type="password"
                 autoComplete="current-password"
                 required
                 invalid={Boolean(fieldErrors.password)}
@@ -461,8 +469,17 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
                 className="font-mono"
               />
             </Field>
-            <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" name="confirm" value="eliminar" required className="mt-0.5 size-4" />
+            <label
+              htmlFor="delete-store-confirm"
+              className="flex cursor-pointer items-start gap-2 text-sm"
+            >
+              <Checkbox
+                id="delete-store-confirm"
+                name="confirm"
+                value="eliminar"
+                required
+                className="mt-0.5"
+              />
               Entiendo que esta acción es permanente y no se puede deshacer.
             </label>
             <div>

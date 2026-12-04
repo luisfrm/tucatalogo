@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { buttonVariants } from "../src/button";
 import { badgeVariants } from "../src/badge";
 import { cardVariants } from "../src/card";
+import { checkboxVariants } from "../src/checkbox";
 import { inputVariants } from "../src/input";
-import { selectVariants } from "../src/select";
+import { selectTriggerVariants } from "../src/select";
 import { textareaVariants } from "../src/textarea";
 
 const HEX_PATTERN = /#[0-9a-f]{3,8}\b/i;
@@ -94,18 +95,18 @@ describe("Input", () => {
   });
 });
 
-describe("Select", () => {
-  it("usa tokens y no hex (select nativo estilizado)", () => {
-    const classes = selectVariants();
+describe("SelectTrigger", () => {
+  it("uses semantic tokens and no raw hex colors", () => {
+    const classes = selectTriggerVariants();
     expect(classes).not.toMatch(HEX_PATTERN);
     expect(classes).toContain("var(--color-");
-    expect(classes).toContain("appearance-none");
+    expect(classes).toContain("cursor-pointer");
     expect(classes).toContain("var(--color-border-strong)");
     expect(classes).toContain("var(--radius-md)");
   });
 
-  it("declara hover, foco, inválido y disabled", () => {
-    const classes = selectVariants();
+  it("declares hover, focus, invalid, and disabled states", () => {
+    const classes = selectTriggerVariants();
     expect(classes).toContain("hover:border-");
     expect(classes).toContain("focus-visible:ring-2");
     expect(classes).toContain("var(--color-ring)");
@@ -113,31 +114,35 @@ describe("Select", () => {
     expect(classes).toContain("disabled:opacity-60");
   });
 
-  it("reserva el hueco del chevron y deja las opciones legibles", () => {
-    for (const size of ["sm", "md", "lg"] as const) {
-      expect(selectVariants({ size }), size).toMatch(/\bpr-(9|10)\b/);
+  it("enforces 44px minimum height on mobile", () => {
+    for (const size of ["sm", "md"] as const) {
+      expect(selectTriggerVariants({ size }), size).toContain("h-11");
     }
-    expect(selectVariants()).toContain("[&>option]:bg-[var(--color-surface)]");
-    expect(selectVariants()).toContain("[&>option]:text-[var(--color-text)]");
+    expect(selectTriggerVariants({ size: "lg" })).toContain("h-12");
   });
 
-  it("cumple 44px de alto mínimo en móvil", () => {
+  it("keeps 16px on mobile to prevent iOS auto-zoom", () => {
     for (const size of ["sm", "md"] as const) {
-      expect(selectVariants({ size }), size).toContain("h-11");
-    }
-    expect(selectVariants({ size: "lg" })).toContain("h-12");
-  });
-
-  it("mantiene 16px en móvil para evitar el zoom de iOS", () => {
-    for (const size of ["sm", "md"] as const) {
-      const classes = selectVariants({ size });
+      const classes = selectTriggerVariants({ size });
       expect(classes, size).toContain("text-base");
       expect(classes, size).toContain("sm:text-sm");
     }
 
-    const large = selectVariants({ size: "lg" });
+    const large = selectTriggerVariants({ size: "lg" });
     expect(large).toContain("text-base");
     expect(large).not.toContain("sm:text-sm");
+  });
+});
+
+describe("Checkbox", () => {
+  it("uses semantic tokens, cursor-pointer, and accessible focus/invalid states", () => {
+    const classes = checkboxVariants();
+    expect(classes).not.toMatch(HEX_PATTERN);
+    expect(classes).toContain("cursor-pointer");
+    expect(classes).toContain("var(--color-primary)");
+    expect(classes).toContain("var(--color-ring)");
+    expect(classes).toContain("aria-[invalid=true]:border-[var(--color-danger)]");
+    expect(classes).toContain("disabled:cursor-not-allowed");
   });
 });
 

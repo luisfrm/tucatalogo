@@ -2,72 +2,112 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { Select } from "../src/select";
+import { Checkbox } from "../src/checkbox";
+import { PasswordInput } from "../src/password-input";
+import { Select, type SelectOption } from "../src/select";
 
-/**
- * Contrato de markup del select nativo (PLAN §16). Las variantes visuales viven
- * en `variants.test.ts`; aquí solo lo que un test de clases no ve: atributos
- * ARIA, envoltorio del chevron y conservación de los atributos de formulario
- * (`name`/`required`), de los que depende el envío sin JS.
- */
-function render(props: Record<string, unknown> = {}): string {
+const OPTIONS: SelectOption[] = [
+  { value: "EUR", label: "Euro" },
+  { value: "COP", label: "Peso colombiano" },
+];
+
+function renderSelect(props: Record<string, unknown> = {}): string {
   return renderToStaticMarkup(
-    createElement(
-      Select,
-      props,
-      createElement("option", { key: "empty", value: "" }, "Elige"),
-      createElement("option", { key: "eur", value: "EUR" }, "Euro"),
-      createElement("option", { key: "cop", value: "COP" }, "Peso colombiano"),
-    ),
+    createElement(Select, {
+      items: OPTIONS,
+      placeholder: "Elige",
+      ...props,
+    }),
   );
 }
 
-describe("Select (markup)", () => {
-  it("solo marca aria-invalid cuando el campo es inválido", () => {
-    expect(render()).not.toContain("aria-invalid");
-    expect(render({ invalid: false })).not.toContain("aria-invalid");
-    expect(render({ invalid: true })).toContain('aria-invalid="true"');
+describe("Select (single parameterized component)", () => {
+  it("marks aria-invalid on the trigger only when invalid is true", () => {
+    expect(renderSelect()).not.toContain("aria-invalid");
+    expect(renderSelect({ invalid: false })).not.toContain("aria-invalid");
+    expect(renderSelect({ invalid: true })).toContain('aria-invalid="true"');
   });
 
-  it("envuelve el select en un span relativo de ancho completo", () => {
-    const html = render();
-    expect(html).toMatch(/^<span class="[^"]*relative block w-full[^"]*"><select/);
-    expect(html).toContain("</select><svg");
-    // El chevron se posiciona contra el span, no contra el select.
-    expect(html).toContain("pointer-events-none absolute");
-    expect(html.endsWith("</span>")).toBe(true);
-  });
-
-  it("el chevron es decorativo y no captura foco ni clics", () => {
-    const svg = render().match(/<svg[^>]*>/)?.[0] ?? "";
-    expect(svg).toContain('aria-hidden="true"');
-    expect(svg).toContain('focusable="false"');
-    expect(svg).toContain("pointer-events-none");
-  });
-
-  it("conserva los atributos con los que el formulario envía el valor", () => {
-    const html = render({
+  it("renders a combobox trigger, decorative chevron, and hidden input when name is provided", () => {
+    const html = renderSelect({
       id: "signup-currency",
       name: "currency",
+      defaultValue: "EUR",
       required: true,
       "aria-describedby": "signup-currency-hint",
     });
+    expect(html).toContain('role="combobox"');
     expect(html).toContain('id="signup-currency"');
-    expect(html).toContain('name="currency"');
-    expect(html).toContain("required");
     expect(html).toContain('aria-describedby="signup-currency-hint"');
-    expect(html).toContain('<option value="EUR">Euro</option>');
+    expect(html).toContain('type="hidden"');
+    expect(html).toContain('name="currency"');
+    expect(html).toContain('value="EUR"');
+    expect(html).toContain("cursor-pointer");
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain('focusable="false"');
   });
 
-  it("respeta `defaultValue` y `disabled` (filtros GET y campos bloqueados)", () => {
-    // `defaultValue` es el camino de los filtros del panel: el valor viaja en el
-    // `FormData` del `<Form method="get">` sin pasar por estado de React.
-    const preselected = render({ name: "status", defaultValue: "EUR" });
-    expect(preselected).toMatch(/<option value="EUR"[^>]*selected/);
-    expect(preselected).not.toMatch(/<option value="COP"[^>]*selected/);
+  it("supports empty-string options without leaking internal sentinel values", () => {
+    const html = renderSelect({
+      name: "category",
+      defaultValue: "",
+      items: [{ value: "", label: "Todas" }, ...OPTIONS],
+    });
+    expect(html).toContain('name="category"');
+    expect(html).toContain('value=""');
+    expect(html).not.toContain("__empty__");
+  });
 
-    const disabled = render({ name: "currency", disabled: true });
-    expect(disabled).toMatch(/<select[^>]*disabled/);
+  it("supports disabled state on the trigger", () => {
+    const disabled = renderSelect({ name: "currency", disabled: true });
+    expect(disabled).toContain("disabled");
     expect(disabled).toContain("disabled:opacity-60");
+  });
+});
+
+describe("PasswordInput (markup)", () => {
+  it("renders a password input with an accessible eye icon toggle button", () => {
+    const html = renderToStaticMarkup(
+      createElement(PasswordInput, { id: "pwd", name: "password" }),
+    );
+    expect(html).toContain('type="password"');
+    expect(html).toContain('aria-label="Mostrar contraseña"');
+    expect(html).toContain('aria-pressed="false"');
+    expect(html).toContain("<svg");
+    expect(html).toContain("cursor-pointer");
+  });
+
+  it("reflects controlled visible state and invalid state", () => {
+    const html = renderToStaticMarkup(
+      createElement(PasswordInput, {
+        id: "pwd",
+        name: "password",
+        visible: true,
+        invalid: true,
+      }),
+    );
+    expect(html).toContain('type="text"');
+    expect(html).toContain('aria-invalid="true"');
+    expect(html).toContain('aria-label="Ocultar contraseña"');
+    expect(html).toContain('aria-pressed="true"');
+  });
+});
+
+describe("Checkbox (markup)", () => {
+  it("renders a Radix checkbox button with cursor-pointer and invalid support", () => {
+    const normal = renderToStaticMarkup(
+      createElement(Checkbox, { id: "terms", name: "terms" }),
+    );
+    expect(normal).toContain('role="checkbox"');
+    expect(normal).toContain('id="terms"');
+    expect(normal).toContain("cursor-pointer");
+    expect(normal).not.toContain("aria-invalid");
+
+    const invalid = renderToStaticMarkup(
+      createElement(Checkbox, { id: "terms", invalid: true, checked: true }),
+    );
+    expect(invalid).toContain('aria-invalid="true"');
+    expect(invalid).toContain('aria-checked="true"');
+    expect(invalid).toContain("<svg");
   });
 });

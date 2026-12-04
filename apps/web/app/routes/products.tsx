@@ -1,7 +1,8 @@
 import { listPublicCategories, listPublicProducts } from "@tucatalogo/api-client";
 import type { PublicProductList } from "@tucatalogo/types";
 import { Button, Select } from "@tucatalogo/ui";
-import { Form, Link, useRouteLoaderData } from "react-router";
+import { useRef } from "react";
+import { Form, Link, useRouteLoaderData, useSubmit } from "react-router";
 
 import type { Route } from "./+types/products";
 
@@ -118,9 +119,18 @@ export function meta({ matches }: Route.MetaArgs) {
 
 export default function ProductsPage({ loaderData }: Route.ComponentProps) {
   const root = useRouteLoaderData<RootData>("root");
+  const submit = useSubmit();
+  const sortFormRef = useRef<HTMLFormElement>(null);
   const storeName = root?.store?.name ?? "Tienda";
   const { products, query, sort, categories, categoryMissing, siteId } = loaderData;
   const pages = totalPages(products.total, products.pageSize);
+
+  function handleSortChange(nextSort: string) {
+    if (!sortFormRef.current) return;
+    const formData = new FormData(sortFormRef.current);
+    formData.set("sort", nextSort);
+    submit(formData, { method: "get", action: "/productos" });
+  }
 
   const activeCategoryLabel = query.category
     ? categories.find((c) => c.slug === query.category)?.label ?? query.category
@@ -145,7 +155,7 @@ export default function ProductsPage({ loaderData }: Route.ComponentProps) {
           </p>
         </div>
 
-        <Form method="get" action="/productos" className="flex items-center gap-2">
+        <Form ref={sortFormRef} method="get" action="/productos" className="flex items-center gap-2">
           {siteId ? <input type="hidden" name="siteId" value={siteId} /> : null}
           {query.category ? <input type="hidden" name="category" value={query.category} /> : null}
           {query.q ? <input type="hidden" name="q" value={query.q} /> : null}
@@ -155,14 +165,16 @@ export default function ProductsPage({ loaderData }: Route.ComponentProps) {
           <Select
             id="catalog-sort"
             name="sort"
-            defaultValue={sort}
-            onChange={(e) => e.currentTarget.form?.requestSubmit()}
-            className="h-9 w-44 text-sm"
-          >
-            <option value="default">Destacados</option>
-            <option value="price-asc">Menor precio</option>
-            <option value="price-desc">Mayor precio</option>
-          </Select>
+            size="sm"
+            className="w-44"
+            value={sort}
+            onValueChange={handleSortChange}
+            items={[
+              { value: "default", label: "Destacados" },
+              { value: "price-asc", label: "Menor precio" },
+              { value: "price-desc", label: "Mayor precio" },
+            ]}
+          />
           <noscript>
             <Button type="submit" size="sm" variant="secondary">
               Aplicar

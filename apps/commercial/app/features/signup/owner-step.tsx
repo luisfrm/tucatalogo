@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { Input, Select, cn } from "@tucatalogo/ui";
+import { Checkbox, Input, PasswordInput, Select, cn } from "@tucatalogo/ui";
 
 import { CURRENCY_OPTIONS } from "./messages";
 import { slugDomain } from "./slug";
@@ -46,7 +45,6 @@ export function OwnerStep({
   storeDomain: string;
 }) {
   const status = slugStatusText(slugStatus, draft, storeDomain);
-  const [showPassword, setShowPassword] = useState(false);
 
   return (
     <div className="space-y-6">
@@ -100,29 +98,17 @@ export function OwnerStep({
             error={errors.password}
           >
             {({ describedBy, invalid }) => (
-              <div className="relative">
-                <Input
-                  id="signup-password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  size="lg"
-                  autoComplete="new-password"
-                  value={draft.password}
-                  onChange={(event) => onChange({ password: event.target.value })}
-                  aria-describedby={describedBy}
-                  invalid={invalid}
-                  className="pr-12"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
-                  className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded-[var(--radius-sm)] px-2 py-1 text-xs font-medium text-text-muted hover:text-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                >
-                  {showPassword ? "Ocultar" : "Ver"}
-                </button>
-              </div>
+              <PasswordInput
+                id="signup-password"
+                name="password"
+                size="lg"
+                autoComplete="new-password"
+                value={draft.password}
+                onChange={(event) => onChange({ password: event.target.value })}
+                aria-describedby={describedBy}
+                invalid={invalid}
+                required
+              />
             )}
           </FieldShell>
 
@@ -132,10 +118,9 @@ export function OwnerStep({
             error={errors.passwordConfirm}
           >
             {({ describedBy, invalid }) => (
-              <Input
+              <PasswordInput
                 id="signup-password-confirm"
                 name="passwordConfirm"
-                type={showPassword ? "text" : "password"}
                 size="lg"
                 autoComplete="new-password"
                 value={draft.passwordConfirm}
@@ -225,41 +210,36 @@ export function OwnerStep({
               id="signup-currency"
               name="currency"
               size="lg"
+              items={CURRENCY_OPTIONS}
               value={draft.currency}
-              onChange={(event) =>
-                onChange({ currency: event.target.value as OwnerDraft["currency"] })
+              placeholder="Elige la moneda"
+              onValueChange={(value) =>
+                onChange({ currency: value as OwnerDraft["currency"] })
               }
               aria-describedby={describedBy}
               invalid={invalid}
               required
-            >
-              <option value="" disabled>
-                Elige la moneda
-              </option>
-              {CURRENCY_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
+            />
           )}
         </FieldShell>
       </fieldset>
 
       <div className="space-y-2">
         <div className="flex items-start gap-2.5">
-          <input
+          <Checkbox
             id="signup-terms"
             name="terms"
-            type="checkbox"
             checked={draft.acceptedTerms}
-            onChange={(event) => onChange({ acceptedTerms: event.target.checked })}
-            aria-invalid={Boolean(errors.terms) || undefined}
+            onCheckedChange={(checked) => onChange({ acceptedTerms: checked === true })}
+            invalid={Boolean(errors.terms)}
             aria-describedby={errors.terms ? "signup-terms-error" : undefined}
-            className="mt-0.5 size-4 shrink-0 rounded-sm border border-border-strong accent-[var(--color-primary)]"
+            className="mt-0.5"
             required
           />
-          <label htmlFor="signup-terms" className="text-sm leading-relaxed text-text">
+          <label
+            htmlFor="signup-terms"
+            className="cursor-pointer text-sm leading-relaxed text-text"
+          >
             Acepto los términos del servicio y el aviso de privacidad.
           </label>
         </div>

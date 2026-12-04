@@ -193,19 +193,17 @@ export function SettingsForm({
           <Select
             id={`${idPrefix}-currency`}
             name="currency"
+            items={(Object.keys(CURRENCY_NOTES) as Currency[]).map((option) => ({
+              value: option,
+              label: `${option} — ${CURRENCY_NOTES[option]}`,
+            }))}
             value={currency}
+            onValueChange={(value) => setCurrency(value as Currency)}
             invalid={Boolean(fieldErrors.currency)}
             aria-describedby={
               fieldErrors.currency ? `${idPrefix}-currency-error` : `${idPrefix}-currency-hint`
             }
-            onChange={(event) => setCurrency(event.currentTarget.value as Currency)}
-          >
-            {(Object.keys(CURRENCY_NOTES) as Currency[]).map((option) => (
-              <option key={option} value={option}>
-                {option} — {CURRENCY_NOTES[option]}
-              </option>
-            ))}
-          </Select>
+          />
         </Field>
       </div>
 
@@ -219,18 +217,17 @@ export function SettingsForm({
           <Select
             id={`${idPrefix}-mode`}
             name="colorModeDefault"
+            items={[
+              { value: "light", label: "Claro" },
+              { value: "dark", label: "Oscuro" },
+            ]}
             value={colorModeDefault}
+            onValueChange={(value) => setColorModeDefault(value === "dark" ? "dark" : "light")}
             invalid={Boolean(fieldErrors.colorModeDefault)}
             aria-describedby={
               fieldErrors.colorModeDefault ? `${idPrefix}-mode-error` : `${idPrefix}-mode-hint`
             }
-            onChange={(event) =>
-              setColorModeDefault(event.currentTarget.value === "dark" ? "dark" : "light")
-            }
-          >
-            <option value="light">Claro</option>
-            <option value="dark">Oscuro</option>
-          </Select>
+          />
         </Field>
 
         <Field

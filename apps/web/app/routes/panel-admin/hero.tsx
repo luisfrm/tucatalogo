@@ -7,7 +7,7 @@ import {
   updatePanelHero,
 } from "@tucatalogo/api-client";
 import { ctaUrlSchema, heroUpdateSchema } from "@tucatalogo/types";
-import { Button } from "@tucatalogo/ui";
+import { Button, Checkbox } from "@tucatalogo/ui";
 import { Form, data, useActionData, useNavigation } from "react-router";
 
 import type { Route } from "./+types/hero";
@@ -434,13 +434,15 @@ export default function PanelHero({ loaderData }: Route.ComponentProps) {
                         />
                       </Field>
                     </div>
-                    <label className="flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
+                    <label
+                      htmlFor={`hero-active-${slide.id}`}
+                      className="flex cursor-pointer items-center gap-2 text-sm"
+                    >
+                      <Checkbox
+                        id={`hero-active-${slide.id}`}
                         name="isActive"
                         value="true"
                         defaultChecked={slide.isActive}
-                        className="size-4 accent-[var(--color-primary)]"
                       />
                       Visible en la tienda
                     </label>

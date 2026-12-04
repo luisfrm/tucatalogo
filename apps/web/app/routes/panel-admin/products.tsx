@@ -239,21 +239,31 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
             />
           </Field>
           <Field id="products-category" label="Categoría">
-            <Select id="products-category" name="category" defaultValue={query.category}>
-              <option value="">Todas</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name} ({category.productCount})
-                </option>
-              ))}
-            </Select>
+            <Select
+              id="products-category"
+              name="category"
+              defaultValue={query.category}
+              placeholder="Todas"
+              items={[
+                { value: "", label: "Todas" },
+                ...categories.map((category) => ({
+                  value: category.id,
+                  label: `${category.name} (${category.productCount})`,
+                })),
+              ]}
+            />
           </Field>
           <Field id="products-status" label="Estado">
-            <Select id="products-status" name="status" defaultValue={query.status}>
-              <option value="all">Todos</option>
-              <option value="active">Visibles</option>
-              <option value="inactive">Ocultos</option>
-            </Select>
+            <Select
+              id="products-status"
+              name="status"
+              defaultValue={query.status}
+              items={[
+                { value: "all", label: "Todos" },
+                { value: "active", label: "Visibles" },
+                { value: "inactive", label: "Ocultos" },
+              ]}
+            />
           </Field>
           <div className="flex items-end gap-2">
             <Button type="submit" size="md">Filtrar</Button>

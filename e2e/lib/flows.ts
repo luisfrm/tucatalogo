@@ -41,8 +41,9 @@ export async function registerStore(page: Page, input: RegisterInput): Promise<R
   await page.locator("#signup-password-confirm").fill(input.password);
   await page.locator("#signup-store-name").fill(input.storeName);
   await page.locator("#signup-slug").fill(input.slug);
-  await page.locator("#signup-currency").selectOption(currency);
-  await page.locator("#signup-terms").check();
+  await page.locator("#signup-currency").click();
+  await page.getByRole("option", { name: new RegExp(`\\(${currency}\\)`) }).click();
+  await page.locator("#signup-terms").click();
 
   // Slug check en vivo (debounce 300 ms contra /registro/slug-check).
   await expect(page.locator('p[aria-live="polite"]').first()).toContainText("Disponible", {

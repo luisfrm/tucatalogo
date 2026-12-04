@@ -392,7 +392,8 @@ test("entra con un backup code y el logout invalida la sesión", async ({ page }
   await page.locator("#password").fill(admin.password);
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page).toHaveURL(/\/2fa/, { timeout: 30_000 });
-  await page.locator("#type").selectOption("backup");
+  await page.locator("#type").click();
+  await page.getByRole("option", { name: "Código de respaldo" }).click();
   await page.locator("#code").fill(code!);
   await page.getByRole("button", { name: "Verificar y entrar" }).click();
   await expect(page.getByRole("heading", { name: "Tiendas" })).toBeVisible({ timeout: 30_000 });
