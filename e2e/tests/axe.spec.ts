@@ -155,8 +155,9 @@ test("axe: registro de commercial en los pasos 1 a 3 (1280 y 390)", async ({ pag
     await page.locator("#signup-password-confirm").fill("AxeStore2026!");
     await page.locator("#signup-store-name").fill(`Tienda Axe ${id}`);
     await page.locator("#signup-slug").fill(slug);
-    await page.locator("#signup-currency").selectOption("EUR");
-    await page.locator("#signup-terms").check();
+    await page.locator("#signup-currency").click();
+    await page.getByRole("option", { name: /\(EUR\)/ }).click();
+    await page.locator("#signup-terms").click();
 
     // Sin esperas fijas: el debounce del slug termina en respuesta del resource route.
     await expect(page.locator('p[aria-live="polite"]').first()).toContainText("Disponible", {

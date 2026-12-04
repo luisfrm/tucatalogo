@@ -1,5 +1,5 @@
 import type { Currency, PanelCategory, PanelProduct } from "@tucatalogo/types";
-import { Button, Input, Select, Textarea } from "@tucatalogo/ui";
+import { Button, Checkbox, Input, Select, Textarea } from "@tucatalogo/ui";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Form, useNavigate } from "react-router";
 
@@ -262,29 +262,31 @@ export function ProductForm({
           <Select
             id={`${id}-category`}
             name="categoryId"
-            value={categoryId ?? ""}
+            items={[
+              { value: "", label: "Sin categoría" },
+              ...categories.map((category) => ({
+                value: category.id,
+                label: category.name,
+              })),
+            ]}
+            value={categoryId}
+            onValueChange={setCategoryId}
             invalid={Boolean(fieldErrors.categoryId)}
             aria-describedby={
               fieldErrors.categoryId ? `${id}-category-error` : `${id}-category-hint`
             }
-            onChange={(event) => setCategoryId(event.currentTarget.value)}
-          >
-            <option value="">Sin categoría</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </Select>
+          />
         </Field>
 
         <Field id={`${id}-active`} label="Visibilidad" hint="Los productos ocultos no se publican.">
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input
-              type="checkbox"
+          <label
+            htmlFor={`${id}-active-checkbox`}
+            className="flex min-h-11 cursor-pointer items-center gap-2 text-sm"
+          >
+            <Checkbox
+              id={`${id}-active-checkbox`}
               checked={isActive}
-              onChange={(event) => setIsActive(event.currentTarget.checked)}
-              className="size-4 accent-[var(--color-primary)]"
+              onCheckedChange={(checked) => setIsActive(checked === true)}
             />
             Visible en la tienda
           </label>

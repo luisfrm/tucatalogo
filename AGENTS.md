@@ -59,7 +59,7 @@ packages/config  tsconfig, eslint, tailwind
 13. Imágenes: entrada máx. 2 MB, normalización **en el navegador** a WebP full 1600 px + thumb 600 px, EXIF eliminado. Máx. 8 por producto y 10 slides de hero.
 14. Precios en unidad mínima (entero) con la moneda de la tienda: USD, EUR, COP, VES, ARS.
 15. Temas: 5 (Rosé default `#C09299`, Nude Studio, Velvet Noir, Sol de Verano, Urban Slate), claro + oscuro, mismo layout y grilla. Injector SSR con CSS vars en `<head>`, sin FOUC; oscuro por cookie. Motor OKLCH que ajusta el color del cliente para AA, sin tema por defecto.
-16. UI: Radix + CVA + Tailwind v4, tokens semánticos, contraste WCAG AA, mobile-first, estados de carga/vacío/error en toda pantalla.
+16. UI: Radix + CVA + Tailwind v4, tokens semánticos, contraste WCAG AA, mobile-first, estados de carga/vacío/error en toda pantalla. Los componentes compuestos de `packages/ui` (como `Select`) se importan como un único componente desde `@tucatalogo/ui`, pasando `items` y props (`value`, `defaultValue`, `onValueChange`, `onClick`, `placeholder`, etc.) por parámetro; las primitivas internas de Radix quedan encapsuladas en `packages/ui`.
 17. Interfaz y correos **solo en español**. Código, nombres y commits en inglés.
 18. Slugs reservados: `www, api, panel, admin, console, app, mail, static, media, assets, cdn, commercial, tucatalogo, console-tucatalogo, tucatalogo-bucket`.
 19. Fuera del MVP: Stripe/tiers, variantes, Cloudflare Images, dominios propios, carrito, roles, analítica, i18n, impersonación, gestión de admins.

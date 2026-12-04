@@ -1,5 +1,11 @@
-import { Input, Select, cn, inputVariants } from "@tucatalogo/ui";
-import type { SelectProps } from "@tucatalogo/ui";
+import {
+  Input,
+  PasswordInput,
+  Select,
+  cn,
+  inputVariants,
+} from "@tucatalogo/ui";
+import type { SelectOption, SelectProps } from "@tucatalogo/ui";
 import type {
   InputHTMLAttributes,
   ReactNode,
@@ -56,15 +62,28 @@ export interface TextFieldProps
   hint?: string;
 }
 
-export function TextField({ id, label, error, hint, ...props }: TextFieldProps) {
+export function TextField({ id, label, error, hint, type, ...props }: TextFieldProps) {
+  const invalid = Boolean(error);
+  const described = describedBy(id, hint, error);
+
   return (
     <FieldShell id={id} label={label} error={error} hint={hint}>
-      <Input
-        id={id}
-        invalid={Boolean(error)}
-        aria-describedby={describedBy(id, hint, error)}
-        {...props}
-      />
+      {type === "password" ? (
+        <PasswordInput
+          id={id}
+          invalid={invalid}
+          aria-describedby={described}
+          {...props}
+        />
+      ) : (
+        <Input
+          id={id}
+          type={type}
+          invalid={invalid}
+          aria-describedby={described}
+          {...props}
+        />
+      )}
     </FieldShell>
   );
 }
@@ -98,12 +117,12 @@ export function TextAreaField({
   );
 }
 
-export interface SelectFieldProps extends Omit<SelectProps, "invalid" | "id"> {
+export interface SelectFieldProps extends Omit<SelectProps, "invalid" | "id" | "items"> {
   id: string;
   label: string;
   error?: string;
   hint?: string;
-  options: { value: string; label: string }[];
+  options: SelectOption[];
 }
 
 export function SelectField({
@@ -118,16 +137,11 @@ export function SelectField({
     <FieldShell id={id} label={label} error={error} hint={hint}>
       <Select
         id={id}
+        items={options}
         invalid={Boolean(error)}
         aria-describedby={describedBy(id, hint, error)}
         {...props}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </Select>
+      />
     </FieldShell>
   );
 }

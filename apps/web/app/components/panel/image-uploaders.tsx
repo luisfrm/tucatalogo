@@ -1,4 +1,4 @@
-import { Button } from "@tucatalogo/ui";
+import { Button, Checkbox } from "@tucatalogo/ui";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 
@@ -516,13 +516,12 @@ export function HeroCreateForm({
         </Field>
       </div>
 
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+      <label htmlFor="hero-create-active" className="flex cursor-pointer items-center gap-2 text-sm">
+        <Checkbox
+          id="hero-create-active"
           checked={isActive}
           disabled={busy}
-          onChange={(event) => setIsActive(event.currentTarget.checked)}
-          className="size-4 accent-[var(--color-primary)]"
+          onCheckedChange={(checked) => setIsActive(checked === true)}
         />
         Visible en la tienda
       </label>

@@ -15,7 +15,7 @@ import {
   type MediaImage,
   type PanelProduct,
 } from "@tucatalogo/types";
-import { Button } from "@tucatalogo/ui";
+import { Button, Checkbox } from "@tucatalogo/ui";
 import { Form, Link, data, useActionData, useNavigation } from "react-router";
 
 import type { Route } from "./+types/product-edit";
@@ -395,8 +395,17 @@ function ImageRow({
               <input type="hidden" name="intent" value="delete-image" />
               <input type="hidden" name="imageId" value={image.id} />
               <p className="text-xs">Se borrarán el archivo y su miniatura.</p>
-              <label className="flex items-start gap-2 text-xs">
-                <input type="checkbox" name="confirm" value="eliminar" required className="mt-0.5 size-4" />
+              <label
+                htmlFor={`delete-image-confirm-${image.id}`}
+                className="flex cursor-pointer items-start gap-2 text-xs"
+              >
+                <Checkbox
+                  id={`delete-image-confirm-${image.id}`}
+                  name="confirm"
+                  value="eliminar"
+                  required
+                  className="mt-0.5"
+                />
                 Confirmo que quiero eliminar esta imagen.
               </label>
               <Button type="submit" variant="danger" size="sm" disabled={pending}>
@@ -531,8 +540,17 @@ export default function PanelProductEdit({ loaderData }: Route.ComponentProps) {
           </summary>
           <Form method="post" className="mt-3 flex flex-col gap-2">
             <input type="hidden" name="intent" value="delete-product" />
-            <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" name="confirm" value="eliminar" required className="mt-0.5 size-4" />
+            <label
+              htmlFor="delete-product-confirm"
+              className="flex cursor-pointer items-start gap-2 text-sm"
+            >
+              <Checkbox
+                id="delete-product-confirm"
+                name="confirm"
+                value="eliminar"
+                required
+                className="mt-0.5"
+              />
               Confirmo que quiero eliminar “{product.name}” del catálogo.
             </label>
             <div>

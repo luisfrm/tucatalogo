@@ -52,7 +52,8 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
       await page.locator('form input[name="name"]').first().fill(name);
       await page.locator('form input[name="slug"]').first().fill(slug);
       await page.locator('form input[name="price"]').first().fill("49,90");
-      await page.locator('select[name="categoryId"]').first().selectOption({ label: "Sandalias" });
+      await page.getByRole("combobox", { name: "Categoría" }).click();
+      await page.getByRole("option", { name: "Sandalias" }).click();
       await page
         .locator('form textarea[name="description"]')
         .first()
@@ -171,7 +172,8 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
 
     await page.locator('input[name="themeId"][value="nude-studio"]').check({ force: true });
     await page.locator('input[name="primaryColor"]').fill("#2F6F4F");
-    await page.locator('select[name="currency"]').selectOption("COP");
+    await page.getByRole("combobox", { name: "Moneda" }).click();
+    await page.getByRole("option", { name: /^COP\b/ }).click();
     await page.locator('input[name="whatsappNumber"]').fill("584141234567");
     await page
       .locator('textarea[name="whatsappMessageTemplate"]')

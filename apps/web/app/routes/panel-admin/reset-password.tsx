@@ -1,6 +1,6 @@
 import { resetStorePassword } from "@tucatalogo/api-client";
 import { resetPasswordSchema } from "@tucatalogo/types";
-import { Button, Input } from "@tucatalogo/ui";
+import { Button, PasswordInput } from "@tucatalogo/ui";
 import { Form, Link, data, useActionData, useNavigation } from "react-router";
 
 import type { Route } from "./+types/reset-password";
@@ -136,10 +136,9 @@ export default function PanelResetPassword({ loaderData }: Route.ComponentProps)
               error={fieldErrors.password}
               required
             >
-              <Input
+              <PasswordInput
                 id="reset-password"
                 name="password"
-                type="password"
                 autoComplete="new-password"
                 minLength={8}
                 required
@@ -154,10 +153,9 @@ export default function PanelResetPassword({ loaderData }: Route.ComponentProps)
               error={fieldErrors.passwordConfirmation}
               required
             >
-              <Input
+              <PasswordInput
                 id="reset-password-confirmation"
                 name="passwordConfirmation"
-                type="password"
                 autoComplete="new-password"
                 minLength={8}
                 required
