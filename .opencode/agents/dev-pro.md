@@ -1,7 +1,7 @@
 ---
 description: Dev PRO de la AI Factory (modelo más fuerte; tareas que cruzan módulos, riesgo crítico o escalado tras dos rondas). Implementa UNA tarea con TDD en la rama que le da el orquestador, en el checkout principal (modo directo) o en su worktree (modo paralelo). Hace push solo de su rama y devuelve un informe.
 mode: subagent
-model: opencode-go/deepseek-flash-4.1-flash#high
+model: opencode-go/deepseek-v4.1-flash#high
 permissions:
   - { action: "*", resource: "*", effect: allow }
   - { action: subagent, resource: "*", effect: deny }

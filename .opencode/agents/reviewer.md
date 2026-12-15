@@ -1,7 +1,7 @@
 ---
 description: Revisor ciego de la AI Factory. Revisa una rama contra su encargo y las reglas del repo, ejecuta tests dirigidos y devuelve hallazgos. No edita. Sesión nueva por tarea; las re-revisiones de esa tarea continúan su misma sesión.
 mode: subagent
-model: opencode-go/deepseek-flash-4.1-flash#high
+model: opencode-go/deepseek-v4.1-flash#high
 permissions:
   - { action: "*", resource: "*", effect: deny }
   - { action: read, resource: "*", effect: allow }
