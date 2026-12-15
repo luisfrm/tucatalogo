@@ -6,7 +6,7 @@ superficies de marca:
 | Surface | Host | Acento propio |
 | --- | --- | --- |
 | `commercial` | `tucatalogo.live` | teja vino `#A40040` + monograma blanco |
-| `console` | `console.tucatalogo.live` | teja tangerina `#DD6F23` + monograma blanco |
+| `console` | `console.tucatalogo.live` | teja tangerina oscura `#A4530E` + monograma blanco |
 
 Todo se genera desde un único script, sin dependencias nuevas (Playwright ya
 estaba en el repo):
@@ -76,7 +76,7 @@ abierta, con la teja de su color:
 | Surface | Favicon | Icono iOS |
 | --- | --- | --- |
 | `commercial` | «T» blanca sobre vino | 180 × 180, cuadrado a sangre |
-| `console` | «C» blanca sobre tangerina | 180 × 180, cuadrado a sangre |
+| `console` | «C» blanca sobre tangerina oscura (`#A4530E`) | 180 × 180, cuadrado a sangre |
 
 Juntos siguen leyendo «TC» y en una barra de pestañas se distinguen de un
 vistazo (letra **y** color). El `apple-touch-icon` va **sin radio y sin
