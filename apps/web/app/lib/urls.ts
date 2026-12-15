@@ -47,10 +47,13 @@ export function panelHref(subpath = "", options: StoreHrefOptions = {}): string 
   return storeHref(path, options);
 }
 
+export type CatalogSort = "default" | "price-asc" | "price-desc";
+
 export interface CatalogQuery {
   category: string | null;
   q: string | null;
   page: number;
+  sort: CatalogSort;
 }
 
 function queryText(value: string | null, max: number): string | null {
@@ -60,51 +63,77 @@ function queryText(value: string | null, max: number): string | null {
   return text.slice(0, max);
 }
 
-/** Lee `?category=&q=&page=` sin confiar en el navegador (PLAN §8.4). */
+function parseCatalogSort(value: string | null): CatalogSort {
+  if (value === "price-asc" || value === "price-desc") return value;
+  return "default";
+}
+
+/** Lee `?category=&q=&sort=&page=` sin confiar en el navegador (PLAN §8.4). */
 export function readCatalogQuery(url: URL): CatalogQuery {
   const category = queryText(url.searchParams.get("category"), 80);
   const q = queryText(url.searchParams.get("q"), 80);
   const rawPage = Number.parseInt(url.searchParams.get("page") ?? "", 10);
   const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.min(rawPage, 10_000) : 1;
+  const sort = parseCatalogSort(url.searchParams.get("sort"));
 
-  return { category, q, page };
+  return { category, q, page, sort };
 }
 
 export interface CatalogHrefInput extends CatalogQuery {
   siteId?: string | null;
 }
 
-export function homeHref(input: Partial<CatalogHrefInput> = {}): string {
-  const query: Record<string, QueryValue> = {
-    category: input.category ?? null,
-    q: input.q ?? null,
-    page: input.page && input.page > 1 ? input.page : null,
-  };
-  return storeHref("/", { siteId: input.siteId, query });
+export interface RedirectTarget {
+  location: string;
+  status: 301 | 302;
 }
 
-export function productsHref(
-  input: Partial<CatalogHrefInput> & { sort?: string | null } = {},
+/** `/productos` deja de existir: 301 permanente a `/catalogo` conservando la query. */
+export function legacyProductsRedirect(url: URL): RedirectTarget {
+  return { location: `/catalogo${url.search}`, status: 301 };
+}
+
+/** Home temporal: `/` redirige a `/catalogo` (302) hasta la home linktree (#10). */
+export function catalogRedirect(url: URL): RedirectTarget {
+  return { location: `/catalogo${url.search}`, status: 302 };
+}
+
+/** Enlace a Inicio (`/`). El catálogo vive en `/catalogo`. */
+export function homeHref(options: { siteId?: string | null } = {}): string {
+  return storeHref("/", { siteId: options.siteId });
+}
+
+export function catalogHref(
+  input: Partial<Omit<CatalogHrefInput, "sort">> & { sort?: string | null } = {},
 ): string {
+  const sort = input.sort && input.sort !== "default" ? input.sort : null;
   const query: Record<string, QueryValue> = {
     category: input.category ?? null,
     q: input.q ?? null,
-    sort: input.sort ?? null,
+    sort,
     page: input.page && input.page > 1 ? input.page : null,
   };
-  return storeHref("/productos", { siteId: input.siteId, query });
+  return storeHref("/catalogo", { siteId: input.siteId, query });
 }
 
 export function productHref(slug: string, options: { siteId?: string | null } = {}): string {
   return storeHref(`/producto/${encodeURIComponent(slug)}`, { siteId: options.siteId });
 }
 
-export function categoryHref(slug: string, options: { q?: string | null; siteId?: string | null } = {}): string {
-  return homeHref({ category: slug, q: options.q ?? null, siteId: options.siteId });
+export function categoryHref(
+  slug: string,
+  options: { q?: string | null; sort?: string | null; siteId?: string | null } = {},
+): string {
+  return catalogHref({
+    category: slug,
+    q: options.q ?? null,
+    sort: options.sort ?? null,
+    siteId: options.siteId,
+  });
 }
 
 export function pageHref(page: number, input: Omit<CatalogHrefInput, "page">): string {
-  return homeHref({ ...input, page });
+  return catalogHref({ ...input, page });
 }
 
 export function totalPages(total: number, pageSize: number): number {

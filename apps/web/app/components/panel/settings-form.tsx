@@ -38,6 +38,8 @@ export function SettingsForm({
   const [currency, setCurrency] = useState(store.currency);
   const [whatsappNumber, setWhatsappNumber] = useState(store.whatsappNumber ?? "");
   const [whatsappTemplate, setWhatsappTemplate] = useState(store.whatsappMessageTemplate ?? "");
+  const [address, setAddress] = useState(store.address ?? "");
+  const [phone, setPhone] = useState(store.phone ?? "");
   const idPrefix = useId();
 
   const numberError =
@@ -147,6 +149,47 @@ export function SettingsForm({
         previewMode={colorModeDefault}
         error={fieldErrors.themeId}
       />
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field
+          id={`${idPrefix}-address`}
+          label="Dirección"
+          hint="Se muestra en la barra de contacto del catálogo. Déjala vacía para ocultarla."
+          error={fieldErrors.address}
+        >
+          <Input
+            id={`${idPrefix}-address`}
+            name="address"
+            value={address}
+            maxLength={160}
+            autoComplete="street-address"
+            invalid={Boolean(fieldErrors.address)}
+            aria-describedby={
+              fieldErrors.address ? `${idPrefix}-address-error` : `${idPrefix}-address-hint`
+            }
+            onChange={(event) => setAddress(event.currentTarget.value)}
+          />
+        </Field>
+
+        <Field
+          id={`${idPrefix}-phone`}
+          label="Teléfono"
+          hint="Ejemplo: +52 55 4820 9130. Déjalo vacío para ocultarlo."
+          error={fieldErrors.phone}
+        >
+          <Input
+            id={`${idPrefix}-phone`}
+            name="phone"
+            type="tel"
+            value={phone}
+            maxLength={30}
+            autoComplete="tel"
+            invalid={Boolean(fieldErrors.phone)}
+            aria-describedby={fieldErrors.phone ? `${idPrefix}-phone-error` : `${idPrefix}-phone-hint`}
+            onChange={(event) => setPhone(event.currentTarget.value)}
+          />
+        </Field>
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
