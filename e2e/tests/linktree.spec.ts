@@ -31,18 +31,22 @@ test("edita bio y enlaces en el panel y los publica en la home linktree", async 
     await page.locator("#link-label").fill("Catálogo");
     await page.locator("#link-url").fill("/catalogo");
     await page.getByRole("button", { name: "Añadir enlace" }).click();
+    // Espera determinista del efecto: el toast es el mismo en ambas altas y
+    // puede seguir visible del alta anterior.
+    await expect(page.locator("article")).toHaveCount(1);
     await expect(page.getByText("Enlace añadido a la página de inicio.")).toBeVisible();
 
     await page.locator("#link-label").fill("Instagram");
     await page.locator("#link-url").fill("https://example.com/instagram");
     await page.getByRole("button", { name: "Añadir enlace" }).click();
+    await expect(page.locator("article")).toHaveCount(2);
     await expect(page.getByText("Enlace añadido a la página de inicio.")).toBeVisible();
 
     await page.locator("#link-label").fill("Malo");
     await page.locator("#link-url").fill("javascript:alert(1)");
     await page.getByRole("button", { name: "Añadir enlace" }).click();
     await expect(page.getByRole("alert").filter({ hasText: /El enlace debe empezar/ })).toBeVisible();
-    expect(await page.locator("article").count()).toBe(2);
+    await expect(page.locator("article")).toHaveCount(2);
 
     await page.getByRole("button", { name: "Bajar Catálogo" }).click();
     await expect(page.getByText("Orden de los enlaces actualizado.")).toBeVisible();
@@ -51,6 +55,7 @@ test("edita bio y enlaces en el panel y los publica en la home linktree", async 
     await instagram.getByText("Editar texto o URL").click();
     await instagram.locator('input[name="label"]').fill("Tienda en Instagram");
     await instagram.getByRole("button", { name: "Guardar" }).click();
+    await expect(page.locator("article").filter({ hasText: "Tienda en Instagram" })).toBeVisible();
     await expect(page.getByText("Enlace actualizado.")).toBeVisible();
   });
 
@@ -98,8 +103,8 @@ test("edita bio y enlaces en el panel y los publica en la home linktree", async 
     const edited = page.locator("article").filter({ hasText: "Tienda en Instagram" });
     await edited.getByRole("button", { name: "Eliminar" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Eliminar enlace" }).click();
+    await expect(page.locator("article")).toHaveCount(1);
     await expect(page.getByText("Enlace eliminado.")).toBeVisible();
-    expect(await page.locator("article").count()).toBe(1);
 
     await page.goto(base);
     const linktreeLinks = page.locator("nav[aria-label='Enlaces de la tienda']");
