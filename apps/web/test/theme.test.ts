@@ -21,6 +21,7 @@ describe("injector SSR del tema", () => {
     expect(dark.css).toContain("--color-primary: #E0BFB7;");
     expect(dark.css).toContain("--color-bg: #151312;");
     expect(dark.css).toContain("--color-accent: #F3BA9D;");
+    expect(light.css).not.toBe(dark.css);
   });
 
   it("solo emite y precarga las fuentes del tema activo", () => {
@@ -69,11 +70,17 @@ describe("injector SSR del tema", () => {
 
   it("el panel-admin sin tienda resoluble mantiene la base neutra explícita", () => {
     const login = buildAdminThemeCss({ themeId: null, mode: "light" });
+    const loginDark = buildAdminThemeCss({ themeId: null, mode: "dark" });
     expect(login).toContain('[data-surface="panel-admin"]');
     expect(login).toContain("--color-primary:");
     expect(login).toContain("--color-bg: #F7F7F8;");
     expect(login).toContain("--color-surface: #FFFFFF;");
     expect(login).toContain("--color-text: #16181D;");
+    expect(loginDark).toContain(
+      '[data-surface="panel-admin"][data-color-mode="dark"]',
+    );
+    expect(loginDark).toContain("--color-bg: #101216;");
+    expect(loginDark).not.toBe(login);
   });
 
   it("panel-admin usa la misma base neutra en claro y oscuro para todas sus rutas", () => {

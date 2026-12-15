@@ -312,7 +312,10 @@ export async function completeSignup(
         name: input.storeName,
         status: STORE_DEFAULTS.status,
         themeId: theme.id,
-        primaryColor: input.primaryColor ?? theme.defaultPrimaryColor,
+        // `store.primary_color` es columna legada NOT NULL sin DEFAULT: el
+        // contrato ya no acepta color; se escribe internamente el color del
+        // tema elegido (issue #9, plan expand/contract).
+        primaryColor: theme.defaultPrimaryColor,
         colorModeDefault: STORE_DEFAULTS.colorModeDefault,
         currency: input.currency,
         plan: STORE_DEFAULTS.plan,

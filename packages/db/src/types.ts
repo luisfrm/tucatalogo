@@ -13,6 +13,7 @@ import type {
   signupIntents,
   slugReservations,
   storeAccounts,
+  storeLinks,
   storeSessions,
   stores,
   storeUsers,
@@ -54,6 +55,8 @@ export type ProductImage = typeof productImages.$inferSelect;
 export type NewProductImage = typeof productImages.$inferInsert;
 export type HeroSlide = typeof heroSlides.$inferSelect;
 export type NewHeroSlide = typeof heroSlides.$inferInsert;
+export type StoreLink = typeof storeLinks.$inferSelect;
+export type NewStoreLink = typeof storeLinks.$inferInsert;
 
 export type SlugReservation = typeof slugReservations.$inferSelect;
 export type NewSlugReservation = typeof slugReservations.$inferInsert;

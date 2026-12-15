@@ -1,0 +1,120 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  updatePanelStore: vi.fn(async () => ({})),
+  requirePanelContext: vi.fn(),
+  fail: vi.fn(),
+}));
+
+vi.mock("@tucatalogo/api-client", () => ({
+  updatePanelStore: mocks.updatePanelStore,
+  deletePanelStore: vi.fn(),
+  deleteStoreLogo: vi.fn(),
+  reactivatePanelStore: vi.fn(),
+  suspendPanelStore: vi.fn(),
+  uploadStoreLogo: vi.fn(),
+}));
+
+vi.mock("~/lib/panel.server", () => ({
+  requirePanelContext: mocks.requirePanelContext,
+  panelActionError: (_error: unknown, message: string) => ({
+    status: 400,
+    formError: message,
+  }),
+  redirectTo: (url: string) =>
+    new Response(null, { status: 302, headers: { location: url } }),
+}));
+
+vi.mock("~/lib/runtime.server", () => ({
+  fail: mocks.fail,
+}));
+
+import { action } from "../app/routes/panel-admin/settings";
+
+function saveRequest(extra: Record<string, string> = {}): Request {
+  const form = new FormData();
+  form.set("intent", "save-store");
+  form.set("name", "Tienda QA");
+  form.set("themeId", "rose");
+  form.set("colorModeDefault", "dark");
+  form.set("currency", "USD");
+  form.set("whatsappNumber", "584141234567");
+  form.set("whatsappMessageTemplate", "Hola {tienda}, quiero {producto}.");
+  for (const [key, value] of Object.entries(extra)) form.set(key, value);
+  return new Request("https://tienda.localhost/panel-admin/settings", {
+    method: "POST",
+    body: form,
+  });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.requirePanelContext.mockResolvedValue({
+    runtime: { requestId: "req-1", api: {} },
+    slug: "tienda-qa",
+    siteId: null,
+    cookie: "session=abc",
+    store: {},
+  });
+});
+
+describe("action de /panel-admin/settings", () => {
+  it("guarda sin enviar primaryColor al API y responde ok=store-saved", async () => {
+    const response = (await action({
+      request: saveRequest(),
+      params: {},
+      context: {},
+    } as never)) as Response;
+
+    expect(mocks.updatePanelStore).toHaveBeenCalledTimes(1);
+    const [, apiContext, payload] = mocks.updatePanelStore.mock.calls[0] as unknown[];
+    expect(apiContext).toEqual({
+      storeSlug: "tienda-qa",
+      cookie: "session=abc",
+      clientIp: undefined,
+    });
+    expect(payload).toEqual({
+      name: "Tienda QA",
+      themeId: "rose",
+      colorModeDefault: "dark",
+      currency: "USD",
+      whatsappNumber: "584141234567",
+      whatsappMessageTemplate: "Hola {tienda}, quiero {producto}.",
+    });
+    expect(payload).not.toHaveProperty("primaryColor");
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toContain("ok=store-saved");
+  });
+
+  it("ignora un primaryColor inyectado en el formulario", async () => {
+    await action({
+      request: saveRequest({ primaryColor: "#C09299" }),
+      params: {},
+      context: {},
+    } as never);
+
+    const [, , payload] = mocks.updatePanelStore.mock.calls[0] as unknown[];
+    expect(payload).not.toHaveProperty("primaryColor");
+  });
+
+  it("devuelve 400 si la validación falla sin llamar al API", async () => {
+    const request = new Request("https://tienda.localhost/panel-admin/settings", {
+      method: "POST",
+      body: (() => {
+        const form = new FormData();
+        form.set("intent", "save-store");
+        form.set("name", "A");
+        form.set("themeId", "rose");
+        form.set("currency", "USD");
+        return form;
+      })(),
+    });
+    const result = (await action({
+      request,
+      params: {},
+      context: {},
+    } as never)) as { init?: { status?: number } };
+    expect(mocks.updatePanelStore).not.toHaveBeenCalled();
+    expect(result.init?.status).toBe(400);
+  });
+});

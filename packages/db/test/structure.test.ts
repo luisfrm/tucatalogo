@@ -35,6 +35,7 @@ const TABLES = {
   product: schema.products,
   product_image: schema.productImages,
   hero_slide: schema.heroSlides,
+  store_link: schema.storeLinks,
   slug_reservation: schema.slugReservations,
   audit_log: schema.auditLogs,
   rate_limit_counter: schema.rateLimitCounters,
@@ -101,8 +102,8 @@ describe("estructura de packages/db", () => {
     expect(existsSync(join(packageDir, "drizzle.config.ts"))).toBe(true);
   });
 
-  it("declara las 17 tablas de PLAN §6 más el contador de rate limit de F2", () => {
-    expect(Object.keys(TABLES)).toHaveLength(18);
+  it("declara las 17 tablas de PLAN §6 más store_link y el contador de rate limit", () => {
+    expect(Object.keys(TABLES)).toHaveLength(19);
     for (const [name, table] of Object.entries(TABLES)) {
       expect(tableName(table)).toBe(name);
     }
@@ -174,6 +175,9 @@ const EXPECTED_COLUMNS: Record<keyof typeof TABLES, string[]> = {
     "plan",
     "whatsapp_number",
     "whatsapp_message_template",
+    "address",
+    "phone",
+    "bio",
     "logo_key",
     "created_at",
     "updated_at",
@@ -208,6 +212,7 @@ const EXPECTED_COLUMNS: Record<keyof typeof TABLES, string[]> = {
     "created_at",
     "updated_at",
   ],
+  store_link: ["id", "store_id", "label", "url", "sort_order", "created_at", "updated_at"],
   slug_reservation: ["id", "slug", "store_id", "reason", "reserved_until", "created_at"],
   audit_log: [
     "id",
@@ -235,6 +240,11 @@ describe("columnas por tabla", () => {
   it("store no tiene isActive y product no duplica currency", () => {
     expect(columnsOf(schema.stores)).not.toContain("is_active");
     expect(columnsOf(schema.products)).not.toContain("currency");
+    expect(columnsOf(schema.storeLinks)).not.toContain("is_active");
+  });
+
+  it("store conserva la columna legada primary_color mientras el contrato la retira", () => {
+    expect(columnsOf(schema.stores)).toContain("primary_color");
   });
 
   it("signup_intent nunca guarda contraseña, nombre ni slug", () => {
@@ -334,6 +344,7 @@ describe("índices de listado", () => {
     [schema.products, "product_store_category_idx", ["store_id", "category_id"]],
     [schema.productImages, "product_image_product_sort_idx", ["product_id", "sort_order"]],
     [schema.heroSlides, "hero_slide_store_active_sort_idx", ["store_id", "is_active", "sort_order"]],
+    [schema.storeLinks, "store_link_store_sort_idx", ["store_id", "sort_order"]],
     [schema.signupIntents, "signup_intent_email_idx", ["email"]],
     [schema.signupIntents, "signup_intent_expires_at_idx", ["expires_at"]],
     [schema.slugReservations, "slug_reservation_reserved_until_idx", ["reserved_until"]],
@@ -395,6 +406,11 @@ describe("claves foráneas", () => {
       onDelete: "cascade",
     });
     expect(foreignKeysOf(schema.heroSlides)).toContainEqual({
+      column: "store_id",
+      table: "store",
+      onDelete: "cascade",
+    });
+    expect(foreignKeysOf(schema.storeLinks)).toContainEqual({
       column: "store_id",
       table: "store",
       onDelete: "cascade",

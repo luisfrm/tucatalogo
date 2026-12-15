@@ -338,12 +338,15 @@ Ninguna tabla se comparte entre reinos. El mismo email puede existir en `store_u
 | `suspended_reason` | text null | Obligatorio cuando `suspended_by = admin` |
 | `suspended_at` | integer null | — |
 | `theme_id` | text not null | Debe existir en `packages/themes`; validado al escribir |
-| `primary_color` | text not null | Hex `#RRGGBB`; validado al escribir |
+| `primary_color` | text not null | **Columna legada** (issue #9): el color no es customizable y ya no está en los contratos; el service escribe internamente `getTheme(theme_id).defaultPrimaryColor` para satisfacer el `NOT NULL` sin `DEFAULT`. Limpieza física pendiente en una tarea `schema` futura |
 | `color_mode_default` | text not null | `light` (único admitido como valor por defecto en el MVP) |
 | `currency` | text not null | `USD` \| `EUR` \| `COP` \| `VES` \| `ARS` |
 | `plan` | text not null | **Sin `DEFAULT` en DDL**: el service asigna `free` en el MVP. Los valores de plan se fijan en F2 (Stripe/tiers) |
 | `whatsapp_number` | text null | E.164 sin `+`; si es null el botón no se muestra |
 | `whatsapp_message_template` | text null | Variables `{producto}`, `{precio}`, `{tienda}` |
+| `address` | text null | Dirección visible en la barra de contacto (≤ 160; vacío → null) |
+| `phone` | text null | Teléfono de contacto (≤ 30; 6..30 con dígitos, `+`, espacios, `-`, `(`, `)`) |
+| `bio` | text null | Bio de la home linktree (≤ 300; vacío → null) |
 | `logo_key` | text null | **Key** de R2, no URL |
 | `created_at`, `updated_at` | integer not null | — |
 
@@ -352,6 +355,21 @@ Sin `isActive`. Checks:
 - `status IN ('pending','active','suspended')`.
 - Coherencia de suspensión: `status = 'suspended'` ⇔ `suspended_by IS NOT NULL`.
 - `currency` y `color_mode_default` acotados por check.
+
+### 6.5.1 `store_link`
+
+Enlaces ordenables de la home linktree (issue #9).
+
+| Campo | Tipo | Notas |
+| --- | --- | --- |
+| `id` | text PK | — |
+| `store_id` | text not null | FK → `store` (cascade) |
+| `label` | text not null | 1..40 caracteres |
+| `url` | text not null | 1..500: `http://`/`https://` absoluta o ruta interna `/...` (nunca `//`); rechaza `javascript:`, `data:`, `mailto:` y texto sin esquema |
+| `sort_order` | integer not null | Orden; índice `(store_id, sort_order)` |
+| `created_at`, `updated_at` | integer not null | — |
+
+Sin `is_active`: si el dueño no quiere un enlace, lo borra. Tope de 10 enlaces por tienda validado en el service (`400 LINK_LIMIT_REACHED`). Los enlaces se borran con la tienda (FK cascade y borrado explícito en el batch D1).
 
 ### 6.6 `category`
 
@@ -470,6 +488,7 @@ product (store_id, is_deleted, is_active, sort_order)
 product (store_id, category_id)
 product_image (product_id, sort_order)
 hero_slide (store_id, is_active, sort_order)
+store_link (store_id, sort_order)
 signup_intent (email)
 signup_intent (expires_at)
 slug_reservation (reserved_until)
@@ -482,7 +501,7 @@ audit_log (action, created_at DESC)
 
 | Operación | Efecto |
 | --- | --- |
-| Eliminar tienda | R2 `stores/<storeId>/*` → `product_image` → `product` → `category` → `hero_slide` → sesiones/cuentas/verificaciones de `store_users` → `store` → `store_users` → `slug_reservation(slug, +90 d)` → `audit_log`. En ese orden, dentro de lo que permita D1 por transacción |
+| Eliminar tienda | R2 `stores/<storeId>/*` → `product_image` → `product` → `category` → `hero_slide` → `store_link` → sesiones/cuentas/verificaciones de `store_users` → `store` → `store_users` → `slug_reservation(slug, +90 d)` → `audit_log`. En ese orden, dentro de lo que permita D1 por transacción |
 | Suspender | Solo `status`, `suspended_by`, `suspended_reason`, `suspended_at`. Nada se borra |
 | Eliminar producto | `is_deleted = 1` (lógico); las imágenes y objetos R2 se conservan hasta el borrado definitivo de la tienda |
 | Eliminar imagen | Borra la fila y los dos objetos R2 (`-full`, `-thumb`) |
@@ -638,11 +657,14 @@ repositories/ → Drizzle/D1 + R2. Devuelve modelos de dominio.
 
 | Método | Ruta | Notas |
 | --- | --- | --- |
-| GET/PATCH | `/panel/store` | Datos, tema, color, moneda, WhatsApp |
+| GET/PATCH | `/panel/store` | Datos, tema, contacto (`address`, `phone`), `bio`, moneda, WhatsApp; sin `primaryColor` (objeto estricto) |
 | POST | `/panel/store/logo` | Subida a R2 → `logo_key` |
 | POST | `/panel/store/suspend` | `{reason?}` → `suspended_by = owner` (motivo opcional) |
 | POST | `/panel/store/reactivate` | Solo si `suspended_by = owner`, si no 403 |
 | DELETE | `/panel/store` | `{password, confirmSlug}` |
+| GET/POST | `/panel/links` | Enlaces de la tienda (`{ items, limit: 10 }` / crear) |
+| PATCH/DELETE | `/panel/links/:id` | `{ label?, url? }` / borrar |
+| PATCH | `/panel/links/reorder` | `{ ids }`, orden completo |
 | GET/POST | `/panel/products` | Listado con búsqueda y paginación / creación |
 | GET/PATCH/DELETE | `/panel/products/:id` | `DELETE` es lógico (`is_deleted = 1`) |
 | PATCH | `/panel/products/:id/status` | `is_active` 0/1 |
@@ -662,7 +684,8 @@ repositories/ → Drizzle/D1 + R2. Devuelve modelos de dominio.
 
 | Método | Ruta | Notas |
 | --- | --- | --- |
-| GET | `/public/:slug/store` | Tienda + tema + moneda + WhatsApp. 404 si no existe o está suspendida |
+| GET | `/public/:slug/store` | Tienda + tema + contacto/bio + moneda + WhatsApp (sin `primaryColor`). 404 si no existe o está suspendida |
+| GET | `/public/:slug/links` | Enlaces ordenados por `sortOrder` (empates por `createdAt`) |
 | GET | `/public/:slug/hero` | Slides activos ordenados |
 | GET | `/public/:slug/products` | Filtro por categoría, búsqueda `q`, paginación de 24 |
 | GET | `/public/:slug/products/:productSlug` | Solo `is_active = 1 AND is_deleted = 0` |
@@ -852,7 +875,7 @@ Variables aditivas de personalidad (`--font-mono`, `--radius-card`, `--radius-bu
 | **Sol de Verano** | Vivos y cálidos | Alegre, juvenil | Muy grandes | Sans amigable, redondeada |
 | **Urban Slate** | Grises + azul pizarra | Masculino, sobrio | Mínimos, esquinas rectas | Sans geométrica, condensada en títulos |
 
-- **Enmienda (decisión del dueño, issue #6):** el color lo lleva el tema y **no es customizable por tienda**. Se elimina la elección de color en `/panel-admin/settings` y tampoco se ofrece en el registro de `commercial`; las tiendas existentes no conservan un `primary_color` propio (la columna y el contrato siguen intactos hasta el issue `schema` #9; el `primary_color` legado se ignora al pintar). Rosé adopta la paleta, tipografía y radios del layout vitrina con base `#321F1A`. El motor OKLCH se conserva para temas custom futuros y previews.
+- **Enmienda (decisión del dueño, issue #6):** el color lo lleva el tema y **no es customizable por tienda**. Se elimina la elección de color en `/panel-admin/settings` y tampoco se ofrece en el registro de `commercial`; las tiendas existentes no conservan un `primary_color` propio (el contrato se retiró en el issue #9 y la columna legada se limpia en una tarea `schema` posterior según el ADR 0003; al pintar se ignora). Rosé adopta la paleta, tipografía y radios del layout vitrina con base `#321F1A`. El motor OKLCH se conserva para temas custom futuros y previews.
 - Cada tema existe en **claro y oscuro** (10 combinaciones) y comparte layout y grilla con los demás.
 - Cambian: paleta, tipografías, radios, bordes, sombras, estilo de botones y tarjetas.
 - No cambian: estructura de home, grilla de productos, orden de la ficha, navegación.
@@ -872,13 +895,13 @@ Variables aditivas de personalidad (`--font-mono`, `--radius-card`, `--radius-bu
 
 ### 10.5 Theme injector (SSR)
 
-- Se resuelve en el servidor, por request: tienda → `theme_id` + modo (cookie) → tokens finales del tema. El `primary_color` legado de la tienda no se lee ni se pasa al injector.
+- Se resuelve en el servidor, por request: tienda → `theme_id` + modo (cookie) → tokens finales del tema. El `primary_color` legado de la tienda no se lee ni se pasa al injector (limpieza física según el ADR 0003).
 - Salida: `<style>` con `:root` (o `[data-theme="..."]` y `[data-color-mode="dark"]`) en el `<head>`, antes de cualquier contenido. Selector SSR estable: `[data-theme="<id>"]` (claro) y `[data-theme="<id>"][data-color-mode="dark"]` (oscuro).
 - Emisión encapsulada por tema: emisor único por tema/modo (`emitThemeCss`) con los 31 tokens del contrato + sus ExtraVars; `renderThemePreviewCss` añade solo las familias del tema y se inserta dentro del contenedor del preview. El contrato de 31 claves no cambia.
 - También fija `color-scheme` para que los controles nativos acompañen.
 - Sin CSS-in-JS en cliente, sin flash, sin `useEffect` para el color.
 - Si el tema no existe al leer (o el color en el motor OKLCH) → 500 + log (P1), nunca un tema por defecto. Un tema inválido en un preview lanza `ThemeNotAvailableError` (500 + log en la app).
-- `/panel-admin` usa el tema neutro de administración en todas sus rutas con el color primario del tema de la tienda como acento; su único bloque de tokens es `<style data-admin-tokens>` (`[data-surface="panel-admin"]`), sin `data-theme` ni tipografía decorativa del storefront.
+- `/panel-admin` usa el tema neutro de administración en todas sus rutas con el color primario del tema de la tienda como acento (sin sesión, base neutra explícita `PANEL_BASE_ACCENT`); su único bloque de tokens es `<style data-admin-tokens>` (`[data-surface="panel-admin"]`), sin `data-theme` ni tipografía decorativa del storefront.
 
 ### 10.6 Motor de color OKLCH
 
@@ -972,8 +995,8 @@ Regla: **ningún fallo se oculta con un valor por defecto**. Si falta algo, se f
 | `theme_id` desconocido al leer | Log de error + alerta; no se aplica un tema por defecto | 500 |
 | `theme_id` desconocido al escribir | Rechazo con mensaje en español | 400 |
 | `currency` inválida al escribir | Rechazo | 400 |
-| `primary_color` inválido al escribir | Rechazo | 400 |
-| Color o moneda corruptos en D1 (lectura) | Log de error + alerta | 500 |
+| `primary_color` en payloads (retirado del contrato) | Rechazo (campo desconocido) | 400 |
+| Moneda corrupta en D1 (lectura) | Log de error + alerta | 500 |
 | Binding del API ausente | Error explícito en la app | 503 |
 | Turnstile no disponible | El registro no continúa | 503 |
 | Resend falla al enviar OTP | Mensaje de reintento; el intent no se marca como enviado | 502 |

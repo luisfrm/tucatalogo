@@ -40,7 +40,7 @@ export function ThemePicker({
         setPreviewMode(next?.defaultPreviewMode ?? "light");
       }}
       legend="Tema de tu tienda"
-      description="Cada tema define su propia paleta, tipografía y radios, con versión clara y oscura."
+      description="Cada tema define su propia paleta con contraste AA, tipografía y radios, con versión clara y oscura."
       headerAction={
         <div
           role="group"

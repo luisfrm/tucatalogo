@@ -37,7 +37,10 @@ export const slugInputSchema = z.string().trim().min(1).max(80);
 /** Identificador de tema: se valida contra `@tucatalogo/themes` en el service. */
 export const themeIdSchema = z.string().trim().min(1).max(40);
 
-/** Color de marca `#RRGGBB` (el motor OKLCH ajusta contraste al escribir). */
+/**
+ * Color de marca `#RRGGBB`. Legado: el color no es customizable (lo fija el
+ * tema) y ya no forma parte de ningún contrato de entrada/salida.
+ */
 export const hexColorSchema = z
   .string()
   .trim()
@@ -83,7 +86,7 @@ export const signupOtpSchema = z.object({
 export type SignupOtpInput = z.infer<typeof signupOtpSchema>;
 
 /** `POST /auth/store/signup`: el payload completo del paso 1 + el código. */
-export const signupSchema = z.object({
+export const signupSchema = z.strictObject({
   name: z.string().trim().min(2, "Escribe tu nombre").max(80),
   email: emailSchema,
   password: passwordSchema,
@@ -91,7 +94,6 @@ export const signupSchema = z.object({
   slug: storeSlugSchema,
   currency: currencySchema,
   themeId: themeIdSchema,
-  primaryColor: hexColorSchema.optional(),
   whatsappNumber: whatsappNumberSchema.optional(),
   code: otpCodeSchema,
 });
