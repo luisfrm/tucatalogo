@@ -176,7 +176,7 @@ export function ThemeSelector({
                   {theme.swatches.slice(0, 4).map((swatch) => (
                     <span
                       key={swatch}
-                      className="size-3 rounded-full border border-black/10"
+                      className="size-3 rounded-full border border-border"
                       style={{ backgroundColor: swatch }}
                     />
                   ))}
