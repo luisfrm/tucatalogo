@@ -38,7 +38,7 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
     await expect(page.locator('form[role="search"][action="/catalogo"] input[name="q"]')).toBeVisible();
 
     // Botón de modo con texto visible en español.
-    await expect(page.getByRole("button", { name: /Modo oscuro/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /modo oscuro/i })).toBeVisible();
 
     // Fuera de alcance: sin Bolso/Agregar/Envío gratis/Instagram/newsletter/chatbot.
     await expect(page.getByText("Bolso")).toHaveCount(0);
