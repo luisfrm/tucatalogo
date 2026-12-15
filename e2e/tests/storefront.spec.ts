@@ -104,8 +104,16 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
     await expect(price).toBeVisible();
     await expect(price).toHaveAttribute("type", "number");
     await expect(price).toHaveAttribute("min", "0");
+    await expect(price).toHaveAttribute("max", "1000000");
     await expect(price).toHaveAttribute("step", "0.01");
     await expect(price).toHaveAttribute("inputmode", "decimal");
+
+    // Valor inválido: error accesible junto al input, no navega ni borra el filtro.
+    await price.fill("-5");
+    await aside.getByRole("button", { name: "Aplicar" }).click();
+    await expect(aside.getByRole("alert")).toBeVisible();
+    await expect(price).toHaveAttribute("aria-invalid", "true");
+    await expect(page).toHaveURL(/\/catalogo$/);
 
     // 49 EUR = 4900 (unidad mínima) queda por debajo de los productos de 49,90.
     await price.fill("49");
@@ -163,6 +171,18 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
 
     await page.goto(`${base}/catalogo?category=${CATEGORY_SLUG}`);
     await expect(page.getByText("10 productos", { exact: true })).toBeVisible();
+
+    // Buscar con el buscador global conserva maxPrice junto a q.
+    await page.goto(`${base}/catalogo?maxPrice=5000`);
+    const searchWithPrice = page.locator(
+      'form[role="search"][action="/catalogo"] input[name="q"]',
+    );
+    await searchWithPrice.fill("Producto E2E 1");
+    await searchWithPrice.press("Enter");
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("maxPrice"))
+      .toBe("5000");
+    expect(new URL(page.url()).searchParams.get("q")).toBe("Producto E2E 1");
   });
 
   await test.step("ficha de producto con precio en la moneda de la tienda y WhatsApp", async () => {
@@ -285,8 +305,16 @@ test("móvil 390: popover de filtros con borrador, Limpiar/Cancelar/Aplicar y ba
     await expect(price).toBeVisible();
     await expect(price).toHaveAttribute("type", "number");
     await expect(price).toHaveAttribute("min", "0");
+    await expect(price).toHaveAttribute("max", "1000000");
     await expect(price).toHaveAttribute("step", "0.01");
     await expect(price).toHaveAttribute("inputmode", "decimal");
+
+    // Valor inválido: error accesible en el popover, no navega ni cierra.
+    await price.fill("-5");
+    await dialog.getByRole("button", { name: "Aplicar" }).click();
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    await expect(price).toHaveAttribute("aria-invalid", "true");
+    await expect(dialog).toBeVisible();
 
     await price.fill("50");
     await dialog.getByRole("button", { name: "Aplicar" }).click();
