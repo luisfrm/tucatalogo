@@ -137,7 +137,7 @@ Las rutas de commercial (F3), storefront (F4) y console (F6) están implementada
 | Superficie | Rutas | Estado |
 | --- | --- | --- |
 | Commercial | `/`, `/registro`, `/registro/slug-check`, `/terminos`, `/privacidad`, `/health` | Implementado (F3) |
-| Web – storefront | `/`, `/producto/:slug`, `/color-mode` (POST), `/sitemap.xml`, `/robots.txt`, `/health` | Implementado (F4) |
+| Web – storefront | `/` (302 temporal a `/catalogo`, #7), `/catalogo`, `/productos` (301 a `/catalogo`), `/producto/:slug`, `/color-mode` (POST), `/sitemap.xml`, `/robots.txt`, `/health` | Implementado (F4 + #7) |
 | Web – panel | `/panel-admin` (dashboard), `/panel-admin/login`, `/panel-admin/recuperar`, `/panel-admin/reset-password` (ruta que enlaza el correo del API) + alias `/panel-admin/restablecer`, `/panel-admin/logout`, `/panel-admin/mode`, `/panel-admin/productos`, `/panel-admin/productos/nuevo`, `/panel-admin/productos/:id`, `/panel-admin/categorias`, `/panel-admin/hero`, `/panel-admin/settings`, `/panel-admin/eliminada` | Implementado (F5) |
 | Console | `/init`, `/login`, `/2fa`, `/recuperar`, `/restablecer`, alias `/reset-password`, `/logout`, `/`, `/tiendas/:id`, `/auditoria`, `/health` | Implementado (F6) |
 | API | `/health` (interno), `/media/*` (local/development), `/dev/outbox*` (solo local), `/auth/store/*`, `/auth/console/*`, `/panel/*`, `/public/:slug/*`, `/console/*` | §8 |
@@ -183,7 +183,7 @@ console ────┘                          └─ R2 (por entorno)
 1. Request a `slug.tucatalogo.live/*` → worker `web`.
 2. El loader extrae el slug del `Host` (o `?siteId` en dev, §20), lo normaliza y lo valida contra formato y reservados.
 3. `GET /public/:slug/store` → si no existe, está `suspended` o fue eliminada: **404** sin distinguir el motivo en la respuesta.
-4. El loader pide hero y primera página de productos; el injector SSR resuelve el tema y el color en el `<head>` antes del primer pintado.
+4. El loader pide la primera página de productos y categorías de `/catalogo` (el hero `/` queda fuera del storefront en #7); el injector SSR resuelve el tema y el color en el `<head>` antes del primer pintado.
 5. Toda lectura de datos públicos pasa por el API; el navegador solo recibe HTML y assets.
 
 **E. Media**
@@ -1006,7 +1006,8 @@ Regla: **ningún fallo se oculta con un valor por defecto**. Si falta algo, se f
 | Reintentar suspensión ya suspendida | Idempotente, actualiza motivo y audita | 200 |
 | Sin número de WhatsApp | El botón no se muestra (estado nulo previsto, no fallback) | — |
 | Sin logo | Se muestra el nombre de la tienda como texto, no una imagen de relleno | — |
-| Sin slides de hero | Se muestra la grilla de productos sin carrusel (estado vacío previsto) | — |
+| Barra de contacto sin datos | Si `store.address` y `store.phone` son null la barra no se renderiza (sin placeholders); con datos muestra lo que exista | — |
+| Sin slides de hero | `/catalogo` muestra la grilla sin carrusel (hero fuera del storefront según #7; destino posterior) | — |
 
 Errores de entrada = 4xx. Errores graves (config, infraestructura, corrupción) = 5xx. Nunca 500 por una entrada inválida (P5) y nunca 200 ocultando un fallo.
 
@@ -1159,7 +1160,7 @@ Regla: ningún test depende de datos de producción. Los E2E crean sus propias t
 | # | Criterio | Verificación |
 | --- | --- | --- |
 | 1 | Registro en commercial → OTP → tienda `active` accesible en `slug.tucatalogo.live` en prod, sin intervención manual | E2E en dev + prueba manual en prod |
-| 2 | Login en `/panel-admin`, 10 productos con varias imágenes, hero con 2+ slides (desktop y mobile) visibles en la tienda | E2E + revisión visual |
+| 2 | Login en `/panel-admin`, 10 productos con varias imágenes visibles en el catálogo `/catalogo` (layout vitrina: contacto, filtros sidebar/popover, grilla) | E2E + revisión visual |
 | 3 | Recuperación de contraseña de extremo a extremo | E2E con bandeja de prueba |
 | 4 | Cambio de tema: los 5 temas en claro y oscuro (color, tipografía y radios del tema), sin parpadeo | Revisión + captura de HTML inicial (CSS en `<head>`) + axe |
 | 5 | Cambio de moneda y enlace de WhatsApp correcto con el mensaje configurado | Unit de plantilla + E2E |
@@ -1199,7 +1200,7 @@ Regla: ningún test depende de datos de producción. Los E2E crean sus propias t
 | **F1 – Monorepo** | 2–3 | F0 | pnpm workspaces, paquetes vacíos con contratos, 4 apps × dev/prod en `wrangler.jsonc`, CI base, esquema + migraciones + seeds, scripts | `platform-engineer`, `db-architect` |
 | **F2 – API + auth** | 6–7 | F1 | Capas Route/Service/Repository, dos reinos, signup + OTP + reset, API de console, R2 + media, borrado, rate limits, tests de integración | `api-dev`, `auth-specialist`, `db-architect` |
 | **F3 – Commercial** | 3–4 | F2 (parcial) | Landing neutra orientada a conversión, registro de 4 pasos, slug check en vivo, preview de tema, OTP, confirmación, Turnstile, términos y privacidad | `commercial-dev`, `theme-designer` |
-| **F4 – Web + temas** | 6–8 | F2, F1 (themes) | Resolución por host, 404, 5 temas × 2 modos, injector, motor OKLCH, home con hero, grilla, filtros, búsqueda, paginación 24, ficha, WhatsApp, SEO/sitemap, performance | `web-dev`, `theme-designer` |
+| **F4 – Web + temas** | 6–8 | F2, F1 (themes) | Resolución por host, 404, 5 temas × 2 modos, injector, motor OKLCH, layout vitrina en `/catalogo` (contacto, sidebar/popover de filtros, grilla), búsqueda, paginación 24, ficha, WhatsApp, SEO/sitemap, performance | `web-dev`, `theme-designer` |
 | **F5 – Panel-admin** | 7–9 | F2, F4 | Login/reset, layout, dashboard, CRUD de productos con imágenes, categorías, hero, settings, suspender/eliminar, estados | `panel-dev`, `theme-designer` |
 | **F6 – Console** | 4–5 | F2 | `/init`, login 2FA, forgot/reset, layout, listado/detalle, suspender/reactivar/eliminar, audit | `panel-dev`, `auth-specialist` |
 | **F7 – Hardening** | 4–5 | F3–F6 | E2E completos, aislamiento, OTP negativo, no-fallback, Lighthouse/axe, CI/CD prod, `README.md`, `docs/env.md`, `docs/deploy.md`, `docs/runbook.md` | `qa-engineer`, `security-reviewer`, `docs-writer`, `platform-engineer` |

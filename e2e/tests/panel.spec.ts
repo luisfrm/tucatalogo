@@ -135,29 +135,21 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await expect(page.getByText(/2 de 10 slides|2 slides/).first()).toBeVisible();
   });
 
-  await test.step("el storefront publica hero, productos e imágenes", async () => {
+  await test.step("el storefront publica productos e imágenes en /catalogo", async () => {
+    // `/` redirige a `/catalogo`; el hero no se muestra en el storefront (#7).
     await page.goto(base);
-    const hero = page.getByRole("region", { name: "Destacados de la tienda" });
-    await expect(hero).toBeVisible();
-    await expect(page.getByRole("group", { name: "1 de 2" })).toBeVisible();
-    // Solo el slide activo está en el árbol de accesibilidad; los controles
-    // confirman que existen las dos diapositivas.
-    await expect(page.getByRole("button", { name: "Ir a la diapositiva 1" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Ir a la diapositiva 2" })).toBeVisible();
-    await expect(hero.locator("img")).toHaveCount(2);
+    await expect(page).toHaveURL(/\/catalogo$/);
+    await expect(page.getByRole("region", { name: "Destacados de la tienda" })).toHaveCount(0);
+    // Sin dirección ni teléfono guardados todavía, la barra de contacto no se renderiza.
+    await expect(page.getByRole("region", { name: "Contacto de la tienda" })).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Ir a la diapositiva 2" }).click();
-    await expect(page.getByRole("heading", { name: "Colección E2E 2" })).toBeVisible();
-
-    await expect(page.getByRole("heading", { name: store.storeName })).toBeVisible();
-    await expect(
-      page.getByText(`${PRODUCT_COUNT} productos disponibles en el catálogo.`, { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText(`${PRODUCT_COUNT} productos`, { exact: true })).toBeVisible();
     const card = page.locator('a[href="/producto/producto-e2e-1"]').first();
     await expect(card.locator("img")).toBeVisible();
 
     // Ficha de producto con precio formateado y sin WhatsApp todavía.
-    await page.locator('a[href="/producto/producto-e2e-1"]').first().click();
+    await card.click();
     await expect(page.getByRole("heading", { name: "Producto E2E 1", level: 1, exact: true })).toBeVisible();
     await expect(page.locator("article > div.grid").getByText(/49,90/)).toBeVisible();
     await expect(page.getByRole("link", { name: "Pedir por WhatsApp" })).toHaveCount(0);
@@ -166,7 +158,10 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     // resuelve `*.localhost` en Node).
     const sitemap = await page.goto(`${base}/sitemap.xml`);
     expect(sitemap?.status()).toBe(200);
-    expect(await page.content()).toContain("producto-e2e-1");
+    const sitemapHtml = await page.content();
+    expect(sitemapHtml).toContain("producto-e2e-1");
+    expect(sitemapHtml).toContain("/catalogo");
+    expect(sitemapHtml).not.toContain("/productos");
   });
 
   await test.step("cambia tema, moneda y WhatsApp y lo verifica en la tienda", async () => {
@@ -190,6 +185,8 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await page
       .locator('textarea[name="whatsappMessageTemplate"]')
       .fill("Hola {tienda}, quiero {producto} por {precio}.");
+    await page.locator('input[name="address"]').fill("Av. Álvaro Obregón 185, Col. Roma Norte, CDMX");
+    await page.locator('input[name="phone"]').fill("+52 55 4820 9130");
     await page.getByRole("button", { name: "Guardar cambios" }).click();
     await expect(page.getByText("Datos de la tienda guardados.")).toBeVisible();
 
@@ -200,12 +197,17 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
       },
     });
 
+    // `/` redirige a `/catalogo` en esta historia.
     await page.goto(base);
+    await expect(page).toHaveURL(/\/catalogo$/);
     // El injector SSR deja el tema en el HTML inicial (sin FOUC).
     await expect(page.locator("html")).toHaveAttribute("data-theme", "nude-studio");
     await expect(page.locator("html")).toHaveAttribute("data-color-mode", "light");
     const tokens = await page.locator("style[data-theme-tokens]").innerHTML();
     expect(tokens).toContain("--color-primary");
+    // La barra de contacto sale de `store.address` y `store.phone` guardados arriba.
+    await expect(page.getByText("Av. Álvaro Obregón 185, Col. Roma Norte, CDMX")).toBeVisible();
+    await expect(page.getByText("+52 55 4820 9130")).toBeVisible();
 
     await page.goto(`${base}/producto/producto-e2e-1`);
     await expect(page.getByText(/COP/).first()).toBeVisible();

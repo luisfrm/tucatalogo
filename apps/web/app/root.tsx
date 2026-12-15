@@ -5,6 +5,7 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  redirect,
   useRouteLoaderData,
 } from "react-router";
 
@@ -28,7 +29,7 @@ import {
 } from "~/lib/runtime.server";
 import type { RootData } from "~/lib/store-context";
 import { buildAdminThemeCss, buildStorefrontThemeHead } from "~/lib/theme-head";
-import { homeHref, storefrontOrigin } from "~/lib/urls";
+import { catalogRedirect, homeHref, legacyProductsRedirect, storefrontOrigin } from "~/lib/urls";
 
 /**
  * Root del worker `web` (PLAN §4.5 D / §10.5).
@@ -52,6 +53,24 @@ export async function loader({ request }: Route.LoaderArgs): Promise<RootData> {
   // Storefront: inexistente, suspendida o eliminada → 404 idéntico, sin motivo.
   if (surface === "storefront" && !store) {
     throw notFound();
+  }
+
+  /*
+   * Rutas del catálogo (esta historia, #7):
+   * - `/productos` → 301 a `/catalogo` conservando la query.
+   * - `/` → 302 temporal a `/catalogo` hasta la home linktree de #10.
+   * Se resuelven después de validar la tienda para que una tienda suspendida
+   * o inexistente siga respondiendo 404 en ambos caminos.
+   */
+  if (surface === "storefront" && store) {
+    if (url.pathname === "/productos") {
+      const target = legacyProductsRedirect(url);
+      throw redirect(target.location, { status: target.status });
+    }
+    if (url.pathname === "/") {
+      const target = catalogRedirect(url);
+      throw redirect(target.location, { status: target.status });
+    }
   }
 
   /*
@@ -136,6 +155,8 @@ export async function loader({ request }: Route.LoaderArgs): Promise<RootData> {
           logoUrl: store.logoUrl,
           currency: store.currency,
           hasWhatsapp: Boolean(store.whatsappNumber),
+          address: store.address,
+          phone: store.phone,
         }
       : null,
     categories,

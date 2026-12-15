@@ -13,11 +13,13 @@ import {
 
 import { ColorModeToggle } from "./color-mode-toggle";
 import type { StoreSummary } from "~/lib/store-context";
-import { homeHref, productsHref } from "~/lib/urls";
+import { catalogHref, homeHref } from "~/lib/urls";
 
 /**
- * Storefront shell: sticky header with store brand, navigation links,
- * mobile drawer, compact search, color mode toggle, and footer.
+ * Storefront shell (layout vitrina): barra de contacto opcional, header sticky
+ * con marca, nav Inicio/Catálogo, buscador global y modo claro/oscuro; footer
+ * sin newsletter ni redes. La barra de contacto no se renderiza si la tienda
+ * no tiene dirección ni teléfono.
  */
 export interface StorefrontShellProps {
   store: StoreSummary;
@@ -25,6 +27,43 @@ export interface StorefrontShellProps {
   mode: ColorMode;
   siteId: string | null;
   children: React.ReactNode;
+}
+
+function LocationIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      viewBox="0 0 24 24"
+      className="size-4 shrink-0 text-accent"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M20 10c0 4.5-8 12-8 12s-8-7.5-8-12a8 8 0 1 1 16 0Z" />
+      <circle cx="12" cy="10" r="2.5" />
+    </svg>
+  );
+}
+
+function PhoneIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      viewBox="0 0 24 24"
+      className="size-4 shrink-0 text-accent"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.2a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z" />
+    </svg>
+  );
 }
 
 export function StorefrontShell({
@@ -37,10 +76,15 @@ export function StorefrontShell({
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
   const home = homeHref({ siteId });
-  const catalog = productsHref({ siteId });
+  const catalog = catalogHref({ siteId });
   const year = new Date().getFullYear();
+  const isCatalogPage =
+    location.pathname.startsWith("/catalogo") || location.pathname.startsWith("/producto");
+  const currentQuery = new URLSearchParams(location.search).get("q") ?? "";
 
-  const isProductsPage = location.pathname.startsWith("/productos");
+  const address = store.address?.trim() || null;
+  const phone = store.phone?.trim() || null;
+  const hasContact = Boolean(address || phone);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -51,12 +95,35 @@ export function StorefrontShell({
         Saltar al contenido
       </a>
 
+      {hasContact ? (
+        <div
+          role="region"
+          aria-label="Contacto de la tienda"
+          className="border-b-[length:var(--border-width)] border-border bg-surface-2"
+        >
+          <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-6 gap-y-1 px-4 py-1.5 text-xs text-text-muted sm:px-6">
+            {address ? (
+              <span className="inline-flex items-center gap-1.5">
+                <LocationIcon />
+                <span>{address}</span>
+              </span>
+            ) : null}
+            {phone ? (
+              <span className="inline-flex items-center gap-1.5 tabular-nums">
+                <PhoneIcon />
+                <span>{phone}</span>
+              </span>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
       <header className="sticky top-0 z-30 border-b-[length:var(--border-width)] border-border bg-bg/95 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-          <div className="flex min-w-0 items-center gap-6">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
+          <div className="flex min-w-0 items-center gap-5 md:flex-none">
             <Link
               to={home}
-              className="flex min-w-0 items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)]"
+              className="flex min-w-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)]"
             >
               {store.logoUrl ? (
                 <img
@@ -64,7 +131,7 @@ export function StorefrontShell({
                   alt=""
                   width={40}
                   height={40}
-                  className="size-9 shrink-0 rounded-full border-[length:var(--border-width)] border-border object-cover sm:size-10"
+                  className="size-9 shrink-0 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border object-cover sm:size-10"
                 />
               ) : null}
               <span className="truncate font-heading text-lg font-semibold leading-tight tracking-[var(--tracking-heading,normal)]">
@@ -75,9 +142,10 @@ export function StorefrontShell({
             <nav aria-label="Navegación principal" className="hidden items-center gap-1 md:flex">
               <Link
                 to={home}
+                aria-current={!isCatalogPage ? "page" : undefined}
                 className={[
-                  "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-                  !isProductsPage
+                  "inline-flex min-h-10 items-center rounded-full px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)]",
+                  !isCatalogPage
                     ? "bg-primary-subtle text-primary"
                     : "text-text-muted hover:bg-surface-2 hover:text-text",
                 ].join(" ")}
@@ -86,48 +154,80 @@ export function StorefrontShell({
               </Link>
               <Link
                 to={catalog}
+                aria-current={isCatalogPage ? "page" : undefined}
                 className={[
-                  "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-                  isProductsPage
+                  "inline-flex min-h-10 items-center rounded-full px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)]",
+                  isCatalogPage
                     ? "bg-primary-subtle text-primary"
                     : "text-text-muted hover:bg-surface-2 hover:text-text",
                 ].join(" ")}
               >
-                Productos
+                Catálogo
               </Link>
             </nav>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Form
-              method="get"
-              action="/productos"
-              role="search"
-              aria-label="Buscar productos"
-              className="hidden items-center sm:flex"
-            >
-              {siteId ? <input type="hidden" name="siteId" value={siteId} /> : null}
-              <div className="relative">
-                <input
-                  type="search"
-                  name="q"
-                  placeholder="Buscar..."
-                  aria-label="Buscar productos en el catálogo"
-                  className="h-9 w-44 rounded-[var(--radius-button,var(--radius-md))] border-[length:var(--border-width)] border-border bg-surface px-3 pr-8 text-sm text-text placeholder:text-text-muted focus:border-primary focus:outline-none lg:w-56"
-                />
-                <button
-                  type="submit"
-                  aria-label="Buscar"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text"
+          <Form
+            method="get"
+            action="/catalogo"
+            role="search"
+            aria-label="Buscar productos"
+            className="order-3 w-full md:order-none md:max-w-md md:flex-1"
+          >
+            {siteId ? <input type="hidden" name="siteId" value={siteId} /> : null}
+            <label htmlFor="storefront-search" className="sr-only">
+              Buscar productos en el catálogo
+            </label>
+            <div className="relative flex items-center">
+              <svg
+                aria-hidden="true"
+                focusable="false"
+                viewBox="0 0 24 24"
+                className="pointer-events-none absolute left-3 size-4 text-text-muted"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <input
+                key={currentQuery}
+                id="storefront-search"
+                type="search"
+                name="q"
+                defaultValue={currentQuery}
+                placeholder="Buscar productos..."
+                autoComplete="off"
+                maxLength={80}
+                className="h-11 w-full rounded-full border-[length:var(--border-width)] border-border-strong bg-surface pl-9 pr-12 text-base text-text placeholder:text-text-muted focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] sm:text-sm"
+              />
+              <button
+                type="submit"
+                aria-label="Buscar"
+                className="absolute right-1.5 inline-flex size-10 items-center justify-center rounded-full bg-primary text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2"
+              >
+                <svg
+                  aria-hidden="true"
+                  focusable="false"
+                  viewBox="0 0 24 24"
+                  className="size-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 >
-                  <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <circle cx="11" cy="11" r="8" />
-                    <path d="m21 21-4.3-4.3" />
-                  </svg>
-                </button>
-              </div>
-            </Form>
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+              </button>
+            </div>
+          </Form>
 
+          <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0">
             <ColorModeToggle mode={mode} />
 
             <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
@@ -135,7 +235,7 @@ export function StorefrontShell({
                 <button
                   type="button"
                   aria-label="Abrir menú de navegación"
-                  className="inline-flex size-9 items-center justify-center rounded-[var(--radius-button,var(--radius-md))] border-[length:var(--border-width)] border-border bg-surface text-text hover:bg-surface-2 md:hidden"
+                  className="inline-flex size-11 items-center justify-center rounded-full border-[length:var(--border-width)] border-border-strong bg-surface text-text hover:bg-surface-2 md:hidden"
                 >
                   <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                     <line x1="4" y1="6" x2="20" y2="6" />
@@ -150,42 +250,20 @@ export function StorefrontShell({
                   <DialogDescription>Explora el catálogo y sus categorías.</DialogDescription>
                 </DialogHeader>
 
-                <Form
-                  method="get"
-                  action="/productos"
-                  onSubmit={() => setMenuOpen(false)}
-                  className="mt-2 flex gap-2"
-                >
-                  {siteId ? <input type="hidden" name="siteId" value={siteId} /> : null}
-                  <input
-                    type="search"
-                    name="q"
-                    placeholder="Buscar producto..."
-                    aria-label="Buscar producto"
-                    className="h-10 flex-1 rounded-[var(--radius-button,var(--radius-md))] border-[length:var(--border-width)] border-border bg-surface px-3 text-sm text-text"
-                  />
-                  <button
-                    type="submit"
-                    className="h-10 rounded-[var(--radius-button,var(--radius-md))] bg-primary px-4 text-sm font-medium text-on-primary"
-                  >
-                    Ir
-                  </button>
-                </Form>
-
                 <nav aria-label="Menú móvil" className="mt-4 flex flex-col gap-1">
                   <Link
                     to={home}
                     onClick={() => setMenuOpen(false)}
-                    className="rounded-md px-3 py-2 text-sm font-medium text-text hover:bg-surface-2"
+                    className="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-text hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
                   >
                     Inicio
                   </Link>
                   <Link
                     to={catalog}
                     onClick={() => setMenuOpen(false)}
-                    className="rounded-md px-3 py-2 text-sm font-medium text-text hover:bg-surface-2"
+                    className="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-text hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
                   >
-                    Todos los productos
+                    Catálogo
                   </Link>
                   {categories.length > 0 ? (
                     <div className="mt-2 border-t border-border pt-2">
@@ -195,9 +273,9 @@ export function StorefrontShell({
                       {categories.map((cat) => (
                         <Link
                           key={cat.id}
-                          to={productsHref({ category: cat.slug, siteId })}
+                          to={catalogHref({ category: cat.slug, siteId })}
                           onClick={() => setMenuOpen(false)}
-                          className="flex items-center justify-between rounded-md px-3 py-2 text-sm text-text-muted hover:bg-surface-2 hover:text-text"
+                          className="flex min-h-11 items-center justify-between rounded-md px-3 text-sm text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
                         >
                           <span>{cat.name}</span>
                           <span className="text-xs tabular-nums">{cat.productCount}</span>
@@ -216,32 +294,38 @@ export function StorefrontShell({
         {children}
       </main>
 
-      <footer className="mt-14 border-t-[length:var(--border-width)] border-border bg-surface">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div>
-            <p className="font-heading font-semibold text-text">{store.name}</p>
-            <p className="mt-0.5 text-xs">
-              © {year} {store.name} · Catálogo creado con TuCatálogo
-            </p>
+      <footer className="mt-14 border-t-[length:var(--border-width)] border-border bg-surface-2">
+        <div className="mx-auto grid w-full max-w-7xl gap-6 px-4 py-8 sm:px-6 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="flex flex-col gap-2">
+            <p className="font-heading text-base font-semibold text-text">{store.name}</p>
           </div>
 
-          <nav aria-label="Enlaces del pie" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium">
-            <Link to={home} className="hover:text-text">
+          <nav aria-label="Enlaces del pie" className="flex flex-col gap-1 text-sm font-medium">
+            <Link
+              to={home}
+              className="inline-flex min-h-10 w-fit items-center hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+            >
               Inicio
             </Link>
-            <Link to={catalog} className="hover:text-text">
-              Productos
+            <Link
+              to={catalog}
+              className="inline-flex min-h-10 w-fit items-center hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+            >
+              Catálogo
             </Link>
             {categories.slice(0, 4).map((cat) => (
               <Link
                 key={cat.id}
-                to={productsHref({ category: cat.slug, siteId })}
-                className="hover:text-text"
+                to={catalogHref({ category: cat.slug, siteId })}
+                className="inline-flex min-h-10 w-fit items-center hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
               >
                 {cat.name}
               </Link>
             ))}
           </nav>
+        </div>
+        <div className="mx-auto w-full max-w-7xl border-t-[length:var(--border-width)] border-border px-4 py-4 text-xs text-text-muted sm:px-6">
+          <p>© {year} {store.name}</p>
         </div>
       </footer>
     </div>
