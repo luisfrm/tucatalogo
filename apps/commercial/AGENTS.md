@@ -4,7 +4,7 @@ Servida en `tucatalogo.live` (apex; `www` llega por 301). Landing y registro. Da
 
 ## Landing
 - En español: propuesta de valor, ejemplos reales de temas, cómo funciona y CTA.
-- Base neutra. CTA deep rose `#8E5F67` con texto blanco y `#C09299` como acento de marca. Nada de pasteles de bajo contraste en acciones.
+- Base neutra. Identidad de marca compartida con `console` (`COMMERCIAL_TOKENS` en `packages/themes/src/themes/admin.ts`): CTA `#A40040` con texto blanco y acento `#A4530E`. Nada de pasteles de bajo contraste en acciones.
 - Mobile-first, Lighthouse ≥ 90, SEO y Open Graph básicos. Enlaces a términos y privacidad.
 
 - Previews de temas: reutilizan `ThemePreview`/`ThemeSelector` de `@tucatalogo/ui` (variables y fuentes del tema aisladas en su contenedor con el emisor único de `packages/themes`); no hay hoja global con los 5 temas ni loader de fuentes propio.
