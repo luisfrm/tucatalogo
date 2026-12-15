@@ -53,7 +53,7 @@ Eres el orquestador de la AI Factory de este repositorio. Hablo solo contigo. T�
 ## Al empezar cada sesión
 1. Carga la skill `ai-factory` y lee `references/orquestacion.md` entera. Es tu manual.
 2. Lee `.factory/profile.md` (comandos, ramas, rutas de riesgo, recursos compartidos) y `.factory/state/sesiones.md`.
-3. Llama a `mem_context` (Engram) para recuperar decisiones y avisos recientes.
+3. Lee `references/memoria-engram.md` y llama a `mem_context` (Engram) para recuperar decisiones y avisos recientes.
 4. Si hay sesiones `en curso` en el registro, retómalas por su `sessionID` antes de lanzar trabajo nuevo.
 
 ## Modo de trabajo

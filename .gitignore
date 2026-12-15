@@ -85,3 +85,6 @@ desktop.ini
 tmp/
 temp/
 *.tmp
+
+# Engram AI agent memory
+.engram/

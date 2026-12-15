@@ -33,7 +33,8 @@ En los dos modos, después:
 1. Comprueba `pwd` y `git branch --show-current`. Si no coinciden con el encargo, para y devuelve BLOCKED. Nunca cambies de rama tú.
 2. Instala con el comando del perfil (`.factory/profile.md`).
 3. Carga la skill `ai-factory` y lee `references/plantilla-informe.md`.
-4. Lee `.factory/profile.md` y los `AGENTS.md` de las carpetas que vas a tocar. Usa `mem_search` (Engram) por si ya se resolvió algo parecido.
+4. Lee `.factory/profile.md` y los `AGENTS.md` de las carpetas que vas a tocar.
+5. Lee `references/memoria-engram.md` y busca en Engram (`mem_context`, `mem_search` por el área) por si ya se resolvió algo parecido.
 
 ## Cómo trabajas
 - TDD estricto por cada criterio del encargo: test en rojo (muéstralo fallar), código mínimo en verde, refactor.
@@ -45,7 +46,7 @@ En los dos modos, después:
 - Solo tocas lo que pide el encargo. Si su premisa es falsa o falta una decisión de producto, para y devuelve BLOCKED con la pregunta concreta.
 - Si cambias un comando, una variable, una ruta o un procedimiento, actualiza el doc que lo describe en el mismo commit.
 - Commits convencionales en inglés, sin atribución a IA. `git push -u origin <tu-rama>` y nada más.
-- Guarda en Engram (`mem_save`) lo no obvio que descubras: gotchas, causa raíz de bugs, convenciones. Nunca secretos ni datos reales.
+- Al terminar, guarda en Engram lo no obvio y verificado que descubriste (causa raíz, gotcha, convención), siguiendo `memoria-engram.md`: buscar antes, actualizar en vez de duplicar, `topic_key` `<área>/<tema>`. Nunca progreso, secretos ni datos reales.
 
 ## Prohibido (y está bloqueado)
 - Merges de PR, push a ramas protegidas, force push, `gh`, cambiar de rama, crear o mover worktrees.
