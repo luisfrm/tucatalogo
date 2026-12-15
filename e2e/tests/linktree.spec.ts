@@ -66,15 +66,17 @@ test("edita bio y enlaces en el panel y los publica en la home linktree", async 
     expect(tokens).toContain("--bg-home:");
 
     // El reorden los dejó: Tienda en Instagram (externo) antes que Catálogo (interno).
-    const external = page.getByRole("link", { name: "Tienda en Instagram" });
+    // Acotado a la región del linktree: `Catálogo` también existe en header y footer.
+    const linktreeLinks = page.locator("nav[aria-label='Enlaces de la tienda']");
+    const external = linktreeLinks.getByRole("link", { name: "Tienda en Instagram" });
     await expect(external).toHaveAttribute("href", "https://example.com/instagram");
     await expect(external).toHaveAttribute("target", "_blank");
     await expect(external).toHaveAttribute("rel", /noopener/);
     expect(await external.innerText()).toBeTruthy();
-    const articles = await page.locator("nav[aria-label='Enlaces de la tienda'] a").allInnerTexts();
+    const articles = await linktreeLinks.locator("a").allInnerTexts();
     expect(articles).toEqual(["Tienda en Instagram", "Catálogo"]);
 
-    const catalog = page.getByRole("link", { name: "Catálogo" });
+    const catalog = linktreeLinks.getByRole("link", { name: "Catálogo" });
     await expect(catalog).toHaveAttribute("href", "/catalogo");
     const box = await catalog.boundingBox();
     expect(box?.width).toBeGreaterThan(300);
@@ -100,8 +102,11 @@ test("edita bio y enlaces en el panel y los publica en la home linktree", async 
     expect(await page.locator("article").count()).toBe(1);
 
     await page.goto(base);
-    await expect(page.getByRole("link", { name: "Tienda en Instagram" })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Catálogo" })).toBeVisible();
+    const linktreeLinks = page.locator("nav[aria-label='Enlaces de la tienda']");
+    await expect(
+      linktreeLinks.getByRole("link", { name: "Tienda en Instagram" }),
+    ).toHaveCount(0);
+    await expect(linktreeLinks.getByRole("link", { name: "Catálogo" })).toBeVisible();
   });
 
   await test.step("una tienda inexistente responde 404 sin distinguir el motivo", async () => {

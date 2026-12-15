@@ -13,7 +13,9 @@ export interface ResolvedLinktreeHref {
 }
 
 const EXTERNAL_URL_PATTERN = /^https?:\/\/[^\s]+$/i;
-const INTERNAL_URL_PATTERN = /^\/(?!\/)[^\s]*$/;
+// Rechaza `//` y `/\` (WHATWG normaliza `\` a `/`, así que `/\evil.com` sería
+// un salto a otro origen disfrazado de ruta interna).
+const INTERNAL_URL_PATTERN = /^\/(?![/\\])[^\s\\]*$/;
 
 export function resolveLinktreeHref(
   url: string,

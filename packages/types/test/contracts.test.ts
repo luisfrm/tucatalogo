@@ -184,6 +184,7 @@ describe("store link schemas", () => {
       "data:text/html,hola",
       "mailto:hola@example.test",
       "//evil.com",
+      "/\\evil.com",
       "catalogo",
       "ftp://example.com",
       "",

@@ -275,6 +275,8 @@ export function productStatusLabel(isActive: boolean): string {
 export interface PanelActionData {
   ok?: boolean;
   intent?: string;
+  /** Enlace afectado en acciones `update` (para pintar errores solo en su form). */
+  linkId?: string;
   message?: string;
   formError?: string;
   fieldErrors?: Record<string, string>;

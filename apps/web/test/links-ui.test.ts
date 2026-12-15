@@ -17,8 +17,10 @@ describe("/panel-admin/enlaces (UI y ruta)", () => {
     expect(linksSource).toContain('name="url"');
     expect(linksSource).toContain("maxLength={40}");
     expect(linksSource).toContain("maxLength={500}");
-    expect(linksSource).toContain("fieldErrors.label");
-    expect(linksSource).toContain("fieldErrors.url");
+    expect(linksSource).toContain("createFieldErrors.label");
+    expect(linksSource).toContain("createFieldErrors.url");
+    expect(linksSource).toContain("editingErrors.label");
+    expect(linksSource).toContain("editingErrors.url");
     expect(linksSource).toContain("ConfirmDeleteDialog");
     expect(linksSource).toContain('intent="delete"');
     expect(linksSource).toContain('name="intent" value="reorder"');

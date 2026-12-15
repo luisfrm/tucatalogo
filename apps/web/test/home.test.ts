@@ -58,6 +58,7 @@ describe("enlaces de la home linktree", () => {
       "data:text/html,<h1>x</h1>",
       "mailto:hola@example.com",
       "//evil.com/x",
+      "/\\evil.com",
       "example.com",
       "",
       "   ",

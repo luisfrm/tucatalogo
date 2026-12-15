@@ -116,6 +116,7 @@ export async function action({ request }: Route.ActionArgs) {
         {
           ok: false as const,
           intent,
+          linkId,
           formError: "Revisa los datos del enlace.",
           fieldErrors: parsed.success ? {} : errorsFromZod(parsed.error),
         },
@@ -127,7 +128,7 @@ export async function action({ request }: Route.ActionArgs) {
       return flash("link-updated");
     } catch (error) {
       const mapped = panelActionError(error, "No pudimos actualizar el enlace.");
-      return data({ ok: false as const, intent, ...mapped }, { status: mapped.status });
+      return data({ ok: false as const, intent, linkId, ...mapped }, { status: mapped.status });
     }
   }
 
@@ -185,7 +186,10 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
   const navigation = useNavigation();
   const pending = navigation.state === "submitting";
   const error = actionData?.formError;
-  const fieldErrors = actionData?.fieldErrors ?? {};
+  const actionIntent = actionData?.intent;
+  const createFieldErrors =
+    actionIntent === "create" ? (actionData?.fieldErrors ?? {}) : {};
+  const updateLinkId = actionIntent === "update" ? actionData?.linkId : undefined;
   const limitReached = loaderData.items.length >= loaderData.limit;
 
   return (
@@ -225,7 +229,7 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
             <Field
               id="link-label"
               label="Texto del botón"
-              error={fieldErrors.label}
+              error={createFieldErrors.label}
               hint="Máximo 40 caracteres."
               required
             >
@@ -234,14 +238,16 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
                 name="label"
                 maxLength={40}
                 required
-                invalid={Boolean(fieldErrors.label)}
-                aria-describedby={fieldErrors.label ? "link-label-error" : "link-label-hint"}
+                invalid={Boolean(createFieldErrors.label)}
+                aria-describedby={
+                  createFieldErrors.label ? "link-label-error" : "link-label-hint"
+                }
               />
             </Field>
             <Field
               id="link-url"
               label="URL o ruta"
-              error={fieldErrors.url}
+              error={createFieldErrors.url}
               hint="Empieza por http://, https:// o por una ruta interna como /catalogo."
               required
             >
@@ -251,8 +257,8 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
                 maxLength={500}
                 required
                 placeholder="https://… o /catalogo"
-                invalid={Boolean(fieldErrors.url)}
-                aria-describedby={fieldErrors.url ? "link-url-error" : "link-url-hint"}
+                invalid={Boolean(createFieldErrors.url)}
+                aria-describedby={createFieldErrors.url ? "link-url-error" : "link-url-hint"}
                 className={BUTTON_INPUT_CLASS}
               />
             </Field>
@@ -275,6 +281,11 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
               {loaderData.items.map((link, index) => {
                 const isFirst = index === 0;
                 const isLast = index === loaderData.items.length - 1;
+                const editingErrors =
+                  updateLinkId === link.id ? (actionData?.fieldErrors ?? {}) : {};
+                const hasEditingErrors = Boolean(
+                  editingErrors.label || editingErrors.url,
+                );
                 return (
                   <li key={link.id}>
                     <PanelCard as="article">
@@ -324,7 +335,7 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
                         </div>
                       </div>
 
-                      <details className="mt-3">
+                      <details className="mt-3" open={hasEditingErrors ? true : undefined}>
                         <summary className="cursor-pointer text-sm font-medium text-primary">
                           Editar texto o URL
                         </summary>
@@ -334,6 +345,7 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
                           <Field
                             id={`link-label-${link.id}`}
                             label="Texto del botón"
+                            error={editingErrors.label}
                             className="flex-1"
                           >
                             <Input
@@ -342,11 +354,18 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
                               defaultValue={link.label}
                               maxLength={40}
                               required
+                              invalid={Boolean(editingErrors.label)}
+                              aria-describedby={
+                                editingErrors.label
+                                  ? `link-label-${link.id}-error`
+                                  : undefined
+                              }
                             />
                           </Field>
                           <Field
                             id={`link-url-${link.id}`}
                             label="URL o ruta"
+                            error={editingErrors.url}
                             className="flex-1"
                           >
                             <Input
@@ -355,6 +374,10 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
                               defaultValue={link.url}
                               maxLength={500}
                               required
+                              invalid={Boolean(editingErrors.url)}
+                              aria-describedby={
+                                editingErrors.url ? `link-url-${link.id}-error` : undefined
+                              }
                               className={BUTTON_INPUT_CLASS}
                             />
                           </Field>

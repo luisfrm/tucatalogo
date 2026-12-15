@@ -68,8 +68,8 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
 - La home linktree resuelve los enlaces con `listPublicStoreLinks` y los pinta
   con `Linktree` (`app/components/linktree.tsx`): logo/nombre/bio sin
   placeholders cuando faltan datos y botones `w-full`; `app/lib/home.ts`
-  descarta esquemas peligrosos (`javascript:`, `data:`, `mailto:`, `//`) y
-  conserva `?siteId` en rutas internas durante dev/local.
+  descarta esquemas peligrosos (`javascript:`, `data:`, `mailto:`, `//`, `/\`)
+  y conserva `?siteId` en rutas internas durante dev/local.
 - Fuentes: copia de `packages/themes/fonts` en `public/fonts` (ver su README).
 
 ## Datos y errores

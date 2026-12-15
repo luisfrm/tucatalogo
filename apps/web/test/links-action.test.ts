@@ -141,9 +141,38 @@ describe("action de /panel-admin/enlaces", () => {
       request: formRequest({ intent: "update", linkId: "link-1", label: "X", url: "javascript:1" }),
       params: {},
       context: {},
-    } as never)) as { init?: { status?: number } };
+    } as never)) as {
+      init?: { status?: number };
+      data?: { intent?: string; linkId?: string; fieldErrors?: Record<string, string> };
+    };
     expect(bad.init?.status).toBe(400);
+    expect(bad.data?.intent).toBe("update");
+    expect(bad.data?.linkId).toBe("link-1");
+    expect(bad.data?.fieldErrors?.url).toContain("El enlace debe empezar");
     expect(mocks.updatePanelStoreLink).toHaveBeenCalledTimes(1);
+  });
+
+  it("devuelve 400 (nunca 500) cuando el API responde LINK_LIMIT_REACHED al crear", async () => {
+    mocks.createPanelStoreLink.mockRejectedValueOnce(
+      Object.assign(new Error("No puedes tener más de 10 enlaces."), {
+        status: 400,
+        code: "VALIDATION_ERROR",
+        reason: "LINK_LIMIT_REACHED",
+      }),
+    );
+
+    const result = (await action({
+      request: formRequest({ intent: "create", label: "Uno más", url: "/catalogo" }),
+      params: {},
+      context: {},
+    } as never)) as {
+      init?: { status?: number };
+      data?: { intent?: string; formError?: string; fieldErrors?: Record<string, string> };
+    };
+
+    expect(result.init?.status).toBe(400);
+    expect(result.data?.intent).toBe("create");
+    expect(result.data?.formError).toContain("10 enlaces");
   });
 
   it("elimina solo con confirmación explícita", async () => {
