@@ -35,6 +35,14 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   negativo, decimal, no numérico o > `100_000_000` se descarta y no se reenvía
   al API; el catálogo responde 200 sin filtro de precio (nunca 500). El valor
   aplicado se refleja en el campo al cargar.
+- El input lleva `max` derivado del tope en la moneda de la tienda
+  (`MAX_PRICE_MINOR / 10**CURRENCY_MINOR_EXPONENT[moneda]`). Al aplicar, un
+  valor no vacío e inválido (negativo, más decimales de los permitidos o sobre
+  el tope) muestra un error accesible con `aria-invalid` junto al input y **no**
+  navega ni borra en silencio el filtro; vaciar el campo y aplicar sí lo quita.
+- **Requiere JavaScript**: la conversión a unidad mínima se hace en el cliente.
+  Sin JS el campo `Precio máximo` no aplica filtro (el formulario del sidebar
+  conserva el resto de la query y muestra un aviso `<noscript>`).
 - El badge de filtros activos del popover cuenta `maxPrice` como 1 filtro
   (2 si además hay categoría). Paginación, orden, enlaces de categoría, chips,
   buscador global, canonical y `Limpiar` conservan o quitan `maxPrice` según
