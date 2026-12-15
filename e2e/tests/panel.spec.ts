@@ -150,7 +150,9 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await expect(page.getByRole("heading", { name: "Colección E2E 2" })).toBeVisible();
 
     await expect(page.getByRole("heading", { name: store.storeName })).toBeVisible();
-    await expect(page.getByText(`${PRODUCT_COUNT} productos en el catálogo`)).toBeVisible();
+    await expect(
+      page.getByText(`${PRODUCT_COUNT} productos disponibles en el catálogo.`, { exact: true }),
+    ).toBeVisible();
     const card = page.locator('a[href="/producto/producto-e2e-1"]').first();
     await expect(card.locator("img")).toBeVisible();
 
