@@ -43,11 +43,11 @@ export function ColorModeToggle({ mode }: ColorModeToggleProps) {
       <Button
         type="submit"
         variant="secondary"
-        size="sm"
+        size="md"
         aria-label={`Activar ${label.toLowerCase()}`}
       >
         {nextMode === "dark" ? <MoonIcon /> : <SunIcon />}
-        <span className="hidden sm:inline">{label}</span>
+        <span>{label}</span>
       </Button>
     </Form>
   );

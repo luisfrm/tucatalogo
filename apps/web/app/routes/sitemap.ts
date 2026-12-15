@@ -4,11 +4,12 @@ import type { Route } from "./+types/sitemap";
 
 import { escapeXml } from "~/lib/seo";
 import { resolveStoreQuery, throwApiFailure } from "~/lib/runtime.server";
-import { categoryHref, productHref, storefrontOrigin } from "~/lib/urls";
+import { catalogHref, categoryHref, productHref, storefrontOrigin } from "~/lib/urls";
 
 /**
- * `sitemap.xml` por tienda (PLAN §15.1). Solo productos y categorías vivos,
- * con URLs del storefront y `lastmod` de cada entrada.
+ * `sitemap.xml` por tienda (PLAN §15.1): `/catalogo`, categorías como
+ * `/catalogo?category=<slug>` y productos como `/producto/<slug>`. `/` y
+ * `/productos` no se incluyen (redirecciones temporales/legadas).
  */
 export async function loader({ request }: Route.LoaderArgs) {
   const { slug, siteId, runtime } = resolveStoreQuery(request);
@@ -32,7 +33,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   };
 
   const entries = [
-    `<url><loc>${escapeXml(`${origin}/`)}</loc></url>`,
+    `<url><loc>${escapeXml(`${origin}${catalogHref({ siteId })}`)}</loc></url>`,
     ...sitemap.categories.map((category) => {
       const loc = escapeXml(`${origin}${categoryHref(category.slug, { siteId })}`);
       const modified = lastmod(category.updatedAt);

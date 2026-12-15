@@ -4,34 +4,109 @@ import { COMMERCIAL_URL, QA_STORE, storefrontUrl } from "../lib/config";
 import { readState } from "../lib/state";
 
 /**
- * Storefront público (PLAN §15.1 #2, #4, #6, #12):
- * home con hero y grilla, ficha con precio/WhatsApp, modo oscuro por cookie,
- * SEO y 404 idéntico para slug inexistente, reservado o suspendido.
+ * Storefront público (PLAN §15.1, layout vitrina #7):
+ * catálogo en `/catalogo` (sidebar en escritorio, popover en móvil), Ficha con
+ * precio/WhatsApp, modo oscuro por cookie, SEO y 404 idéntico para slug
+ * inexistente, reservado o suspendido.
  */
 const state = readState();
 const store = state.disposable;
+const CATEGORY_SLUG = store.categorySlug ?? "sandalias";
 
-test("publica el catálogo de la tienda", async ({ page }) => {
+test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ page }) => {
   const base = storefrontUrl(store.slug);
 
-  await test.step("home 200 con tema, hero y grilla", async () => {
-    const response = await page.goto(base);
+  await test.step("`/` redirige 302 a `/catalogo` y `/productos` a `/catalogo` con su query", async () => {
+    const home = await page.goto(base);
+    expect(home?.status()).toBe(200);
+    await expect(page).toHaveURL(/\/catalogo$/);
+
+    await page.goto(`${base}/productos?q=producto-e2e-1`);
+    await expect(page).toHaveURL(/\/catalogo\?q=producto-e2e-1$/);
+  });
+
+  await test.step("shell vitrina: cabecera, búsqueda, navegación y footer", async () => {
+    const response = await page.goto(`${base}/catalogo`);
     expect(response?.status()).toBe(200);
-
     await expect(page.locator("html")).toHaveAttribute("data-theme", store.themeId ?? "nude-studio");
-    await expect(page.getByRole("heading", { name: store.storeName, level: 1 })).toBeVisible();
-    await expect(
-      page.getByText("10 productos disponibles en el catálogo.", { exact: true }),
-    ).toBeVisible();
-    await expect(page.getByRole("region", { name: "Destacados de la tienda" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
-    const productLinks = page.locator('a[href^="/producto/"]');
-    expect(await productLinks.count()).toBe(10);
+    const header = page.locator("header");
+    await expect(header).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Inicio" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Catálogo" })).toBeVisible();
+    await expect(page.locator('form[role="search"][action="/catalogo"] input[name="q"]')).toBeVisible();
 
-    // El CSS del tema viaja en el <head> (sin FOUC).
-    const tokens = await page.locator("style[data-theme-tokens]").innerHTML();
-    expect(tokens).toContain("--color-bg");
-    expect(tokens).toContain("--color-primary");
+    // Botón de modo con texto visible en español.
+    await expect(page.getByRole("button", { name: /Modo oscuro/ })).toBeVisible();
+
+    // Fuera de alcance: sin Bolso/Agregar/Envío gratis/Instagram/newsletter/chatbot.
+    await expect(page.getByText("Bolso")).toHaveCount(0);
+    await expect(page.getByText("Agregar")).toHaveCount(0);
+    await expect(page.getByText(/Envío gratis/i)).toHaveCount(0);
+    await expect(page.getByText(/Instagram/i)).toHaveCount(0);
+    await expect(page.getByText(/newsletter/i)).toHaveCount(0);
+    await expect(page.getByText(/Chatbot/i)).toHaveCount(0);
+
+    await expect(page.locator("footer").getByRole("link", { name: "Inicio" })).toBeVisible();
+    await expect(page.locator("footer").getByRole("link", { name: "Catálogo" })).toBeVisible();
+    await expect(page.locator("footer")).toContainText(`© ${new Date().getFullYear()}`);
+  });
+
+  await test.step("escritorio 1280: sidebar de filtros, contador, orden y grilla de productos", async () => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`${base}/catalogo`);
+
+    const aside = page.locator('aside[aria-label="Filtros de producto"]');
+    await expect(aside).toBeVisible();
+    await expect(aside.getByRole("heading", { name: "Categoría" })).toBeVisible();
+    await expect(aside.getByRole("link", { name: "Todas" })).toBeVisible();
+    await expect(aside.getByRole("link", { name: "Sandalias (10)" })).toBeVisible();
+    await expect(aside.getByRole("link", { name: "Limpiar" })).toHaveAttribute("href", "/catalogo");
+
+    await expect(page.getByText("10 productos", { exact: true })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: /Ordenar/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Filtros", exact: true })).toBeHidden();
+
+    expect(await page.locator('a[href^="/producto/"]').count()).toBe(10);
+
+    // El orden conserva categoría y búsqueda.
+    await page.goto(`${base}/catalogo?category=${CATEGORY_SLUG}&q=producto`);
+    await page.getByRole("combobox", { name: /Ordenar/ }).click();
+    await page.getByRole("option", { name: "Mayor precio" }).click();
+    await expect(page).toHaveURL(/\/catalogo\?/);
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("sort"))
+      .toBe("price-desc");
+    const url = new URL(page.url());
+    expect(url.searchParams.get("category")).toBe(CATEGORY_SLUG);
+    expect(url.searchParams.get("q")).toBe("producto");
+  });
+
+  await test.step("búsqueda global y estados vacíos", async () => {
+    await page.goto(`${base}/catalogo`);
+    const search = page.locator('form[role="search"][action="/catalogo"] input[name="q"]');
+    await search.fill("Producto E2E 10");
+    await search.press("Enter");
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("q"))
+      .toBe("Producto E2E 10");
+    await expect(page.getByText("1 producto", { exact: true })).toBeVisible();
+    await expect(page.locator('a[href="/producto/producto-e2e-10"]')).toBeVisible();
+    await expect(page.locator('a[href="/producto/producto-e2e-1"]')).toHaveCount(0);
+
+    const missing = await page.goto(`${base}/catalogo?q=zzzz`);
+    expect(missing?.status()).toBe(200);
+    await expect(page.getByText("No encontramos productos", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Quitar filtros" })).toBeVisible();
+
+    const badCategory = await page.goto(`${base}/catalogo?category=no-existe`);
+    expect(badCategory?.status()).toBe(200);
+    await expect(page.getByText("Esa categoría no existe", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Ver todos los productos" })).toBeVisible();
+
+    await page.goto(`${base}/catalogo?category=${CATEGORY_SLUG}`);
+    await expect(page.getByText("10 productos", { exact: true })).toBeVisible();
   });
 
   await test.step("ficha de producto con precio en la moneda de la tienda y WhatsApp", async () => {
@@ -54,7 +129,7 @@ test("publica el catálogo de la tienda", async ({ page }) => {
   });
 
   await test.step("modo oscuro por cookie (SSR, sin parpadeo)", async () => {
-    await page.goto(base);
+    await page.goto(`${base}/catalogo`);
     await expect(page.locator("html")).toHaveAttribute("data-color-mode", "light");
 
     await page.getByRole("button", { name: "Activar modo oscuro" }).click();
@@ -67,11 +142,14 @@ test("publica el catálogo de la tienda", async ({ page }) => {
     await expect(page.locator("html")).toHaveAttribute("data-color-mode", "light");
   });
 
-  await test.step("SEO: sitemap y robots", async () => {
+  await test.step("SEO: sitemap con /catalogo (sin /productos ni /) y robots", async () => {
     await page.goto(`${base}/sitemap.xml`);
     const sitemap = await page.locator("body").innerText();
+    expect(sitemap).toContain(`${base}/catalogo<`);
+    expect(sitemap).toContain(`/catalogo?category=${CATEGORY_SLUG}`);
     expect(sitemap).toContain("producto-e2e-1");
-    expect(sitemap).toContain(store.slug);
+    expect(sitemap).not.toContain("/productos");
+    expect(sitemap).not.toContain(`${base}/<`);
 
     const robots = await page.goto(`${base}/robots.txt`);
     expect(robots?.status()).toBe(200);
@@ -79,6 +157,70 @@ test("publica el catálogo de la tienda", async ({ page }) => {
     // En local la tienda lleva `Disallow: /`; en producción publica el sitemap.
     expect(robotsBody).toContain("User-agent: *");
     expect(robotsBody).toContain("Disallow: /");
+  });
+});
+
+test("móvil 390: popover de filtros con borrador, Limpiar/Cancelar/Aplicar y badge", async ({
+  page,
+}) => {
+  const base = storefrontUrl(store.slug);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${base}/catalogo`);
+
+  const trigger = page.getByRole("button", { name: "Filtros", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Filtros" });
+
+  await expect(page.locator('aside[aria-label="Filtros de producto"]')).toBeHidden();
+  await expect(trigger).toBeVisible();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+  await expect(page.getByRole("combobox", { name: /Ordenar/ })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Categorías" })).toBeVisible();
+
+  await test.step("abrir, foco dentro, aplicar categoría y badge", async () => {
+    await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expect(dialog).toBeVisible();
+    await expect
+      .poll(() => dialog.evaluate((el) => el.contains(document.activeElement)))
+      .toBe(true);
+
+    await dialog.getByText("Sandalias (10)", { exact: true }).click();
+    await dialog.getByRole("button", { name: "Aplicar" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/catalogo\\?category=${CATEGORY_SLUG}`));
+    await expect(page.getByText("10 productos", { exact: true })).toBeVisible();
+    await expect(trigger.locator('span[aria-hidden="true"]')).toHaveText("1");
+  });
+
+  await test.step("recargar conserva la selección aplicada; Limpiar solo vacía el borrador", async () => {
+    await page.reload();
+    await trigger.click();
+    await expect(dialog.getByRole("radio", { name: "Sandalias (10)" })).toBeChecked();
+
+    await dialog.getByRole("button", { name: "Limpiar" }).click();
+    await expect(dialog.getByRole("radio", { name: "Sandalias (10)" })).not.toBeChecked();
+    await expect(page).toHaveURL(new RegExp(`/catalogo\\?category=${CATEGORY_SLUG}`));
+
+    await dialog.getByRole("button", { name: "Aplicar" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/\/catalogo$/);
+    await expect(trigger.locator('span[aria-hidden="true"]')).toHaveCount(0);
+  });
+
+  await test.step("Cancelar descarta el borrador; Escape cierra y devuelve el foco", async () => {
+    await trigger.click();
+    await dialog.getByText("Sandalias (10)", { exact: true }).click();
+    await dialog.getByRole("button", { name: "Cancelar" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/\/catalogo$/);
+    await expect(trigger.locator('span[aria-hidden="true"]')).toHaveCount(0);
+
+    await trigger.click();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
   });
 });
 
@@ -108,5 +250,8 @@ test("slug inexistente, reservado o producto inexistente devuelven 404 controlad
 test("la tienda de referencia qa-store sigue intacta y accesible", async ({ page }) => {
   const response = await page.goto(storefrontUrl(QA_STORE.slug));
   expect(response?.status()).toBe(200);
-  await expect(page.getByRole("heading", { name: QA_STORE.storeName, level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/catalogo$/);
+  await expect(
+    page.getByRole("heading", { name: `Catálogo de ${QA_STORE.storeName}`, level: 1 }),
+  ).toBeVisible();
 });

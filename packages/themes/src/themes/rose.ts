@@ -3,7 +3,7 @@ import { defineTheme } from "./define-theme";
 
 /**
  * Rosé (tema por defecto, PLAN §10.3): paleta, tipografía y radios del layout
- * vitrina (`layouts/rose/*.html`, líneas 1-155). Cálido, editorial y
+ * vitrina (`layouts/vitrina/*.html`, líneas 1-155). Cálido, editorial y
  * redondeado: Fraunces (títulos), Overpass (cuerpo/UI) y Azeret Mono (datos).
  */
 export const roseTheme: ThemeDefinition = defineTheme({

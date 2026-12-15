@@ -74,7 +74,7 @@ responde 503 con log; nunca se crea un cliente vacío.
 | Superficie | Rutas implementadas |
 | --- | --- |
 | Commercial | `/`, `/registro`, `/registro/slug-check`, `/terminos`, `/privacidad`, `/health` |
-| Web | `/`, `/producto/:slug`, `/color-mode` (POST), `/sitemap.xml`, `/robots.txt`, `/health`, y el panel: `/panel-admin` (dashboard), `/panel-admin/login`, `/panel-admin/recuperar`, `/panel-admin/reset-password` + alias `/panel-admin/restablecer`, `/panel-admin/logout`, `/panel-admin/productos`, `/panel-admin/productos/nuevo`, `/panel-admin/productos/:id`, `/panel-admin/categorias`, `/panel-admin/hero`, `/panel-admin/settings`, `/panel-admin/eliminada` |
+| Web | `/` (302 a `/catalogo`), `/catalogo`, `/productos` (301 a `/catalogo`), `/producto/:slug`, `/color-mode` (POST), `/sitemap.xml`, `/robots.txt`, `/health`, y el panel: `/panel-admin` (dashboard), `/panel-admin/login`, `/panel-admin/recuperar`, `/panel-admin/reset-password` + alias `/panel-admin/restablecer`, `/panel-admin/logout`, `/panel-admin/productos`, `/panel-admin/productos/nuevo`, `/panel-admin/productos/:id`, `/panel-admin/categorias`, `/panel-admin/hero`, `/panel-admin/settings`, `/panel-admin/eliminada` |
 | Console | `/init`, `/login`, `/2fa`, `/recuperar`, `/restablecer` (alias `/reset-password`), `/logout`, `/` (tiendas), `/tiendas/:id`, `/auditoria`, `/health` |
 | API | `/`, `/health`, `/auth/store/*`, `/auth/console/*`, `/public/:slug/*`, `/panel/*`, `/console/*`, `/media/*` y, solo local, `/dev/outbox*` |
 
@@ -301,8 +301,8 @@ locales y la D1 con migraciones.
 | Proyecto | Qué verifica |
 | --- | --- |
 | `setup` | Registro real por UI de una tienda desechable `e2e-<timestamp>` y de `qa-store` si falta |
-| `panel` | Login, categoría, 10 productos, imágenes (WebP normalizado en el navegador), 2 slides de hero, tema/color/moneda/WhatsApp, suspensión del dueño y reset de contraseña |
-| `storefront` | Home, ficha, modo oscuro por cookie, SEO y 404 (inexistente, reservado, producto inexistente) |
+| `panel` | Login, categoría, 10 productos, imágenes (WebP normalizado en el navegador), 2 slides de hero, tema/moneda/contacto/WhatsApp, suspensión del dueño y reset de contraseña |
+| `storefront` | `/catalogo` con layout vitrina (contacto, sidebar/popover de filtros, orden, búsqueda), ficha, modo oscuro por cookie, SEO y 404 (inexistente, reservado, producto inexistente) |
 | `isolation` | La sesión de una tienda no lee ni escribe datos de otra (403/404) |
 | `axe` | Sin violaciones critical/serious en storefront, ficha, panel autenticado, logins de panel/console y las dos superficies de commercial |
 | `console` | `/init` one-time (410 después), 2FA TOTP, backup code, reset de contraseña por email, listado/detalle, suspender con motivo, owner bloqueado, reactivar, aislamiento de reinos y auditoría |

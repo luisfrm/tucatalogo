@@ -16,6 +16,8 @@ export interface StoreSummary {
   logoUrl: string | null;
   currency: Currency;
   hasWhatsapp: boolean;
+  address: string | null;
+  phone: string | null;
 }
 
 export interface StorefrontThemeHead {

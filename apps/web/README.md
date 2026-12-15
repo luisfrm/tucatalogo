@@ -8,14 +8,18 @@ hacia `apps/api`.
 
 | Ruta | Contenido |
 | --- | --- |
-| `/` | Home: hero, catálogo, filtro por categoría, búsqueda y paginación de 24 |
-| `/?category=&q=&page=` | Mismo catálogo con filtros por query (formulario GET, compartible) |
+| `/` | Redirección temporal 302 a `/catalogo` conservando la query (la home linktree llega en #10) |
+| `/catalogo` | Única página de catálogo (layout vitrina): barra de contacto si hay dirección/teléfono, sidebar sticky de filtros ≥1024px, popover de filtros en móvil, búsqueda, orden y paginación de 24 |
+| `/catalogo?category=&q=&sort=&page=` | Catálogo con filtros por query GET (compartible, conserva `?siteId` en dev/local); `sort` = `default`, `price-asc`, `price-desc` |
+| `/productos` | Redirección permanente 301 a `/catalogo` conservando la query |
 | `/producto/:slug` | Ficha: galería, precio con la moneda de la tienda, descripción, WhatsApp |
 | `/color-mode` | Resource route (POST) que persiste la cookie `color_mode` y redirige |
-| `/sitemap.xml` | Sitemap por tienda (`getPublicSitemap` + URLs del storefront) |
+| `/sitemap.xml` | Sitemap por tienda: `/catalogo`, `/catalogo?category=<slug>` y `/producto/<slug>` |
 | `/robots.txt` | `Disallow: /` fuera de producción; sitemap en producción |
-| `/panel-admin` | Placeholder de F5 (login/CRUD los implementa `@panel-dev`) |
+| `/panel-admin` | Panel del dueño (login/CRUD/settings); settings incluye Dirección y Teléfono opcionales del contacto |
 | `/health` | Smoke del worker (no resuelve tienda) |
+
+El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), combinable con cualquier tema; los HTML solo documentan estructura y no se sirven.
 
 ## Resolución de host
 
@@ -70,8 +74,9 @@ hacia `apps/api`.
   503 + log; fallo del API → 502; validación propia → 400.
 - `packages/api-client` transporta HTML ya formateado (precios) para no cargar
   Zod en el cliente.
-- `?category=` inexistente devuelve `404 CATEGORY_NOT_FOUND` en el API; la home
-  lo muestra como estado vacío (200) para no romper el catálogo.
+- `?category=` inexistente devuelve `404 CATEGORY_NOT_FOUND` en el API; el
+  catálogo lo muestra como estado vacío `Esa categoría no existe` (200) para no
+  romper la navegación.
 
 ## Entorno local
 

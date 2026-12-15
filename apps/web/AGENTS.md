@@ -8,13 +8,15 @@ Un solo worker con dos superficies: el **storefront** (`slug.tucatalogo.live/`) 
 - Mobile-first, texto en español, estados de carga, vacío y error en toda pantalla.
 
 ## Storefront
+- Layout **vitrina** (`layouts/vitrina/*.html` solo como referencia, no se sirve): shell con barra de contacto opcional (`store.address`/`store.phone`; si ambos son null no se renderiza), header sticky con marca, nav Inicio (`/`) y Catálogo (`/catalogo`), buscador global y modo claro/oscuro, y footer sin newsletter ni redes.
 - 404 si la tienda no existe, está `suspended` o fue eliminada, sin distinguir el motivo.
-- Home: hero desktop/mobile con `<picture>`, grilla de productos, filtro por categoría, búsqueda y paginación de 24.
+- `/` redirige 302 a `/catalogo` conservando la query (temporal; #10 la sustituye por la home linktree). `/productos` responde 301 a `/catalogo` conservando la query; ningún enlace interno genera `/productos`.
+- `/catalogo` es la única página de catálogo: búsqueda `q`, filtro de `Categoría` (sidebar sticky ≥1024px y popover Radix en móvil con borrador, Limpiar/Cancelar/Aplicar y badge de filtros activos), orden (`sort`: default/price-asc/price-desc), paginación de 24, grilla 2 columnas móvil / 3 escritorio, estados vacíos (`Esa categoría no existe`, `No encontramos productos`, `Todavía no hay productos publicados`) y hueco para `Precio máximo` (#8). Los filtros, el orden y la página viven en la query GET compartible y conservan `?siteId` en dev/local.
 - Producto por slug: carrusel, nombre, precio formateado con la moneda de la tienda y botón de WhatsApp.
 - WhatsApp: `https://wa.me/<número>?text=<mensaje>` con la plantilla (`{producto}`, `{precio}`, `{tienda}`), sin inyección. Sin número configurado, no se muestra.
 - No renderizar productos con `is_active = 0` o `is_deleted = 1`.
-- SEO por tienda y producto: título, metadatos, Open Graph, `sitemap.xml` y `robots.txt`.
-- Imágenes con dimensiones explícitas y `loading="lazy"` salvo el primer slide. Carruseles usables con teclado y `aria` correcto.
+- SEO por tienda y producto: título, metadatos, Open Graph, canonical de `/catalogo` con filtros, `sitemap.xml` (`/catalogo`, `/catalogo?category=<slug>`, `/producto/<slug>`) y `robots.txt`.
+- Imágenes con dimensiones explícitas y `loading="lazy"` salvo el primer slide. Carruseles y popover usables con teclado y `aria` correcto.
 - Lighthouse móvil ≥ 90 en rendimiento y accesibilidad.
 
 ## `/panel-admin`
@@ -23,7 +25,7 @@ Un solo worker con dos superficies: el **storefront** (`slug.tucatalogo.live/`) 
 - Productos: listado con búsqueda; crear/editar (nombre, precio, categoría, descripción, hasta 8 imágenes con orden); activar/ocultar (`is_active`); eliminación lógica (`is_deleted`).
 - Categorías: CRUD con slug único por tienda.
 - Hero: hasta 10 slides con imagen desktop y mobile, texto y CTA opcionales (`cta_url` solo http/https); reordenar y activar/desactivar.
-- `/panel-admin/settings`: datos y logo; tema con selector accesible reutilizable (`ThemeSelector`/`ThemePreview` de `@tucatalogo/ui`) y preview aislada por tarjeta (5 temas, el color lo fija el tema; escribe `themeId`, sin color de tienda); moneda; WhatsApp (número y plantilla); suspender tienda; eliminar tienda (contraseña + escribir el slug). La página no inyecta CSS de temas ni `@font-face` decorativas a nivel de página: cada preview declara lo suyo dentro de su contenedor aislado.
+- `/panel-admin/settings`: datos y logo; tema con selector accesible reutilizable (`ThemeSelector`/`ThemePreview` de `@tucatalogo/ui`) y preview aislada por tarjeta (5 temas, el color lo fija el tema; escribe `themeId`, sin color de tienda); moneda; contacto opcional (Dirección max 160, Teléfono max 30, vacío = `null` y se oculta en la barra del storefront); WhatsApp (número y plantilla); suspender tienda; eliminar tienda (contraseña + escribir el slug). La página no inyecta CSS de temas ni `@font-face` decorativas a nivel de página: cada preview declara lo suyo dentro de su contenedor aislado.
 - Suspensión: el owner solo reactiva si `suspendedBy = owner`. Si suspendió el console, se muestra el motivo y no se ofrece reactivar. El panel sigue accesible con la tienda suspendida.
 - Tema de administración **neutral en todas las rutas** (settings incluida) con el color primario del tema de la tienda como acento puntual (foco, ítem activo, botón primario); sin sesión, base neutra explícita `PANEL_BASE_ACCENT`; no hereda la tipografía decorativa del storefront.
 - Imágenes: valida 2 MB y normaliza en el navegador a WebP full 1600 + thumb 600, sin EXIF, antes de subir; la api revalida.
