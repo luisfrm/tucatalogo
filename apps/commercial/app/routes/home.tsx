@@ -66,7 +66,7 @@ const STEPS = [
   },
   {
     title: "Elige el tema",
-    text: "Ves una preview real de la portada con cada tema y con tu color de marca antes de decidir.",
+    text: "Ves una preview real de la portada con cada tema antes de decidir.",
   },
   {
     title: "Verifica y publica",
@@ -91,9 +91,9 @@ const FAQ = [
       "Por WhatsApp. El botón de cada producto abre tu chat con el mensaje preparado; tú confirmas disponibilidad, pago y envío como siempre.",
   },
   {
-    question: "¿Puedo cambiar el tema o el color después?",
+    question: "¿Puedo cambiar el tema después?",
     answer:
-      "Sí. Desde el panel puedes cambiar el tema, el color de marca, el nombre, la moneda y el número de WhatsApp cuando quieras.",
+      "Sí. Desde el panel puedes cambiar el tema, el nombre, la moneda y el número de WhatsApp cuando quieras. El color, la tipografía y los radios los define cada tema.",
   },
   {
     question: "¿Qué pasa con mi contraseña?",
@@ -283,7 +283,7 @@ function HeroPreview({ themes }: { themes: ThemeMetadata[] }) {
           <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent" />
           <span>
             {activeTheme
-              ? `Vista real del tema ${activeTheme.name} en modo ${mode === "dark" ? "oscuro" : "claro"}. Personaliza el color principal en segundos.`
+              ? `Vista real del tema ${activeTheme.name} en modo ${mode === "dark" ? "oscuro" : "claro"}. El color, la tipografía y los radios los define el tema.`
               : "No pudimos cargar la vista previa del tema."}
           </span>
         </p>

@@ -4,11 +4,12 @@ import { useEffect } from "react";
  * Fuentes de los 5 temas, cargadas **solo cuando la sección se acerca**.
  *
  * Las previews de `#temas` son honestas: cada una pinta los tokens reales de su
- * tema, incluida su familia tipográfica. Esas 7 familias (Cormorant Garamond,
- * Inter, Playfair Display, Montserrat, Fredoka, Nunito y Outfit) no forman
- * parte de la identidad above-the-fold y suman ~257 KiB de woff2, así que su
- * `@font-face` (resource route `/theme-fonts.css`) se pide con 800 px de
- * antelación: 0 bytes antes del scroll y fuera de la ventana de LCP.
+ * tema, incluida su familia tipográfica. Esas 9 familias (Overpass, Azeret
+ * Mono, Cormorant Garamond, Inter, Playfair Display, Montserrat, Fredoka,
+ * Nunito y Outfit) no forman parte de la identidad above-the-fold y suman
+ * ~321 KiB de woff2, así que su `@font-face` (resource route
+ * `/theme-fonts.css`) se pide con 800 px de antelación: 0 bytes antes del
+ * scroll y fuera de la ventana de LCP.
  *
  * Sin JS o sin `IntersectionObserver` se pide al montar: nunca se muestran
  * previews con la serif del sistema por haber fallado la carga.

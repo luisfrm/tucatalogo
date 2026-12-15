@@ -10,7 +10,7 @@ Servida en `tucatalogo.live` (apex; `www` llega por 301). Landing y registro. Da
 ## Registro de 4 pasos
 Anterior/Siguiente, progreso visible y estado conservado entre pasos.
 1. Propietario (nombre, correo, contraseña) y tienda (nombre, slug, moneda). Slug validado en vivo: formato, reservados, ocupado y cuarentena.
-2. Tema con preview real desde `packages/themes`.
+2. Tema con preview real desde `packages/themes` (tokens estáticos; sin selector de color: el color lo define el tema).
 3. OTP de 6 caracteres con reenvío (60 s), expiración e intentos agotados. Turnstile en la petición de OTP (verificado en servidor).
 4. Confirmación con enlaces a `slug.tucatalogo.live` y a `/panel-admin`.
 

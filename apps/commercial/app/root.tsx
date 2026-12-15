@@ -49,12 +49,10 @@ export async function loader() {
           themes.renderThemeStyleTagFor({
             themeId: theme.id,
             mode: "light",
-            primaryColor: theme.defaultPrimaryColor,
           }),
           themes.renderThemeStyleTagFor({
             themeId: theme.id,
             mode: "dark",
-            primaryColor: theme.defaultPrimaryColor,
           }),
         ]),
       ),
