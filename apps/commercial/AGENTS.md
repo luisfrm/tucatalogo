@@ -7,10 +7,12 @@ Servida en `tucatalogo.live` (apex; `www` llega por 301). Landing y registro. Da
 - Base neutra. CTA deep rose `#8E5F67` con texto blanco y `#C09299` como acento de marca. Nada de pasteles de bajo contraste en acciones.
 - Mobile-first, Lighthouse ≥ 90, SEO y Open Graph básicos. Enlaces a términos y privacidad.
 
+- Previews de temas: reutilizan `ThemePreview`/`ThemeSelector` de `@tucatalogo/ui` (variables y fuentes del tema aisladas en su contenedor con el emisor único de `packages/themes`); no hay hoja global con los 5 temas ni loader de fuentes propio.
+
 ## Registro de 4 pasos
 Anterior/Siguiente, progreso visible y estado conservado entre pasos.
 1. Propietario (nombre, correo, contraseña) y tienda (nombre, slug, moneda). Slug validado en vivo: formato, reservados, ocupado y cuarentena.
-2. Tema con preview real desde `packages/themes` (tokens estáticos; sin selector de color: el color lo define el tema).
+2. Tema con preview real desde `packages/themes` vía `ThemeSelector`/`ThemePreview` compartidos (tokens estáticos; sin selector de color: el color lo define el tema).
 3. OTP de 6 caracteres con reenvío (60 s), expiración e intentos agotados. Turnstile en la petición de OTP (verificado en servidor).
 4. Confirmación con enlaces a `slug.tucatalogo.live` y a `/panel-admin`.
 

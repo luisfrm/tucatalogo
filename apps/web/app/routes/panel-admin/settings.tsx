@@ -11,11 +11,7 @@ import {
   panelStoreUpdateSchema,
   panelSuspendStoreSchema,
 } from "@tucatalogo/types";
-import {
-  FONT_BASE_PATH,
-  listThemeMetadata,
-  renderFontFaceCss,
-} from "@tucatalogo/themes";
+import { listThemeMetadata } from "@tucatalogo/themes";
 import { Button, Checkbox, Input, PasswordInput } from "@tucatalogo/ui";
 import { Form, data, useActionData, useNavigation } from "react-router";
 
@@ -43,35 +39,16 @@ import {
   redirectTo,
   requirePanelContext,
 } from "~/lib/panel.server";
-import { fail } from "~/lib/runtime.server";
-import { buildThemePreviewCss } from "~/lib/theme-preview";
 import { panelHref } from "~/lib/urls";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const context = await requirePanelContext(request);
   const themes = listThemeMetadata();
 
-  let previewCss: string;
-  try {
-    previewCss = buildThemePreviewCss(themes);
-  } catch (error) {
-    fail(
-      context.runtime.requestId,
-      500,
-      "El tema de la tienda no está disponible.",
-      "panel.settings_theme_preview_failed",
-      {
-        message: error instanceof Error ? error.message : String(error),
-      },
-    );
-  }
-
   return {
     siteId: context.siteId,
     store: context.store,
     themes,
-    fontFaceCss: renderFontFaceCss({ basePath: FONT_BASE_PATH }),
-    previewCss,
     flash: panelFlashMessage(new URL(request.url).searchParams.get("ok")),
   };
 }
@@ -306,8 +283,6 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
       <PanelFlash message={loaderData.flash} />
       {error ? <PanelAlert tone="danger" title="La acción no se completó">{error}</PanelAlert> : null}
 
-      <style dangerouslySetInnerHTML={{ __html: loaderData.fontFaceCss }} />
-
       <PanelCard>
         <h2 className="font-heading text-base font-semibold">Datos y apariencia</h2>
         <p className="mt-1 text-sm text-text-muted">
@@ -318,7 +293,6 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
           <SettingsForm
             store={store}
             themes={loaderData.themes}
-            previewCss={loaderData.previewCss}
             actionData={actionData}
           />
         </div>

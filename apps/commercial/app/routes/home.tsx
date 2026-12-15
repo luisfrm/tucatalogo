@@ -3,7 +3,7 @@ import { useRouteLoaderData } from "react-router";
 
 import type { ThemeMetadata } from "@tucatalogo/themes";
 import type { ColorMode } from "@tucatalogo/types";
-import { Badge, Button, Tabs, TabsList, TabsTrigger } from "@tucatalogo/ui";
+import { Badge, Button, Tabs, TabsList, TabsTrigger, ThemePreview } from "@tucatalogo/ui";
 
 import type { Route } from "./+types/home";
 import type { loader as rootLoader } from "~/root";
@@ -11,7 +11,6 @@ import type { loader as rootLoader } from "~/root";
 import { RealStorefrontPreview } from "~/components/real-storefront-preview";
 import { SiteFooter } from "~/components/site-footer";
 import { SiteHeader } from "~/components/site-header";
-import { ThemeFontLoader } from "~/components/theme-fonts";
 import { commercialMeta } from "~/lib/social";
 
 export const HOME_TITLE = "TuCatálogo · Tu catálogo con pedidos por WhatsApp";
@@ -271,7 +270,9 @@ function HeroPreview({ themes }: { themes: ThemeMetadata[] }) {
                 <span className="sr-only">
                   Vista previa de la portada del tema {activeTheme.name}.
                 </span>
-                <RealStorefrontPreview themeId={activeTheme.id} mode={mode} viewport="mobile" />
+                <ThemePreview themeId={activeTheme.id} mode={mode}>
+                  <RealStorefrontPreview themeId={activeTheme.id} viewport="mobile" />
+                </ThemePreview>
               </>
             ) : (
               <p className="p-4 text-sm text-text-muted">Preview no disponible.</p>
@@ -386,11 +387,12 @@ function InteractiveThemeShowcase({ themes }: { themes: ThemeMetadata[] }) {
               </span>
             </div>
 
-            <RealStorefrontPreview
-              themeId={activeTheme.id}
-              mode={mode}
-              viewport={viewport}
-            />
+            <ThemePreview themeId={activeTheme.id} mode={mode}>
+              <RealStorefrontPreview
+                themeId={activeTheme.id}
+                viewport={viewport}
+              />
+            </ThemePreview>
           </div>
         </div>
 
@@ -483,8 +485,6 @@ export default function Home() {
       <SiteHeader />
 
       <main id="contenido" className="flex-1">
-        <ThemeFontLoader />
-
         {/* ---------------------------------------------------------- Hero */}
         <section className="relative bg-hero">
           <div className="relative mx-auto grid max-w-6xl gap-12 px-4 pt-12 pb-16 sm:px-6 sm:pt-14 lg:grid-cols-[1.06fr_0.94fr] lg:items-center lg:gap-14 lg:pt-20 lg:pb-24">

@@ -71,6 +71,36 @@ describe("injector SSR del tema", () => {
     const login = buildAdminThemeCss({ themeId: null, mode: "light" });
     expect(login).toContain('[data-surface="panel-admin"]');
     expect(login).toContain("--color-primary:");
+    expect(login).toContain("--color-bg: #F7F7F8;");
+    expect(login).toContain("--color-surface: #FFFFFF;");
+    expect(login).toContain("--color-text: #16181D;");
+  });
+
+  it("panel-admin usa la misma base neutra en claro y oscuro para todas sus rutas", () => {
+    const light = buildAdminThemeCss({ themeId: "rose", mode: "light" });
+    expect(light).toContain('[data-surface="panel-admin"]');
+    expect(light).toContain("--color-bg: #F7F7F8;");
+    expect(light).toContain("--color-surface: #FFFFFF;");
+    expect(light).toContain("--color-surface-2: #F1F2F4;");
+    expect(light).toContain("--color-text: #16181D;");
+    expect(light).toContain("--color-text-muted: #5B6470;");
+
+    const dark = buildAdminThemeCss({ themeId: "rose", mode: "dark" });
+    expect(dark).toContain(
+      '[data-surface="panel-admin"][data-color-mode="dark"]',
+    );
+    expect(dark).toContain("--color-bg: #101216;");
+    expect(dark).toContain("--color-surface: #16191E;");
+    expect(dark).toContain("--color-text: #E9ECF1;");
+    expect(dark).toContain("--color-text-muted: #A4ADB9;");
+
+    // El acento es el primario del tema de la tienda, no un color de tienda
+    // editable ni la tipografía decorativa del storefront.
+    expect(light).not.toContain("Fraunces");
+    expect(light).not.toContain("Overpass");
+    expect(light).not.toContain("Azeret Mono");
+    expect(dark).not.toContain("Fraunces");
+    expect(light).not.toContain("[data-theme=");
   });
 
   it("el panel-admin no cae a un tema por defecto", () => {

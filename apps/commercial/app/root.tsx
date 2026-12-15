@@ -11,7 +11,7 @@ import {
 import type { Route } from "./+types/root";
 import "./app.css";
 
-import { joinStyleTags, styleTagContent } from "~/lib/style-tag";
+import { styleTagContent } from "~/lib/style-tag";
 import {
   COMMERCIAL_DEFAULT_DESCRIPTION,
   COMMERCIAL_DEFAULT_TITLE,
@@ -19,9 +19,13 @@ import {
 } from "~/lib/social";
 
 /**
- * Tokens de la superficie `commercial` y de los 5 temas (para las previews del
- * registro y de la landing). Se calculan con `packages/themes` en el servidor:
- * el import dinámico deja el paquete fuera del bundle del navegador.
+ * Tokens de la superficie `commercial` y metadata de los temas. Se calculan
+ * con `packages/themes` en el servidor: el import dinámico deja el paquete
+ * fuera del bundle del navegador.
+ *
+ * Los previews de temas ya no se emiten como una hoja global de 5 × 2 modos:
+ * cada `ThemePreview` compartido declara de forma aislada las variables y
+ * fuentes de su tema con el emisor único de `packages/themes`.
  *
  * Se emiten en el `<head>` antes del primer pintado (PLAN §10.5), sin FOUC.
  *
@@ -44,18 +48,6 @@ export async function loader() {
       // self-hosted en `public/fonts` y con sustituciones `size-adjust`.
       fontFaceCss: themes.renderBrandFontFaceCss(),
       fontPreloadHrefs: themes.fontPreloadHrefs(),
-      themePreviewCss: joinStyleTags(
-        themeMetadata.flatMap((theme) => [
-          themes.renderThemeStyleTagFor({
-            themeId: theme.id,
-            mode: "light",
-          }),
-          themes.renderThemeStyleTagFor({
-            themeId: theme.id,
-            mode: "dark",
-          }),
-        ]),
-      ),
       themeMetadata,
     };
   } catch (error) {
@@ -130,10 +122,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <style
               data-surface-tokens="commercial"
               dangerouslySetInnerHTML={{ __html: data.surfaceCss }}
-            />
-            <style
-              data-theme-preview="true"
-              dangerouslySetInnerHTML={{ __html: data.themePreviewCss }}
             />
           </>
         ) : null}

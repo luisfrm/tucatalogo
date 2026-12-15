@@ -840,7 +840,7 @@ Cada tema define el mismo conjunto de tokens; los componentes solo usan tokens.
 
 Regla de variantes: cada variante de componente declara **qué tokens usa**; el tema los sobrescribe. Una variante no puede introducir un hex directo.
 
-Variables aditivas de personalidad (`--font-mono`, `--radius-card`, `--radius-button`, `--font-heading-weight`, `--tracking-heading`, `--hero-overlay`) viven en `styleVars` del tema y no amplían el contrato de 31 tokens.
+Variables aditivas de personalidad (`--font-mono`, `--radius-card`, `--radius-button`, `--font-heading-weight`, `--tracking-heading`, `--hero-overlay`) viven en `styleVars` del tema y no amplían el contrato de 31 tokens. Cada tema declara todas sus variables (31 tokens + ExtraVars) en un único módulo emisor; `emitThemeCss(themeId, mode)` devuelve el bloque completo y ninguna app ensambla CSS de temas por su cuenta.
 
 ### 10.3 Los 5 temas de tienda
 
@@ -863,18 +863,22 @@ Variables aditivas de personalidad (`--font-mono`, `--radius-card`, `--radius-bu
 
 | Superficie | Estilo | Acento |
 | --- | --- | --- |
-| `/panel-admin` | Neutro, densidad media, mobile-first | Color primario del **tema** de la tienda (`getTheme(themeId).defaultPrimaryColor`) como acento (nunca como fondo de texto); sin sesión, base neutra explícita |
+| `/panel-admin` | Neutro, densidad media, mobile-first, en **todas** sus rutas (incluida `/panel-admin/settings`) | Color primario del **tema** de la tienda (`getTheme(themeId).defaultPrimaryColor`) como acento puntual (foco, ítem activo, botón primario; nunca como fondo de texto); sin sesión, base neutra explícita `PANEL_BASE_ACCENT` |
 | Console | Neutro, densidad alta, tablas | Neutro; color de estado para `active`/`suspended` |
-| Commercial | Neutro orientado a conversión | CTA deep rose `#8E5F67` con texto blanco; `#C09299` como acento de marca |
+| Commercial | Neutro orientado a conversión | Identidad de marca compartida con console; tokens de `packages/themes` |
+
+- Los previews de tema (`ThemePreview`/`ThemeSelector` de `packages/ui`) montan el bloque de variables y las fuentes del tema dentro de un contenedor aislado (`data-theme`, `data-color-mode`, `isolation: isolate`); nunca como hoja global con los 5 temas en la página. `/panel-admin/settings` no inyecta CSS de temas ni `@font-face` decorativas a nivel de página.
+- Contraste AA verificado por script con una lista canónica única de reglas en los 10 pares tema/modo y en `panel-admin` (acento de cada uno de los 5 temas + base neutra), `console` y `commercial` en claro y oscuro.
 
 ### 10.5 Theme injector (SSR)
 
 - Se resuelve en el servidor, por request: tienda → `theme_id` + modo (cookie) → tokens finales del tema. El `primary_color` legado de la tienda no se lee ni se pasa al injector.
-- Salida: `<style>` con `:root` (o `[data-theme="..."]` y `[data-color-mode="dark"]`) en el `<head>`, antes de cualquier contenido.
+- Salida: `<style>` con `:root` (o `[data-theme="..."]` y `[data-color-mode="dark"]`) en el `<head>`, antes de cualquier contenido. Selector SSR estable: `[data-theme="<id>"]` (claro) y `[data-theme="<id>"][data-color-mode="dark"]` (oscuro).
+- Emisión encapsulada por tema: emisor único por tema/modo (`emitThemeCss`) con los 31 tokens del contrato + sus ExtraVars; `renderThemePreviewCss` añade solo las familias del tema y se inserta dentro del contenedor del preview. El contrato de 31 claves no cambia.
 - También fija `color-scheme` para que los controles nativos acompañen.
 - Sin CSS-in-JS en cliente, sin flash, sin `useEffect` para el color.
-- Si el tema no existe al leer (o el color en el motor OKLCH) → 500 + log (P1), nunca un tema por defecto.
-- `/panel-admin` usa el tema neutro de administración con el color primario del tema de la tienda como acento; no hereda la tipografía decorativa del storefront.
+- Si el tema no existe al leer (o el color en el motor OKLCH) → 500 + log (P1), nunca un tema por defecto. Un tema inválido en un preview lanza `ThemeNotAvailableError` (500 + log en la app).
+- `/panel-admin` usa el tema neutro de administración en todas sus rutas con el color primario del tema de la tienda como acento; su único bloque de tokens es `<style data-admin-tokens>` (`[data-surface="panel-admin"]`), sin `data-theme` ni tipografía decorativa del storefront.
 
 ### 10.6 Motor de color OKLCH
 

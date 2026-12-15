@@ -15,8 +15,11 @@ describe("ajustes del panel sin color de tienda", () => {
     expect(settingsSource).not.toContain("primaryColor");
   });
 
-  it("mantiene el picker de los 5 temas", () => {
+  it("usa el selector reutilizable de los 5 temas y conserva el error de themeId", () => {
+    expect(formSource).toContain("ThemeSelector");
     expect(formSource).toContain('name="themeId"');
-    expect(formSource).toContain("themes.map");
+    expect(formSource).toContain("themes={themes}");
+    expect(formSource).toContain("fieldErrors.themeId");
+    expect(formSource).not.toContain("themes.map");
   });
 });
