@@ -94,9 +94,11 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
     await page.getByRole("combobox", { name: /Ordenar/ }).click();
     await page.getByRole("option", { name: "Mayor precio" }).click();
     await expect
-      .poll(() => new URL(page.url()).searchParams.get("maxPrice"))
-      .toBe("5000");
-    expect(new URL(page.url()).searchParams.get("category")).toBe(CATEGORY_SLUG);
+      .poll(() => new URL(page.url()).searchParams.get("sort"))
+      .toBe("price-desc");
+    const sortedUrl = new URL(page.url());
+    expect(sortedUrl.searchParams.get("maxPrice")).toBe("5000");
+    expect(sortedUrl.searchParams.get("category")).toBe(CATEGORY_SLUG);
   });
 
   await test.step("escritorio: filtro Precio máximo (unidad mayor → ?maxPrice= mínimo)", async () => {
@@ -184,9 +186,11 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
     await searchWithPrice.fill("Producto E2E 1");
     await searchWithPrice.press("Enter");
     await expect
-      .poll(() => new URL(page.url()).searchParams.get("maxPrice"))
-      .toBe("5000");
-    expect(new URL(page.url()).searchParams.get("q")).toBe("Producto E2E 1");
+      .poll(() => new URL(page.url()).searchParams.get("q"))
+      .toBe("Producto E2E 1");
+    const searchedUrl = new URL(page.url());
+    expect(searchedUrl.searchParams.get("maxPrice")).toBe("5000");
+    expect(searchedUrl.searchParams.get("q")).toBe("Producto E2E 1");
   });
 
   await test.step("ficha de producto con precio en la moneda de la tienda y WhatsApp", async () => {
