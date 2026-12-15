@@ -1,0 +1,10 @@
+# apps/console — reglas
+
+Backoffice SaaS en `console.tucatalogo.live`. Reino de auth `console`. Datos solo por service binding.
+
+- `/init`: sin campo de token. En prod está detrás de Cloudflare Access; luego TOTP obligatorio y backup codes mostrados una vez. Si ya existe un admin, la api responde 410.
+- Login, `/2fa`, recuperar y restablecer contraseña. 2FA obligatorio en toda sesión.
+- Listado de tiendas con búsqueda y filtro por estado. Detalle: email del owner, slug, status, fechas, nº de productos y slides.
+- Suspender con motivo, reactivar, eliminar con confirmación escribiendo el slug, y vista de audit log.
+- Sin UI de gestión de admins. Nada de impersonar ni de editar datos de la tienda.
+- Tema neutral de densidad alta. Confirmaciones explícitas en acciones destructivas; estados de carga, vacío y error.

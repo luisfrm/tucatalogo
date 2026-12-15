@@ -1,0 +1,38 @@
+# Plantilla de encargo (orquestador → dev)
+
+Copia, rellena TODO y pásalo completo como prompt del subagente. Guárdalo también en `.factory/state/dispatch/<issue>.md`.
+
+```markdown
+# #<issue> <título>. Resultado primero, sin narración. Sin subagentes. Contradice premisas falsas; separa VERIFICADO de INFERIDO.
+
+Issue: #<n> (<url>)   Tipo: feature | fix | schema | contract   Riesgo: normal | critico
+Modo: directo | paralelo   Ruta: <checkout principal | ruta absoluta del worktree>
+Rama: <feat/n-slug> (ya creada)   Base: <origin/develop @ sha> (o <rama-dependencia @ sha> porque <motivo>)
+Paso 0: (paralelo) mueve tu sesión a la ruta; (los dos) comprueba `pwd` y `git branch --show-current`.
+
+## Objetivo
+<una o dos frases>
+
+## Criterios de aceptación (cada uno con un test)
+1. Dado <contexto con datos>, cuando <acción>, entonces <resultado>.
+2. ...
+
+## Alcance
+- Archivos/carpetas esperados: <...>
+- Fuera de alcance: <...>
+- Contratos de los que dependes: <packages/types/... @ sha>
+
+## Comandos (del perfil)
+- Instalar: <...>   Lint: <...>   Typecheck: <...>   Tests dirigidos: <...>
+- Comprobaciones pesadas (scripts con guardia): suite <...>, migraciones locales <...>, e2e <...>
+  - Directo: ejecútalas antes de terminar.   Paralelo: no; las ejecuta el integrador.
+
+## Docs a actualizar
+<README de la app, docs/env.md sección X, runbook... o "ninguna">
+
+## Lee primero
+<PLAN.md §x, AGENTS.md de apps/x, issue #m relacionado>
+
+## Entrega
+Push de tu rama. Tu último mensaje: informe con `plantilla-informe.md`.
+```

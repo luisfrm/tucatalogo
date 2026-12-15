@@ -1,0 +1,26 @@
+# packages/db — reglas
+
+Esquema D1 (SQLite) con Drizzle, migraciones y seeds. Modelo completo en PLAN.md §6. Si una decisión de negocio no está en PLAN.md, pregunta; no la modeles por tu cuenta.
+
+## Modelo
+- Dos reinos sin tabla `user` compartida:
+  - Console: `admin_users`, `admin_sessions`, `admin_accounts`, `admin_verifications`, `admin_two_factor`.
+  - Tienda: `store_users`, `store_sessions`, `store_accounts`, `store_verifications`.
+- `signup_intent`: id, email, otp_hash, attempts, expires_at, last_sent_at, consumed_at, ip_hash, created_at. **Nunca** contraseña, nombre ni slug.
+- `store`: owner_id único, slug único, status (`pending|active|suspended`), suspended_by (`owner|admin`), suspended_reason, suspended_at, theme_id, primary_color, color_mode_default, currency, whatsapp_number, whatsapp_message_template, logo_key, timestamps. Estado solo en `status` (sin columna de activación). Checks de coherencia de suspensión y de moneda.
+- `category`: `unique(store_id, slug)`.
+- `product`: price_minor entero ≥ 0, is_active, is_deleted, sort_order. **Sin `currency`**. Unique parcial `(store_id, slug) WHERE is_deleted = 0`. `category_id` con `on delete set null`.
+- `product_image`: r2_key base, alt obligatorio, width, height, sort_order.
+- `hero_slide`: image_desktop_key, image_mobile_key, title, subtitle, cta_label, cta_url, sort_order, is_active.
+- `slug_reservation`: slug único, store_id sin FK, reason, reserved_until (+90 días).
+- `audit_log`: actor_type, actor_id, store_id y store_slug sin FK (sobreviven al borrado), action, target, metadata JSON acotado, ip_hash, created_at. Append-only.
+- `rate_limit_counter`: ventana fija, sujeto hasheado.
+
+## Reglas
+- Timestamps `integer` epoch ms; booleanos 0/1; dinero en unidad mínima. Sin `default` en estado o configuración: lo asigna el service.
+- Índices por `store_id`; `(store_id, category_id)`; `(product_id, sort_order)`; `(store_id, is_active, sort_order)` en hero; `email` en `signup_intent`; `reserved_until`; `audit_log` por tienda, actor y acción.
+- FKs `on delete cascade` en hijos de tienda/producto; `set null` solo en `product.category_id`.
+- Migraciones con `drizzle-kit generate`. Nunca edites una migración ya aplicada. Toda migración compatible hacia atrás (expand/contract): prod solo aplica esquema. Evita ALTER complejo (patrón de recrear tabla) y cuida transacciones y lotes.
+- Seeds SQL versionados en `packages/db/seeds`, solo local/dev. Prod sin seeds. El primer admin no es seed: se crea con `/init`.
+- Exporta tipos inferidos y helpers que reciban `store_id` explícito; ningún helper global sin filtro por tienda.
+- Generar migraciones solo en tareas `schema` de la fábrica (una a la vez).

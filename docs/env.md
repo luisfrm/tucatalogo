@@ -72,7 +72,7 @@ Leyenda de tipo: **var** = configuración no secreta; **secreto** = Worker secre
 
 | Variable | local | dev | prod | Tipo | Notas |
 | --- | --- | --- | --- | --- | --- |
-| `ENVIRONMENT` | `local` | `development` | `production` | var | Habilita `/media/*` y `/dev/*` en local/development; decide `EMAIL_DRIVER=memory` y `TURNSTILE_MODE=disabled` |
+| `ENVIRONMENT` | `local` | `development` | `production` | var | Habilita `/media/*` en local/development; `/dev/outbox*` solo responde con `ENVIRONMENT=local` y `EMAIL_DRIVER=memory` (en `development` o con otro driver → 404); fuera de local, `memory`, `console` y `TURNSTILE_MODE=disabled` son fallo de configuración (503) |
 | `APP_DOMAIN` | `localhost` | `REPLACE_ME_DEV_STOREFRONT_HOST` | `tucatalogo.live` | var | Raíz de la subzona de tiendas (`{slug}.` + este valor); la usa `STORE_ORIGIN_TEMPLATE` |
 | `MEDIA_BASE_URL` | `http://127.0.0.1:9797/media` | `REPLACE_ME_DEV_MEDIA_BASE_URL` | `https://bucket.tucatalogo.live` | var | Única fuente de URLs de media; sin barra final |
 | `API_INTERNAL_URL` | `http://127.0.0.1:9797` | — | — | var | Declarada en `Env` y en el ejemplo; el worker `api` no la usa (es del adapter de los frontends) |

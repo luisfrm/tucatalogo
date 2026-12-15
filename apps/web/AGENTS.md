@@ -1,0 +1,30 @@
+# apps/web — reglas
+
+Un solo worker con dos superficies: el **storefront** (`slug.tucatalogo.live/`) y el **panel del dueño** (`slug.tucatalogo.live/panel-admin/*`). React Router v8 framework mode. Datos solo por service binding (`packages/api-client`); el navegador nunca llama al API.
+
+## Común
+- Resolución de tienda por el `Host`. En dev/local `?siteId` sustituye al host (también en `/panel-admin`); en prod se rechaza con 400 + log. El slug se valida contra los reservados (defensa en profundidad).
+- Tema e injector desde el loader con `packages/themes`: CSS vars en el `<head>`, claro por defecto, oscuro por cookie, sin parpadeo. Tema o color inválido en D1 → 500 + log, nunca un tema por defecto.
+- Mobile-first, texto en español, estados de carga, vacío y error en toda pantalla.
+
+## Storefront
+- 404 si la tienda no existe, está `suspended` o fue eliminada, sin distinguir el motivo.
+- Home: hero desktop/mobile con `<picture>`, grilla de productos, filtro por categoría, búsqueda y paginación de 24.
+- Producto por slug: carrusel, nombre, precio formateado con la moneda de la tienda y botón de WhatsApp.
+- WhatsApp: `https://wa.me/<número>?text=<mensaje>` con la plantilla (`{producto}`, `{precio}`, `{tienda}`), sin inyección. Sin número configurado, no se muestra.
+- No renderizar productos con `is_active = 0` o `is_deleted = 1`.
+- SEO por tienda y producto: título, metadatos, Open Graph, `sitemap.xml` y `robots.txt`.
+- Imágenes con dimensiones explícitas y `loading="lazy"` salvo el primer slide. Carruseles usables con teclado y `aria` correcto.
+- Lighthouse móvil ≥ 90 en rendimiento y accesibilidad.
+
+## `/panel-admin`
+- Rutas de este worker, sin `basename` propio ni worker aparte. Sesión host-only del reino `store`.
+- Login (correo + contraseña), "olvidé mi contraseña" y restablecimiento.
+- Productos: listado con búsqueda; crear/editar (nombre, precio, categoría, descripción, hasta 8 imágenes con orden); activar/ocultar (`is_active`); eliminación lógica (`is_deleted`).
+- Categorías: CRUD con slug único por tienda.
+- Hero: hasta 10 slides con imagen desktop y mobile, texto y CTA opcionales (`cta_url` solo http/https); reordenar y activar/desactivar.
+- `/panel-admin/settings`: datos y logo; tema con preview (5 temas); color principal; moneda; WhatsApp (número y plantilla); suspender tienda; eliminar tienda (contraseña + escribir el slug).
+- Suspensión: el owner solo reactiva si `suspendedBy = owner`. Si suspendió el console, se muestra el motivo y no se ofrece reactivar. El panel sigue accesible con la tienda suspendida.
+- Tema de administración **neutral** con el color principal de la tienda como acento; no hereda la tipografía decorativa del storefront.
+- Imágenes: valida 2 MB y normaliza en el navegador a WebP full 1600 + thumb 600, sin EXIF, antes de subir; la api revalida.
+- Formularios con los schemas Zod compartidos, errores accesibles, confirmación explícita en acciones destructivas.

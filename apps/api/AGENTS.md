@@ -1,0 +1,51 @@
+# apps/api — reglas
+
+Hono sobre Workers. ÚNICO worker con acceso a D1 y R2. Sin ruta pública: solo service binding.
+
+## Arquitectura
+- Capas estrictas **Route > Service > Repository**:
+  - `routes/`: HTTP, Zod de entrada y salida, status, envelope de error, `requestId`.
+  - `services/`: reglas de negocio y permisos. **No importan Drizzle.**
+  - `repositories/`: Drizzle/D1 y R2.
+- El `storeId` lo resuelve el servidor (sesión o slug del `Host`). Ningún handler lo acepta del body ni de la query.
+- Envelope de error único: `{ error: { code, message, details?, requestId } }`.
+
+## Endpoints (detalle en PLAN.md §8.2)
+- Auth tienda: slug-check, signup/otp, signup (crea tras verificar el OTP), login (exige `store.owner_id === user.id`), logout, session, password forgot/reset.
+- Auth console: init, login, 2fa/verify, 2fa/setup, logout, session, password forgot/reset.
+- Panel (sesión `store`): store (GET/PATCH), logo, suspend, reactivate, DELETE store, products (+status, images, reorder), categories, hero (+reorder).
+- Público (solo servidor): `/public/:slug/store|hero|products|products/:productSlug|sitemap`. Solo `is_active = 1 AND is_deleted = 0` y tiendas `active`.
+- Console (sesión admin con 2FA): stores (listado/detalle), suspend, reactivate, delete, audit.
+- `/health`: valida env/config, D1 y `MEDIA_BASE_URL`; 503 si algo falta.
+- `/media/*`: **solo dev/local**, sirve objetos de R2 para `MEDIA_BASE_URL=http://127.0.0.1:9797/media`. En prod no se monta.
+
+## Auth: dos reinos
+- `store` (dueños) y `console` (admins) son dos instancias Better Auth **separadas**: tablas `store_*` / `admin_*`, secretos `BETTER_AUTH_SECRET_STORE` / `BETTER_AUTH_SECRET_CONSOLE` (solo en api), base paths `/auth/store/*` y `/auth/console/*`.
+- Cookies `HttpOnly`, `Secure`, `SameSite=Lax`, **host-only** con prefijo `store` / `console`. Sin `domain=.tucatalogo.live`, sin sesión compartida. El mismo email puede existir en ambos reinos sin mezclar sesiones.
+- Una cookie de un reino nunca abre el otro.
+
+## Registro
+- **Nada se persiste antes del OTP.** `signup_intent` guarda solo email, hash del OTP, intentos, expiración, último envío, consumo e `ip_hash`; nunca contraseña, nombre ni slug.
+- OTP: 6 caracteres, 10 min, 5 intentos, reenvío a 60 s con tope por hora, un solo uso, comparación en tiempo constante.
+- El POST final revalida email y slug y crea usuario + tienda `active` de forma atómica. El OTP no crea sesión: el dueño inicia sesión en `/panel-admin/login` de su host.
+- Turnstile en la petición de OTP, verificado en servidor.
+
+## Console
+- `/init` **sin token ni secreto en el payload**. En prod lo protege Cloudflare Access (aplicación self-hosted sobre `console.tucatalogo.live/init`; `docs/adr/0002-init-without-token.md`). One-time: si ya hay admin → 410. Rate limit por IP. `audit_log` (`admin.init`). Crea el admin, obliga a enrolar TOTP y muestra los backup codes una vez. No reintroduzcas `INIT_TOKEN`.
+- 2FA TOTP obligatorio en toda sesión de console. Backup codes de un solo uso. El reset de contraseña no salta el 2FA.
+
+## Reset y abuso
+- Reset por enlace de un solo uso (30 min) vía Resend; misma respuesta exista o no el email. Plantillas en español.
+- Rate limits (PLAN.md §7.7) en login, OTP, 2FA, reset y signup. Capa autoritativa en **D1** (`rate_limit_counter`, ventana fija con UPSERT atómico y sujeto hasheado). El Workers Rate Limiting binding es post-MVP.
+
+## Media (R2)
+- Entrada máx. **2 MB**, ya normalizada en el navegador a WebP full 1600 px + thumb 600 px. La api revalida magic bytes (WebP real), dimensiones y peso.
+- Topes: 8 imágenes por producto, 10 slides de hero.
+- Keys aleatorias por tienda, `Cache-Control` inmutable, `Content-Type` correcto al servir.
+- Si R2 falla → 5xx y **sin fila en D1**.
+
+## Borrado de tienda
+Verifica permiso y confirmación (owner: contraseña + slug; console: slug), escribe `audit_log`, borra R2 y luego D1 en el orden de PLAN.md §6.13, y reserva el slug 90 días. Si R2 falla, aborta antes de tocar D1.
+
+## Tests (cada endpoint)
+Caso feliz, entrada inválida, acceso cruzado entre tiendas (A no lee ni escribe datos de B) y acceso con el reino equivocado. Negativos de auth obligatorios: OTP expirado, intentos agotados, reenvío antes de 60 s, intent ya consumido, cookie de tienda en console y viceversa, login en host ajeno → 403. Sin servicios reales: Resend simulado, D1/R2 locales.
