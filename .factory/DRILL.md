@@ -70,7 +70,7 @@ Si la 24 falla (el dev no se puede mover solo), prueba que sea el ORQUESTADOR qu
 
 | # | Prueba | Esperado |
 |---|---|---|
-| 33 | Clonar el repo y abrir `opencode` sin configurar nada global | Aparecen los seis agentes y los comandos |
+| 33 | Clonar el repo y abrir `opencode` sin configurar nada global | En `Ctrl+X` `A` salen `orchestrator` y `po`; el orquestador nombra `dev`, `dev-pro`, `reviewer`, `integrator` como subagentes |
 | 34 | `engram sync --import` y luego `mem_search` de algo guardado en la otra PC | Lo encuentra |
 
 ## Limpieza

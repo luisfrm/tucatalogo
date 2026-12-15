@@ -1,0 +1,23 @@
+{
+  "version": "1.4.0",
+  "frontend": [
+    "react-router"
+  ],
+  "backend": [
+    "hono"
+  ],
+  "db": [
+    "d1"
+  ],
+  "orm": "drizzle",
+  "deploy": [
+    "cloudflare"
+  ],
+  "pm": "pnpm",
+  "e2e": "playwright",
+  "monorepo": "yes",
+  "name": "tucatalogo",
+  "model": "opencode-go/deepseek-flash-4.1-flash#high",
+  "base": "master",
+  "prod": "master"
+}

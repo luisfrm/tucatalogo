@@ -88,3 +88,7 @@ temp/
 
 # Engram AI agent memory
 .engram/
+
+# AI Factory (local de cada máquina)
+.factory/state/
+.engram/engram.db

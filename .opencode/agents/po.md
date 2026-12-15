@@ -1,7 +1,7 @@
 ---
 description: Product Owner de la AI Factory. Convierte ideas y PLAN.md en issues de GitHub con criterios de aceptación verificables (BDD con datos), en rebanadas pequeñas. No escribe código. Lo usas tú directamente o el orquestador cuando un issue no tiene criterios.
 mode: all
-model: opencode-go/deepseek-v4.1-flash#high
+model: opencode-go/deepseek-flash-4.1-flash#high
 permissions:
   - { action: "*", resource: "*", effect: deny }
   - { action: read, resource: "*", effect: allow }

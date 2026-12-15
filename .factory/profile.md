@@ -1,55 +1,55 @@
-# Perfil del proyecto (AI Factory) — EJEMPLO tucatalogo
+# Perfil del proyecto (AI Factory)
 
-> Rellenado a partir de los prompts de agentes antiguos. Lo marcado `VERIFICAR` no lo he visto en el repo:
-> compruébalo contra `package.json` antes de usarlo.
+> Versionado. Única fuente de comandos y reglas operativas del proyecto para los agentes.
+> Generado por el kit con tus respuestas. Revisa cada `VERIFICAR` contra tu `package.json`:
+> un comando que no existe se marca `no existe`, nunca se inventa.
 
 ## Repositorio
 - repo: tucatalogo
 - github: VERIFICAR owner/tucatalogo
-- rama_base: develop          # créala ya aunque aún no tenga entorno
-- rama_prod: main             # VERIFICAR (main o master). deploy-prod.yml despliega en cada push: solo el dueño
+- rama_base: master            # de aquí salen las features y aquí van las PRs
+- rama_prod: master            # despliega a producción: solo el dueño
 - ramas_protegidas: main, master, develop
 - dir_worktrees: ../tucatalogo.worktrees
-- max_devs_paralelo: 3        # 32 GB; sube a 4 solo si el simulacro va holgado
+- max_devs_paralelo: 3
+- monorepo: sí
+
+## Stack
+- Frontend: React Router v8
+- Backend: Hono
+- Base de datos: Cloudflare D1
+- ORM / migraciones: Drizzle
+- Despliegue: Cloudflare Workers
+- Gestor de paquetes: pnpm
+- Tests e2e: Playwright
+- Monorepo: Sí
 
 ## Modos
-- modo_por_defecto: directo
+- modo_por_defecto: directo      # directo = carpeta del proyecto, 1 tarea; paralelo = worktrees (solo si lo pide el dueño)
 
 ## Comandos ligeros (dev, en cualquier modo)
 - instalar: pnpm install --frozen-lockfile
-- lint: pnpm lint
-- typecheck: pnpm typecheck
-- tests_dirigidos: pnpm --filter <paquete> test -- <patrón>   # VERIFICAR nombre de scripts por paquete
+- lint: pnpm lint             # VERIFICAR
+- typecheck: pnpm typecheck   # VERIFICAR
+- tests_dirigidos: pnpm --filter <paquete> test -- <patrón>   # VERIFICAR
 
-## Comprobaciones pesadas (scripts con guardia main-only)
-- migraciones_aplicar_local: pnpm db:migrate:local   # CREAR: "node .factory/bin/main-only.mjs && pnpm --filter api exec wrangler d1 migrations apply DB --local"
-- suite_completa: pnpm test:all                      # CREAR: "node .factory/bin/main-only.mjs && pnpm -r test"
-- e2e: pnpm test:e2e                                 # CREAR/VERIFICAR: "node .factory/bin/main-only.mjs && playwright test" (levanta wrangler dev con la api en 9797)
-- reposo: git switch develop
-
-## Herramientas bloqueadas a mano para devs
-- `playwright test`, `wrangler dev`, `pnpm dev`, `wrangler d1 migrations apply`, `wrangler d1 execute`
+## Comprobaciones pesadas (scripts con guardia: solo funcionan en la carpeta principal)
+# Cada script del package.json raíz empieza por `node .factory/bin/main-only.mjs && ...`
+- suite_completa: pnpm test:all   # CREAR: "node .factory/bin/main-only.mjs && <tu comando de tests completo>"
+- e2e: pnpm test:e2e              # CREAR: "node .factory/bin/main-only.mjs && playwright test"
+- migraciones_aplicar_local: pnpm db:migrate:local   # CREAR: "node .factory/bin/main-only.mjs && wrangler d1 migrations apply <BINDING> --local"
+- reposo: git switch master
+# Las ejecuta el dev en modo directo y el integrador en modo paralelo.
 
 ## Rutas de riesgo (revisión ciega doble, `risk:critical`)
-- apps/api/src/**/auth/**, todo lo de Better Auth (dos reinos store/console, cookies, 2FA, /init)
-- resolución de storeId y cualquier repositorio con store_id (aislamiento entre tiendas)
-- borrado de tienda (R2 + D1 + slug_reservation + audit_log)
-- subida de media a R2
-- rate limiting
+- TODO   # p. ej. auth, aislamiento entre clientes/tenants, borrado de datos, pagos
 
 ## Recursos compartidos (serializar)
-- migraciones: packages/db (schema + carpeta de migraciones de drizzle-kit). Una tarea `schema` a la vez; generar migración (`drizzle-kit generate`) SOLO en esa tarea. Las features que dependen salen de su rama.
-- contrato: packages/types (schemas Zod compartidos). Cambios de contrato antes que sus consumidores.
-- temas: packages/themes (lo consumen web y commercial)
+- migraciones: VERIFICAR carpeta de drizzle-kit   # una tarea `schema` a la vez; generar con `drizzle-kit generate` solo en esa tarea
+- contrato: TODO ruta      # tipos/schemas compartidos: cambios de contrato antes que sus consumidores
 
 ## Documentación que mantiene quien implementa
-- README de cada app y del paquete que toque
-- docs/env.md (una sección por app; cada dev edita solo la suya)
-- docs/runbook.md, docs/deploy.md (este último solo con tareas de plataforma)
-- ADR en docs/adr/ cuando una tarea tome una decisión de arquitectura
+- TODO   # p. ej. README de cada app, docs/env.md
 
-## Notas del stack
-- Cloudflare Workers: api (Hono, sin ruta pública, solo service binding), web (storefront + /panel-admin), commercial, console.
-- D1 y R2 locales por worktree en `.wrangler/state`: los tests con bindings de test no chocan entre worktrees.
-- Los tests no leen `.dev.vars`: usan bindings de test de vitest.
-- Fuente de verdad del producto: AGENTS.md y PLAN.md (si chocan, gana PLAN.md).
+## Notas
+- TODO

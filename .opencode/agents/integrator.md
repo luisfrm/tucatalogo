@@ -1,7 +1,7 @@
 ---
 description: Integrador de la AI Factory (solo modo paralelo). En el checkout principal une las ramas revisadas en integration/<fecha> y comprueba la combinación - migraciones locales, suite completa y e2e. No escribe código ni resuelve conflictos.
 mode: subagent
-model: opencode-go/deepseek-v4.1-flash#high
+model: opencode-go/deepseek-flash-4.1-flash#high
 permissions:
   - { action: "*", resource: "*", effect: allow }
   - { action: subagent, resource: "*", effect: deny }
