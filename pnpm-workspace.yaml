@@ -10,6 +10,15 @@ onlyBuiltDependencies:
   - sharp
   - workerd
 
+# Override de seguridad: `cross-spawn@7.0.6` (vía `eslint` en `packages/config`)
+# dispara GHSA-ghv9-86vm-4v8m (critical), GHSA-m6qr-m48x-3xhh y
+# GHSA-w3gc-668g-rf8f (high). Existe parche publicado (`>=7.1.1`), así que se
+# fuerza la versión corregida en vez de ignorar los avisos en el gate de audit.
+# `^7.1.1` mantiene la major 7 que declara `eslint` y evita saltar a 8.x.
+# RETIRAR cuando la cadena de `eslint` resuelva `cross-spawn >=7.1.1` por sí sola.
+overrides:
+  cross-spawn: "^7.1.1"
+
 # Gate de seguridad del deploy (`pnpm audit --prod --audit-level=high`, ver
 # docs/deploy.md). Las excepciones son puntuales, documentadas y caducan.
 # pnpm 10 lee `auditConfig.ignoreGhsas` para GHSA (ignoreCves espera CVE).

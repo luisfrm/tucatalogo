@@ -342,6 +342,11 @@ workflow solo construye y despliega `env.prod`.
   dependencia recibe parche. Hoy hay una sola: `GHSA-fc5q-39xc-vjpf` (picomatch
   vía `better-auth > vitest`, dev-only y sin versión parcheada). El audit reporta
   los ignorados como `(1 ignored)`, no los oculta.
+- `cross-spawn@7.0.6` (vía `eslint` en `packages/config`) disparaba
+  `GHSA-ghv9-86vm-4v8m`, `GHSA-m6qr-m48x-3xhh` y `GHSA-w3gc-668g-rf8f`; **no** se
+  ignora en `auditConfig.ignoreGhsas`: `pnpm-workspace.yaml` fija
+  `overrides.cross-spawn: ^7.1.1` (el lockfile resuelve `7.1.2`). Retirar el
+  override cuando la cadena de `eslint` lo actualice por sí sola.
 - `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID` son **repository secrets** y se
   inyectan solo en los steps de wrangler/smoke. No se imprimen en ningún log.
 
