@@ -61,6 +61,45 @@ export const ctaUrlSchema = z
     "El enlace debe empezar por https:// o por /",
   );
 
+/**
+ * URL de un enlace de la tienda: `http://`/`https://` absoluta o ruta interna
+ * `/...` (nunca `//`). Rechaza `javascript:`, `data:`, `mailto:` y texto sin
+ * esquema (decisión del dueño, issue #9).
+ */
+export const storeLinkUrlSchema = z
+  .string()
+  .trim()
+  .min(1, "Escribe la URL del enlace")
+  .max(500)
+  .refine(
+    (value) => /^https?:\/\/[^\s]+$/i.test(value) || /^\/(?!\/)[^\s]*$/.test(value),
+    "El enlace debe empezar por http://, https:// o por /",
+  );
+
+export const storeLinkLabelSchema = z
+  .string()
+  .trim()
+  .min(1, "Escribe el nombre del enlace")
+  .max(40, "El nombre del enlace es demasiado largo");
+
+/** Campos opcionales de contacto y bio: vacío se normaliza a null en el service. */
+const optionalContactText = (max: number) => z.string().max(max).trim().nullable().optional();
+
+const storePhoneSchema = z
+  .string()
+  .max(30, "El teléfono es demasiado largo")
+  .trim()
+  .refine(
+    (value) =>
+      value === "" ||
+      (value.length >= 6 &&
+        value.length <= 30 &&
+        /^[0-9+\-\s()]+$/.test(value)),
+    "El teléfono no es válido",
+  )
+  .nullable()
+  .optional();
+
 // ---------------------------------------------------------------------------
 // Media
 // ---------------------------------------------------------------------------
@@ -84,7 +123,9 @@ export const publicStoreSchema = z.object({
   slug: z.string(),
   name: z.string(),
   themeId: z.string(),
-  primaryColor: z.string(),
+  address: z.string().nullable(),
+  phone: z.string().nullable(),
+  bio: z.string().nullable(),
   colorModeDefault: colorModeSchema,
   currency: currencySchema,
   whatsappNumber: z.string().nullable(),
@@ -189,7 +230,9 @@ export const panelStoreSchema = z.object({
   suspendedReason: z.string().nullable(),
   suspendedAt: z.string().nullable(),
   themeId: z.string(),
-  primaryColor: z.string(),
+  address: z.string().nullable(),
+  phone: z.string().nullable(),
+  bio: z.string().nullable(),
   colorModeDefault: colorModeSchema,
   currency: currencySchema,
   whatsappNumber: z.string().nullable(),
@@ -204,14 +247,12 @@ export const panelStoreSchema = z.object({
 export type PanelStore = z.infer<typeof panelStoreSchema>;
 
 export const panelStoreUpdateSchema = z
-  .object({
+  .strictObject({
     name: z.string().trim().min(2, "Escribe el nombre de la tienda").max(80).optional(),
     themeId: z.string().trim().min(1).max(40).optional(),
-    primaryColor: z
-      .string()
-      .trim()
-      .regex(/^#[0-9a-fA-F]{6}$/, "El color debe ser un hex #RRGGBB")
-      .optional(),
+    address: optionalContactText(160),
+    phone: storePhoneSchema,
+    bio: optionalContactText(300),
     colorModeDefault: colorModeSchema.optional(),
     currency: currencySchema.optional(),
     whatsappNumber: z
@@ -226,6 +267,54 @@ export const panelStoreUpdateSchema = z
     message: "No hay cambios que guardar.",
   });
 export type PanelStoreUpdateInput = z.infer<typeof panelStoreUpdateSchema>;
+
+// ---------------------------------------------------------------------------
+// Enlaces de la tienda (home linktree)
+// ---------------------------------------------------------------------------
+
+export const panelStoreLinkSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  url: z.string(),
+  sortOrder: z.number().int(),
+});
+export type PanelStoreLink = z.infer<typeof panelStoreLinkSchema>;
+
+export const panelStoreLinkListSchema = z.object({
+  items: z.array(panelStoreLinkSchema),
+  limit: z.number().int(),
+});
+export type PanelStoreLinkList = z.infer<typeof panelStoreLinkListSchema>;
+
+export const publicStoreLinkSchema = panelStoreLinkSchema;
+export type PublicStoreLink = PanelStoreLink;
+
+export const publicStoreLinkListSchema = z.object({
+  items: z.array(publicStoreLinkSchema),
+});
+export type PublicStoreLinkList = z.infer<typeof publicStoreLinkListSchema>;
+
+export const storeLinkCreateSchema = z.strictObject({
+  label: storeLinkLabelSchema,
+  url: storeLinkUrlSchema,
+  sortOrder: z.number().int().min(0).max(10_000).optional(),
+});
+export type StoreLinkCreateInput = z.infer<typeof storeLinkCreateSchema>;
+
+export const storeLinkUpdateSchema = z
+  .strictObject({
+    label: storeLinkLabelSchema.optional(),
+    url: storeLinkUrlSchema.optional(),
+  })
+  .refine((value) => Object.values(value).some((field) => field !== undefined), {
+    message: "No hay cambios que guardar.",
+  });
+export type StoreLinkUpdateInput = z.infer<typeof storeLinkUpdateSchema>;
+
+export const storeLinkReorderSchema = z.strictObject({
+  ids: z.array(resourceIdSchema).min(1).max(10),
+});
+export type StoreLinkReorderInput = z.infer<typeof storeLinkReorderSchema>;
 
 export const panelStoreLogoResponseSchema = z.object({
   logoKey: z.string(),
@@ -460,7 +549,6 @@ export type ConsoleStoreList = z.infer<typeof consoleStoreListSchema>;
 export const consoleStoreDetailSchema = consoleStoreListItemSchema.extend({
   suspendedReason: z.string().nullable(),
   themeId: z.string(),
-  primaryColor: z.string(),
   colorModeDefault: colorModeSchema,
   currency: currencySchema,
   plan: z.string(),

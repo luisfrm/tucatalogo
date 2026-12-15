@@ -27,8 +27,9 @@ export const PANEL_BASE_ACCENT: Record<ColorMode, string> = {
 
 /**
  * Injector SSR (PLAN §10.5): el servidor resuelve tema + modo y el `<head>`
- * sale con las CSS vars antes del primer pintado. El color lo define el tema:
- * el storefront no lee ni pasa el `primary_color` legado de la tienda.
+ * sale con las CSS vars antes del primer pintado. El color lo fija el tema
+ * (no hay color de tienda en el contrato, issue #9; el `primary_color` legado
+ * se limpia en una migración posterior según ADR 0003).
  *
  * React Router necesita CSS como texto dentro de un `<style>` propio de React,
  * así que se usan los export de `packages/themes` que devuelven CSS

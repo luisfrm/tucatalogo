@@ -35,7 +35,7 @@ import { homeHref, storefrontOrigin } from "~/lib/urls";
  *
  * El loader resuelve tienda, tema y modo **en el servidor**: el `<head>` sale
  * con las CSS vars y el modo correcto antes del primer pintado. Nunca hay tema
- * por defecto: tema o color corrupto en D1 → 500 + log.
+ * por defecto: tema corrupto en D1 → 500 + log.
  *
  * `/health` no resuelve tienda (smoke del worker, §13.6).
  */
@@ -56,7 +56,7 @@ export async function loader({ request }: Route.LoaderArgs): Promise<RootData> {
 
   /*
    * `/panel-admin` debe seguir vivo cuando la tienda pública responde 404
-   * (suspendida, o recién eliminada). En ese caso el acento se resuelve con la
+   * (suspendida, o recién eliminada). En ese caso el tema se resuelve con la
    * sesión del dueño + `getPanelStore`. Sin sesión se usa la base neutra
    * explícita del surface admin (`PANEL_BASE_ACCENT`), nunca un tema de tienda.
    */

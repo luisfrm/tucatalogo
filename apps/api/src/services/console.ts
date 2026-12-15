@@ -87,7 +87,6 @@ export async function getConsoleStoreDetail(
     ...base,
     suspendedReason: found.store.suspendedReason,
     themeId: found.store.themeId,
-    primaryColor: found.store.primaryColor,
     colorModeDefault: found.store.colorModeDefault,
     currency: found.store.currency,
     plan: found.store.plan,

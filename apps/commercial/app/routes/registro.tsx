@@ -20,6 +20,10 @@ import { getApi } from "~/lib/api";
 import { getEnv, requireTurnstileSiteKey } from "~/lib/env";
 import { commercialMeta } from "~/lib/social";
 import { DoneStep } from "~/features/signup/done-step";
+import {
+  SIGNUP_DRAFT_STORAGE_KEY,
+  parseSignupDraft,
+} from "~/features/signup/draft";
 import { OtpStep } from "~/features/signup/otp-step";
 import { OwnerStep } from "~/features/signup/owner-step";
 import {
@@ -212,7 +216,6 @@ export async function action({ request, context }: Route.ActionArgs) {
 
 const SLUG_DEBOUNCE_MS = 300;
 const OTP_DEFAULT_EXPIRY_MINUTES = 10;
-const SIGNUP_DRAFT_STORAGE_KEY = "tucatalogo_signup_draft_v1";
 
 export default function Registro({ loaderData }: Route.ComponentProps) {
   const { turnstileSiteKey, storeDomain } = loaderData;
@@ -298,14 +301,8 @@ export default function Registro({ loaderData }: Route.ComponentProps) {
     try {
       const raw = sessionStorage.getItem(SIGNUP_DRAFT_STORAGE_KEY);
       if (!raw) return;
-      const saved = JSON.parse(raw) as Partial<{
-        name: string;
-        email: string;
-        storeName: string;
-        slug: string;
-        currency: OwnerDraft["currency"];
-        themeId: string;
-      }>;
+      const saved = parseSignupDraft(raw);
+      if (!saved) return;
       setDraft((prev) => ({
         ...prev,
         name: saved.name ?? prev.name,

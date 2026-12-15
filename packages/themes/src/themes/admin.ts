@@ -332,9 +332,10 @@ export function consoleExtraVars(
 }
 
 /**
- * `/panel-admin`: neutro con el color principal de la tienda como acento.
- * El primario derivado se usa en CTA y estado activo; el texto del cuerpo
- * sigue siendo neutro (el color de la tienda nunca es fondo de texto).
+ * `/panel-admin`: neutro con el color primario del **tema** de la tienda como
+ * acento (o la base neutra explícita si aún no hay tienda resoluble). El
+ * primario derivado se usa en CTA y estado activo; el texto del cuerpo sigue
+ * siendo neutro (el color de acento nunca es fondo de texto).
  */
 export function adminTheme(
   primaryColor: string,
@@ -360,14 +361,15 @@ export function commercialTheme(mode: ColorMode = "light"): ThemeTokens {
 
 export interface AdminThemeInput {
   mode?: ColorMode;
-  /** Obligatorio en `panel-admin`: es el color de la tienda. */
+  /** Obligatorio en `panel-admin`: primario del tema (o base neutra sin sesión). */
   primaryColor?: string;
 }
 
 /**
  * Punto único de resolución para las tres superficies de administración.
  * `panel-admin` exige color y falla con `InvalidColorError` si falta o es
- * inválido (sin defaults silenciosos).
+ * inválido (sin defaults silenciosos); `apps/web` le pasa el primario del tema
+ * de la tienda o la base neutra explícita cuando no hay tienda resoluble.
  */
 export function resolveAdminTheme(
   surface: AdminSurface,

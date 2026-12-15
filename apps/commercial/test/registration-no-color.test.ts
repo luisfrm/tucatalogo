@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { parseSignupDraft } from "../app/features/signup/draft";
 import picker from "../app/features/signup/theme-picker.tsx?raw";
 import preview from "../app/components/real-storefront-preview.tsx?raw";
 import home from "../app/routes/home.tsx?raw";
@@ -28,5 +29,29 @@ describe("registro y landing sin color principal customizable", () => {
     expect(home).not.toMatch(/Personaliza el color principal/i);
     expect(home).not.toMatch(/tu color de marca/i);
     expect(home).not.toMatch(/el color de marca/i);
+  });
+
+  it("ignora un borrador legado con primaryColor sin romper el flujo", () => {
+    const legacy = JSON.stringify({
+      name: "Ana",
+      email: "ana@example.test",
+      storeName: "Tienda Ana",
+      slug: "tienda-ana",
+      currency: "USD",
+      themeId: "rose",
+      primaryColor: "#C09299",
+    });
+    const parsed = parseSignupDraft(legacy);
+    expect(parsed).toEqual({
+      name: "Ana",
+      email: "ana@example.test",
+      storeName: "Tienda Ana",
+      slug: "tienda-ana",
+      currency: "USD",
+      themeId: "rose",
+    });
+    expect(parsed).not.toHaveProperty("primaryColor");
+    expect(parseSignupDraft("{roto")).toBeNull();
+    expect(parseSignupDraft("null")).toBeNull();
   });
 });

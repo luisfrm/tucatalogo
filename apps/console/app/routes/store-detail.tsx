@@ -341,16 +341,6 @@ export default function StoreDetail() {
               <Meta label="Plan">{detail.plan}</Meta>
               <Meta label="Tema">{detail.themeId}</Meta>
               <Meta label="Modo por defecto">{detail.colorModeDefault === "dark" ? "Oscuro" : "Claro"}</Meta>
-              <Meta label="Color principal">
-                <span className="inline-flex items-center gap-1.5 font-mono text-xs">
-                  <span
-                    aria-hidden="true"
-                    className="inline-block size-3 rounded-[2px] border border-border"
-                    style={{ backgroundColor: detail.primaryColor }}
-                  />
-                  {detail.primaryColor}
-                </span>
-              </Meta>
               <Meta label="WhatsApp">
                 {detail.whatsappNumber ? (
                   <span className="font-mono text-xs">{detail.whatsappNumber}</span>

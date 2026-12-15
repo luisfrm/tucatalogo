@@ -7,7 +7,8 @@ Esquema D1 (SQLite) con Drizzle, migraciones y seeds. Modelo completo en PLAN.md
   - Console: `admin_users`, `admin_sessions`, `admin_accounts`, `admin_verifications`, `admin_two_factor`.
   - Tienda: `store_users`, `store_sessions`, `store_accounts`, `store_verifications`.
 - `signup_intent`: id, email, otp_hash, attempts, expires_at, last_sent_at, consumed_at, ip_hash, created_at. **Nunca** contraseña, nombre ni slug.
-- `store`: owner_id único, slug único, status (`pending|active|suspended`), suspended_by (`owner|admin`), suspended_reason, suspended_at, theme_id, primary_color, color_mode_default, currency, whatsapp_number, whatsapp_message_template, logo_key, timestamps. Estado solo en `status` (sin columna de activación). Checks de coherencia de suspensión y de moneda.
+- `store`: owner_id único, slug único, status (`pending|active|suspended`), suspended_by (`owner|admin`), suspended_reason, suspended_at, theme_id, primary_color, color_mode_default, currency, whatsapp_number, whatsapp_message_template, address, phone, bio, logo_key, timestamps. Estado solo en `status` (sin columna de activación). Checks de coherencia de suspensión y de moneda. `primary_color` es **columna legada** (NOT NULL sin DEFAULT): no está en los contratos; el service escribe internamente `getTheme(themeId).defaultPrimaryColor`; limpieza física anotada para una tarea `schema` futura (issue #9).
+- `store_link`: id, store_id (FK cascade), label, url, sort_order, timestamps. Enlaces ordenables de la home linktree; índice `(store_id, sort_order)`; sin `is_active`; tope de 10 y validación de URL (http/https absoluta o ruta interna `/...`, sin `//` ni `javascript:`/`data:`/`mailto:`) en el service.
 - `category`: `unique(store_id, slug)`.
 - `product`: price_minor entero ≥ 0, is_active, is_deleted, sort_order. **Sin `currency`**. Unique parcial `(store_id, slug) WHERE is_deleted = 0`. `category_id` con `on delete set null`.
 - `product_image`: r2_key base, alt obligatorio, width, height, sort_order.
@@ -18,7 +19,7 @@ Esquema D1 (SQLite) con Drizzle, migraciones y seeds. Modelo completo en PLAN.md
 
 ## Reglas
 - Timestamps `integer` epoch ms; booleanos 0/1; dinero en unidad mínima. Sin `default` en estado o configuración: lo asigna el service.
-- Índices por `store_id`; `(store_id, category_id)`; `(product_id, sort_order)`; `(store_id, is_active, sort_order)` en hero; `email` en `signup_intent`; `reserved_until`; `audit_log` por tienda, actor y acción.
+- Índices por `store_id`; `(store_id, category_id)`; `(product_id, sort_order)`; `(store_id, is_active, sort_order)` en hero; `(store_id, sort_order)` en `store_link`; `email` en `signup_intent`; `reserved_until`; `audit_log` por tienda, actor y acción.
 - FKs `on delete cascade` en hijos de tienda/producto; `set null` solo en `product.category_id`.
 - Migraciones con `drizzle-kit generate`. Nunca edites una migración ya aplicada. Toda migración compatible hacia atrás (expand/contract): prod solo aplica esquema. Evita ALTER complejo (patrón de recrear tabla) y cuida transacciones y lotes.
 - Seeds SQL versionados en `packages/db/seeds`, solo local/dev. Prod sin seeds. El primer admin no es seed: se crea con `/init`.

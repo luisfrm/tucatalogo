@@ -206,7 +206,8 @@ export function SettingsForm({
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm font-medium">Tema del catálogo</legend>
         <p className="text-xs text-text-muted">
-          La vista previa usa los colores, la tipografía y los radios del tema seleccionado en vivo. El panel siempre mantiene su superficie neutral.
+          La vista previa usa los colores, la tipografía y los radios del tema seleccionado en
+          vivo. El panel siempre mantiene su superficie neutral.
         </p>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {themes.map((theme) => (

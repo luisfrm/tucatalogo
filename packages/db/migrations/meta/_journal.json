@@ -15,6 +15,13 @@
       "when": 1794901162476,
       "tag": "0001_eager_richard_fisk",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797365746609,
+      "tag": "0002_fluffy_solo",
+      "breakpoints": true
     }
   ]
 }

@@ -23,8 +23,8 @@ Un solo worker con dos superficies: el **storefront** (`slug.tucatalogo.live/`) 
 - Productos: listado con búsqueda; crear/editar (nombre, precio, categoría, descripción, hasta 8 imágenes con orden); activar/ocultar (`is_active`); eliminación lógica (`is_deleted`).
 - Categorías: CRUD con slug único por tienda.
 - Hero: hasta 10 slides con imagen desktop y mobile, texto y CTA opcionales (`cta_url` solo http/https); reordenar y activar/desactivar.
-- `/panel-admin/settings`: datos y logo; tema con preview estática (5 temas, sin color de tienda); moneda; WhatsApp (número y plantilla); suspender tienda; eliminar tienda (contraseña + escribir el slug).
+- `/panel-admin/settings`: datos y logo; tema con preview estática (5 temas, el color lo fija el tema); moneda; WhatsApp (número y plantilla); suspender tienda; eliminar tienda (contraseña + escribir el slug).
 - Suspensión: el owner solo reactiva si `suspendedBy = owner`. Si suspendió el console, se muestra el motivo y no se ofrece reactivar. El panel sigue accesible con la tienda suspendida.
-- Tema de administración **neutral** con el color primario del tema de la tienda como acento; no hereda la tipografía decorativa del storefront.
+- Tema de administración **neutral** con el color primario del tema de la tienda como acento (sin sesión, base neutra explícita); no hereda la tipografía decorativa del storefront.
 - Imágenes: valida 2 MB y normaliza en el navegador a WebP full 1600 + thumb 600, sin EXIF, antes de subir; la api revalida.
 - Formularios con los schemas Zod compartidos, errores accesibles, confirmación explícita en acciones destructivas.

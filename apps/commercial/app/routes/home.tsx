@@ -283,7 +283,7 @@ function HeroPreview({ themes }: { themes: ThemeMetadata[] }) {
           <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent" />
           <span>
             {activeTheme
-              ? `Vista real del tema ${activeTheme.name} en modo ${mode === "dark" ? "oscuro" : "claro"}. El color, la tipografía y los radios los define el tema.`
+              ? `Vista real del tema ${activeTheme.name} en modo ${mode === "dark" ? "oscuro" : "claro"}. Elige tu tema en segundos: el color, la tipografía y los radios los define el tema.`
               : "No pudimos cargar la vista previa del tema."}
           </span>
         </p>

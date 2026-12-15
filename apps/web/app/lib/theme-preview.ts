@@ -8,9 +8,7 @@ import { renderThemeCssFor, type ThemeMetadata } from "@tucatalogo/themes";
  * `<style dangerouslySetInnerHTML>`, así que no puede contener etiquetas
  * `<style>` anidadas (eso rompía la hidratación con `<style><style>`).
  */
-export function buildThemePreviewCss(
-  themes: readonly ThemeMetadata[],
-): string {
+export function buildThemePreviewCss(themes: readonly ThemeMetadata[]): string {
   return themes
     .flatMap((theme) => [
       renderThemeCssFor({ themeId: theme.id, mode: "light" }),

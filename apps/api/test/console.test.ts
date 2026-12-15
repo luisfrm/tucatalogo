@@ -88,6 +88,7 @@ describe("GET /console/stores", () => {
       slideCount: 1,
       imageCount: 1,
     });
+    expect(body).not.toHaveProperty("primaryColor");
     expect(JSON.stringify(body)).not.toContain("Zapatos");
     expect(JSON.stringify(body)).not.toContain("Sandalia");
 

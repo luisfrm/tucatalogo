@@ -39,8 +39,9 @@ hacia `apps/api`.
   `renderThemeCss`/`renderFontFaceCss` producen el CSS que el root inyecta en el
   `<head>` **después** del CSS de Tailwind y antes de cualquier contenido.
   El color lo define el tema: el `primary_color` legado de la tienda no se lee
-  ni se pasa al injector. Tema inválido en D1 → 500 + log; nunca un tema por
-  defecto.
+  ni se pasa al injector (se retiró del contrato en el issue #9; la columna
+  legada se limpia en una migración posterior según ADR 0003). Tema inválido en
+  D1 → 500 + log; nunca un tema por defecto.
 - `<html data-theme="…" data-color-mode="…">`; las fuentes del tema activo se
   precargan y el `@font-face` solo incluye sus familias (3 en Rosé: Fraunces,
   Overpass y Azeret Mono; una en Urban Slate).

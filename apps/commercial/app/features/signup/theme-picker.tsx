@@ -40,7 +40,8 @@ export function ThemePicker({
             Tema de tu tienda
           </legend>
           <p className="mt-1 text-xs leading-relaxed text-text-muted">
-            Cada tema define su propia paleta, tipografía y radios, con versión clara y oscura.
+            Cada tema define su propia paleta con contraste AA, tipografía y radios, con versión
+            clara y oscura.
           </p>
         </div>
 

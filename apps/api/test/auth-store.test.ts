@@ -147,7 +147,8 @@ describe("POST /auth/store/signup", () => {
       status: "active",
       plan: "free",
       theme_id: "rose",
-      primary_color: "#C09299",
+      // El service escribe internamente el primario por defecto del tema (issue #9).
+      primary_color: "#321F1A",
       color_mode_default: "light",
       currency: "USD",
       name: "Tienda Ejemplo",
@@ -175,6 +176,56 @@ describe("POST /auth/store/signup", () => {
       .bind(email)
       .first<{ consumed_at: number | null }>();
     expect(intent?.consumed_at).toBeTruthy();
+  });
+
+  it("rechaza primaryColor en el registro y escribe internamente el color del tema", async () => {
+    const email = uniqueEmail();
+    const slug = uniqueSlug();
+    expect((await requestOtp(email, slug)).status).toBe(202);
+    const code = extractOtp(findLastEmailTo(email)!.text);
+
+    const rejected = await postJson(
+      "/auth/store/signup",
+      {
+        name: "Dueña Ejemplo",
+        email,
+        password: PASSWORD,
+        storeName: "Tienda Ejemplo",
+        slug,
+        currency: "USD",
+        themeId: "rose",
+        primaryColor: "#112233",
+        code,
+      },
+      { "x-client-ip": nextTestIp() },
+    );
+    expect(rejected.status).toBe(400);
+    expect((await rejected.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "VALIDATION_ERROR" },
+    });
+
+    const created = await postJson(
+      "/auth/store/signup",
+      {
+        name: "Dueña Ejemplo",
+        email,
+        password: PASSWORD,
+        storeName: "Tienda Ejemplo",
+        slug,
+        currency: "USD",
+        themeId: "rose",
+        code,
+      },
+      { "x-client-ip": nextTestIp() },
+    );
+    expect(created.status).toBe(201);
+    const row = await testEnv.DB.prepare(
+      "SELECT primary_color FROM store WHERE slug = ?",
+    )
+      .bind(slug)
+      .first<{ primary_color: string }>();
+    const { getTheme } = await import("@tucatalogo/themes");
+    expect(row?.primary_color).toBe(getTheme("rose").defaultPrimaryColor);
   });
 
   it("rechaza un OTP expirado", async () => {

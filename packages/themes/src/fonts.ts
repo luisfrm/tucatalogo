@@ -244,9 +244,10 @@ export function renderFontFaceStyleTag(
  * ------------------------------------------------------------------ */
 
 /**
- * Par tipográfico de las superficies de marca: Fraunces (display/variable)
- * y Figtree (UI humanista). Es el mismo par que usa el tema Rosé de las
- * tiendas, así la landing y el storefront no cambian de voz.
+ * Par tipográfico de las superficies de marca (commercial y console):
+ * Fraunces (display/variable) y Figtree (UI humanista). El storefront Rosé usa
+ * ahora Fraunces + Overpass + Azeret Mono (paleta del layout vitrina), pero la
+ * marca mantiene su propia voz y Figtree sigue self-hosted para ella.
  */
 export const BRAND_FONT_SLUGS = ["fraunces", "figtree"] as const satisfies readonly FontSlug[];
 
