@@ -58,3 +58,5 @@ export {
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";
 export { Switch } from "./switch";
 export { Skeleton } from "./skeleton";
+export { Popover } from "./popover";
+export type { PopoverProps } from "./popover";
