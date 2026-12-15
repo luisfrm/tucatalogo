@@ -140,6 +140,8 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await page.goto(base);
     await expect(page).toHaveURL(/\/catalogo$/);
     await expect(page.getByRole("region", { name: "Destacados de la tienda" })).toHaveCount(0);
+    // Sin dirección ni teléfono guardados todavía, la barra de contacto no se renderiza.
+    await expect(page.getByRole("region", { name: "Contacto de la tienda" })).toHaveCount(0);
 
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByText(`${PRODUCT_COUNT} productos`, { exact: true })).toBeVisible();
