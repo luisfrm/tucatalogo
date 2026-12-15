@@ -3,7 +3,7 @@
 Tokens, fuentes, metadata del picker y motor OKLCH. Lo consumen `apps/web` y `apps/commercial`.
 
 ## Temas de tienda (5, claro + oscuro)
-- **Rosé** (`#321F1A`, por defecto): paleta, tipografía y radios del layout vitrina (`layouts/rose/*.html`). **Nude Studio**: neutros cálidos, serif elegante. **Velvet Noir**: oscuro-glam con acentos dorados. **Sol de Verano**: vivo, radios grandes. **Urban Slate**: gris/pizarra, radios mínimos.
+- **Rosé** (`#321F1A`, por defecto): paleta, tipografía y radios del layout vitrina (`layouts/vitrina/*.html`). **Nude Studio**: neutros cálidos, serif elegante. **Velvet Noir**: oscuro-glam con acentos dorados. **Sol de Verano**: vivo, radios grandes. **Urban Slate**: gris/pizarra, radios mínimos.
 - Mismo layout y grilla en todos; cambian paleta, tipografías, radios, bordes, sombras, botones y tarjetas.
 - Todos definen el mismo set de tokens semánticos (`--color-*`, `--font-*`, `--radius-*`, `--border-width`, `--shadow-*`). Ninguna variante usa hex directos.
 - El color lo lleva el tema y no es customizable por tienda (decisión del dueño, issue #6); `store.primary_color` legado no se lee.
