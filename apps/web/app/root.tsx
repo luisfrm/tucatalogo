@@ -29,7 +29,7 @@ import {
 } from "~/lib/runtime.server";
 import type { RootData } from "~/lib/store-context";
 import { buildAdminThemeCss, buildStorefrontThemeHead } from "~/lib/theme-head";
-import { catalogRedirect, homeHref, legacyProductsRedirect, storefrontOrigin } from "~/lib/urls";
+import { homeHref, legacyProductsRedirect, storefrontOrigin } from "~/lib/urls";
 
 /**
  * Root del worker `web` (PLAN §4.5 D / §10.5).
@@ -56,21 +56,13 @@ export async function loader({ request }: Route.LoaderArgs): Promise<RootData> {
   }
 
   /*
-   * Rutas del catálogo (esta historia, #7):
-   * - `/productos` → 301 a `/catalogo` conservando la query.
-   * - `/` → 302 temporal a `/catalogo` hasta la home linktree de #10.
-   * Se resuelven después de validar la tienda para que una tienda suspendida
-   * o inexistente siga respondiendo 404 en ambos caminos.
+   * `/productos` → 301 a `/catalogo` conservando la query. Se resuelve después
+   * de validar la tienda para que una tienda suspendida o inexistente siga
+   * respondiendo 404. `/` ya no redirige: es la home linktree (#10).
    */
-  if (surface === "storefront" && store) {
-    if (url.pathname === "/productos") {
-      const target = legacyProductsRedirect(url);
-      throw redirect(target.location, { status: target.status });
-    }
-    if (url.pathname === "/") {
-      const target = catalogRedirect(url);
-      throw redirect(target.location, { status: target.status });
-    }
+  if (surface === "storefront" && store && url.pathname === "/productos") {
+    const target = legacyProductsRedirect(url);
+    throw redirect(target.location, { status: target.status });
   }
 
   /*
@@ -157,6 +149,7 @@ export async function loader({ request }: Route.LoaderArgs): Promise<RootData> {
           hasWhatsapp: Boolean(store.whatsappNumber),
           address: store.address,
           phone: store.phone,
+          bio: store.bio,
         }
       : null,
     categories,

@@ -124,12 +124,7 @@ export function legacyProductsRedirect(url: URL): RedirectTarget {
   return { location: `/catalogo${url.search}`, status: 301 };
 }
 
-/** Home temporal: `/` redirige a `/catalogo` (302) hasta la home linktree (#10). */
-export function catalogRedirect(url: URL): RedirectTarget {
-  return { location: `/catalogo${url.search}`, status: 302 };
-}
-
-/** Enlace a Inicio (`/`). El catálogo vive en `/catalogo`. */
+/** Enlace a Inicio (`/`, home linktree). El catálogo vive en `/catalogo`. */
 export function homeHref(options: { siteId?: string | null } = {}): string {
   return storeHref("/", { siteId: options.siteId });
 }

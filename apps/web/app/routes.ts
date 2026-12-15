@@ -29,6 +29,7 @@ export default [
       route("productos/:id", "routes/panel-admin/product-edit.tsx"),
       route("categorias", "routes/panel-admin/categories.tsx"),
       route("hero", "routes/panel-admin/hero.tsx"),
+      route("enlaces", "routes/panel-admin/links.tsx"),
       route("settings", "routes/panel-admin/settings.tsx"),
     ]),
   ]),

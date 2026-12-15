@@ -168,6 +168,7 @@ describe("panel links CRUD", () => {
       { label: "Mal", url: "data:text/html,hola" },
       { label: "Mal", url: "mailto:hola@example.test" },
       { label: "Mal", url: "//evil.com" },
+      { label: "Mal", url: "/\\evil.com" },
       { label: "Mal", url: "catalogo" },
       { label: "", url: "/catalogo" },
       { label: "a".repeat(41), url: "/catalogo" },

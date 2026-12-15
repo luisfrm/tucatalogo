@@ -1,0 +1,117 @@
+import { test, expect } from "@playwright/test";
+
+import { panelUrl, storefrontUrl } from "../lib/config";
+import { panelStatePath, readState } from "../lib/state";
+
+/**
+ * Home linktree (#10): bio en settings, CRUD/orden de enlaces en
+ * `/panel-admin/enlaces`, render público con gradiente del tema y botones
+ * seguros (internas conservan ruta, externas con noopener), 404 y sitemap.
+ */
+test.use({ storageState: panelStatePath() });
+
+const store = readState().disposable;
+const base = storefrontUrl(store.slug);
+
+test("edita bio y enlaces en el panel y los publica en la home linktree", async ({ page }) => {
+  test.setTimeout(180_000);
+
+  await test.step("guarda la bio en /panel-admin/settings", async () => {
+    await page.goto(panelUrl(store.slug, "settings"));
+    const bio = page.getByLabel("Bio de la página de inicio");
+    await bio.fill("Zapatos hechos a mano en Bogotá.");
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page.getByText(/Datos de la tienda guardados/)).toBeVisible();
+  });
+
+  await test.step("crea, valida, reordena, edita y elimina enlaces", async () => {
+    await page.goto(panelUrl(store.slug, "enlaces"));
+    await expect(page.getByRole("heading", { name: "Enlaces" })).toBeVisible();
+
+    await page.locator("#link-label").fill("Catálogo");
+    await page.locator("#link-url").fill("/catalogo");
+    await page.getByRole("button", { name: "Añadir enlace" }).click();
+    await expect(page.getByText("Enlace añadido a la página de inicio.")).toBeVisible();
+
+    await page.locator("#link-label").fill("Instagram");
+    await page.locator("#link-url").fill("https://example.com/instagram");
+    await page.getByRole("button", { name: "Añadir enlace" }).click();
+    await expect(page.getByText("Enlace añadido a la página de inicio.")).toBeVisible();
+
+    await page.locator("#link-label").fill("Malo");
+    await page.locator("#link-url").fill("javascript:alert(1)");
+    await page.getByRole("button", { name: "Añadir enlace" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: /El enlace debe empezar/ })).toBeVisible();
+    expect(await page.locator("article").count()).toBe(2);
+
+    await page.getByRole("button", { name: "Bajar Catálogo" }).click();
+    await expect(page.getByText("Orden de los enlaces actualizado.")).toBeVisible();
+
+    const instagram = page.locator("article").filter({ hasText: "Instagram" });
+    await instagram.getByText("Editar texto o URL").click();
+    await instagram.locator('input[name="label"]').fill("Tienda en Instagram");
+    await instagram.getByRole("button", { name: "Guardar" }).click();
+    await expect(page.getByText("Enlace actualizado.")).toBeVisible();
+  });
+
+  await test.step("la home pública muestra logo/nombre/bio y botones en orden con URLs seguras", async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const response = await page.goto(base);
+    expect(response?.status()).toBe(200);
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(store.storeName);
+    await expect(page.getByText("Zapatos hechos a mano en Bogotá.")).toBeVisible();
+
+    const tokens = await page.locator("style[data-theme-tokens]").innerHTML();
+    expect(tokens).toContain("--bg-home:");
+
+    // El reorden los dejó: Tienda en Instagram (externo) antes que Catálogo (interno).
+    // Acotado a la región del linktree: `Catálogo` también existe en header y footer.
+    const linktreeLinks = page.locator("nav[aria-label='Enlaces de la tienda']");
+    const external = linktreeLinks.getByRole("link", { name: "Tienda en Instagram" });
+    await expect(external).toHaveAttribute("href", "https://example.com/instagram");
+    await expect(external).toHaveAttribute("target", "_blank");
+    await expect(external).toHaveAttribute("rel", /noopener/);
+    expect(await external.innerText()).toBeTruthy();
+    const articles = await linktreeLinks.locator("a").allInnerTexts();
+    expect(articles).toEqual(["Tienda en Instagram", "Catálogo"]);
+
+    const catalog = linktreeLinks.getByRole("link", { name: "Catálogo" });
+    await expect(catalog).toHaveAttribute("href", "/catalogo");
+    const box = await catalog.boundingBox();
+    expect(box?.width).toBeGreaterThan(300);
+    await catalog.click();
+    await expect(page).toHaveURL(/\/catalogo$/);
+
+    // SEO de la home: canonical, título por tienda y sitemap con `/`.
+    await page.goto(base);
+    await expect(page).toHaveTitle(new RegExp(store.storeName));
+    const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
+    expect(canonical?.endsWith("/")).toBe(true);
+    await page.goto(`${base}/sitemap.xml`);
+    const sitemap = await page.locator("body").innerText();
+    expect(sitemap).toContain(`${base}/<`);
+  });
+
+  await test.step("elimina un enlace con confirmación y desaparece de la home", async () => {
+    await page.goto(panelUrl(store.slug, "enlaces"));
+    const edited = page.locator("article").filter({ hasText: "Tienda en Instagram" });
+    await edited.getByRole("button", { name: "Eliminar" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Eliminar enlace" }).click();
+    await expect(page.getByText("Enlace eliminado.")).toBeVisible();
+    expect(await page.locator("article").count()).toBe(1);
+
+    await page.goto(base);
+    const linktreeLinks = page.locator("nav[aria-label='Enlaces de la tienda']");
+    await expect(
+      linktreeLinks.getByRole("link", { name: "Tienda en Instagram" }),
+    ).toHaveCount(0);
+    await expect(linktreeLinks.getByRole("link", { name: "Catálogo" })).toBeVisible();
+  });
+
+  await test.step("una tienda inexistente responde 404 sin distinguir el motivo", async () => {
+    const missing = await page.goto(storefrontUrl("no-existe-linktree-e2e"));
+    expect(missing?.status()).toBe(404);
+    await expect(page.getByText(/no encontramos|no existe|404/i).first()).toBeVisible();
+  });
+});

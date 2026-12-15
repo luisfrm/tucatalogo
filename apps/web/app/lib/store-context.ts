@@ -18,6 +18,7 @@ export interface StoreSummary {
   hasWhatsapp: boolean;
   address: string | null;
   phone: string | null;
+  bio: string | null;
 }
 
 export interface StorefrontThemeHead {

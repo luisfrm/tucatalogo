@@ -14,6 +14,7 @@ const baseStore: StoreSummary = {
   hasWhatsapp: true,
   address: null,
   phone: null,
+  bio: null,
 };
 
 function renderShell(store: StoreSummary): string {

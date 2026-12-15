@@ -137,8 +137,8 @@ Las rutas de commercial (F3), storefront (F4) y console (F6) están implementada
 | Superficie | Rutas | Estado |
 | --- | --- | --- |
 | Commercial | `/`, `/registro`, `/registro/slug-check`, `/terminos`, `/privacidad`, `/health` | Implementado (F3) |
-| Web – storefront | `/` (302 temporal a `/catalogo`, #7), `/catalogo`, `/productos` (301 a `/catalogo`), `/producto/:slug`, `/color-mode` (POST), `/sitemap.xml`, `/robots.txt`, `/health` | Implementado (F4 + #7) |
-| Web – panel | `/panel-admin` (dashboard), `/panel-admin/login`, `/panel-admin/recuperar`, `/panel-admin/reset-password` (ruta que enlaza el correo del API) + alias `/panel-admin/restablecer`, `/panel-admin/logout`, `/panel-admin/mode`, `/panel-admin/productos`, `/panel-admin/productos/nuevo`, `/panel-admin/productos/:id`, `/panel-admin/categorias`, `/panel-admin/hero`, `/panel-admin/settings`, `/panel-admin/eliminada` | Implementado (F5) |
+| Web – storefront | `/` (home linktree: logo, nombre, bio y enlaces, #10), `/catalogo`, `/productos` (301 a `/catalogo`), `/producto/:slug`, `/color-mode` (POST), `/sitemap.xml`, `/robots.txt`, `/health` | Implementado (F4 + #7 + #10) |
+| Web – panel | `/panel-admin` (dashboard), `/panel-admin/login`, `/panel-admin/recuperar`, `/panel-admin/reset-password` (ruta que enlaza el correo del API) + alias `/panel-admin/restablecer`, `/panel-admin/logout`, `/panel-admin/mode`, `/panel-admin/productos`, `/panel-admin/productos/nuevo`, `/panel-admin/productos/:id`, `/panel-admin/categorias`, `/panel-admin/hero`, `/panel-admin/enlaces`, `/panel-admin/settings`, `/panel-admin/eliminada` | Implementado (F5 + #10) |
 | Console | `/init`, `/login`, `/2fa`, `/recuperar`, `/restablecer`, alias `/reset-password`, `/logout`, `/`, `/tiendas/:id`, `/auditoria`, `/health` | Implementado (F6) |
 | API | `/health` (interno), `/media/*` (local/development), `/dev/outbox*` (solo local), `/auth/store/*`, `/auth/console/*`, `/panel/*`, `/public/:slug/*`, `/console/*` | §8 |
 
@@ -897,7 +897,7 @@ Variables aditivas de personalidad (`--font-mono`, `--radius-card`, `--radius-bu
 
 - Se resuelve en el servidor, por request: tienda → `theme_id` + modo (cookie) → tokens finales del tema. El `primary_color` legado de la tienda no se lee ni se pasa al injector (limpieza física según el ADR 0003).
 - Salida: `<style>` con `:root` (o `[data-theme="..."]` y `[data-color-mode="dark"]`) en el `<head>`, antes de cualquier contenido. Selector SSR estable: `[data-theme="<id>"]` (claro) y `[data-theme="<id>"][data-color-mode="dark"]` (oscuro).
-- Emisión encapsulada por tema: emisor único por tema/modo (`emitThemeCss`) con los 31 tokens del contrato + sus ExtraVars; `renderThemePreviewCss` añade solo las familias del tema y se inserta dentro del contenedor del preview. El contrato de 31 claves no cambia.
+- Emisión encapsulada por tema: emisor único por tema/modo (`emitThemeCss`) con los 31 tokens del contrato + sus ExtraVars (incluido `--bg-home` por modo en los 5 temas para la home linktree); `renderThemePreviewCss` añade solo las familias del tema y se inserta dentro del contenedor del preview. El contrato de 31 claves no cambia.
 - También fija `color-scheme` para que los controles nativos acompañen.
 - Sin CSS-in-JS en cliente, sin flash, sin `useEffect` para el color.
 - Si el tema no existe al leer (o el color en el motor OKLCH) → 500 + log (P1), nunca un tema por defecto. Un tema inválido en un preview lanza `ThemeNotAvailableError` (500 + log en la app).

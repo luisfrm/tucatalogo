@@ -12,6 +12,7 @@ import {
   renderThemeStyleTagFor,
   renderTokensCss,
   surfaceSelector,
+  themeExtraVars,
   themeSelector,
   tokensToCssVariables,
 } from "../src/injector";
@@ -96,7 +97,12 @@ describe("CSS del tema", () => {
   it("renderThemeCss conserva la firma anterior (themeId, tokens, mode)", () => {
     const theme = getTheme("velvet-noir");
     expect(renderThemeCss("velvet-noir", theme.modes.light, "light")).toBe(
-      renderTokensCss('[data-theme="velvet-noir"]', theme.modes.light, "light", theme.styleVars),
+      renderTokensCss(
+        '[data-theme="velvet-noir"]',
+        theme.modes.light,
+        "light",
+        themeExtraVars("velvet-noir", "light"),
+      ),
     );
   });
 });

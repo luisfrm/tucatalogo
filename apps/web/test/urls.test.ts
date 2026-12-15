@@ -6,7 +6,6 @@ import {
   homeHref,
   humanizeCategorySlug,
   legacyProductsRedirect,
-  catalogRedirect,
   pageHref,
   productHref,
   readCatalogQuery,
@@ -44,23 +43,13 @@ describe("URLs del storefront", () => {
     expect(pageHref(2, { category: null, q: null })).toContain("/catalogo");
   });
 
-  it("redirige /productos a /catalogo (301) y / a /catalogo (302) conservando la query", () => {
+  it("redirige /productos a /catalogo (301) conservando la query", () => {
     const legacy = new URL(
       "http://demo.localhost:5173/productos?category=ojos&q=labial&sort=price-asc&page=2&siteId=demo",
     );
     expect(legacyProductsRedirect(legacy)).toEqual({
       location: "/catalogo?category=ojos&q=labial&sort=price-asc&page=2&siteId=demo",
       status: 301,
-    });
-
-    const home = new URL("http://demo.localhost:5173/?category=ojos");
-    expect(catalogRedirect(home)).toEqual({
-      location: "/catalogo?category=ojos",
-      status: 302,
-    });
-    expect(catalogRedirect(new URL("http://demo.localhost:5173/"))).toEqual({
-      location: "/catalogo",
-      status: 302,
     });
   });
 

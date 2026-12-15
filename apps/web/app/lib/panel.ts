@@ -226,6 +226,10 @@ const PANEL_FLASH_MESSAGES: Record<string, string> = {
   "hero-deleted": "Slide eliminado.",
   "hero-reordered": "Orden del hero actualizado.",
   "hero-images-updated": "Imágenes del slide reemplazadas.",
+  "link-created": "Enlace añadido a la página de inicio.",
+  "link-updated": "Enlace actualizado.",
+  "link-deleted": "Enlace eliminado.",
+  "link-reordered": "Orden de los enlaces actualizado.",
   "password-reset": "Contraseña actualizada. Inicia sesión con la nueva.",
 };
 
@@ -271,6 +275,8 @@ export function productStatusLabel(isActive: boolean): string {
 export interface PanelActionData {
   ok?: boolean;
   intent?: string;
+  /** Enlace afectado en acciones `update` (para pintar errores solo en su form). */
+  linkId?: string;
   message?: string;
   formError?: string;
   fieldErrors?: Record<string, string>;

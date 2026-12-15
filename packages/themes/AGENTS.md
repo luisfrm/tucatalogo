@@ -7,7 +7,7 @@ Tokens, fuentes, metadata del picker y motor OKLCH. Lo consumen `apps/web` y `ap
 - Mismo layout y grilla en todos; cambian paleta, tipografías, radios, bordes, sombras, botones y tarjetas.
 - Todos definen el mismo set de tokens semánticos (`--color-*`, `--font-*`, `--radius-*`, `--border-width`, `--shadow-*`). Ninguna variante usa hex directos.
 - El color lo lleva el tema y no es customizable por tienda (decisión del dueño, issue #6); `store.primary_color` legado no se lee.
-- **Emisor único por tema**: cada tema declara en su módulo (`src/themes/<id>.ts`) los 31 tokens de `THEME_TOKEN_KEYS` por modo y sus **ExtraVars** aditivas en `styleVars` (`--font-mono`, `--radius-card`, `--radius-button`, `--font-heading-weight`, `--tracking-heading`, `--hero-overlay`; las futuras como `--bg-home`). `emitThemeCss(themeId, mode)` devuelve el bloque completo `selector { color-scheme; <31 vars>; <ExtraVars> }`; ninguna app ni otro archivo del paquete declara variables CSS de temas de tienda por su cuenta. El contrato de 31 claves no cambia al añadir ExtraVars.
+- **Emisor único por tema**: cada tema declara en su módulo (`src/themes/<id>.ts`) los 31 tokens de `THEME_TOKEN_KEYS` por modo y sus **ExtraVars** aditivas en `styleVars` (`--font-mono`, `--radius-card`, `--radius-button`, `--font-heading-weight`, `--tracking-heading`, `--hero-overlay`, `--bg-home`). Una ExtraVar puede ser un string (igual en claro y oscuro) o un par `{ light, dark }` cuando depende del modo, como `--bg-home` (gradiente de la home linktree, definido por los 5 temas en ambos modos). `emitThemeCss(themeId, mode)` devuelve el bloque completo `selector { color-scheme; <31 vars>; <ExtraVars resueltas para el modo> }`; `themeExtraVars(themeId, mode)` expone la copia resuelta; ninguna app ni otro archivo del paquete declara variables CSS de temas de tienda por su cuenta. El contrato de 31 claves no cambia al añadir ExtraVars.
 - Exporta tokens por tema y modo, fuentes self-hosted (woff2, subset latino, licencia documentada) y metadata para el picker.
 
 ## Superficies de administración
@@ -24,7 +24,7 @@ Tokens, fuentes, metadata del picker y motor OKLCH. Lo consumen `apps/web` y `ap
 - WhatsApp y precio con tokens propios y contraste AA. El color del tema nunca degrada la legibilidad.
 
 ## Reglas
-- Contraste verificado por script con **una única lista canónica** de reglas AA en los 10 pares tema/modo y en las superficies admin (`panel-admin` con los 5 acentos de tema y la base neutra, `console` y `commercial`) en claro y oscuro.
+- Contraste verificado por script con **una única lista canónica** de reglas AA en los 10 pares tema/modo y en las superficies admin (`panel-admin` con los 5 acentos de tema y la base neutra, `console` y `commercial`) en claro y oscuro. La misma lista incluye las reglas de la home linktree: `text`, `textMuted` y `primary` deben cumplir AA sobre todos los stops hex de `--bg-home` en los 10 pares tema/modo.
 - Fuentes: **3 familias autorizadas para Rosé por decisión del dueño** (issue #6): Fraunces (títulos), Overpass (cuerpo/UI) y Azeret Mono (mono), `font-display: swap`, preload solo de lo que se usa en el primer viewport. El resto de temas mantiene máximo 2 familias y su `--font-mono` de sistema. La marca (commercial/console) mantiene Fraunces + Figtree.
 - Ningún componente de `packages/ui` ni de las apps introduce hex directos de temas; los swatches del picker salen de la metadata.
 - Afina los temas con la skill `ui-ux-pro-max` (verificada en `skills-lock.json`).

@@ -38,6 +38,7 @@ const NAV_ITEMS = [
   { to: "productos", label: "Productos" },
   { to: "categorias", label: "Categorías" },
   { to: "hero", label: "Hero" },
+  { to: "enlaces", label: "Enlaces" },
   { to: "settings", label: "Ajustes" },
 ] as const;
 

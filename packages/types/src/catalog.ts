@@ -77,8 +77,9 @@ export const ctaUrlSchema = z
 
 /**
  * URL de un enlace de la tienda: `http://`/`https://` absoluta o ruta interna
- * `/...` (nunca `//`). Rechaza `javascript:`, `data:`, `mailto:` y texto sin
- * esquema (decisión del dueño, issue #9).
+ * `/...` (nunca `//` ni `/\`, que el navegador normaliza a `//`). Rechaza
+ * `javascript:`, `data:`, `mailto:` y texto sin esquema (decisión del dueño,
+ * issue #9).
  */
 export const storeLinkUrlSchema = z
   .string()
@@ -86,7 +87,7 @@ export const storeLinkUrlSchema = z
   .min(1, "Escribe la URL del enlace")
   .max(500)
   .refine(
-    (value) => /^https?:\/\/[^\s]+$/i.test(value) || /^\/(?!\/)[^\s]*$/.test(value),
+    (value) => /^https?:\/\/[^\s]+$/i.test(value) || /^\/(?![/\\])[^\s\\]*$/.test(value),
     "El enlace debe empezar por http://, https:// o por /",
   );
 
