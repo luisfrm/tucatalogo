@@ -43,6 +43,12 @@ import { panelHref } from "~/lib/urls";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const context = await requirePanelContext(request);
+  // `listThemeMetadata()` sale del registro estático de `packages/themes`: los
+  // mismos ids que resuelve `getTheme`, así que aquí no hay CSS de temas que
+  // emitir ni un `ThemeNotAvailableError` que capturar. Un `theme_id` corrupto
+  // en D1 lo rechaza `root.loader` con `fail(500, "theme.invalid_panel_theme")`;
+  // si el registro se corrompiera, `ThemePreview` lanza en SSR (500), nunca
+  // pinta un tema por defecto.
   const themes = listThemeMetadata();
 
   return {
