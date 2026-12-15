@@ -100,7 +100,7 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
     await page.goto(`${base}/catalogo`);
 
     const aside = page.locator('aside[aria-label="Filtros de producto"]');
-    const price = aside.getByLabel(/Precio máximo/);
+    const price = aside.getByRole("spinbutton", { name: /Precio máximo/ });
     await expect(price).toBeVisible();
     await expect(price).toHaveAttribute("type", "number");
     await expect(price).toHaveAttribute("min", "0");
@@ -127,14 +127,14 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
     // 50 EUR = 5000 incluye los 10 productos (49,90) y el campo refleja el valor al recargar.
     await page.goto(`${base}/catalogo?maxPrice=5000`);
     await expect(page.getByText("10 productos", { exact: true })).toBeVisible();
-    await expect(aside.getByLabel(/Precio máximo/)).toHaveValue("50");
+    await expect(aside.getByRole("spinbutton", { name: /Precio máximo/ })).toHaveValue("50");
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       "href",
       new RegExp("maxPrice=5000"),
     );
 
     // Vaciar el campo y aplicar quita maxPrice de la URL.
-    await aside.getByLabel(/Precio máximo/).fill("");
+    await aside.getByRole("spinbutton", { name: /Precio máximo/ }).fill("");
     await aside.getByRole("button", { name: "Aplicar" }).click();
     await expect
       .poll(() => new URL(page.url()).searchParams.has("maxPrice"))
@@ -144,7 +144,7 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
     const corrupt = await page.goto(`${base}/catalogo?maxPrice=abc`);
     expect(corrupt?.status()).toBe(200);
     await expect(page.getByText("10 productos", { exact: true })).toBeVisible();
-    await expect(aside.getByLabel(/Precio máximo/)).toHaveValue("");
+    await expect(aside.getByRole("spinbutton", { name: /Precio máximo/ })).toHaveValue("");
   });
 
   await test.step("búsqueda global y estados vacíos", async () => {
@@ -301,7 +301,7 @@ test("móvil 390: popover de filtros con borrador, Limpiar/Cancelar/Aplicar y ba
 
   await test.step("Precio máximo en el popover: borrador, Aplicar, badge y Limpiar", async () => {
     await trigger.click();
-    const price = dialog.getByLabel(/Precio máximo/);
+    const price = dialog.getByRole("spinbutton", { name: /Precio máximo/ });
     await expect(price).toBeVisible();
     await expect(price).toHaveAttribute("type", "number");
     await expect(price).toHaveAttribute("min", "0");
@@ -328,7 +328,7 @@ test("móvil 390: popover de filtros con borrador, Limpiar/Cancelar/Aplicar y ba
     // Al reabrir muestra el valor aplicado; con categoría el badge cuenta 2.
     await page.reload();
     await trigger.click();
-    await expect(dialog.getByLabel(/Precio máximo/)).toHaveValue("50");
+    await expect(dialog.getByRole("spinbutton", { name: /Precio máximo/ })).toHaveValue("50");
     await dialog.getByText("Sandalias (10)", { exact: true }).click();
     await dialog.getByRole("button", { name: "Aplicar" }).click();
     await expect(dialog).toHaveCount(0);
@@ -343,7 +343,7 @@ test("móvil 390: popover de filtros con borrador, Limpiar/Cancelar/Aplicar y ba
     // Limpiar vacía el borrador sin cambiar la URL; Aplicar quita ambos filtros.
     await trigger.click();
     await dialog.getByRole("button", { name: "Limpiar" }).click();
-    await expect(dialog.getByLabel(/Precio máximo/)).toHaveValue("");
+    await expect(dialog.getByRole("spinbutton", { name: /Precio máximo/ })).toHaveValue("");
     await expect(page).toHaveURL(/maxPrice=5000/);
     await dialog.getByRole("button", { name: "Aplicar" }).click();
     await expect(dialog).toHaveCount(0);
