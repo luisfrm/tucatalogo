@@ -53,7 +53,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   let previewCss: string;
   try {
-    previewCss = buildThemePreviewCss(themes, context.store.primaryColor);
+    previewCss = buildThemePreviewCss(themes);
   } catch (error) {
     fail(
       context.runtime.requestId,
@@ -117,7 +117,6 @@ export async function action({ request }: Route.ActionArgs) {
     const parsed = panelStoreUpdateSchema.safeParse({
       name: String(form.get("name") ?? "").trim(),
       themeId: String(form.get("themeId") ?? "").trim(),
-      primaryColor: String(form.get("primaryColor") ?? "").trim(),
       colorModeDefault: String(form.get("colorModeDefault") ?? "light"),
       currency: String(form.get("currency") ?? ""),
       whatsappNumber: whatsappNumber.length > 0 ? whatsappNumber : null,
@@ -312,8 +311,8 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
       <PanelCard>
         <h2 className="font-heading text-base font-semibold">Datos y apariencia</h2>
         <p className="mt-1 text-sm text-text-muted">
-          El panel mantiene su superficie neutral; el tema y el color se aplican al catálogo
-          público.
+          El panel mantiene su superficie neutral; el tema se aplica al catálogo público con su
+          propia paleta, tipografía y radios.
         </p>
         <div className="mt-4">
           <SettingsForm

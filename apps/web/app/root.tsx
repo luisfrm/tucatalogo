@@ -95,14 +95,12 @@ export async function loader({ request }: Route.LoaderArgs): Promise<RootData> {
     try {
       theme = buildStorefrontThemeHead({
         themeId: store.themeId,
-        primaryColor: store.primaryColor,
         mode,
       });
     } catch (error) {
-      // Tema o color inválido en D1: 500 + log, nunca un tema por defecto.
+      // Tema inválido en D1: 500 + log, nunca un tema por defecto.
       fail(runtime.requestId, 500, "El tema de la tienda no está disponible.", "theme.invalid_store_theme", {
         themeId: store.themeId,
-        primaryColor: store.primaryColor,
         mode,
         message: error instanceof Error ? error.message : String(error),
       });
@@ -111,14 +109,14 @@ export async function loader({ request }: Route.LoaderArgs): Promise<RootData> {
 
   if (surface === "panel-admin") {
     try {
-      // Acento real de la tienda si se conoce; base neutra del panel si no.
+      // Acento del tema de la tienda si se conoce; base neutra del panel si no.
       adminCss = buildAdminThemeCss({
-        primaryColor: store?.primaryColor ?? panelStore?.primaryColor ?? null,
+        themeId: store?.themeId ?? panelStore?.themeId ?? null,
         mode,
       });
     } catch (error) {
-      fail(runtime.requestId, 500, "El color de la tienda no está disponible.", "theme.invalid_store_color", {
-        primaryColor: store?.primaryColor ?? panelStore?.primaryColor ?? null,
+      fail(runtime.requestId, 500, "El tema de la tienda no está disponible.", "theme.invalid_panel_theme", {
+        themeId: store?.themeId ?? panelStore?.themeId ?? null,
         mode,
         message: error instanceof Error ? error.message : String(error),
       });
