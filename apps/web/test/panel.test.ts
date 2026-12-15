@@ -158,6 +158,21 @@ describe("rutas de reset", () => {
   });
 });
 
+describe("panel-admin neutro", () => {
+  it("ninguna ruta del panel inyecta hojas de tema de tienda ni fuentes decorativas", async () => {
+    const routes = import.meta.glob<string>(
+      "../app/routes/panel-admin/*.tsx",
+      { query: "?raw", import: "default", eager: true },
+    );
+    expect(Object.keys(routes).length).toBeGreaterThan(0);
+    for (const [file, source] of Object.entries(routes)) {
+      expect(source, `${file}: <style>`).not.toContain("<style");
+      expect(source, `${file}: data-theme`).not.toContain("data-theme=");
+      expect(source, `${file}: fontFaceCss`).not.toContain("fontFaceCss");
+    }
+  });
+});
+
 describe("reordenamiento", () => {
   it("mueve arriba/abajo sin mutar el original", () => {
     const ids = ["a", "b", "c"];

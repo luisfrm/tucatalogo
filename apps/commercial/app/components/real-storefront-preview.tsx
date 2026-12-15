@@ -1,8 +1,5 @@
-import type { ColorMode } from "@tucatalogo/types";
-
 export interface RealStorefrontPreviewProps {
   themeId: string;
-  mode?: ColorMode;
   viewport?: "mobile" | "desktop";
   className?: string;
 }
@@ -63,12 +60,12 @@ const DEMO_PRODUCTS = [
 ] as const;
 
 /**
- * Interactive, high-fidelity storefront preview using the exact CSS token
- * contract of `packages/themes` and real product photography.
+ * Contenido de la preview de tienda: consume los tokens del tema desde el
+ * `ThemePreview` compartido que lo envuelve (datos, variables y fuentes
+ * aisladas en su contenedor). No declara `data-theme` ni CSS propios.
  */
 export function RealStorefrontPreview({
   themeId,
-  mode = "light",
   viewport = "mobile",
   className,
 }: RealStorefrontPreviewProps) {
@@ -78,8 +75,6 @@ export function RealStorefrontPreview({
 
   return (
     <div
-      data-theme={themeId}
-      data-color-mode={mode}
       aria-hidden="true"
       className={[
         "flex flex-col overflow-hidden bg-[var(--color-bg)] font-body text-[var(--color-text)] transition-colors duration-200",

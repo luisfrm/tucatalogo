@@ -55,3 +55,36 @@ describe("registro y landing sin color principal customizable", () => {
     expect(parseSignupDraft("null")).toBeNull();
   });
 });
+
+describe("preview de temas reutiliza el componente compartido", () => {
+  it("el paso de tema usa ThemeSelector y no inyecta CSS ni fuentes propias", () => {
+    expect(picker).toContain("ThemeSelector");
+    expect(picker).toContain("from \"@tucatalogo/ui\"");
+    expect(picker).not.toContain("ThemeFontLoader");
+    expect(picker).not.toContain("<style");
+    expect(picker).not.toContain("data-theme=");
+    expect(picker).not.toContain("data-color-mode=");
+    expect(picker).not.toContain("renderThemePreviewCss");
+  });
+
+  it("RealStorefrontPreview es contenido sin contenedor de tema ni emisión inline", () => {
+    expect(preview).not.toContain("data-theme=");
+    expect(preview).not.toContain("data-color-mode=");
+    expect(preview).not.toContain("<style");
+    expect(preview).not.toContain("renderThemePreviewCss");
+    expect(preview).toContain("aria-hidden=\"true\"");
+  });
+
+  it("la landing envuelve los previews con ThemePreview y no usa ThemeFontLoader", () => {
+    expect(home).toContain("ThemePreview");
+    expect(home).not.toContain("ThemeFontLoader");
+    expect(home).not.toContain("theme-fonts");
+  });
+
+  it("el root no emite la hoja global de los 5 temas × 2 modos", () => {
+    expect(root).not.toContain("themePreviewCss");
+    expect(root).not.toContain("data-theme-preview");
+    expect(root).not.toContain("renderThemeStyleTagFor");
+    expect(root).toContain("renderAdminStyleTag");
+  });
+});

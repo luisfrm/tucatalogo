@@ -172,6 +172,15 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
   await test.step("cambia tema, moneda y WhatsApp y lo verifica en la tienda", async () => {
     await page.goto(panelUrl(store.slug, "settings"));
 
+    // Ajustes usa la misma superficie neutra del panel; los previews de tema
+    // viven aislados en sus propias tarjetas, no como hoja global.
+    await expect(page.locator("html")).toHaveAttribute("data-surface", "panel-admin");
+    expect(await page.locator("html").getAttribute("data-theme")).toBeNull();
+    await expect(page.locator("style[data-admin-tokens]")).toHaveCount(1);
+    await expect(page.locator("style[data-theme-tokens]")).toHaveCount(0);
+    await expect(page.locator('[data-theme][data-color-mode]')).toHaveCount(5);
+    await expect(page.locator('input[name="themeId"]')).toHaveCount(5);
+
     await expect(page.locator('input[name="primaryColor"]')).toHaveCount(0);
     await expect(page.locator('input[type="color"]')).toHaveCount(0);
     await page.locator('input[name="themeId"][value="nude-studio"]').check({ force: true });

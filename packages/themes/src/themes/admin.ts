@@ -143,8 +143,18 @@ const PANEL_NEUTRAL: Record<ColorMode, ThemeTokens> = {
 };
 
 /**
- * Console: misma identidad que `commercial` (vivid rose + tangerina, Fraunces +
- * Figtree, mismos radios y sombras), pero **superficies más sobrias**.
+ * Acento neutro explícito del panel cuando no hay tienda/sesión que heredar
+ * (login, recuperación, tienda eliminada): nunca es un tema de la tienda ni un
+ * fallback silencioso, es la base documentada de `panel-admin`.
+ */
+export const PANEL_BASE_ACCENT: Record<ColorMode, string> = {
+  light: "#3E4650",
+  dark: "#C7D0DC",
+};
+
+/**
+ * Console: misma identidad que `commercial` (vivid rose + tangerina oscura,
+ * Fraunces + Figtree, mismos radios y sombras), pero **superficies más sobrias**.
  *
  * Matiz de producto: el color vive en la cabecera, los botones primarios, los
  * badges de estado, el ítem de navegación activo y el foco; las tablas y los
@@ -164,8 +174,8 @@ const CONSOLE_TOKENS: Record<ColorMode, ThemeTokens> = {
     onPrimary: "#FFFFFF",
     primaryHover: "#870037",
     primarySubtle: "#FFE6E8",
-    accent: "#DD6F23",
-    accentOn: "#2A0F04",
+    accent: "#A4530E",
+    accentOn: "#FFFFFF",
     border: "#E3DFDA",
     borderStrong: "#887E7A",
     ring: "#A40040",
@@ -216,8 +226,10 @@ const CONSOLE_TOKENS: Record<ColorMode, ThemeTokens> = {
  * subiendo el croma en lugar de apagarlo:
  * - primario cereza/raspberry `#A40040` (`oklch(0.46 0.19 10)`): 7.75:1 como
  *   texto sobre `surface` y 7.92:1 con blanco encima como relleno;
- * - acento tangerina `#DD6F23` (`oklch(0.66 0.16 50)`): relleno, degradado,
- *   badge e icono; nunca texto de cuerpo (3.23:1 sobre `surface`);
+ * - acento tangerina oscura `#A4530E` (`oklch(0.5 0.14 47)`): relleno,
+ *   degradado, badge e icono y también válido como texto (5.05:1 sobre `bg`,
+ *   5.38:1 sobre `surface` y 4.66:1 sobre `surface2`, el peor caso, siempre
+ *   ≥4.5) con `accentOn` blanco (5.49:1);
  * - neutros de papel cálido (`H 60`) en lugar de grises: `#FCF4EE` de fondo;
  * - `primary` sobre `primarySubtle` 6.69:1: el chip del hero cumple AA.
  *
@@ -236,8 +248,8 @@ const COMMERCIAL_TOKENS: Record<ColorMode, ThemeTokens> = {
     onPrimary: "#FFFFFF",
     primaryHover: "#870037",
     primarySubtle: "#FFE6E8",
-    accent: "#DD6F23",
-    accentOn: "#2A0F04",
+    accent: "#A4530E",
+    accentOn: "#FFFFFF",
     border: "#EADCDB",
     borderStrong: "#91797C",
     ring: "#A40040",

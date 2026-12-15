@@ -4,7 +4,7 @@ Un solo worker con dos superficies: el **storefront** (`slug.tucatalogo.live/`) 
 
 ## Común
 - Resolución de tienda por el `Host`. En dev/local `?siteId` sustituye al host (también en `/panel-admin`); en prod se rechaza con 400 + log. El slug se valida contra los reservados (defensa en profundidad).
-- Tema e injector desde el loader con `packages/themes`: CSS vars en el `<head>`, claro por defecto, oscuro por cookie, sin parpadeo. Tema inválido en D1 → 500 + log, nunca un tema por defecto; el color lo define el tema (`store.primary_color` legado no se lee).
+- Tema e injector desde el loader con `packages/themes`: CSS vars en el `<head>`, claro por defecto, oscuro por cookie, sin parpadeo. Tema inválido en D1 → 500 + log, nunca un tema por defecto; el color lo define el tema (`store.primary_color` legado no se lee). En storefront el `<head>` lleva `<style data-theme-tokens>`; en `/panel-admin` solo `<style data-admin-tokens>` (`renderAdminCss({ surface: "panel-admin", primaryColor })`), sin `data-theme` ni fuentes decorativas.
 - Mobile-first, texto en español, estados de carga, vacío y error en toda pantalla.
 
 ## Storefront
@@ -23,8 +23,8 @@ Un solo worker con dos superficies: el **storefront** (`slug.tucatalogo.live/`) 
 - Productos: listado con búsqueda; crear/editar (nombre, precio, categoría, descripción, hasta 8 imágenes con orden); activar/ocultar (`is_active`); eliminación lógica (`is_deleted`).
 - Categorías: CRUD con slug único por tienda.
 - Hero: hasta 10 slides con imagen desktop y mobile, texto y CTA opcionales (`cta_url` solo http/https); reordenar y activar/desactivar.
-- `/panel-admin/settings`: datos y logo; tema con preview estática (5 temas, el color lo fija el tema); moneda; WhatsApp (número y plantilla); suspender tienda; eliminar tienda (contraseña + escribir el slug).
+- `/panel-admin/settings`: datos y logo; tema con selector accesible reutilizable (`ThemeSelector`/`ThemePreview` de `@tucatalogo/ui`) y preview aislada por tarjeta (5 temas, el color lo fija el tema; escribe `themeId`, sin color de tienda); moneda; WhatsApp (número y plantilla); suspender tienda; eliminar tienda (contraseña + escribir el slug). La página no inyecta CSS de temas ni `@font-face` decorativas a nivel de página: cada preview declara lo suyo dentro de su contenedor aislado.
 - Suspensión: el owner solo reactiva si `suspendedBy = owner`. Si suspendió el console, se muestra el motivo y no se ofrece reactivar. El panel sigue accesible con la tienda suspendida.
-- Tema de administración **neutral** con el color primario del tema de la tienda como acento (sin sesión, base neutra explícita); no hereda la tipografía decorativa del storefront.
+- Tema de administración **neutral en todas las rutas** (settings incluida) con el color primario del tema de la tienda como acento puntual (foco, ítem activo, botón primario); sin sesión, base neutra explícita `PANEL_BASE_ACCENT`; no hereda la tipografía decorativa del storefront.
 - Imágenes: valida 2 MB y normaliza en el navegador a WebP full 1600 + thumb 600, sin EXIF, antes de subir; la api revalida.
 - Formularios con los schemas Zod compartidos, errores accesibles, confirmación explícita en acciones destructivas.

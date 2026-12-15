@@ -1,6 +1,11 @@
 import type { ColorMode } from "@tucatalogo/types";
 
-import { themePreloadLinks } from "./fonts";
+import {
+  FONT_BASE_PATH,
+  renderFontFaceCss,
+  themeFontFiles,
+  themePreloadLinks,
+} from "./fonts";
 import type { ThemeId } from "./ids";
 import { THEME_TOKEN_CSS_VARS, THEME_TOKEN_KEYS, type ThemeTokens } from "./tokens";
 import { getTheme, resolveThemeTokens } from "./themes/index";
@@ -123,6 +128,48 @@ export function renderThemeStyleTag(
   options: RenderCssOptions = {},
 ): string {
   return styleTag(renderThemeCss(themeId, tokens, mode), options);
+}
+
+/**
+ * Emisor único por tema y modo: devuelve el bloque completo
+ * `selector { color-scheme; <31 tokens del contrato>; <ExtraVars del tema> }`.
+ * Cualquier superficie (storefront, preview del panel, preview del registro)
+ * toma sus variables de aquí; ninguna app ensambla CSS de temas por su cuenta.
+ */
+export function emitThemeCss(
+  themeId: string,
+  mode: ColorMode = "light",
+): string {
+  const tokens = resolveThemeTokens({ themeId, mode });
+  return renderThemeCss(themeId, tokens, mode);
+}
+
+/** ExtraVars aditivas del tema (copia; no muta el registro). */
+export function themeExtraVars(themeId: string): ExtraVars {
+  return { ...getTheme(themeId).styleVars };
+}
+
+export interface ThemePreviewCssInput {
+  themeId: string;
+  mode?: ColorMode;
+  /** Prefijo público donde la app sirve los woff2 (`/fonts` por defecto). */
+  basePath?: string;
+}
+
+/**
+ * CSS aislable de un preview de tema: `@font-face` de las familias del tema
+ * (solo las suyas) + el bloque de variables del emisor único. Se inserta dentro
+ * del contenedor `[data-theme][data-color-mode]` del preview; nunca como hoja
+ * global con los 5 temas.
+ */
+export function renderThemePreviewCss(input: ThemePreviewCssInput): string {
+  const mode = input.mode ?? "light";
+  const theme = getTheme(input.themeId);
+  const fontFaceCss = renderFontFaceCss({
+    basePath: input.basePath ?? FONT_BASE_PATH,
+    families: themeFontFiles(theme.id).map((font) => font.slug),
+  });
+  return `${fontFaceCss}\n\n${emitThemeCss(theme.id, mode)}`;
 }
 
 export interface ThemeRenderInput {

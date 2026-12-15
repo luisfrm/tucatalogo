@@ -47,10 +47,16 @@ hacia `apps/api`.
   Overpass y Azeret Mono; una en Urban Slate).
 - `/panel-admin` usa `renderAdminCss({ surface: "panel-admin", primaryColor })`
   con el primario del **tema** de la tienda (`getTheme(themeId).defaultPrimaryColor`;
-  sin sesión, base neutra explícita) y `<html data-surface="panel-admin">`, sin
-  fuentes decorativas.
-- `/panel-admin/settings` no tiene selector de color: el tema se elige con
-  preview estática de los 5 temas y el action no envía `primaryColor` al API.
+  sin sesión, `PANEL_BASE_ACCENT`) y `<html data-surface="panel-admin">`, sin
+  `data-theme` ni fuentes decorativas. Todas las rutas del panel (incluida
+  `/panel-admin/settings`) comparten la misma base neutra.
+- `/panel-admin/settings` no tiene selector de color: el tema se elige con el
+  componente reutilizable `ThemeSelector`/`ThemePreview` de `@tucatalogo/ui`
+  (radios accesibles, preview aislado por tarjeta con `data-theme`/
+  `data-color-mode` e `isolation: isolate`); el action escribe `themeId` y no
+  envía `primaryColor` al API. La página no inyecta CSS global de los 5 temas ni
+  `@font-face` decorativas: cada preview declara sus variables y fuentes dentro
+  de su contenedor.
 - Modo oscuro: cookie host-only `color_mode` (sin `Domain`), leída en el loader.
   El POST de `/color-mode` responde 303 con `Set-Cookie`; el HTML siguiente ya
   sale en el modo correcto (sin FOUC ni `useEffect`).

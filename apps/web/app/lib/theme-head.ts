@@ -1,5 +1,6 @@
 import {
   FONT_BASE_PATH,
+  PANEL_BASE_ACCENT,
   getTheme,
   renderAdminCss,
   renderFontFaceCss,
@@ -11,19 +12,7 @@ import type { ColorMode } from "@tucatalogo/types";
 
 import type { StorefrontThemeHead } from "./store-context";
 
-/**
- * Acento neutro del **surface** de administración (`packages/themes` lo usa en
- * `PANEL_NEUTRAL`). No es un tema de tienda ni un fallback silencioso: es la
- * base explícita del panel cuando todavía no hay sesión o cuando la tienda
- * pública responde 404 (suspendida/eliminada) y no hay tema que heredar.
- *
- * En cuanto la sesión del dueño está disponible, el root usa el color primario
- * del **tema** de la tienda (`getTheme(themeId).defaultPrimaryColor`).
- */
-export const PANEL_BASE_ACCENT: Record<ColorMode, string> = {
-  light: "#3E4650",
-  dark: "#C7D0DC",
-};
+export { PANEL_BASE_ACCENT };
 
 /**
  * Injector SSR (PLAN §10.5): el servidor resuelve tema + modo y el `<head>`

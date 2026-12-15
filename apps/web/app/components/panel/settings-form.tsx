@@ -1,12 +1,12 @@
 import type { Currency, PanelStore } from "@tucatalogo/types";
 import type { ThemeMetadata } from "@tucatalogo/themes";
-import { Button, Input, Select, cn } from "@tucatalogo/ui";
+import { Button, Input, Select, ThemeSelector } from "@tucatalogo/ui";
 import { useId, useMemo, useState } from "react";
 import { Form } from "react-router";
 
 import { buildWhatsappPreview, whatsappTemplateUsesPlaceholders, type PanelActionData } from "~/lib/panel";
 
-import { Field, FormError, PanelAlert } from "./panel-ui";
+import { Field, PanelAlert } from "./panel-ui";
 
 /**
  * Formulario de datos de la tienda. Es cliente solo por los controles
@@ -23,78 +23,13 @@ const CURRENCY_NOTES: Record<Currency, string> = {
   ARS: "Peso argentino (2 decimales).",
 };
 
-function ThemeCard({
-  theme,
-  selected,
-  mode,
-  onSelect,
-}: {
-  theme: ThemeMetadata;
-  selected: boolean;
-  mode: "light" | "dark";
-  onSelect: () => void;
-}) {
-  return (
-    <label
-      data-theme={theme.id}
-      data-color-mode={mode}
-      className={cn(
-        "relative flex cursor-pointer flex-col gap-2 rounded-[var(--radius-md)] border-[length:var(--border-width)] p-3 transition-colors",
-        "bg-bg text-text",
-        selected
-          ? "border-[var(--color-ring)] ring-2 ring-[var(--color-ring)] ring-offset-2 ring-offset-[var(--color-bg)]"
-          : "border-border hover:border-border-strong",
-      )}
-    >
-      <input
-        type="radio"
-        name="themeId"
-        value={theme.id}
-        checked={selected}
-        onChange={onSelect}
-        className="sr-only"
-      />
-      <span className="flex items-center justify-between gap-2">
-        <span className="font-heading text-sm font-semibold">{theme.name}</span>
-        <span aria-hidden="true" className="flex gap-1">
-          {theme.swatches.slice(0, 4).map((swatch) => (
-            <span
-              key={swatch}
-              className="size-3 rounded-full border border-black/10"
-              style={{ backgroundColor: swatch }}
-            />
-          ))}
-        </span>
-      </span>
-      <span className="text-xs text-text-muted">{theme.description}</span>
-      <span
-        aria-hidden="true"
-        className="mt-1 flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-border bg-surface p-2"
-      >
-        <span className="flex flex-col gap-1">
-          <span className="h-2 w-14 rounded-full bg-text" />
-          <span className="h-1.5 w-10 rounded-full bg-text-muted" />
-        </span>
-        <span className="rounded-[var(--radius-sm)] bg-primary px-2 py-1 text-[10px] font-semibold text-on-primary">
-          Comprar
-        </span>
-      </span>
-      <span className="sr-only">
-        {selected ? "Tema seleccionado." : "Seleccionar tema."}
-      </span>
-    </label>
-  );
-}
-
 export function SettingsForm({
   store,
   themes,
-  previewCss,
   actionData,
 }: {
   store: PanelStore;
   themes: ThemeMetadata[];
-  previewCss: string;
   actionData?: PanelActionData;
 }) {
   const [name, setName] = useState(store.name);
@@ -127,7 +62,6 @@ export function SettingsForm({
 
   return (
     <Form method="post" className="flex flex-col gap-5" noValidate>
-      <style dangerouslySetInnerHTML={{ __html: previewCss }} />
       <input type="hidden" name="intent" value="save-store" />
 
       {showFormError && actionData.formError ? (
@@ -203,25 +137,16 @@ export function SettingsForm({
         </Field>
       </div>
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-medium">Tema del catálogo</legend>
-        <p className="text-xs text-text-muted">
-          La vista previa usa los colores, la tipografía y los radios del tema seleccionado en
-          vivo. El panel siempre mantiene su superficie neutral.
-        </p>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {themes.map((theme) => (
-            <ThemeCard
-              key={theme.id}
-              theme={theme}
-              mode={colorModeDefault}
-              selected={themeId === theme.id}
-              onSelect={() => setThemeId(theme.id)}
-            />
-          ))}
-        </div>
-        {fieldErrors.themeId ? <FormError message={fieldErrors.themeId} /> : null}
-      </fieldset>
+      <ThemeSelector
+        themes={themes}
+        name="themeId"
+        legend="Tema del catálogo"
+        description="La vista previa usa los colores, la tipografía y los radios del tema seleccionado en vivo. El panel siempre mantiene su superficie neutral."
+        value={themeId}
+        onValueChange={setThemeId}
+        previewMode={colorModeDefault}
+        error={fieldErrors.themeId}
+      />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field

@@ -5,6 +5,9 @@ import type { ThemeId } from "../ids";
 import { THEME_TOKEN_CSS_VARS, THEME_TOKEN_KEYS, type ThemeTokens } from "../tokens";
 import type { ThemeDefinition, ThemeFontFamilies } from "../types";
 
+const CUSTOM_PROPERTY_PATTERN = /^--[a-z0-9-]+$/;
+const UNSAFE_EXTRA_VALUE_PATTERN = /[<>;{}]/;
+
 export interface DefineThemeInput {
   id: ThemeId;
   name: string;
@@ -50,6 +53,18 @@ export function defineTheme(input: DefineThemeInput): ThemeDefinition {
     }
   }
 
+  const styleVars = input.styleVars ?? {};
+  for (const [name, value] of Object.entries(styleVars)) {
+    if (!CUSTOM_PROPERTY_PATTERN.test(name)) {
+      throw new Error(`[themes] ${input.id}: ExtraVar con nombre inválido (${name}).`);
+    }
+    if (UNSAFE_EXTRA_VALUE_PATTERN.test(value)) {
+      throw new Error(
+        `[themes] ${input.id}: ExtraVar ${name} contiene caracteres no permitidos.`,
+      );
+    }
+  }
+
   const light = input.modes.light;
 
   return {
@@ -60,7 +75,7 @@ export function defineTheme(input: DefineThemeInput): ThemeDefinition {
     modes: input.modes,
     colorProfile: input.colorProfile,
     fontFamilies: input.fonts,
-    styleVars: input.styleVars ?? {},
+    styleVars,
     metadata: {
       id: input.id,
       name: input.name,

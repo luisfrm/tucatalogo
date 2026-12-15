@@ -1,4 +1,8 @@
 export { cn } from "./cn";
+export { ThemePreview } from "./theme-preview";
+export type { ThemePreviewMode, ThemePreviewProps } from "./theme-preview";
+export { ThemeSelector } from "./theme-selector";
+export type { ThemeSelectorProps } from "./theme-selector";
 export { BrandMark } from "./brand-mark";
 export type { BrandMarkProps } from "./brand-mark";
 export { Button, buttonVariants } from "./button";
