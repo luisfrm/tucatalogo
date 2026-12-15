@@ -72,7 +72,7 @@ motivo. Solo se leen productos `is_active = 1 AND is_deleted = 0`.
 | GET | `/public/:slug/store` | `PublicStore` |
 | GET | `/public/:slug/links` | `{ items: PublicStoreLink[] }` (ordenados por `sortOrder`, empates por `createdAt`) |
 | GET | `/public/:slug/hero` | `{ items: PublicHeroSlide[] }` (solo activos, ordenados) |
-| GET | `/public/:slug/products?category=<slug>&q=<texto>&page=<n>` | `{ items, page, pageSize: 24, total, hasMore }` |
+| GET | `/public/:slug/products?category=<slug>&q=<texto>&maxPrice=<entero>&page=<n>` | `{ items, page, pageSize: 24, total, hasMore }` |
 | GET | `/public/:slug/products/:productSlug` | `PublicProductDetail` |
 | GET | `/public/:slug/sitemap` | `{ categories: [{ slug, updatedAt }], products: [{ slug, updatedAt }] }` |
 
@@ -112,8 +112,16 @@ PublicProductDetail = {
 MediaImage = { id, alt, width, height, sortOrder, fullUrl, thumbUrl }
 ```
 
+- `maxPrice` es un entero en la **unidad mínima** de la moneda de la tienda
+  (`0..100_000_000`, sin conversión ni moneda hardcodeada). Filtra de forma
+  inclusiva `price_minor <= maxPrice`, se combina con `category`/`q`/`page`
+  usando AND y se aplica **antes** de paginar: `total`, `page` y `hasMore`
+  reflejan el subconjunto filtrado. `?maxPrice=` vacío se trata como ausente.
+  Solo existe en `/catalogo`; la home no lo aplica.
+
 Errores propios: `404 CATEGORY_NOT_FOUND` si `?category=` no existe;
-`400 VALIDATION_ERROR` si `page` o `q` no son válidos.
+`400 VALIDATION_ERROR` con `details` si `page`, `q` o `maxPrice` no son
+válidos (`maxPrice` fuera de rango, no entero o no numérico).
 
 ---
 

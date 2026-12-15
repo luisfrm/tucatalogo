@@ -9,7 +9,7 @@ import {
   resetAdminRealm,
   type StoreFixture,
 } from "./fixtures";
-import { getJson } from "./helpers";
+import { getJson, uniqueSlug } from "./helpers";
 import { logoForm, productImageForm } from "./webp";
 
 beforeEach(async () => {
@@ -189,6 +189,206 @@ describe("GET /public/:slug/products", () => {
     expect(image.fullUrl.startsWith("http://127.0.0.1:9797/media/stores/")).toBe(true);
     expect(image.fullUrl.endsWith("-full.webp")).toBe(true);
     expect(image.thumbUrl.endsWith("-thumb.webp")).toBe(true);
+  });
+});
+
+interface PublicProductsBody {
+  items: { slug: string; priceMinor: number }[];
+  page: number;
+  pageSize: number;
+  total: number;
+  hasMore: boolean;
+}
+
+async function seedLushop() {
+  const fixture = await createStore({ slug: uniqueSlug("lushop"), currency: "USD" });
+  const labs = await createCategory(fixture, "Labios", "labios");
+  const rostro = await createCategory(fixture, "Rostro", "rostro");
+  const ojos = await createCategory(fixture, "Ojos", "ojos");
+  const mejillas = await createCategory(fixture, "Mejillas", "mejillas");
+  const brochas = await createCategory(fixture, "Brochas", "brochas");
+
+  const rows = [
+    { name: "Máscara Alargadora Cacao", slug: "mascara-alargadora-cacao", priceMinor: 3500, categoryId: ojos.id },
+    { name: "Labial Velvet Terracota", slug: "labial-velvet-terracota", priceMinor: 3800, categoryId: labs.id },
+    { name: "Rubor en Crema Pétalo", slug: "rubor-crema-petalo", priceMinor: 4200, categoryId: mejillas.id },
+    { name: "Base Sérum Luminosa FPS 25", slug: "base-serum-luminosa", priceMinor: 6400, categoryId: rostro.id },
+    { name: "Set 3 Brochas Esenciales", slug: "set-3-brochas", priceMinor: 6800, categoryId: brochas.id },
+    { name: "Paleta Sombras Espresso & Oro", slug: "paleta-sombras-espresso", priceMinor: 7900, categoryId: ojos.id },
+  ];
+  for (const row of rows) {
+    await createProduct(fixture, row);
+  }
+  return fixture;
+}
+
+describe("GET /public/:slug/products?maxPrice=", () => {
+  it("filtra por precio máximo inclusivo y respeta total, page y hasMore", async () => {
+    const fixture = await seedLushop();
+
+    const response = await getJson(`/public/${fixture.slug}/products?maxPrice=4200`);
+    expect(response.status).toBe(200);
+    const body = await readJson<PublicProductsBody>(response);
+
+    expect(body.items.map((item) => item.slug)).toEqual([
+      "mascara-alargadora-cacao",
+      "labial-velvet-terracota",
+      "rubor-crema-petalo",
+    ]);
+    expect(body.items.map((item) => item.priceMinor)).toEqual([3500, 3800, 4200]);
+    expect(body).toMatchObject({ total: 3, page: 1, pageSize: 24, hasMore: false });
+  });
+
+  it("acepta maxPrice=0: vacío si no hay productos a 0 e incluye los de precio 0", async () => {
+    const fixture = await seedLushop();
+
+    const empty = await getJson(`/public/${fixture.slug}/products?maxPrice=0`);
+    expect(empty.status).toBe(200);
+    expect(await readJson<PublicProductsBody>(empty)).toMatchObject({ total: 0, items: [] });
+
+    await createProduct(fixture, {
+      name: "Muestra Gratis",
+      slug: "muestra-gratis",
+      priceMinor: 0,
+    });
+    const free = await getJson(`/public/${fixture.slug}/products?maxPrice=0`);
+    const body = await readJson<PublicProductsBody>(free);
+    expect(body.total).toBe(1);
+    expect(body.items.map((item) => item.slug)).toEqual(["muestra-gratis"]);
+  });
+
+  it("combina maxPrice con category y q usando AND", async () => {
+    const fixture = await seedLushop();
+
+    const byCategory = await getJson(
+      `/public/${fixture.slug}/products?category=ojos&maxPrice=4200`,
+    );
+    const categoryBody = await readJson<PublicProductsBody>(byCategory);
+    expect(categoryBody.items.map((item) => item.slug)).toEqual(["mascara-alargadora-cacao"]);
+    expect(categoryBody.total).toBe(1);
+
+    const bySearch = await getJson(`/public/${fixture.slug}/products?q=labial&maxPrice=4200`);
+    const searchBody = await readJson<PublicProductsBody>(bySearch);
+    expect(searchBody.items.map((item) => item.slug)).toEqual(["labial-velvet-terracota"]);
+    expect(searchBody.total).toBe(1);
+
+    const noMatch = await getJson(`/public/${fixture.slug}/products?q=base&maxPrice=4200`);
+    expect(noMatch.status).toBe(200);
+    expect(await readJson<PublicProductsBody>(noMatch)).toMatchObject({ total: 0, items: [] });
+  });
+
+  it("aplica el filtro antes de paginar (30 en rango + 5 fuera)", async () => {
+    const fixture = await createStore();
+    for (let index = 0; index < 30; index += 1) {
+      await createProduct(fixture, {
+        name: `En rango ${index}`,
+        slug: `en-rango-${index}`,
+        priceMinor: 1000 + index,
+      });
+    }
+    for (let index = 0; index < 5; index += 1) {
+      await createProduct(fixture, {
+        name: `Fuera ${index}`,
+        slug: `fuera-${index}`,
+        priceMinor: 5000 + index,
+      });
+    }
+
+    const first = await getJson(`/public/${fixture.slug}/products?maxPrice=4200&page=1`);
+    expect(first.status).toBe(200);
+    const firstBody = await readJson<PublicProductsBody>(first);
+    expect(firstBody.total).toBe(30);
+    expect(firstBody.items).toHaveLength(24);
+    expect(firstBody.hasMore).toBe(true);
+
+    const second = await getJson(`/public/${fixture.slug}/products?maxPrice=4200&page=2`);
+    const secondBody = await readJson<PublicProductsBody>(second);
+    expect(secondBody.total).toBe(30);
+    expect(secondBody.items).toHaveLength(6);
+    expect(secondBody.hasMore).toBe(false);
+    expect(
+      [...firstBody.items, ...secondBody.items].every((item) => item.priceMinor <= 4200),
+    ).toBe(true);
+  });
+
+  it("excluye inactivos/borrados, aísla por tienda y suspendida sigue en 404", async () => {
+    const storeA = await createStore({ slug: uniqueSlug("tienda-max-a") });
+    const storeB = await createStore({ slug: uniqueSlug("tienda-max-b") });
+    await createProduct(storeA, { name: "Visible A", slug: "visible-a", priceMinor: 1000 });
+    await createProduct(storeA, {
+      name: "Oculto A",
+      slug: "oculto-a",
+      priceMinor: 1000,
+      isActive: false,
+    });
+    const removed = await createProduct(storeA, {
+      name: "Borrado A",
+      slug: "borrado-a",
+      priceMinor: 1000,
+    });
+    await panelRequest(storeA, "DELETE", `/panel/products/${removed.id}`);
+    await createProduct(storeB, { name: "Visible B", slug: "visible-b", priceMinor: 1000 });
+
+    const listA = await readJson<PublicProductsBody>(
+      await getJson(`/public/${storeA.slug}/products?maxPrice=2000`),
+    );
+    expect(listA.items.map((item) => item.slug)).toEqual(["visible-a"]);
+    expect(listA.total).toBe(1);
+
+    const listB = await readJson<PublicProductsBody>(
+      await getJson(`/public/${storeB.slug}/products?maxPrice=2000`),
+    );
+    expect(listB.items.map((item) => item.slug)).toEqual(["visible-b"]);
+    expect(listB.total).toBe(1);
+
+    await panelRequest(storeB, "POST", "/panel/store/suspend", { reason: "Prueba" });
+    const suspended = await getJson(`/public/${storeB.slug}/products?maxPrice=2000`);
+    expect(suspended.status).toBe(404);
+  });
+
+  it("rechaza maxPrice inválido con 400 VALIDATION_ERROR y details", async () => {
+    const fixture = await seedLushop();
+
+    for (const value of ["-1", "abc", "12.5", "100000001"]) {
+      const response = await getJson(
+        `/public/${fixture.slug}/products?maxPrice=${encodeURIComponent(value)}`,
+      );
+      expect(response.status, `maxPrice=${value}`).toBe(400);
+      const body = await readJson<{
+        error: {
+          code: string;
+          message: string;
+          details: { path: string; message: string }[];
+          requestId: string;
+        };
+      }>(response);
+      expect(body.error.code).toBe("VALIDATION_ERROR");
+      expect(body.error.message).toBeTruthy();
+      expect(body.error.requestId).toBeTruthy();
+      expect(body.error.details.some((detail) => detail.path === "maxPrice")).toBe(true);
+    }
+  });
+
+  it("trata maxPrice vacío como ausente y mantiene el 404 de categoría inexistente", async () => {
+    const fixture = await seedLushop();
+
+    const all = await readJson<PublicProductsBody>(
+      await getJson(`/public/${fixture.slug}/products`),
+    );
+    const empty = await getJson(`/public/${fixture.slug}/products?maxPrice=`);
+    expect(empty.status).toBe(200);
+    expect(await readJson<PublicProductsBody>(empty)).toMatchObject({
+      total: all.total,
+      items: all.items,
+    });
+
+    const unknownCategory = await getJson(
+      `/public/${fixture.slug}/products?category=nope&maxPrice=4200`,
+    );
+    expect(unknownCategory.status).toBe(404);
+    expect(await readJson(unknownCategory)).toMatchObject({
+      error: { code: "NOT_FOUND", reason: "CATEGORY_NOT_FOUND" },
+    });
   });
 });
 
