@@ -135,6 +135,11 @@ describe("superficies de administración", () => {
     );
     // El primario como texto tiene que ser holgado, no solo AA.
     expect(contrastRatio(light.primary, light.surface)).toBeGreaterThanOrEqual(7);
+    // El acento también sirve como texto en las tres superficies del modo claro
+    // (peor caso `surface2`: 4.66:1).
+    expect(contrastRatio(light.accent, light.bg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(light.accent, light.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(light.accent, light.surface2)).toBeGreaterThanOrEqual(4.5);
     expectComplete(commercialTheme("dark"), "commercial/dark");
   });
 

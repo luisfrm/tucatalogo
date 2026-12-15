@@ -227,8 +227,9 @@ const CONSOLE_TOKENS: Record<ColorMode, ThemeTokens> = {
  * - primario cereza/raspberry `#A40040` (`oklch(0.46 0.19 10)`): 7.75:1 como
  *   texto sobre `surface` y 7.92:1 con blanco encima como relleno;
  * - acento tangerina oscura `#A4530E` (`oklch(0.5 0.14 47)`): relleno,
- *   degradado, badge e icono y también válido como texto (5.05:1 sobre
- *   `surface` y 5.42:1 sobre `surface2`) con `accentOn` blanco (5.49:1);
+ *   degradado, badge e icono y también válido como texto (5.05:1 sobre `bg`,
+ *   5.38:1 sobre `surface` y 4.66:1 sobre `surface2`, el peor caso, siempre
+ *   ≥4.5) con `accentOn` blanco (5.49:1);
  * - neutros de papel cálido (`H 60`) en lugar de grises: `#FCF4EE` de fondo;
  * - `primary` sobre `primarySubtle` 6.69:1: el chip del hero cumple AA.
  *
