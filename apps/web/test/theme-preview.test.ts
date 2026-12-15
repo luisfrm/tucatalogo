@@ -30,9 +30,9 @@ describe("preview de temas del panel aislado en el componente compartido", () =>
     expect(rootSource).toContain('surface === "panel-admin" && data?.adminCss');
   });
 
-  it("el preview aislado conserva tokens de tema solo dentro de su contenedor", async () => {
-    // El componente compartido es el único que emite variables de tema para
-    // previews; no existe un helper de página que las junte todas.
+  it("expone ThemePreview y ThemeSelector desde @tucatalogo/ui para settings", async () => {
+    // El aislamiento real de variables y fuentes se cubre en
+    // packages/ui/test/theme-preview.test.ts.
     const ui = await import("@tucatalogo/ui");
     expect(typeof ui.ThemePreview).toBe("function");
     expect(typeof ui.ThemeSelector).toBe("function");
