@@ -8,7 +8,8 @@ permissions:
   - { action: question, resource: "*", effect: deny }
   - { action: external_directory, resource: "*", effect: deny }
   - { action: edit, resource: "*", effect: deny }
-  - { action: shell, resource: "*gh *", effect: deny }
+  - { action: shell, resource: "gh *", effect: deny }
+  - { action: shell, resource: "* gh *", effect: deny }
   - { action: shell, resource: "*git push*", effect: deny }
   - { action: shell, resource: "git push -u origin integration/*", effect: allow }
   - { action: shell, resource: "git push origin integration/*", effect: allow }

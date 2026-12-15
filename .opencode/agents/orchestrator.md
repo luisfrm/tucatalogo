@@ -10,7 +10,8 @@ permissions:
   - { action: question, resource: "*", effect: allow }
   - { action: skill, resource: "*", effect: allow }
   - { action: external_directory, resource: "*", effect: allow }
-  - { action: edit, resource: "*/.factory/state/*", effect: allow }
+  # Rutas de Windows (\) y Linux (/), relativas o absolutas: "?" vale por cualquier separador.
+  - { action: edit, resource: "*.factory?state?*", effect: allow }
   - { action: shell, resource: "git status *", effect: allow }
   - { action: shell, resource: "git log *", effect: allow }
   - { action: shell, resource: "git diff *", effect: allow }

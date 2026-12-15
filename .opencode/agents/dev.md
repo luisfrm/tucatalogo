@@ -7,7 +7,16 @@ permissions:
   - { action: subagent, resource: "*", effect: deny }
   - { action: question, resource: "*", effect: deny }
   - { action: external_directory, resource: "*", effect: deny }
-  - { action: shell, resource: "*gh *", effect: deny }
+  - { action: shell, resource: "gh *", effect: deny }
+  - { action: shell, resource: "* gh *", effect: deny }
+  # Lectura de GitHub permitida (issues, PRs, CI). Crear, editar, comentar o hacer merge, no.
+  - { action: shell, resource: "gh issue view *", effect: allow }
+  - { action: shell, resource: "gh issue list *", effect: allow }
+  - { action: shell, resource: "gh pr view *", effect: allow }
+  - { action: shell, resource: "gh pr diff *", effect: allow }
+  - { action: shell, resource: "gh pr checks *", effect: allow }
+  - { action: shell, resource: "gh run list *", effect: allow }
+  - { action: shell, resource: "gh run view *", effect: allow }
   - { action: shell, resource: "*git worktree *", effect: deny }
   - { action: shell, resource: "*git rebase*", effect: deny }
   - { action: shell, resource: "*git reset --hard*", effect: deny }
@@ -62,7 +71,8 @@ En los dos modos, después:
 - Al terminar, guarda en Engram lo no obvio y verificado que descubriste (causa raíz, gotcha, convención), siguiendo `memoria-engram.md`: buscar antes, actualizar en vez de duplicar, `topic_key` `<área>/<tema>`. Nunca progreso, secretos ni datos reales.
 
 ## Prohibido (y está bloqueado)
-- Merges de PR, push a ramas protegidas, force push, `gh`, cambiar de rama, crear o mover worktrees.
+- Merges de PR, push a ramas protegidas, force push, cambiar de rama, crear o mover worktrees.
+- `gh` solo para leer (`gh issue view`, `gh pr view|diff|checks`, `gh run view|list`). Crear o editar issues y PRs es del orquestador.
 - Leer o imprimir secretos (`.env*`, `.dev.vars`, claves).
 - Ejecutar a mano las herramientas pesadas (e2e, migraciones, servidor de desarrollo) en vez de los scripts del perfil.
 - Si algo te es denegado, no busques otra vía: anótalo en el informe.

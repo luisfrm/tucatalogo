@@ -1,5 +1,5 @@
 {
-  "version": "1.4.0",
+  "version": "0.2.1",
   "frontend": [
     "react-router"
   ],
@@ -19,5 +19,13 @@
   "name": "tucatalogo",
   "model": "opencode-go/deepseek-flash-4.1-flash#high",
   "base": "master",
-  "prod": "master"
+  "prod": "master",
+  "agentModels": {
+    "dev-pro": "opencode-go/deepseek-v4.1-flash#high",
+    "dev": "opencode-go/deepseek-v4.1-flash#high",
+    "integrator": "opencode-go/deepseek-v4.1-flash#high",
+    "orchestrator": "opencode-go/deepseek-v4.1-flash#high",
+    "po": "opencode-go/deepseek-v4.1-flash#high",
+    "reviewer": "opencode-go/deepseek-v4.1-flash#high"
+  }
 }
