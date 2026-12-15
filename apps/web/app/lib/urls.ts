@@ -79,7 +79,11 @@ export function readCatalogQuery(url: URL): CatalogQuery {
   return { category, q, page, sort };
 }
 
-export interface CatalogHrefInput extends CatalogQuery {
+export interface CatalogHrefInput {
+  category: string | null;
+  q: string | null;
+  sort: CatalogSort;
+  page: number;
   siteId?: string | null;
 }
 
@@ -132,7 +136,10 @@ export function categoryHref(
   });
 }
 
-export function pageHref(page: number, input: Omit<CatalogHrefInput, "page">): string {
+export function pageHref(
+  page: number,
+  input: Partial<Omit<CatalogHrefInput, "page">>,
+): string {
   return catalogHref({ ...input, page });
 }
 
