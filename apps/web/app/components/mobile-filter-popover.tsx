@@ -7,8 +7,9 @@ import type { CatalogCategoryData } from "./catalog-filters-sidebar";
 import {
   activeFilterCount,
   categoryFilterOptions,
-  majorToMinor,
+  maxPriceMajorLimit,
   minorToMajorInput,
+  validateMaxPriceInput,
 } from "~/lib/catalog-filters";
 import type { CatalogQuery } from "~/lib/urls";
 import { catalogHref } from "~/lib/urls";
@@ -36,6 +37,7 @@ export function MobileFilterPopover({
   const appliedMaxPriceInput =
     currency && query.maxPrice !== null ? minorToMajorInput(query.maxPrice, currency) : "";
   const [draftMaxPrice, setDraftMaxPrice] = useState(appliedMaxPriceInput);
+  const [maxPriceError, setMaxPriceError] = useState<string | null>(null);
 
   const options = categoryFilterOptions(categories);
   const appliedCount = activeFilterCount({
@@ -47,12 +49,22 @@ export function MobileFilterPopover({
     if (nextOpen) {
       setDraftCategory(query.category);
       setDraftMaxPrice(appliedMaxPriceInput);
+      setMaxPriceError(null);
     }
     setOpen(nextOpen);
   }
 
   function handleApply() {
-    const maxPrice = currency ? majorToMinor(draftMaxPrice, currency) : null;
+    let maxPrice: number | null = null;
+    if (currency) {
+      const result = validateMaxPriceInput(draftMaxPrice, currency);
+      if (!result.ok) {
+        setMaxPriceError(result.error);
+        return;
+      }
+      maxPrice = result.value;
+    }
+    setMaxPriceError(null);
     navigate(
       catalogHref({
         category: draftCategory,
@@ -109,6 +121,7 @@ export function MobileFilterPopover({
             onClick={() => {
               setDraftCategory(null);
               setDraftMaxPrice("");
+              setMaxPriceError(null);
             }}
           >
             Limpiar
@@ -155,12 +168,27 @@ export function MobileFilterPopover({
               id="mobile-filtro-precio-maximo"
               type="number"
               min={0}
+              max={maxPriceMajorLimit(currency)}
               step="0.01"
               inputMode="decimal"
               value={draftMaxPrice}
-              onChange={(event) => setDraftMaxPrice(event.target.value)}
-              className="h-11 w-full min-w-0 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base tabular-nums text-text focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+              aria-invalid={maxPriceError ? true : undefined}
+              aria-describedby={maxPriceError ? "mobile-filtro-precio-maximo-error" : undefined}
+              onChange={(event) => {
+                setDraftMaxPrice(event.target.value);
+                if (maxPriceError) setMaxPriceError(null);
+              }}
+              className="h-11 w-full min-w-0 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base tabular-nums text-text focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] aria-invalid:border-danger"
             />
+            {maxPriceError ? (
+              <p
+                id="mobile-filtro-precio-maximo-error"
+                role="alert"
+                className="text-xs font-medium text-danger"
+              >
+                {maxPriceError}
+              </p>
+            ) : null}
           </div>
         ) : null}
 

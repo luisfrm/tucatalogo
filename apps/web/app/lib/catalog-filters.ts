@@ -89,3 +89,29 @@ export function minorToMajorInput(amountMinor: number, currency: Currency): stri
     .replace(/0+$/, "");
   return fractionPart.length > 0 ? `${integerPart}.${fractionPart}` : String(integerPart);
 }
+
+/** Tope del input en unidades de la moneda (`max` del `<input type="number">`). */
+export function maxPriceMajorLimit(currency: Currency): number {
+  return MAX_PRICE_MINOR / 10 ** CURRENCY_MINOR_EXPONENT[currency];
+}
+
+export type MaxPriceInputResult =
+  | { ok: true; value: number | null }
+  | { ok: false; error: string };
+
+/**
+ * Valida el borrador del input antes de navegar: vacío = quitar filtro,
+ * válido = unidad mínima, inválido = error accesible (nunca descarta en
+ * silencio ni navega).
+ */
+export function validateMaxPriceInput(input: string, currency: Currency): MaxPriceInputResult {
+  if (input.replace(/[\s\u00a0]/g, "").length === 0) return { ok: true, value: null };
+  const value = majorToMinor(input, currency);
+  if (value === null) {
+    return {
+      ok: false,
+      error: `Escribe un precio máximo válido (máximo ${CURRENCY_MINOR_EXPONENT[currency]} decimales).`,
+    };
+  }
+  return { ok: true, value };
+}

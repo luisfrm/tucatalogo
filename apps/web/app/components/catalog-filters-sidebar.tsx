@@ -1,9 +1,15 @@
 import type { Currency } from "@tucatalogo/types";
 import { Button, cn } from "@tucatalogo/ui";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 
-import { categoryFilterOptions, majorToMinor, minorToMajorInput } from "~/lib/catalog-filters";
+import {
+  categoryFilterOptions,
+  maxPriceMajorLimit,
+  minorToMajorInput,
+  validateMaxPriceInput,
+} from "~/lib/catalog-filters";
 import type { CatalogQuery } from "~/lib/urls";
 import { catalogHref } from "~/lib/urls";
 
@@ -32,20 +38,30 @@ export function CatalogFiltersSidebar({
   currency: Currency | null;
 }) {
   const navigate = useNavigate();
+  const [maxPriceError, setMaxPriceError] = useState<string | null>(null);
   const options = categoryFilterOptions(categories);
   const maxPriceInput =
     currency && query.maxPrice !== null ? minorToMajorInput(query.maxPrice, currency) : "";
+
+  useEffect(() => {
+    setMaxPriceError(null);
+  }, [query.maxPrice]);
 
   function handleMaxPriceSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!currency) return;
     const data = new FormData(event.currentTarget);
-    const maxPrice = majorToMinor(String(data.get("maxPriceMajor") ?? ""), currency);
+    const result = validateMaxPriceInput(String(data.get("maxPriceMajor") ?? ""), currency);
+    if (!result.ok) {
+      setMaxPriceError(result.error);
+      return;
+    }
+    setMaxPriceError(null);
     navigate(
       catalogHref({
         category: query.category,
         q: query.q,
-        maxPrice,
+        maxPrice: result.value,
         sort: query.sort,
         siteId,
       }),
@@ -106,7 +122,13 @@ export function CatalogFiltersSidebar({
           <h3 id="filtro-precio-titulo" className="text-sm font-semibold text-text">
             Precio máximo
           </h3>
-          <form method="get" action="/catalogo" onSubmit={handleMaxPriceSubmit} className="flex flex-col gap-2">
+          <form
+            method="get"
+            action="/catalogo"
+            noValidate
+            onSubmit={handleMaxPriceSubmit}
+            className="flex flex-col gap-2"
+          >
             {siteId ? <input type="hidden" name="siteId" value={siteId} /> : null}
             {query.category ? <input type="hidden" name="category" value={query.category} /> : null}
             {query.q ? <input type="hidden" name="q" value={query.q} /> : null}
@@ -123,15 +145,31 @@ export function CatalogFiltersSidebar({
                 name="maxPriceMajor"
                 type="number"
                 min={0}
+                max={maxPriceMajorLimit(currency)}
                 step="0.01"
                 inputMode="decimal"
                 defaultValue={maxPriceInput}
-                className="h-10 w-full min-w-0 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-sm tabular-nums text-text focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+                aria-invalid={maxPriceError ? true : undefined}
+                aria-describedby={maxPriceError ? "filtro-precio-maximo-error" : undefined}
+                onInput={() => {
+                  if (maxPriceError) setMaxPriceError(null);
+                }}
+                className="h-10 w-full min-w-0 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-sm tabular-nums text-text focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] aria-invalid:border-danger"
               />
               <Button type="submit" variant="secondary" size="md">
                 Aplicar
               </Button>
             </div>
+            {maxPriceError ? (
+              <p id="filtro-precio-maximo-error" role="alert" className="text-xs font-medium text-danger">
+                {maxPriceError}
+              </p>
+            ) : null}
+            <noscript>
+              <p className="text-xs text-text-muted">
+                Precio máximo requiere JavaScript para aplicarse.
+              </p>
+            </noscript>
           </form>
         </section>
       ) : null}

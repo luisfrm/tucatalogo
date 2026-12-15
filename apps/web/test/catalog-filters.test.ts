@@ -4,8 +4,10 @@ import {
   activeFilterCount,
   categoryFilterOptions,
   majorToMinor,
+  maxPriceMajorLimit,
   minorToMajorInput,
   sortFilterOptions,
+  validateMaxPriceInput,
 } from "../app/lib/catalog-filters";
 
 const categories = [
@@ -59,5 +61,25 @@ describe("filtros del catálogo", () => {
       { value: "price-asc", label: "Menor precio" },
       { value: "price-desc", label: "Mayor precio" },
     ]);
+  });
+
+  it("deriva el tope del input en unidad mayor sin hardcodear la moneda", () => {
+    expect(maxPriceMajorLimit("USD")).toBe(1_000_000);
+    expect(maxPriceMajorLimit("COP")).toBe(1_000_000);
+    expect(maxPriceMajorLimit("EUR")).toBe(1_000_000);
+  });
+
+  it("valida el borrador de precio máximo: vacío quita el filtro e inválido da error", () => {
+    expect(validateMaxPriceInput("", "USD")).toEqual({ ok: true, value: null });
+    expect(validateMaxPriceInput("  ", "USD")).toEqual({ ok: true, value: null });
+    expect(validateMaxPriceInput("42", "USD")).toEqual({ ok: true, value: 4200 });
+    expect(validateMaxPriceInput("38.5", "EUR")).toEqual({ ok: true, value: 3850 });
+    expect(validateMaxPriceInput("0", "USD")).toEqual({ ok: true, value: 0 });
+
+    for (const raw of ["abc", "-5", "12.345", "1000000.01"]) {
+      const result = validateMaxPriceInput(raw, "USD");
+      expect(result.ok, raw).toBe(false);
+      if (!result.ok) expect(result.error.length).toBeGreaterThan(0);
+    }
   });
 });
