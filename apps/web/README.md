@@ -8,15 +8,15 @@ hacia `apps/api`.
 
 | Ruta | Contenido |
 | --- | --- |
-| `/` | Redirección temporal 302 a `/catalogo` conservando la query (la home linktree llega en #10) |
+| `/` | Home tipo linktree: logo (si hay), nombre, bio (`store.bio`, si hay) y botones-enlace apilados en orden de `sortOrder`; fondo con gradiente `--bg-home` del tema; externas con `noopener noreferrer`, internas conservan `?siteId` en dev/local |
 | `/catalogo` | Única página de catálogo (layout vitrina): barra de contacto si hay dirección/teléfono, sidebar sticky de filtros ≥1024px, popover de filtros en móvil, búsqueda, orden y paginación de 24 |
 | `/catalogo?category=&q=&sort=&page=` | Catálogo con filtros por query GET (compartible, conserva `?siteId` en dev/local); `sort` = `default`, `price-asc`, `price-desc` |
 | `/productos` | Redirección permanente 301 a `/catalogo` conservando la query |
 | `/producto/:slug` | Ficha: galería, precio con la moneda de la tienda, descripción, WhatsApp |
 | `/color-mode` | Resource route (POST) que persiste la cookie `color_mode` y redirige |
-| `/sitemap.xml` | Sitemap por tienda: `/catalogo`, `/catalogo?category=<slug>` y `/producto/<slug>` |
+| `/sitemap.xml` | Sitemap por tienda: `/`, `/catalogo`, `/catalogo?category=<slug>` y `/producto/<slug>` |
 | `/robots.txt` | `Disallow: /` fuera de producción; sitemap en producción |
-| `/panel-admin` | Panel del dueño (login/CRUD/settings); settings incluye Dirección y Teléfono opcionales del contacto |
+| `/panel-admin` | Panel del dueño (login/CRUD/settings); `/panel-admin/enlaces` gestiona los enlaces de la home y settings incluye la bio y Dirección/Teléfono opcionales del contacto |
 | `/health` | Smoke del worker (no resuelve tienda) |
 
 El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), combinable con cualquier tema; los HTML solo documentan estructura y no se sirven.
@@ -63,7 +63,13 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   de su contenedor.
 - Modo oscuro: cookie host-only `color_mode` (sin `Domain`), leída en el loader.
   El POST de `/color-mode` responde 303 con `Set-Cookie`; el HTML siguiente ya
-  sale en el modo correcto (sin FOUC ni `useEffect`).
+  sale en el modo correcto (sin FOUC ni `useEffect`), incluido el gradiente
+  `--bg-home` de la home linktree (ExtraVar por tema y modo del emisor).
+- La home linktree resuelve los enlaces con `listPublicStoreLinks` y los pinta
+  con `Linktree` (`app/components/linktree.tsx`): logo/nombre/bio sin
+  placeholders cuando faltan datos y botones `w-full`; `app/lib/home.ts`
+  descarta esquemas peligrosos (`javascript:`, `data:`, `mailto:`, `//`) y
+  conserva `?siteId` en rutas internas durante dev/local.
 - Fuentes: copia de `packages/themes/fonts` en `public/fonts` (ver su README).
 
 ## Datos y errores

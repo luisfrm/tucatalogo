@@ -80,6 +80,7 @@ describe("action de /panel-admin/settings", () => {
       currency: "USD",
       address: null,
       phone: null,
+      bio: null,
       whatsappNumber: "584141234567",
       whatsappMessageTemplate: "Hola {tienda}, quiero {producto}.",
     });
@@ -124,6 +125,36 @@ describe("action de /panel-admin/settings", () => {
     expect(mocks.updatePanelStore).not.toHaveBeenCalled();
     expect(result.init?.status).toBe(400);
     expect(result.data?.fieldErrors?.phone).toBeTruthy();
+  });
+
+  it("guarda la bio y vaciarla guarda null", async () => {
+    await action({
+      request: saveRequest({ bio: "  Zapatos hechos a mano en Bogotá.  " }),
+      params: {},
+      context: {},
+    } as never);
+    const [, , payload] = mocks.updatePanelStore.mock.calls[0] as unknown[];
+    expect(payload).toMatchObject({ bio: "Zapatos hechos a mano en Bogotá." });
+
+    await action({
+      request: saveRequest({ bio: "   " }),
+      params: {},
+      context: {},
+    } as never);
+    const [, , cleared] = mocks.updatePanelStore.mock.calls[1] as unknown[];
+    expect(cleared).toMatchObject({ bio: null });
+  });
+
+  it("rechaza con 400 una bio de más de 300 caracteres sin llamar al API", async () => {
+    const result = (await action({
+      request: saveRequest({ bio: "a".repeat(301) }),
+      params: {},
+      context: {},
+    } as never)) as { init?: { status?: number }; data?: { fieldErrors?: Record<string, string> } };
+
+    expect(mocks.updatePanelStore).not.toHaveBeenCalled();
+    expect(result.init?.status).toBe(400);
+    expect(result.data?.fieldErrors?.bio).toBeTruthy();
   });
 
   it("ignora un primaryColor inyectado en el formulario", async () => {

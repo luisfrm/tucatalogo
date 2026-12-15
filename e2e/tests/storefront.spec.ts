@@ -16,10 +16,12 @@ const CATEGORY_SLUG = store.categorySlug ?? "sandalias";
 test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ page }) => {
   const base = storefrontUrl(store.slug);
 
-  await test.step("`/` redirige 302 a `/catalogo` y `/productos` a `/catalogo` con su query", async () => {
+  await test.step("`/` es la home linktree (sin 302) y `/productos` redirige a `/catalogo` con su query", async () => {
     const home = await page.goto(base);
     expect(home?.status()).toBe(200);
-    await expect(page).toHaveURL(/\/catalogo$/);
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(store.storeName);
+    await expect(page.locator("style[data-theme-tokens]")).toContainText("--bg-home:");
 
     await page.goto(`${base}/productos?q=producto-e2e-1`);
     await expect(page).toHaveURL(/\/catalogo\?q=producto-e2e-1$/);
@@ -142,14 +144,14 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
     await expect(page.locator("html")).toHaveAttribute("data-color-mode", "light");
   });
 
-  await test.step("SEO: sitemap con /catalogo (sin /productos ni /) y robots", async () => {
+  await test.step("SEO: sitemap con / y /catalogo (sin /productos) y robots", async () => {
     await page.goto(`${base}/sitemap.xml`);
     const sitemap = await page.locator("body").innerText();
+    expect(sitemap).toContain(`${base}/<`);
     expect(sitemap).toContain(`${base}/catalogo<`);
     expect(sitemap).toContain(`/catalogo?category=${CATEGORY_SLUG}`);
     expect(sitemap).toContain("producto-e2e-1");
     expect(sitemap).not.toContain("/productos");
-    expect(sitemap).not.toContain(`${base}/<`);
 
     const robots = await page.goto(`${base}/robots.txt`);
     expect(robots?.status()).toBe(200);
@@ -250,8 +252,9 @@ test("slug inexistente, reservado o producto inexistente devuelven 404 controlad
 test("la tienda de referencia qa-store sigue intacta y accesible", async ({ page }) => {
   const response = await page.goto(storefrontUrl(QA_STORE.slug));
   expect(response?.status()).toBe(200);
-  await expect(page).toHaveURL(/\/catalogo$/);
+  await expect(page).toHaveURL(/\/$/);
   await expect(
-    page.getByRole("heading", { name: `Catálogo de ${QA_STORE.storeName}`, level: 1 }),
+    page.getByRole("heading", { name: QA_STORE.storeName, level: 1 }),
   ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Catálogo" }).first()).toBeVisible();
 });

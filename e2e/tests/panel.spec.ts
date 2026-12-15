@@ -136,10 +136,12 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
   });
 
   await test.step("el storefront publica productos e imágenes en /catalogo", async () => {
-    // `/` redirige a `/catalogo`; el hero no se muestra en el storefront (#7).
+    // `/` es la home linktree (#10); el hero no se muestra en el storefront (#7).
     await page.goto(base);
-    await expect(page).toHaveURL(/\/catalogo$/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(store.storeName);
     await expect(page.getByRole("region", { name: "Destacados de la tienda" })).toHaveCount(0);
+    await page.goto(`${base}/catalogo`);
+    await expect(page).toHaveURL(/\/catalogo$/);
 
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByText(`${PRODUCT_COUNT} productos`, { exact: true })).toBeVisible();
@@ -195,14 +197,15 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
       },
     });
 
-    // `/` redirige a `/catalogo` en esta historia.
+    // `/` es la home linktree con su gradiente del tema (#10).
     await page.goto(base);
-    await expect(page).toHaveURL(/\/catalogo$/);
+    await expect(page).toHaveURL(/\/$/);
     // El injector SSR deja el tema en el HTML inicial (sin FOUC).
     await expect(page.locator("html")).toHaveAttribute("data-theme", "nude-studio");
     await expect(page.locator("html")).toHaveAttribute("data-color-mode", "light");
     const tokens = await page.locator("style[data-theme-tokens]").innerHTML();
     expect(tokens).toContain("--color-primary");
+    expect(tokens).toContain("--bg-home");
     // La barra de contacto sale de `store.address` y `store.phone` guardados arriba.
     await expect(page.getByText("Av. Álvaro Obregón 185, Col. Roma Norte, CDMX")).toBeVisible();
     await expect(page.getByText("+52 55 4820 9130")).toBeVisible();

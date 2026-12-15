@@ -226,6 +226,10 @@ const PANEL_FLASH_MESSAGES: Record<string, string> = {
   "hero-deleted": "Slide eliminado.",
   "hero-reordered": "Orden del hero actualizado.",
   "hero-images-updated": "Imágenes del slide reemplazadas.",
+  "link-created": "Enlace añadido a la página de inicio.",
+  "link-updated": "Enlace actualizado.",
+  "link-deleted": "Enlace eliminado.",
+  "link-reordered": "Orden de los enlaces actualizado.",
   "password-reset": "Contraseña actualizada. Inicia sesión con la nueva.",
 };
 

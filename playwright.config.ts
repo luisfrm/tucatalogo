@@ -66,6 +66,14 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
     {
+      // Home linktree (#10): reutiliza la sesión guardada por `panel`.
+      name: "linktree",
+      testDir: "./e2e/tests",
+      testMatch: /linktree\.spec\.ts/,
+      dependencies: ["setup", "panel"],
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
       name: "isolation",
       testDir: "./e2e/tests",
       testMatch: /isolation\.spec\.ts/,
