@@ -28,6 +28,9 @@ export function CatalogSort({
       {siteId ? <input type="hidden" name="siteId" value={siteId} /> : null}
       {query.category ? <input type="hidden" name="category" value={query.category} /> : null}
       {query.q ? <input type="hidden" name="q" value={query.q} /> : null}
+      {query.maxPrice !== null ? (
+        <input type="hidden" name="maxPrice" value={query.maxPrice} />
+      ) : null}
       <label htmlFor="catalog-sort" className="text-xs font-medium text-text-muted">
         Ordenar:
       </label>

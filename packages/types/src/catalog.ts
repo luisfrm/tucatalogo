@@ -39,7 +39,21 @@ function optionalQueryText(max: number) {
   );
 }
 
+/**
+ * Entero opcional de query: `?param=` vacío se trata como ausente, igual que
+ * `?q=`. Cualquier otro valor debe ser un entero dentro del rango.
+ */
+function optionalQueryInteger(min: number, max: number) {
+  return z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.coerce.number().int().min(min).max(max).optional(),
+  );
+}
+
 export const pageQuerySchema = z.coerce.number().int().min(1).max(10_000).default(1);
+
+/** Precio máximo en unidad mínima entera (mismo techo que `priceMinor` del panel). */
+export const maxPriceQuerySchema = optionalQueryInteger(0, 100_000_000);
 
 /** Paginación de respuesta. `pageSize` lo fija el API, nunca el cliente. */
 export const paginationShape = {
@@ -154,6 +168,8 @@ export type PublicHero = z.infer<typeof publicHeroSchema>;
 export const publicProductsQuerySchema = z.object({
   category: optionalQueryText(80),
   q: optionalQueryText(80),
+  /** Filtro inclusivo `priceMinor <= maxPrice`; se aplica antes de paginar. */
+  maxPrice: maxPriceQuerySchema,
   page: pageQuerySchema,
 });
 export type PublicProductsQuery = z.infer<typeof publicProductsQuerySchema>;

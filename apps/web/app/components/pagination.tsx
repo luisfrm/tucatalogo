@@ -15,7 +15,7 @@ export function Pagination({
   page: number;
   pageSize: number;
   total: number;
-  query: Pick<CatalogQuery, "category" | "q" | "sort">;
+  query: Pick<CatalogQuery, "category" | "q" | "maxPrice" | "sort">;
   siteId: string | null;
 }) {
   const pages = totalPages(total, pageSize);

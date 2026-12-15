@@ -25,6 +25,9 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
 
     await page.goto(`${base}/productos?q=producto-e2e-1`);
     await expect(page).toHaveURL(/\/catalogo\?q=producto-e2e-1$/);
+
+    await page.goto(`${base}/productos?maxPrice=4200`);
+    await expect(page).toHaveURL(/\/catalogo\?maxPrice=4200$/);
   });
 
   await test.step("shell vitrina: cabecera, búsqueda, navegación y footer", async () => {
@@ -83,6 +86,67 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
     const url = new URL(page.url());
     expect(url.searchParams.get("category")).toBe(CATEGORY_SLUG);
     expect(url.searchParams.get("q")).toBe("producto");
+
+    // Cambiar el orden conserva también maxPrice.
+    await page.goto(`${base}/catalogo?category=${CATEGORY_SLUG}&maxPrice=5000`);
+    await page.getByRole("combobox", { name: /Ordenar/ }).click();
+    await page.getByRole("option", { name: "Mayor precio" }).click();
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("maxPrice"))
+      .toBe("5000");
+    expect(new URL(page.url()).searchParams.get("category")).toBe(CATEGORY_SLUG);
+  });
+
+  await test.step("escritorio: filtro Precio máximo (unidad mayor → ?maxPrice= mínimo)", async () => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`${base}/catalogo`);
+
+    const aside = page.locator('aside[aria-label="Filtros de producto"]');
+    const price = aside.getByLabel(/Precio máximo/);
+    await expect(price).toBeVisible();
+    await expect(price).toHaveAttribute("type", "number");
+    await expect(price).toHaveAttribute("min", "0");
+    await expect(price).toHaveAttribute("max", "1000000");
+    await expect(price).toHaveAttribute("step", "0.01");
+    await expect(price).toHaveAttribute("inputmode", "decimal");
+
+    // Valor inválido: error accesible junto al input, no navega ni borra el filtro.
+    await price.fill("-5");
+    await aside.getByRole("button", { name: "Aplicar" }).click();
+    await expect(aside.getByRole("alert")).toBeVisible();
+    await expect(price).toHaveAttribute("aria-invalid", "true");
+    await expect(page).toHaveURL(/\/catalogo$/);
+
+    // 49 EUR = 4900 (unidad mínima) queda por debajo de los productos de 49,90.
+    await price.fill("49");
+    await aside.getByRole("button", { name: "Aplicar" }).click();
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("maxPrice"))
+      .toBe("4900");
+    await expect(page.getByText("No encontramos productos", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Quitar filtros" })).toBeVisible();
+
+    // 50 EUR = 5000 incluye los 10 productos (49,90) y el campo refleja el valor al recargar.
+    await page.goto(`${base}/catalogo?maxPrice=5000`);
+    await expect(page.getByText("10 productos", { exact: true })).toBeVisible();
+    await expect(aside.getByLabel(/Precio máximo/)).toHaveValue("50");
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      "href",
+      new RegExp("maxPrice=5000"),
+    );
+
+    // Vaciar el campo y aplicar quita maxPrice de la URL.
+    await aside.getByLabel(/Precio máximo/).fill("");
+    await aside.getByRole("button", { name: "Aplicar" }).click();
+    await expect
+      .poll(() => new URL(page.url()).searchParams.has("maxPrice"))
+      .toBe(false);
+
+    // maxPrice corrupto en la URL se descarta en el frontend: 200 y sin filtro de precio.
+    const corrupt = await page.goto(`${base}/catalogo?maxPrice=abc`);
+    expect(corrupt?.status()).toBe(200);
+    await expect(page.getByText("10 productos", { exact: true })).toBeVisible();
+    await expect(aside.getByLabel(/Precio máximo/)).toHaveValue("");
   });
 
   await test.step("búsqueda global y estados vacíos", async () => {
@@ -109,6 +173,18 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
 
     await page.goto(`${base}/catalogo?category=${CATEGORY_SLUG}`);
     await expect(page.getByText("10 productos", { exact: true })).toBeVisible();
+
+    // Buscar con el buscador global conserva maxPrice junto a q.
+    await page.goto(`${base}/catalogo?maxPrice=5000`);
+    const searchWithPrice = page.locator(
+      'form[role="search"][action="/catalogo"] input[name="q"]',
+    );
+    await searchWithPrice.fill("Producto E2E 1");
+    await searchWithPrice.press("Enter");
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("maxPrice"))
+      .toBe("5000");
+    expect(new URL(page.url()).searchParams.get("q")).toBe("Producto E2E 1");
   });
 
   await test.step("ficha de producto con precio en la moneda de la tienda y WhatsApp", async () => {
@@ -223,6 +299,63 @@ test("móvil 390: popover de filtros con borrador, Limpiar/Cancelar/Aplicar y ba
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(trigger).toBeFocused();
+  });
+
+  await test.step("Precio máximo en el popover: borrador, Aplicar, badge y Limpiar", async () => {
+    await trigger.click();
+    const price = dialog.getByLabel(/Precio máximo/);
+    await expect(price).toBeVisible();
+    await expect(price).toHaveAttribute("type", "number");
+    await expect(price).toHaveAttribute("min", "0");
+    await expect(price).toHaveAttribute("max", "1000000");
+    await expect(price).toHaveAttribute("step", "0.01");
+    await expect(price).toHaveAttribute("inputmode", "decimal");
+
+    // Valor inválido: error accesible en el popover, no navega ni cierra.
+    await price.fill("-5");
+    await dialog.getByRole("button", { name: "Aplicar" }).click();
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    await expect(price).toHaveAttribute("aria-invalid", "true");
+    await expect(dialog).toBeVisible();
+
+    await price.fill("50");
+    await dialog.getByRole("button", { name: "Aplicar" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("maxPrice"))
+      .toBe("5000");
+    await expect(page.getByText("10 productos", { exact: true })).toBeVisible();
+    await expect(trigger.locator('span[aria-hidden="true"]')).toHaveText("1");
+
+    // Al reabrir muestra el valor aplicado; con categoría el badge cuenta 2.
+    await page.reload();
+    await trigger.click();
+    await expect(dialog.getByLabel(/Precio máximo/)).toHaveValue("50");
+    await dialog.getByText("Sandalias (10)", { exact: true }).click();
+    await dialog.getByRole("button", { name: "Aplicar" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("category"))
+      .toBe(CATEGORY_SLUG);
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("maxPrice"))
+      .toBe("5000");
+    await expect(trigger.locator('span[aria-hidden="true"]')).toHaveText("2");
+
+    // Limpiar vacía el borrador sin cambiar la URL; Aplicar quita ambos filtros.
+    await trigger.click();
+    await dialog.getByRole("button", { name: "Limpiar" }).click();
+    await expect(dialog.getByLabel(/Precio máximo/)).toHaveValue("");
+    await expect(page).toHaveURL(/maxPrice=5000/);
+    await dialog.getByRole("button", { name: "Aplicar" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect
+      .poll(() => new URL(page.url()).searchParams.has("maxPrice"))
+      .toBe(false);
+    await expect
+      .poll(() => new URL(page.url()).searchParams.has("category"))
+      .toBe(false);
+    await expect(trigger.locator('span[aria-hidden="true"]')).toHaveCount(0);
   });
 });
 

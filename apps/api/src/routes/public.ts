@@ -44,7 +44,7 @@ export const publicRoutes = new Hono<AppEnv>()
     const links = await listPublicStoreLinks(dbFor(c), publicStore(c));
     return c.json(publicStoreLinkListSchema.parse(links));
   })
-  /** GET /public/:slug/products?category=&q=&page= — solo activos y vivos. */
+  /** GET /public/:slug/products?category=&q=&maxPrice=&page= — solo activos y vivos. */
   .get("/:slug/products", async (c) => {
     const query = parseQuery(c, publicProductsQuerySchema);
     const list = await listPublicProducts(c.env, dbFor(c), publicStore(c), query);

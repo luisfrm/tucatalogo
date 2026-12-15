@@ -478,6 +478,7 @@ export async function listPublicProducts(
     `/public/${encodeURIComponent(slug)}/products${queryString({
       category: query.category,
       q: query.q,
+      maxPrice: query.maxPrice,
       page: query.page,
     })}`,
     { method: "GET" },

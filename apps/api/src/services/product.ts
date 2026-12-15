@@ -558,7 +558,7 @@ export async function listPublicProducts(
   const { rows, total } = await listProductsPage(
     db,
     store.id,
-    { q: query.q, categoryId, status: "active" },
+    { q: query.q, categoryId, status: "active", maxPriceMinor: query.maxPrice },
     pageWindow(query.page, PAGE_SIZE.public),
   );
 
