@@ -9,6 +9,8 @@ import type { AuditEntry } from "@tucatalogo/types";
 
 const ACTION_LABELS: Record<string, string> = {
   "admin.init": "Alta inicial del admin",
+  "admin.2fa_enabled": "2FA activado",
+  "admin.2fa_disabled": "2FA desactivado",
   "store.suspend": "Tienda suspendida",
   "store.reactivate": "Tienda reactivada",
   "store.delete": "Tienda eliminada",
@@ -22,6 +24,8 @@ const ACTOR_LABELS: Record<AuditEntry["actorType"], string> = {
 
 export const AUDIT_ACTION_SUGGESTIONS = [
   "admin.init",
+  "admin.2fa_enabled",
+  "admin.2fa_disabled",
   "store.suspend",
   "store.reactivate",
   "store.delete",

@@ -59,9 +59,9 @@ export const requireStoreSession: MiddlewareHandler<AppEnv> = async (c, next) =>
 };
 
 /**
- * Exige sesión del reino console **con 2FA verificado**. Una sesión a medio
- * enrolar (o una fila `admin_two_factor.verified = 0`) no pasa: solo puede
- * llamar a `/auth/console/2fa/*`.
+ * Requires a valid console admin session.
+ * When 2FA is enabled on the account, `admin_two_factor.verified` must match
+ * `twoFactorEnabled` (fail-closed if inconsistent).
  */
 export const requireAdminSession: MiddlewareHandler<AppEnv> = async (c, next) => {
   const auth = getConsoleAuth(c.env);
@@ -74,7 +74,9 @@ export const requireAdminSession: MiddlewareHandler<AppEnv> = async (c, next) =>
   if (!user) {
     throw new AppError("UNAUTHORIZED", "Inicia sesión para continuar.");
   }
-  if (!user.twoFactorEnabled || !(await isTwoFactorVerified(dbFor(c), user.id))) {
+
+  const twoFactorVerified = await isTwoFactorVerified(dbFor(c), user.id);
+  if (user.twoFactorEnabled !== twoFactorVerified) {
     throw new AppError(
       "FORBIDDEN",
       AUTH_MESSAGES.twoFactorRequired,
@@ -84,7 +86,12 @@ export const requireAdminSession: MiddlewareHandler<AppEnv> = async (c, next) =>
   }
 
   c.set("adminId", user.id);
-  c.set("adminUser", { id: user.id, email: user.email, name: user.name });
+  c.set("adminUser", {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    twoFactorEnabled: user.twoFactorEnabled,
+  });
 
   await next();
 };

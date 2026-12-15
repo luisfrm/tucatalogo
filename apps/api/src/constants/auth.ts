@@ -52,10 +52,12 @@ export const SIGNUP_OTP = {
 /** Enlaces de recuperación (PLAN §7.6): 30 minutos, un solo uso. */
 export const PASSWORD_RESET_TTL_SECONDS = 30 * 60;
 
+/** ASCII issuer name for universal authenticator compatibility (including Microsoft Authenticator). */
+export const CONSOLE_TOTP_ISSUER = "TuCatalogo";
+
 /**
- * Challenge de enrolamiento del console (M1): token propio, 10 minutos, un
- * solo uso. No es una sesión: solo sirve para completar el TOTP en
- * `/auth/console/2fa/verify`.
+ * Challenge de enrolamiento del console (legacy prefix retained only for
+ * cleanup when deleting an admin row).
  */
 export const CONSOLE_ENROLLMENT = {
   ttlMs: 10 * 60 * 1000,
@@ -133,8 +135,12 @@ export const AUTH_REASONS = {
   configMissing: "CONFIG_MISSING",
   /** M1: el challenge de enrolamiento no vale (caducado, usado o inventado). */
   enrollmentTokenInvalid: "ENROLLMENT_TOKEN_INVALID",
-  /** M1: el 2FA ya está verificado; no se puede volver a enrolar. */
+  /** 2FA is already enabled on the account. */
   twoFactorAlreadyEnabled: "TWO_FACTOR_ALREADY_ENABLED",
+  /** 2FA is not enabled on the account. */
+  twoFactorNotEnabled: "TWO_FACTOR_NOT_ENABLED",
+  /** 2FA setup must be initiated before confirming a code. */
+  twoFactorSetupRequired: "TWO_FACTOR_SETUP_REQUIRED",
   /** B4: contraseña incorrecta en una reautenticación. */
   invalidPassword: "INVALID_PASSWORD",
 } as const;
@@ -164,5 +170,7 @@ export const AUTH_MESSAGES = {
   rateLimited: "Demasiados intentos. Inténtalo más tarde.",
   enrollmentInvalid: "El proceso de alta del 2FA caducó. Vuelve a empezar.",
   twoFactorAlreadyEnabled: "El 2FA ya está activo.",
+  twoFactorNotEnabled: "La autenticación en dos pasos no está activa.",
+  twoFactorSetupRequired: "Primero inicia la configuración del autenticador.",
   invalidPassword: "La contraseña no es correcta.",
 } as const;

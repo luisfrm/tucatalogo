@@ -20,7 +20,6 @@ import {
 
 const PASSWORD = "AdminContraseña1";
 
-/** Estado limpio del reino console: `/init` es one-time por definición. */
 async function resetConsoleState(): Promise<void> {
   await testEnv.DB.batch([
     testEnv.DB.prepare("DELETE FROM admin_two_factor"),
@@ -35,12 +34,10 @@ async function resetConsoleState(): Promise<void> {
 
 interface InitResult {
   email: string;
-  enrollmentToken: string;
-  secret: string;
-  backupCodes: string[];
+  sessionCookie: string;
 }
 
-/** `/init` completo: alta del admin + enrolamiento pendiente, **sin sesión**. */
+/** Creates the single admin with optional 2FA disabled by default. */
 async function initAdmin(email = uniqueEmail("admin")): Promise<InitResult> {
   const response = await postJson("/auth/console/init", {
     name: "Admin",
@@ -48,36 +45,62 @@ async function initAdmin(email = uniqueEmail("admin")): Promise<InitResult> {
     password: PASSWORD,
   });
   expect(response.status).toBe(201);
-
-  // M1: el alta no emite ninguna cookie de sesión.
-  expect(hasLiveCookie(response, "console.session_token")).toBe(false);
+  expect(hasLiveCookie(response, "console.session_token")).toBe(true);
 
   const body = (await response.json()) as {
-    backupCodes: string[];
-    totpUri: string;
-    enrollmentRequired: boolean;
-    enrollmentToken: string;
+    admin: { id: string; email: string; twoFactorEnabled: boolean };
   };
-  expect(body.enrollmentRequired).toBe(true);
-  expect(body.backupCodes).toHaveLength(10);
-  expect(body.enrollmentToken).toMatch(/^[0-9a-f]{64}$/);
+  expect(body.admin.email).toBe(email);
+  expect(body.admin.twoFactorEnabled).toBe(false);
 
   return {
     email,
-    enrollmentToken: body.enrollmentToken,
-    secret: totpSecretFromUri(body.totpUri),
-    backupCodes: body.backupCodes,
+    sessionCookie: cookiePair(response, "console.session_token"),
   };
 }
 
-/** Verifica el TOTP del enrolamiento y devuelve la sesión ya verificada. */
-async function completeEnrollment(enrollmentToken: string, secret: string): Promise<string> {
-  const response = await postJson("/auth/console/2fa/verify", {
-    code: await totp(secret),
-    enrollmentToken,
-  });
-  expect(response.status).toBe(204);
-  return cookiePair(response, "console.session_token");
+interface EnabledTwoFactorResult {
+  sessionCookie: string;
+  secret: string;
+  totpUri: string;
+  backupCodes: string[];
+}
+
+/** Enables and confirms 2FA from an authenticated console session. */
+async function enableAndConfirmTwoFactor(
+  sessionCookie: string,
+  password = PASSWORD,
+): Promise<EnabledTwoFactorResult> {
+  const enable = await postJson(
+    "/auth/console/2fa/enable",
+    { password },
+    { cookie: sessionCookie },
+  );
+  expect(enable.status).toBe(200);
+  const setup = (await enable.json()) as {
+    totpUri: string;
+    secret: string;
+    issuer: string;
+    account: string;
+    backupCodes: string[];
+  };
+
+  expect(setup.secret).toMatch(/^[A-Z2-7]{32}$/);
+  expect(setup.backupCodes).toHaveLength(10);
+
+  const confirm = await postJson(
+    "/auth/console/2fa/confirm",
+    { code: await totp(setup.secret) },
+    { cookie: sessionCookie },
+  );
+  expect(confirm.status).toBe(204);
+
+  return {
+    sessionCookie: cookiePair(confirm, "console.session_token"),
+    secret: setup.secret,
+    totpUri: setup.totpUri,
+    backupCodes: setup.backupCodes,
+  };
 }
 
 async function loginConsole(email: string, password: string) {
@@ -102,45 +125,6 @@ describe("POST /auth/console/init", () => {
     });
     expect(second.status).toBe(410);
     expect((await second.json()) as ApiErrorBody).toMatchObject({
-      error: { code: "GONE", reason: "INIT_CONSUMED" },
-    });
-  });
-
-  it("acepta el alta sin credencial compartida", async () => {
-    await resetConsoleState();
-    const email = uniqueEmail("admin");
-
-    // `/init` ya no recibe token: la barrera externa es Cloudflare Access.
-    const response = await postJson("/auth/console/init", {
-      name: "Admin",
-      email,
-      password: PASSWORD,
-    });
-    expect(response.status).toBe(201);
-    expect(hasLiveCookie(response, "console.session_token")).toBe(false);
-
-    const body = (await response.json()) as {
-      backupCodes: string[];
-      totpUri: string;
-      enrollmentRequired: boolean;
-      enrollmentToken: string;
-    };
-    expect(body.enrollmentRequired).toBe(true);
-    expect(body.backupCodes).toHaveLength(10);
-    expect(body.totpUri.startsWith("otpauth://totp/")).toBe(true);
-    expect(body.enrollmentToken).toMatch(/^[0-9a-f]{64}$/);
-  });
-
-  it("responde 410 cuando ya hay admin", async () => {
-    await resetConsoleState();
-    await initAdmin();
-    const response = await postJson("/auth/console/init", {
-      name: "Otro",
-      email: uniqueEmail("otro"),
-      password: PASSWORD,
-    });
-    expect(response.status).toBe(410);
-    expect((await response.json()) as ApiErrorBody).toMatchObject({
       error: { code: "GONE", reason: "INIT_CONSUMED" },
     });
   });
@@ -173,9 +157,9 @@ describe("POST /auth/console/init", () => {
     expect(total?.total).toBe(0);
   });
 
-  it("crea el admin con 2FA pendiente, sin sesión y con audit", async () => {
+  it("crea el admin con 2FA desactivado por defecto, abre sesión y audita sin PII", async () => {
     await resetConsoleState();
-    const { email } = await initAdmin();
+    const { email, sessionCookie } = await initAdmin();
 
     const admin = await testEnv.DB.prepare(
       "SELECT two_factor_enabled, email_verified FROM admin_users WHERE email = ?",
@@ -184,16 +168,13 @@ describe("POST /auth/console/init", () => {
       .first<{ two_factor_enabled: number; email_verified: number }>();
     expect(admin).toMatchObject({ two_factor_enabled: 0, email_verified: 1 });
 
-    const twoFactor = await testEnv.DB.prepare(
-      "SELECT verified FROM admin_two_factor",
-    ).first<{ verified: number }>();
-    expect(twoFactor?.verified).toBe(0);
+    expect((await getJson("/console/stores", { cookie: sessionCookie })).status).toBe(200);
 
-    // M1: la sesión transitoria del enrolamiento no queda viva en D1.
-    const sessions = await testEnv.DB.prepare(
-      "SELECT COUNT(*) AS total FROM admin_sessions",
-    ).first<{ total: number }>();
-    expect(sessions?.total).toBe(0);
+    const session = await getJson("/auth/console/session", { cookie: sessionCookie });
+    expect(session.status).toBe(200);
+    expect(await session.json()).toMatchObject({
+      admin: { email, twoFactorEnabled: false },
+    });
 
     const audit = await testEnv.DB.prepare(
       "SELECT actor_type, action, metadata FROM audit_log WHERE action = 'admin.init'",
@@ -203,149 +184,194 @@ describe("POST /auth/console/init", () => {
   });
 });
 
-describe("M1: ninguna sesión antes de verificar el TOTP", () => {
-  it("no abre el console con la respuesta de /init ni con el enrollmentToken", async () => {
+describe("2FA opcional del console desde configuración", () => {
+  it("exige sesión para habilitar, confirmar o desactivar 2FA", async () => {
     await resetConsoleState();
-    const { enrollmentToken } = await initAdmin();
+    await initAdmin();
 
-    // Sin cookie: no hay sesión.
-    expect((await getJson("/console/stores")).status).toBe(401);
-
-    // Usar el challenge como si fuera una cookie de sesión tampoco sirve.
-    const forged = await getJson("/console/stores", {
-      cookie: `console.session_token=${enrollmentToken}`,
-    });
-    expect(forged.status).toBe(401);
-
-    // El challenge tampoco vale como cookie `two_factor`.
-    const asChallenge = await getJson("/console/stores", {
-      cookie: `console.two_factor=${enrollmentToken}`,
-    });
-    expect(asChallenge.status).toBe(401);
+    expect((await postJson("/auth/console/2fa/enable", { password: PASSWORD })).status).toBe(401);
+    expect((await postJson("/auth/console/2fa/confirm", { code: "123456" })).status).toBe(401);
+    expect((await postJson("/auth/console/2fa/disable", { password: PASSWORD })).status).toBe(401);
   });
 
-  it("no abre el console con la respuesta de /2fa/setup", async () => {
+  it("genera secreto Base32 estándar de 32 caracteres y URI compatible con Microsoft Authenticator", async () => {
     await resetConsoleState();
-    const { email } = await initAdmin();
+    const { email, sessionCookie } = await initAdmin();
 
-    const setup = await postJson("/auth/console/2fa/setup", { email, password: PASSWORD });
-    expect(setup.status).toBe(200);
-    expect(hasLiveCookie(setup, "console.session_token")).toBe(false);
-
-    const body = (await setup.json()) as { enrollmentToken: string; totpUri: string };
-    expect(body.enrollmentToken).toMatch(/^[0-9a-f]{64}$/);
-
-    expect((await getJson("/console/stores")).status).toBe(401);
-    expect(
-      (await getJson("/console/stores", { cookie: `console.session_token=${body.enrollmentToken}` }))
-        .status,
-    ).toBe(401);
-
-    // El token nuevo sí permite completar el enrolamiento.
-    const sessionCookie = await completeEnrollment(
-      body.enrollmentToken,
-      totpSecretFromUri(body.totpUri),
+    const wrongPass = await postJson(
+      "/auth/console/2fa/enable",
+      { password: "MalaContraseña1" },
+      { cookie: sessionCookie },
     );
-    expect((await getJson("/console/stores", { cookie: sessionCookie })).status).toBe(200);
-  });
-
-  it("abre el console solo tras /2fa/verify", async () => {
-    await resetConsoleState();
-    const { enrollmentToken, secret } = await initAdmin();
-
-    expect((await getJson("/console/stores")).status).toBe(401);
-
-    const sessionCookie = await completeEnrollment(enrollmentToken, secret);
-    expect((await getJson("/console/stores", { cookie: sessionCookie })).status).toBe(200);
-
-    const verified = await testEnv.DB.prepare(
-      "SELECT verified FROM admin_two_factor",
-    ).first<{ verified: number }>();
-    expect(verified?.verified).toBe(1);
-    const enabled = await testEnv.DB.prepare(
-      "SELECT two_factor_enabled FROM admin_users",
-    ).first<{ two_factor_enabled: number }>();
-    expect(enabled?.two_factor_enabled).toBe(1);
-  });
-
-  it("rechaza una sesión cuyo 2FA no está verificado en D1", async () => {
-    await resetConsoleState();
-    const { enrollmentToken, secret } = await initAdmin();
-    const sessionCookie = await completeEnrollment(enrollmentToken, secret);
-    expect((await getJson("/console/stores", { cookie: sessionCookie })).status).toBe(200);
-
-    // Aunque `two_factor_enabled` siga a 1, la fila de 2FA manda (M1).
-    await testEnv.DB.prepare("UPDATE admin_two_factor SET verified = 0").run();
-
-    const blocked = await getJson("/console/stores", { cookie: sessionCookie });
-    expect(blocked.status).toBe(403);
-    expect((await blocked.json()) as ApiErrorBody).toMatchObject({
-      error: { reason: "TWO_FACTOR_REQUIRED" },
+    expect(wrongPass.status).toBe(401);
+    expect((await wrongPass.json()) as ApiErrorBody).toMatchObject({
+      error: { reason: "INVALID_PASSWORD" },
     });
 
-    await testEnv.DB.prepare("UPDATE admin_two_factor SET verified = 1").run();
-    expect((await getJson("/console/stores", { cookie: sessionCookie })).status).toBe(200);
+    const enable = await postJson(
+      "/auth/console/2fa/enable",
+      { password: PASSWORD },
+      { cookie: sessionCookie },
+    );
+    expect(enable.status).toBe(200);
+    const body = (await enable.json()) as {
+      totpUri: string;
+      secret: string;
+      issuer: string;
+      account: string;
+      backupCodes: string[];
+    };
+
+    expect(body.issuer).toBe("TuCatalogo");
+    expect(body.account).toBe(email);
+    expect(body.secret).toMatch(/^[A-Z2-7]{32}$/);
+    expect(totpSecretFromUri(body.totpUri)).toBe(body.secret);
+    expect(body.totpUri).toBe(
+      `otpauth://totp/TuCatalogo:${encodeURIComponent(email)}?secret=${body.secret}&issuer=TuCatalogo&algorithm=SHA1&digits=6&period=30`,
+    );
+    expect(body.totpUri).not.toContain("+");
+    expect(body.backupCodes).toHaveLength(10);
+
+    // Before confirmation, 2FA is still disabled and login does not require it.
+    const adminRow = await testEnv.DB.prepare(
+      "SELECT two_factor_enabled FROM admin_users WHERE email = ?",
+    )
+      .bind(email)
+      .first<{ two_factor_enabled: number }>();
+    expect(adminRow?.two_factor_enabled).toBe(0);
+
+    const tfRow = await testEnv.DB.prepare("SELECT verified FROM admin_two_factor").first<{
+      verified: number;
+    }>();
+    expect(tfRow?.verified).toBe(0);
   });
 
-  it("el enrollmentToken es de un solo uso", async () => {
+  it("no activa 2FA si el código de confirmación es incorrecto, y lo activa al verificar", async () => {
     await resetConsoleState();
-    const { enrollmentToken, secret } = await initAdmin();
-    await completeEnrollment(enrollmentToken, secret);
+    const { email, sessionCookie } = await initAdmin();
 
-    const reuse = await postJson("/auth/console/2fa/verify", {
-      code: await totp(secret),
-      enrollmentToken,
+    // Confirm without calling enable first → 400 TWO_FACTOR_SETUP_REQUIRED.
+    const noSetup = await postJson(
+      "/auth/console/2fa/confirm",
+      { code: "123456" },
+      { cookie: sessionCookie },
+    );
+    expect(noSetup.status).toBe(400);
+    expect((await noSetup.json()) as ApiErrorBody).toMatchObject({
+      error: { reason: "TWO_FACTOR_SETUP_REQUIRED" },
     });
-    expect(reuse.status).toBe(401);
-    expect((await reuse.json()) as ApiErrorBody).toMatchObject({
-      error: { reason: "ENROLLMENT_TOKEN_INVALID" },
-    });
-  });
-});
 
-describe("2FA del console", () => {
-  it("completa el enrolamiento y abre la sesión", async () => {
-    await resetConsoleState();
-    const { enrollmentToken, secret } = await initAdmin();
+    const enable = await postJson(
+      "/auth/console/2fa/enable",
+      { password: PASSWORD },
+      { cookie: sessionCookie },
+    );
+    const { secret } = (await enable.json()) as { secret: string };
 
-    const wrong = await postJson("/auth/console/2fa/verify", {
-      code: "000000",
-      enrollmentToken,
-    });
-    expect(wrong.status).toBe(401);
-    expect((await wrong.json()) as ApiErrorBody).toMatchObject({
+    const wrongConfirm = await postJson(
+      "/auth/console/2fa/confirm",
+      { code: "000000" },
+      { cookie: sessionCookie },
+    );
+    expect(wrongConfirm.status).toBe(401);
+    expect((await wrongConfirm.json()) as ApiErrorBody).toMatchObject({
       error: { reason: "TWO_FACTOR_INVALID" },
     });
-    // Un intento fallido no deja sesiones vivas.
-    const sessions = await testEnv.DB.prepare(
-      "SELECT COUNT(*) AS total FROM admin_sessions",
-    ).first<{ total: number }>();
-    expect(sessions?.total).toBe(0);
 
-    const sessionCookie = await completeEnrollment(enrollmentToken, secret);
+    // Still disabled after failed confirmation.
+    const beforeConfirm = await getJson("/auth/console/session", { cookie: sessionCookie });
+    expect(await beforeConfirm.json()).toMatchObject({
+      admin: { email, twoFactorEnabled: false },
+    });
 
-    const session = await getJson("/auth/console/session", { cookie: sessionCookie });
-    expect(session.status).toBe(200);
-    const body = (await session.json()) as {
-      admin: { email: string; twoFactorEnabled: boolean };
-      expiresAt: string;
-    };
-    expect(body.admin.twoFactorEnabled).toBe(true);
-    expect(body.expiresAt).toBeTruthy();
+    const confirm = await postJson(
+      "/auth/console/2fa/confirm",
+      { code: await totp(secret) },
+      { cookie: sessionCookie },
+    );
+    expect(confirm.status).toBe(204);
+    const rotatedCookie = cookiePair(confirm, "console.session_token");
+
+    const afterConfirm = await getJson("/auth/console/session", { cookie: rotatedCookie });
+    expect(afterConfirm.status).toBe(200);
+    expect(await afterConfirm.json()).toMatchObject({
+      admin: { email, twoFactorEnabled: true },
+    });
+
+    // Cannot re-enable when already active.
+    const reEnable = await postJson(
+      "/auth/console/2fa/enable",
+      { password: PASSWORD },
+      { cookie: rotatedCookie },
+    );
+    expect(reEnable.status).toBe(409);
+    expect((await reEnable.json()) as ApiErrorBody).toMatchObject({
+      error: { reason: "TWO_FACTOR_ALREADY_ENABLED" },
+    });
+
+    const audit = await testEnv.DB.prepare(
+      "SELECT action FROM audit_log WHERE action = 'admin.2fa_enabled'",
+    ).first<{ action: string }>();
+    expect(audit?.action).toBe("admin.2fa_enabled");
   });
 
-  it("exige código tras la contraseña en cada login y acepta backup codes una sola vez", async () => {
+  it("permite desactivar 2FA con contraseña y volver a entrar solo con contraseña", async () => {
     await resetConsoleState();
-    const { email, enrollmentToken, secret, backupCodes } = await initAdmin();
-    await completeEnrollment(enrollmentToken, secret);
+    const { email, sessionCookie } = await initAdmin();
+    const enabled = await enableAndConfirmTwoFactor(sessionCookie);
+
+    const wrongDisable = await postJson(
+      "/auth/console/2fa/disable",
+      { password: "MalaContraseña1" },
+      { cookie: enabled.sessionCookie },
+    );
+    expect(wrongDisable.status).toBe(401);
+    expect((await wrongDisable.json()) as ApiErrorBody).toMatchObject({
+      error: { reason: "INVALID_PASSWORD" },
+    });
+
+    const disabled = await postJson(
+      "/auth/console/2fa/disable",
+      { password: PASSWORD },
+      { cookie: enabled.sessionCookie },
+    );
+    expect(disabled.status).toBe(204);
+    const rotatedCookie = cookiePair(disabled, "console.session_token");
+
+    const session = await getJson("/auth/console/session", { cookie: rotatedCookie });
+    expect(session.status).toBe(200);
+    expect(await session.json()).toMatchObject({
+      admin: { email, twoFactorEnabled: false },
+    });
+
+    const tfCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM admin_two_factor",
+    ).first<{ total: number }>();
+    expect(tfCount?.total).toBe(0);
+
+    // Subsequent login works without 2FA.
+    const login = await loginConsole(email, PASSWORD);
+    expect(login.status).toBe(200);
+    expect(hasLiveCookie(login, "console.session_token")).toBe(true);
+    expect(await login.json()).toMatchObject({
+      twoFactorRequired: false,
+      admin: { email, twoFactorEnabled: false },
+    });
+
+    const audit = await testEnv.DB.prepare(
+      "SELECT action FROM audit_log WHERE action = 'admin.2fa_disabled'",
+    ).first<{ action: string }>();
+    expect(audit?.action).toBe("admin.2fa_disabled");
+  });
+
+  it("M1: cuando el 2FA está activo exige código tras la contraseña y acepta backup codes una vez", async () => {
+    await resetConsoleState();
+    const { email, sessionCookie } = await initAdmin();
+    const { backupCodes } = await enableAndConfirmTwoFactor(sessionCookie);
 
     const challenge = await loginConsole(email, PASSWORD);
     expect(challenge.status).toBe(200);
-    const challengeBody = (await challenge.json()) as {
-      twoFactorRequired: boolean;
-      enrollmentRequired: boolean;
-    };
-    expect(challengeBody).toMatchObject({ twoFactorRequired: true, enrollmentRequired: false });
+    expect(await challenge.json()).toEqual({ admin: null, twoFactorRequired: true });
     expect(hasLiveCookie(challenge, "console.session_token")).toBe(false);
 
     const challengeCookie = cookiePair(challenge, "console.two_factor");
@@ -357,10 +383,10 @@ describe("2FA del console", () => {
       { cookie: challengeCookie },
     );
     expect(verified.status).toBe(204);
-    const sessionCookie = cookiePair(verified, "console.session_token");
-    expect((await getJson("/console/stores", { cookie: sessionCookie })).status).toBe(200);
+    const verifiedSession = cookiePair(verified, "console.session_token");
+    expect((await getJson("/console/stores", { cookie: verifiedSession })).status).toBe(200);
 
-    // El backup code ya se consumió.
+    // Backup code cannot be reused.
     const reuseChallenge = await loginConsole(email, PASSWORD);
     const reuseCookie = cookiePair(reuseChallenge, "console.two_factor");
     const reuse = await postJson(
@@ -371,16 +397,20 @@ describe("2FA del console", () => {
     expect(reuse.status).toBe(401);
   });
 
-  it("no permite re-enrolar cuando el 2FA ya está verificado", async () => {
+  it("rechaza una sesión si two_factor_enabled y admin_two_factor.verified no coinciden", async () => {
     await resetConsoleState();
-    const { email, enrollmentToken, secret } = await initAdmin();
-    await completeEnrollment(enrollmentToken, secret);
+    const { sessionCookie } = await initAdmin();
+    const { sessionCookie: activeCookie } = await enableAndConfirmTwoFactor(sessionCookie);
 
-    const setup = await postJson("/auth/console/2fa/setup", { email, password: PASSWORD });
-    expect(setup.status).toBe(409);
-    expect((await setup.json()) as ApiErrorBody).toMatchObject({
-      error: { reason: "TWO_FACTOR_ALREADY_ENABLED" },
+    await testEnv.DB.prepare("UPDATE admin_two_factor SET verified = 0").run();
+    const blocked = await getJson("/console/stores", { cookie: activeCookie });
+    expect(blocked.status).toBe(403);
+    expect((await blocked.json()) as ApiErrorBody).toMatchObject({
+      error: { reason: "TWO_FACTOR_REQUIRED" },
     });
+
+    await testEnv.DB.prepare("UPDATE admin_two_factor SET verified = 1").run();
+    expect((await getJson("/console/stores", { cookie: activeCookie })).status).toBe(200);
   });
 });
 
@@ -403,30 +433,30 @@ describe("login de console", () => {
     });
   });
 
-  it("antes de verificar el 2FA devuelve un challenge propio, no una sesión", async () => {
+  it("permite login directo sin 2FA y limpia cualquier enrolamiento pendiente sin verificar", async () => {
     await resetConsoleState();
-    const { email, secret } = await initAdmin();
+    const { email, sessionCookie } = await initAdmin();
+
+    // Start 2FA enable without confirming.
+    const enable = await postJson(
+      "/auth/console/2fa/enable",
+      { password: PASSWORD },
+      { cookie: sessionCookie },
+    );
+    expect(enable.status).toBe(200);
 
     const response = await loginConsole(email, PASSWORD);
     expect(response.status).toBe(200);
-    expect(hasLiveCookie(response, "console.session_token")).toBe(false);
+    expect(hasLiveCookie(response, "console.session_token")).toBe(true);
+    expect(await response.json()).toMatchObject({
+      twoFactorRequired: false,
+      admin: { email, twoFactorEnabled: false },
+    });
 
-    const body = (await response.json()) as {
-      twoFactorRequired: boolean;
-      enrollmentRequired: boolean;
-      enrollmentToken?: string;
-    };
-    expect(body).toMatchObject({ twoFactorRequired: true, enrollmentRequired: true });
-    expect(body.enrollmentToken).toMatch(/^[0-9a-f]{64}$/);
-
-    // Better Auth había creado sesión para el password: no debe quedar viva.
-    const sessions = await testEnv.DB.prepare(
-      "SELECT COUNT(*) AS total FROM admin_sessions",
+    const tfCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM admin_two_factor",
     ).first<{ total: number }>();
-    expect(sessions?.total).toBe(0);
-
-    const sessionCookie = await completeEnrollment(body.enrollmentToken!, secret);
-    expect((await getJson("/console/stores", { cookie: sessionCookie })).status).toBe(200);
+    expect(tfCount?.total).toBe(0);
   });
 
   it("limita los intentos de login por IP y email", async () => {
@@ -462,8 +492,7 @@ describe("login de console", () => {
 
   it("cierra sesión e invalida la fila en D1", async () => {
     await resetConsoleState();
-    const { enrollmentToken, secret } = await initAdmin();
-    const sessionCookie = await completeEnrollment(enrollmentToken, secret);
+    const { sessionCookie } = await initAdmin();
 
     const logout = await postJson("/auth/console/logout", {}, { cookie: sessionCookie });
     expect(logout.status).toBe(204);
@@ -481,9 +510,9 @@ describe("login de console", () => {
 describe("auditoría de login del console (B5)", () => {
   it("registra admin.login y admin.login_failed con ip_hash y sin credenciales", async () => {
     await resetConsoleState();
-    const { email, enrollmentToken, secret } = await initAdmin();
+    const { email, sessionCookie } = await initAdmin();
+    const { secret } = await enableAndConfirmTwoFactor(sessionCookie);
 
-    // Fallo de contraseña.
     const failed = await postJson(
       "/auth/console/login",
       { email, password: "MalaContraseña2" },
@@ -506,22 +535,23 @@ describe("auditoría de login del console (B5)", () => {
     expect(failedRow?.metadata ?? "").not.toContain(email);
     expect(failedRow?.metadata ?? "").not.toContain("MalaContraseña2");
 
-    // Login completo (enrolamiento) → admin.login.
-    await completeEnrollment(enrollmentToken, secret);
+    const challenge = await loginConsole(email, PASSWORD);
+    const challengeCookie = cookiePair(challenge, "console.two_factor");
+    const verified = await postJson(
+      "/auth/console/2fa/verify",
+      { code: await totp(secret) },
+      { cookie: challengeCookie },
+    );
+    expect(verified.status).toBe(204);
+
     const loginRow = await testEnv.DB.prepare(
       "SELECT actor_id, action, metadata, ip_hash FROM audit_log WHERE action = 'admin.login'",
     ).first<{ actor_id: string | null; metadata: string | null; ip_hash: string | null }>();
     expect(loginRow).toBeTruthy();
     expect(loginRow?.actor_id).toBeTruthy();
     expect(loginRow?.ip_hash).toBeTruthy();
-    expect(loginRow?.metadata).toContain('"enrollment":true');
+    expect(loginRow?.metadata).toContain('"stage":"2fa"');
     expect(loginRow?.metadata ?? "").not.toContain(email);
-
-    // Ningún intento de tienda se audita aquí.
-    const storeRows = await testEnv.DB.prepare(
-      "SELECT COUNT(*) AS total FROM audit_log WHERE action LIKE 'admin.login%' AND actor_type = 'owner'",
-    ).first<{ total: number }>();
-    expect(storeRows?.total).toBe(0);
   });
 });
 
@@ -542,10 +572,10 @@ describe("recuperación de contraseña del console", () => {
     expect(message?.text).toContain("http://localhost:5175/reset-password?token=");
   });
 
-  it("cambia la contraseña sin saltar el 2FA", async () => {
+  it("cambia la contraseña sin saltar el 2FA cuando está activo", async () => {
     await resetConsoleState();
-    const { email, enrollmentToken, secret } = await initAdmin();
-    const sessionCookie = await completeEnrollment(enrollmentToken, secret);
+    const { email, sessionCookie } = await initAdmin();
+    const { sessionCookie: activeCookie, secret } = await enableAndConfirmTwoFactor(sessionCookie);
 
     expect((await postJson("/auth/console/password/forgot", { email })).status).toBe(202);
     const token = extractResetToken(findLastEmailTo(email)!.text);
@@ -556,10 +586,10 @@ describe("recuperación de contraseña del console", () => {
     });
     expect(reset.status).toBe(204);
 
-    // El reset revoca las sesiones anteriores.
-    expect((await getJson("/auth/console/session", { cookie: sessionCookie })).status).toBe(401);
+    // Previous sessions are revoked.
+    expect((await getJson("/auth/console/session", { cookie: activeCookie })).status).toBe(401);
 
-    // La contraseña nueva no da sesión por sí sola: sigue exigiendo TOTP.
+    // New password still requires 2FA challenge.
     const challenge = await loginConsole(email, "NuevaAdminPass2");
     expect(challenge.status).toBe(200);
     expect((await challenge.json()) as { twoFactorRequired: boolean }).toMatchObject({
@@ -579,7 +609,6 @@ describe("recuperación de contraseña del console", () => {
         .status,
     ).toBe(200);
 
-    // La contraseña anterior ya no sirve.
     expect((await loginConsole(email, PASSWORD)).status).toBe(401);
   });
 

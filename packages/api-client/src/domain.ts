@@ -59,8 +59,10 @@ import type {
   SlugCheckResponse,
   StoreLoginInput,
   StoreSessionResponse,
-  TwoFactorSetupInput,
-  TwoFactorSetupResponse,
+  TwoFactorConfirmInput,
+  TwoFactorDisableInput,
+  TwoFactorEnableInput,
+  TwoFactorEnableResponse,
   TwoFactorVerifyInput,
 } from "@tucatalogo/types";
 
@@ -324,20 +326,16 @@ export async function initConsole(
   api: ApiClient,
   input: ConsoleInitInput,
   context: ApiContext = {},
-): Promise<ConsoleInitResponse> {
-  // M1: `/init` no abre sesión ni emite cookies; el acceso llega solo en
-  // `/2fa/verify`. Por eso se devuelve el payload, sin envoltorio de cookies.
-  const result = await requestJson<ConsoleInitResponse>(api, "/auth/console/init", {
+): Promise<ApiCallResult<ConsoleInitResponse>> {
+  return requestJson<ConsoleInitResponse>(api, "/auth/console/init", {
     method: "POST",
     context,
     body: input,
   });
-  return result.data;
 }
 
-/** Payload de `loginConsole` + cookies del challenge (`two_factor`), si aplica. */
+/** Payload from `loginConsole` plus `Set-Cookie` headers (either session or `console.two_factor`). */
 export interface ConsoleLoginResult extends ConsoleLoginResponse {
-  /** Solo trae `console.two_factor` cuando el login pide el segundo factor. */
   setCookies: string[];
 }
 
@@ -354,6 +352,45 @@ export async function loginConsole(
   return { ...result.data, setCookies: result.setCookies };
 }
 
+export async function enableConsoleTwoFactor(
+  api: ApiClient,
+  input: TwoFactorEnableInput,
+  context: ApiContext,
+): Promise<TwoFactorEnableResponse> {
+  const result = await requestJson<TwoFactorEnableResponse>(api, "/auth/console/2fa/enable", {
+    method: "POST",
+    context,
+    body: input,
+  });
+  return result.data;
+}
+
+export async function confirmConsoleTwoFactor(
+  api: ApiClient,
+  input: TwoFactorConfirmInput,
+  context: ApiContext,
+): Promise<{ setCookies: string[] }> {
+  const result = await requestJson<undefined>(api, "/auth/console/2fa/confirm", {
+    method: "POST",
+    context,
+    body: input,
+  });
+  return { setCookies: result.setCookies };
+}
+
+export async function disableConsoleTwoFactor(
+  api: ApiClient,
+  input: TwoFactorDisableInput,
+  context: ApiContext,
+): Promise<{ setCookies: string[] }> {
+  const result = await requestJson<undefined>(api, "/auth/console/2fa/disable", {
+    method: "POST",
+    context,
+    body: input,
+  });
+  return { setCookies: result.setCookies };
+}
+
 export async function verifyConsoleTwoFactor(
   api: ApiClient,
   input: TwoFactorVerifyInput,
@@ -365,24 +402,6 @@ export async function verifyConsoleTwoFactor(
     body: input,
   });
   return { setCookies: result.setCookies };
-}
-
-/** Payload de `setupConsoleTwoFactor` + cookies (M1: hoy siempre vacío). */
-export interface ConsoleTwoFactorSetupResult extends TwoFactorSetupResponse {
-  setCookies: string[];
-}
-
-export async function setupConsoleTwoFactor(
-  api: ApiClient,
-  input: TwoFactorSetupInput,
-  context: ApiContext,
-): Promise<ConsoleTwoFactorSetupResult> {
-  const result = await requestJson<TwoFactorSetupResponse>(api, "/auth/console/2fa/setup", {
-    method: "POST",
-    context,
-    body: input,
-  });
-  return { ...result.data, setCookies: result.setCookies };
 }
 
 export async function readConsoleSession(

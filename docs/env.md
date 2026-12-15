@@ -42,10 +42,11 @@ no contiene secretos reales: donde aplica se usa `REPLACE_ME_*`.
    local: `http://127.0.0.1:9797/media`; dev: un único valor explícito por
    entorno (el host público del bucket de dev **o** la ruta `/media` del worker
    dev, nunca los dos).
-3. **`EMAIL_DRIVER=memory` solo en local.** Fuera de `local` el API responde 503
-   con log y no envía nada. `console` también es un driver de desarrollo: el
-   código solo emite un `warn` si se usa fuera de local, pero no es un modo
-   válido para dev/prod. En dev/prod el único driver admitido es `resend`.
+3. **`EMAIL_DRIVER` sin fallbacks.** En local se puede usar `memory` (recomendado
+   para E2E/tests y `/dev/outbox`), `console` (imprime el correo en el log de
+   `wrangler dev`) o `resend` (envío real). Fuera de `local`, `memory` y `console`
+   son un fallo de configuración: el API responde 503 con log y no envía nada. En
+   dev/prod el único driver admitido es `resend`.
 4. **`TURNSTILE_MODE=test` o `disabled` solo en local.** `disabled` fuera de
    local es un fallo de configuración (503). `test` acepta cualquier token no
    vacío y no llama a la red; `enabled` exige `TURNSTILE_SECRET_KEY` y usa
@@ -75,10 +76,10 @@ Leyenda de tipo: **var** = configuración no secreta; **secreto** = Worker secre
 | `APP_DOMAIN` | `localhost` | `REPLACE_ME_DEV_STOREFRONT_HOST` | `tucatalogo.live` | var | Raíz de la subzona de tiendas (`{slug}.` + este valor); la usa `STORE_ORIGIN_TEMPLATE` |
 | `MEDIA_BASE_URL` | `http://127.0.0.1:9797/media` | `REPLACE_ME_DEV_MEDIA_BASE_URL` | `https://bucket.tucatalogo.live` | var | Única fuente de URLs de media; sin barra final |
 | `API_INTERNAL_URL` | `http://127.0.0.1:9797` | — | — | var | Declarada en `Env` y en el ejemplo; el worker `api` no la usa (es del adapter de los frontends) |
-| `EMAIL_DRIVER` | `memory` (ejemplo) / `console` (`wrangler.jsonc`) | `resend` | `resend` | var | `memory` \| `console` \| `resend`; ausente o desconocida → 503 |
-| `EMAIL_FROM` | `TuCatálogo <no-reply@localhost>` | `REPLACE_ME_DEV_EMAIL_FROM` | `TuCatálogo <no-reply@tucatalogo.live>` | var | Obligatorio con `resend` |
-| `RESEND_FROM` | — (comentado) | — | — | var | Si existe, tiene prioridad sobre `EMAIL_FROM` |
-| `RESEND_API_KEY` | — | secreto | secreto (Environment secret `prod` → `sync-secrets`) | secreto | Obligatorio con `EMAIL_DRIVER=resend`; sin él → 503 |
+| `EMAIL_DRIVER` | `memory` (ejemplo) / `console` (`wrangler.jsonc`) / `resend` (envío real en `.dev.vars`) | `resend` | `resend` | var | `memory` \| `console` \| `resend`; `memory` y `console` solo en local; ausente o desconocida → 503 |
+| `EMAIL_FROM` | `TuCatálogo <no-reply@localhost>` | `REPLACE_ME_DEV_EMAIL_FROM` | `TuCatálogo <no-reply@tucatalogo.live>` | var | Remitente con `resend`. El valor local de ejemplo **no** sirve para Resend: debe ser un remitente verificado (ver *Correo en local con Resend*). `env.prod` ya lleva `TuCatálogo <no-reply@tucatalogo.live>` |
+| `RESEND_FROM` | — (comentado) | — | — | var | Remitente alternativo en `.dev.vars`; si existe, tiene prioridad sobre `EMAIL_FROM` |
+| `RESEND_API_KEY` | — (comentado en `.dev.vars.example`) | secreto | secreto (Environment secret `prod` → `sync-secrets`) | secreto | Obligatorio con `EMAIL_DRIVER=resend`; sin clave o sin remitente → 503 + log |
 | `TURNSTILE_MODE` | `test` | `enabled` | `enabled` | var | `test` \| `enabled` \| `disabled` (solo local) |
 | `TURNSTILE_SECRET_KEY` | `1x0000000000000000000000000000000AA` (clave oficial de prueba) | secreto | secreto (Environment secret `prod` → `sync-secrets`) | secreto | Obligatorio con `enabled` |
 | `TURNSTILE_SITE_KEY` | `1x00000000000000000000AA` | — | — | var | Declarada en `Env`; el API no la lee (la usa commercial) |
@@ -88,6 +89,35 @@ Leyenda de tipo: **var** = configuración no secreta; **secreto** = Worker secre
 | `BETTER_AUTH_SECRET_CONSOLE` | `.dev.vars` (32+ bytes) | secreto | secreto (Environment secret `prod` → `sync-secrets`) | secreto | Reino console; distinto por entorno |
 | `DB` | `tucatalogo-local` | `tucatalogo-dev` | `tucatalogo-prod` | binding | D1. El `database_id` real de prod es `ed32bca0-2ed9-4a07-97e5-018e8a15049f`; el de dev sigue como `REPLACE_ME_DEV_D1_DATABASE_ID` |
 | `MEDIA_BUCKET` | `tucatalogo-local` | `tucatalogo-media-dev` | `tucatalogo-media-prod` | binding | R2 |
+
+#### Correo en local con Resend
+
+- En local, `EMAIL_DRIVER` se define en `apps/api/.dev.vars` (gitignored, nunca
+  `.env`), no en `wrangler.jsonc`. Para envío real, edita ese archivo:
+
+  ```dotenv
+  EMAIL_DRIVER=resend
+  RESEND_API_KEY=re_...
+  RESEND_FROM=TuCatálogo <no-reply@tucatalogo.live>
+  ```
+
+  `RESEND_FROM` es el remitente preferido y tiene prioridad; si no está, se usa
+  `EMAIL_FROM`. Sin `RESEND_API_KEY` o sin remitente, cualquier envío de correo
+  responde 503 + log (`EMAIL_DRIVER=resend sin RESEND_API_KEY o remitente`), sin
+  fallback a `memory` ni a `console`.
+- El remitente debe estar **verificado en Resend**. El `EMAIL_FROM` local de
+  ejemplo (`TuCatálogo <no-reply@localhost>`) **no** sirve para Resend: usa el
+  dominio verificado (SPF/DKIM), por ejemplo `no-reply@tucatalogo.live`, o
+  `onboarding@resend.dev`, que solo entrega al email de la cuenta Resend.
+- `GET /dev/outbox` responde **404** siempre que `EMAIL_DRIVER` no sea `memory`
+  (también con `resend` y `console`), aunque `ENVIRONMENT=local`. Para ver el
+  correo con `resend` usa el buzón real; con `console`, el log de `wrangler dev`.
+- **Estado en prod:** `env.prod` de `apps/api/wrangler.jsonc` ya trae
+  `EMAIL_DRIVER=resend` y `EMAIL_FROM=TuCatálogo <no-reply@tucatalogo.live>`. El
+  secreto `RESEND_API_KEY` vive como **Environment secret de GitHub `prod`** y se
+  aplica al worker con el workflow manual `sync-secrets.yml` (`wrangler secret put
+  --env prod`). Requiere el dominio `tucatalogo.live` verificado en Resend
+  (registros SPF/DKIM) para que ese remitente funcione.
 
 ### `apps/web`
 

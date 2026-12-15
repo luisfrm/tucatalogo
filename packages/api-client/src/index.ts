@@ -33,8 +33,10 @@ export {
   getConsoleInitStatus,
   initConsole,
   loginConsole,
+  enableConsoleTwoFactor,
+  confirmConsoleTwoFactor,
+  disableConsoleTwoFactor,
   verifyConsoleTwoFactor,
-  setupConsoleTwoFactor,
   readConsoleSession,
   logoutConsole,
   forgotConsolePassword,
@@ -90,5 +92,4 @@ export type {
   ApiCallResult,
   ApiContext,
   ConsoleLoginResult,
-  ConsoleTwoFactorSetupResult,
 } from "./domain";

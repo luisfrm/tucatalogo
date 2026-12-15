@@ -27,7 +27,13 @@ CONSOLE_ORIGIN=http://localhost:5175
 BETTER_AUTH_SECRET_STORE=
 BETTER_AUTH_SECRET_CONSOLE=
 
-# Solo si EMAIL_DRIVER=resend (sin clave → 503, no hay fallback).
-# RESEND_API_KEY=
-# Remitente alternativo; RESEND_FROM tiene prioridad sobre EMAIL_FROM.
-# RESEND_FROM=
+# --- Resend real en local (OTP y reset de verdad) ---
+# Mantén EMAIL_DRIVER=memory arriba para E2E/pruebas. Para probar con envío
+# real, comenta esa línea y descomenta este bloque. Sin clave o remitente → 503
+# (no hay fallback). `resend` se acepta en local y en entornos desplegados.
+# EMAIL_DRIVER=resend
+# RESEND_API_KEY=re_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+# El remitente debe estar verificado en Resend para tu dominio.
+# `onboarding@resend.dev` solo entrega al email de la cuenta de Resend.
+# RESEND_FROM=TuCatálogo <no-reply@tu-dominio-verificado>
+# Alternativa: puedes usar EMAIL_FROM como remitente; RESEND_FROM tiene prioridad.

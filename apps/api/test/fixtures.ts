@@ -11,8 +11,6 @@ import {
   cookiePair,
   extractOtp,
   postJson,
-  totp,
-  totpSecretFromUri,
   uniqueEmail,
   uniqueSlug,
 } from "./helpers";
@@ -105,7 +103,7 @@ export async function resetAdminRealm(): Promise<void> {
   ]);
 }
 
-/** `/init` + enrolamiento TOTP: cookie de console con 2FA verificado. */
+/** `/init`: creates the admin with optional 2FA disabled and returns the session cookie. */
 export async function createAdminSession(): Promise<AdminFixture> {
   const email = uniqueEmail("admin");
   const init = await postJson("/auth/console/init", {
@@ -115,23 +113,14 @@ export async function createAdminSession(): Promise<AdminFixture> {
   });
   if (init.status !== 201) throw new Error(`init falló: ${init.status} ${await init.text()}`);
 
-  // M1: `/init` no emite sesión; devuelve un challenge de enrolamiento.
   const body = (await init.json()) as {
-    totpUri: string;
     admin: { id: string };
-    enrollmentToken: string;
   };
-
-  const verify = await postJson("/auth/console/2fa/verify", {
-    code: await totp(totpSecretFromUri(body.totpUri)),
-    enrollmentToken: body.enrollmentToken,
-  });
-  if (verify.status !== 204) throw new Error(`2fa falló: ${verify.status} ${await verify.text()}`);
 
   return {
     email,
     password: ADMIN_PASSWORD,
-    cookie: cookiePair(verify, "console.session_token"),
+    cookie: cookiePair(init, "console.session_token"),
     adminId: body.admin.id,
   };
 }

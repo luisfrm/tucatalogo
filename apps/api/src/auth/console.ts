@@ -23,6 +23,7 @@ import {
 
 import {
   AUTH_BASE_PATH,
+  CONSOLE_TOTP_ISSUER,
   COOKIE_PREFIX,
   INTERNAL_AUTH_ORIGIN,
   SESSION_POLICY,
@@ -86,12 +87,11 @@ export function createConsoleAuth(env: Env) {
     },
     plugins: [
       twoFactor({
-        issuer: "TuCatálogo Console",
-        // TOTP obligatorio: 30 s por código, 6 dígitos (estándar RFC 6238).
+        issuer: CONSOLE_TOTP_ISSUER,
+        // Standard RFC 6238 TOTP: 30s period, 6 digits.
         totpOptions: { digits: 6, period: 30 },
         backupCodeOptions: { amount: 10, length: 10 },
-        // Un challenge de 2FA vive 10 minutos; sin "recordar dispositivo" en el
-        // MVP (cada sesión nueva exige código).
+        // A login 2FA challenge lives 10 minutes; no "remember device" in MVP.
         twoFactorCookieMaxAge: 10 * 60,
         accountLockout: { enabled: true, maxFailedAttempts: 10, durationSeconds: 15 * 60 },
       }),

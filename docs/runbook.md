@@ -370,7 +370,7 @@ curl "http://127.0.0.1:9797/dev/outbox/last"
 ```
 
 - Requiere `ENVIRONMENT=local` **y** `EMAIL_DRIVER=memory`; en cualquier otro caso
-  responde 404.
+  responde 404 (también en local con `EMAIL_DRIVER=resend` o `console`).
 - Ring buffer de 50 destinatarios en memoria del isolate: se pierde al reiniciar
   el worker.
 - Devuelve `code` (OTP) o `resetUrl` (reset). `Cache-Control: no-store`.
@@ -425,7 +425,8 @@ deshacer por completo: D1 vuelve atrás, los objetos de R2 no.
 | Síntoma | Causa probable | Acción |
 | --- | --- | --- |
 | `workerd` no arranca o muere al iniciar | Binario nativo sin `postinstall` (pnpm 10 lo bloquea), Node fuera de rango o instalación corrupta | Comprueba Node 22.22–24.x; `pnpm install`; si persiste, `pnpm rebuild workerd` y borra `node_modules`/`.wrangler` del app afectado |
-| Registro: "no pudimos enviar el correo" (502) | Resend rechazó el envío (clave, remitente o dominio) | Revisa el log del API (`Resend rechazó el envío` con status), verifica SPF/DKIM y `RESEND_API_KEY`; el intent no se marca como enviado, el usuario puede reintentar |
+| Registro: "no pudimos enviar el correo" (503) | Resend rechazó el envío (clave, remitente o dominio) | Revisa el log del API (`Resend rechazó el envío` con status), verifica SPF/DKIM y `RESEND_API_KEY`; el intent no se marca como enviado, el usuario puede reintentar |
+| Resend rechaza el envío en local | Remitente no verificado en Resend (p. ej. `no-reply@localhost`), `RESEND_API_KEY` inválida, límite de `onboarding@resend.dev` (solo entrega al email de la cuenta) o intento de leer `/dev/outbox` con `EMAIL_DRIVER=resend` (responde 404) | Log del API (`Resend rechazó el envío` con status); define en `apps/api/.dev.vars` `EMAIL_DRIVER=resend`, `RESEND_API_KEY=re_...` y un remitente verificado en `RESEND_FROM` (preferido) o `EMAIL_FROM`; reinicia `pnpm dev:api`. Con `resend` usa el buzón real, no el outbox; para E2E/tests vuelve a `memory` |
 | Registro: 503 sin más | Falta configuración (`EMAIL_DRIVER`, `RESEND_API_KEY`/remitente, `TURNSTILE_MODE`) | Log del API con el nombre de la variable; corrige `wrangler.jsonc`/secreto; no hay fallback |
 | Registro: "no pudimos verificar que no eres un robot" | Token de Turnstile ausente, caducado o rechazado; o `TURNSTILE_SECRET_KEY` mal | 400 es del token (se pide uno nuevo en el paso); 503 es configuración. En local usa `TURNSTILE_MODE=test` |
 | Imágenes 404 con la fila en D1 | `MEDIA_BASE_URL` apuntando a otro host, objeto ausente en R2 o custom domain desactivado | `curl -I` al host de media: debe responder el 404 `text/plain` de R2. Si responde el HTML del storefront, hay un worker mal enrutado |

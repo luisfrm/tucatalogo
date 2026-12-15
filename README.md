@@ -178,18 +178,51 @@ sustituye la comprobación de propiedad de la tienda.
 
 ### Correo local y outbox
 
-Con `EMAIL_DRIVER=memory` (valor del `.dev.vars.example`) el API guarda el último
-correo de cada destinatario en memoria y lo expone **solo en local**:
+El driver de correo se elige en `apps/api/.dev.vars` (no en `.env`; Wrangler lee
+`.dev.vars` y ese archivo está gitignored, no se versiona). Valores admitidos en
+local:
 
-```bash
-curl "http://127.0.0.1:9797/dev/outbox?to=duena@example.com"
-curl "http://127.0.0.1:9797/dev/outbox/last"
-```
+- `EMAIL_DRIVER=memory` (valor del `.dev.vars.example`; recomendado para E2E,
+  tests y outbox): el API guarda el último correo de cada destinatario en memoria
+  y lo expone **solo en local**:
 
-La respuesta incluye `code` (OTP) o `resetUrl` (enlace de recuperación) y
-`Cache-Control: no-store`. Fuera de `local`, o con otro driver, la ruta responde
-404. Alternativa: `EMAIL_DRIVER=console` imprime el OTP y el enlace en el log de
-`wrangler dev`.
+  ```bash
+  curl "http://127.0.0.1:9797/dev/outbox?to=duena@example.com"
+  curl "http://127.0.0.1:9797/dev/outbox/last"
+  ```
+
+  La respuesta incluye `code` (OTP) o `resetUrl` (enlace de recuperación) y
+  `Cache-Control: no-store`. Fuera de `local`, o con otro driver, la ruta responde
+  404.
+
+- `EMAIL_DRIVER=console`: imprime el OTP y el enlace en el log de `wrangler dev`.
+- `EMAIL_DRIVER=resend`: envío real con Resend (ver abajo).
+
+#### Activar Resend en local
+
+1. Edita `apps/api/.dev.vars` (archivo local, no versionado) y deja:
+
+   ```dotenv
+   EMAIL_DRIVER=resend
+   RESEND_API_KEY=re_...
+   RESEND_FROM=TuCatálogo <no-reply@tucatalogo.live>
+   ```
+
+   `RESEND_FROM` tiene prioridad sobre `EMAIL_FROM`; si no defines `RESEND_FROM`,
+   pon el remitente en `EMAIL_FROM`. El `no-reply@localhost` del ejemplo **no**
+   sirve para Resend: usa un remitente verificado en Resend (dominio verificado
+   con SPF/DKIM, p. ej. `no-reply@tucatalogo.live`, o `onboarding@resend.dev`,
+   que solo entrega al email de la cuenta Resend). Sin clave o sin remitente, el
+   API responde 503 con log; no hay fallback.
+
+2. Reinicia los workers (`pnpm dev`, o `pnpm dev:api` si solo reinicias el API)
+   para que Wrangler recargue `.dev.vars`.
+
+3. Con `resend`, `GET /dev/outbox` deja de estar disponible y responde **404**
+   (solo existe con `ENVIRONMENT=local` **y** `EMAIL_DRIVER=memory`). El correo
+   llega al buzón real del destinatario.
+
+El flujo recomendado para E2E/tests sigue siendo `memory`.
 
 ### Crear la primera tienda
 
@@ -365,6 +398,9 @@ secretos, GitHub Environment `prod`). Lo que falta:
   `TURNSTILE_SITE_KEY` de prod es pública y vive en
   `apps/commercial/wrangler.jsonc` (el Environment `prod` guarda una copia
   informativa).
-- Turnstile y Resend reales (local usa `test` y `memory`): confirmar hostnames del
-  widget y dominio de envío verificado.
+- Turnstile real y dominio de envío verificado en Resend: en prod el API ya trae
+  `EMAIL_DRIVER=resend` + `EMAIL_FROM` y `RESEND_API_KEY` está en el Environment
+  `prod` (se aplica con `sync-secrets`); falta confirmar los hostnames del widget
+  y SPF/DKIM de `tucatalogo.live` en Resend. En local se puede usar `resend` con
+  credenciales propias en `apps/api/.dev.vars` (ver *Activar Resend en local*).
 - Primer deploy real y Lighthouse/axe formal sobre prod.

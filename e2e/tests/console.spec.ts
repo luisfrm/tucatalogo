@@ -67,7 +67,6 @@ async function totpFor(secret: string): Promise<string> {
 
 test("crea el admin con /init, enrola 2FA y no permite un segundo alta", async ({
   page,
-  context,
 }) => {
   test.setTimeout(240_000);
 
@@ -110,15 +109,20 @@ test("crea el admin con /init, enrola 2FA y no permite un segundo alta", async (
   await page.locator("#email").fill(adminEmail);
   await page.locator("#password").fill(adminPassword);
   await page.locator("#confirmPassword").fill(adminPassword);
-  await page.getByRole("button", { name: "Crear administrador y activar 2FA" }).click();
+  await page.getByRole("button", { name: "Crear administrador" }).click();
 
-  // M1: el alta no abre sesión; devuelve URI TOTP, backup codes y token.
-  await expect(page.getByText("Falta verificar el segundo factor")).toBeVisible();
-  await expect(page.getByText("Administrador creado")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tiendas" })).toBeVisible({ timeout: 30_000 });
+
+  // Enable optional 2FA from Settings (/configuracion) and verify QR + Base32 secret.
+  await page.goto(`${CONSOLE_URL}/configuracion`);
+  await expectNoSeriousA11yViolations(page, "console/configuracion");
+  await page.locator("#enable-password").fill(adminPassword);
+  await page.getByRole("button", { name: "Configurar autenticador" }).click();
 
   const totpUri = await page.locator("#totp-uri").inputValue();
   expect(totpUri.startsWith("otpauth://totp/")).toBe(true);
   const secret = secretFromTotpUri(totpUri);
+  expect(await page.locator("#totp-secret").inputValue()).toBe(secret);
 
   const backupCodes = await page
     .locator("ul.font-mono li")
@@ -132,17 +136,11 @@ test("crea el admin con /init, enrola 2FA y no permite un segundo alta", async (
     totpSecret: secret,
     backupCodes,
   };
-  // `patchState` lo replica en `console-admin.json` para las próximas pasadas.
   patchState({ consoleAdmin });
 
-  // Sin cookie de sesión todavía: /console/* responde 403/401.
-  const beforeVerify = await context.cookies(CONSOLE_URL);
-  expect(beforeVerify.some((cookie) => cookie.name.includes("session_token"))).toBe(false);
-
-  await page.locator("#enrollment-code").fill(await totpFor(secret));
-  await page.getByRole("button", { name: "Verificar y entrar" }).click();
-
-  await expect(page.getByRole("heading", { name: "Tiendas" })).toBeVisible({ timeout: 30_000 });
+  await page.locator("#confirm-code").fill(await totpFor(secret));
+  await page.getByRole("button", { name: "Confirmar y activar 2FA" }).click();
+  await expect(page.getByText("Autenticación en dos pasos activada")).toBeVisible({ timeout: 30_000 });
 
   // `/init` es one-time: el segundo intento responde 410 Gone.
   expect(await secondInitStatus(page)).toBe(410);

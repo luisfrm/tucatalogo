@@ -1,32 +1,23 @@
 import { ApiClientError, getConsoleInitStatus, initConsole } from "@tucatalogo/api-client";
 import { consoleInitSchema } from "@tucatalogo/types";
 import { Button } from "@tucatalogo/ui";
-import { data, Form, Link, useActionData, useLoaderData, useNavigation } from "react-router";
+import { data, Form, Link, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 
 import { Alert } from "../components/alert";
 import { AuthShell } from "../components/auth-shell";
 import { TextField } from "../components/field";
-import { BackupCodes, CopyField } from "../components/secret-block";
 import { apiContext, getApi } from "../lib/api.server";
 import { describeApiError } from "../lib/errors";
-import { validatePasswordPair } from "../lib/validation.server";
 import { consoleResponseHeaders } from "../lib/http.server";
+import { validatePasswordPair } from "../lib/validation.server";
 import type { Route } from "./+types/init";
 
-type InitActionData =
-  | {
-      ok: true;
-      adminEmail: string;
-      totpUri: string;
-      backupCodes: string[];
-      enrollmentToken: string;
-    }
-  | {
-      ok: false;
-      consumed?: true;
-      errors: Record<string, string>;
-      message: string;
-    };
+type InitActionData = {
+  ok: false;
+  consumed?: true;
+  errors: Record<string, string>;
+  message: string;
+};
 
 export async function loader() {
   const api = getApi();
@@ -87,18 +78,7 @@ export async function action({ request }: Route.ActionArgs) {
     throw error;
   }
 
-  return data<InitActionData>(
-    {
-      ok: true,
-      adminEmail: result.admin.email,
-      totpUri: result.totpUri,
-      backupCodes: result.backupCodes,
-      enrollmentToken: result.enrollmentToken,
-    },
-    // M1: `/init` no emite cookies. Aunque el API devolviera alguna, no se
-    // reenvía al navegador: la sesión solo nace en `/2fa/verify`.
-    { headers: consoleResponseHeaders() },
-  );
+  return redirect("/", { headers: consoleResponseHeaders(result.setCookies) });
 }
 
 export function meta() {
@@ -110,63 +90,6 @@ export default function InitConsole() {
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const busy = navigation.state === "submitting";
-
-  if (actionData?.ok) {
-    return (
-      <AuthShell
-        title="Administrador creado"
-        description="Guarda estos datos ahora. El secreto TOTP y los códigos de respaldo se muestran una sola vez."
-        wide
-        footer={
-          <p className="text-xs text-text-muted">
-            La cuenta existe, pero la sesión no se abre hasta verificar el código TOTP.
-          </p>
-        }
-      >
-        <div className="grid gap-5">
-          <Alert tone="success" title="Falta verificar el segundo factor">
-            La cuenta <strong>{actionData.adminEmail}</strong> ya existe. Añade la URI a tu app
-            autenticadora y verifica un código para activar el acceso.
-          </Alert>
-
-          <CopyField label="URI TOTP" value={actionData.totpUri} />
-          <BackupCodes codes={actionData.backupCodes} />
-
-          <Alert tone="warning" title="Antes de continuar">
-            Si sales de esta página sin guardar los códigos de respaldo, no podrás recuperarlos.
-            El token de enrolamiento caduca en 10 minutos y solo sirve una vez.
-          </Alert>
-
-          {/*
-            M1: el token viaja en un formulario POST oculto, nunca en la query ni
-            en storage. `/2fa` lo cambia por la cookie de sesión.
-          */}
-          <Form method="post" action="/2fa" className="grid gap-4" noValidate>
-            <input type="hidden" name="intent" value="verify" />
-            <input type="hidden" name="type" value="totp" />
-            <input type="hidden" name="enrollmentToken" value={actionData.enrollmentToken} />
-            <TextField
-              id="enrollment-code"
-              name="code"
-              label="Código TOTP"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              autoCapitalize="none"
-              spellCheck={false}
-              minLength={6}
-              maxLength={40}
-              required
-              autoFocus
-              hint="El código de 6 dígitos de tu app autenticadora."
-            />
-            <Button type="submit" fullWidth>
-              Verificar y entrar
-            </Button>
-          </Form>
-        </div>
-      </AuthShell>
-    );
-  }
 
   if (!available || (actionData && !actionData.ok && "consumed" in actionData && actionData.consumed)) {
     return (
@@ -193,7 +116,7 @@ export default function InitConsole() {
   return (
     <AuthShell
       title="Alta inicial del console"
-      description="Crea el único administrador del backoffice. Esta página solo existe hasta que haya un administrador."
+      description="Crea el único administrador del backoffice. Podrás activar el autenticador opcional luego desde Configuración."
       wide
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -263,7 +186,7 @@ export default function InitConsole() {
         </div>
 
         <Button type="submit" fullWidth disabled={busy}>
-          {busy ? "Creando administrador…" : "Crear administrador y activar 2FA"}
+          {busy ? "Creando administrador…" : "Crear administrador"}
         </Button>
       </Form>
     </AuthShell>

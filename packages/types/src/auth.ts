@@ -146,11 +146,18 @@ export const resetPasswordSchema = z.object({
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 
 /**
+ * Console admin summary returned by auth endpoints (never exposes tokens).
+ */
+export const adminUserSchema = authUserSchema.extend({
+  twoFactorEnabled: z.boolean(),
+});
+export type AdminUser = z.infer<typeof adminUserSchema>;
+
+/**
  * `POST /auth/console/init` (one-time).
  *
- * No lleva credencial compartida: la única barrera externa es Cloudflare
- * Access delante de `/init`, y el api se limita a comprobar que aún no exista
- * ningún admin (410 después), el rate limit por IP y el hit de carrera.
+ * Protected externally by Cloudflare Access on `/init`. The API enforces
+ * one-time creation (410 afterwards), IP rate limiting, and atomic creation.
  */
 export const consoleInitSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -160,17 +167,7 @@ export const consoleInitSchema = z.object({
 export type ConsoleInitInput = z.infer<typeof consoleInitSchema>;
 
 export const consoleInitResponseSchema = z.object({
-  admin: authUserSchema,
-  /** Se muestra una sola vez: el admin debe guardarlo. */
-  backupCodes: z.array(z.string()),
-  totpUri: z.string(),
-  /** El enrolamiento sigue pendiente: no hay sesión hasta `/2fa/verify`. */
-  enrollmentRequired: z.literal(true),
-  /**
-   * Challenge de enrolamiento (M1). Token de un solo uso, 10 min. Se envía en
-   * el body de `/auth/console/2fa/verify`; no es una cookie ni una sesión.
-   */
-  enrollmentToken: z.string(),
+  admin: adminUserSchema,
 });
 export type ConsoleInitResponse = z.infer<typeof consoleInitResponseSchema>;
 
@@ -182,52 +179,60 @@ export const consoleLoginSchema = z.object({
 export type ConsoleLoginInput = z.infer<typeof consoleLoginSchema>;
 
 export const consoleLoginResponseSchema = z.object({
-  admin: authUserSchema.nullable(),
+  admin: adminUserSchema.nullable(),
   twoFactorRequired: z.boolean(),
-  /** `true` cuando aún no hay TOTP verificado: hay que enrolar antes de entrar. */
-  enrollmentRequired: z.boolean(),
-  /** Challenge de enrolamiento (solo si `enrollmentRequired`). Sin sesión. */
-  enrollmentToken: z.string().optional(),
 });
 export type ConsoleLoginResponse = z.infer<typeof consoleLoginResponseSchema>;
 
 /**
- * `POST /auth/console/2fa/setup`: re-emite el secreto TOTP con la contraseña.
- * Devuelve el `totpUri`, los backup codes y un challenge de enrolamiento.
+ * `POST /auth/console/2fa/enable`: initiates optional 2FA setup for an
+ * authenticated console admin after verifying their current password.
  */
-export const twoFactorSetupSchema = z.object({
-  email: emailSchema,
-  password: z.string().min(1).max(128),
+export const twoFactorEnableSchema = z.object({
+  password: z.string().min(1, "Escribe tu contraseña").max(128),
 });
-export type TwoFactorSetupInput = z.infer<typeof twoFactorSetupSchema>;
+export type TwoFactorEnableInput = z.infer<typeof twoFactorEnableSchema>;
 
-export const twoFactorSetupResponseSchema = z.object({
+export const twoFactorEnableResponseSchema = z.object({
   totpUri: z.string(),
+  /** Standard 32-char Base32 secret for manual entry (e.g. Microsoft Authenticator). */
+  secret: z.string(),
+  issuer: z.string(),
+  account: z.string(),
   backupCodes: z.array(z.string()),
-  enrollmentToken: z.string(),
 });
-export type TwoFactorSetupResponse = z.infer<typeof twoFactorSetupResponseSchema>;
+export type TwoFactorEnableResponse = z.infer<typeof twoFactorEnableResponseSchema>;
 
 /**
- * `POST /auth/console/2fa/verify` (TOTP o backup code).
- *
- * `enrollmentToken` completa el enrolamiento (no hay sesión previa); sin él se
- * usa la cookie `two_factor` del login normal.
+ * `POST /auth/console/2fa/confirm`: confirms the first 6-digit TOTP code from
+ * Settings before activating 2FA on the admin account.
  */
-export const twoFactorVerifySchema = z
-  .object({
-    code: z.string().trim().min(6).max(40),
-    type: z.enum(["totp", "backup"]).default("totp"),
-    enrollmentToken: z.string().trim().min(1).optional(),
-  })
-  .refine((value) => value.type === "totp" || value.enrollmentToken === undefined, {
-    path: ["type"],
-    message: "Los backup codes solo se usan con una sesión iniciada",
-  });
+export const twoFactorConfirmSchema = z.object({
+  code: otpCodeSchema,
+});
+export type TwoFactorConfirmInput = z.infer<typeof twoFactorConfirmSchema>;
+
+/**
+ * `POST /auth/console/2fa/disable`: disables optional 2FA after verifying the
+ * admin's current password.
+ */
+export const twoFactorDisableSchema = z.object({
+  password: z.string().min(1, "Escribe tu contraseña").max(128),
+});
+export type TwoFactorDisableInput = z.infer<typeof twoFactorDisableSchema>;
+
+/**
+ * `POST /auth/console/2fa/verify`: completes login 2FA challenge (TOTP or
+ * single-use backup code) using the `console.two_factor` challenge cookie.
+ */
+export const twoFactorVerifySchema = z.object({
+  code: z.string().trim().min(6).max(40),
+  type: z.enum(["totp", "backup"]).default("totp"),
+});
 export type TwoFactorVerifyInput = z.infer<typeof twoFactorVerifySchema>;
 
 export const adminSessionResponseSchema = z.object({
-  admin: authUserSchema.extend({ twoFactorEnabled: z.literal(true) }),
+  admin: adminUserSchema,
   expiresAt: z.string(),
 });
 export type AdminSessionResponse = z.infer<typeof adminSessionResponseSchema>;

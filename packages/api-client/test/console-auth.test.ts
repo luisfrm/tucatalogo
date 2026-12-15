@@ -4,19 +4,22 @@ import type {
   ConsoleInitInput,
   ConsoleInitResponse,
   ConsoleLoginResponse,
-  TwoFactorSetupResponse,
+  TwoFactorEnableResponse,
 } from "@tucatalogo/types";
 
 import { createApiClient, type ApiClient } from "../src/client";
 import {
   ApiClientError,
+  confirmConsoleTwoFactor,
+  disableConsoleTwoFactor,
+  enableConsoleTwoFactor,
   initConsole,
   loginConsole,
-  setupConsoleTwoFactor,
   verifyConsoleTwoFactor,
 } from "../src/domain";
 
 const CONTEXT = { cookie: "console.two_factor=challenge" };
+const SESSION_CONTEXT = { cookie: "console.session_token=session-1" };
 
 interface Captured {
   url: string;
@@ -30,7 +33,6 @@ interface StubSpec {
   setCookie?: string[];
 }
 
-/** Cliente real (transporte local) con `fetch` sustituido: sin red. */
 function stubApi(specs: StubSpec[]): { api: ApiClient; calls: Captured[] } {
   const base = createApiClient({ API_INTERNAL_URL: "http://127.0.0.1:9797" });
   const calls: Captured[] = [];
@@ -61,16 +63,23 @@ function stubApi(specs: StubSpec[]): { api: ApiClient; calls: Captured[] } {
   return { api: { ...base, fetch: fetchStub }, calls };
 }
 
-describe("console auth (M1)", () => {
-  it("initConsole devuelve el payload con enrollmentToken y no promete sesión", async () => {
+describe("console auth (optional 2FA)", () => {
+  it("initConsole devuelve el admin y las cookies de sesión", async () => {
     const response: ConsoleInitResponse = {
-      admin: { id: "admin-1", name: "Admin", email: "admin@example.com" },
-      backupCodes: ["code-1", "code-2"],
-      totpUri: "otpauth://totp/TuCatalogo:admin@example.com?secret=ABC",
-      enrollmentRequired: true,
-      enrollmentToken: "enroll-token",
+      admin: {
+        id: "admin-1",
+        name: "Admin",
+        email: "admin@example.com",
+        twoFactorEnabled: false,
+      },
     };
-    const { api, calls } = stubApi([{ status: 201, body: response }]);
+    const { api, calls } = stubApi([
+      {
+        status: 201,
+        body: response,
+        setCookie: ["console.session_token=session-value; Path=/; HttpOnly; SameSite=Lax"],
+      },
+    ]);
 
     const input: ConsoleInitInput = {
       name: "Admin",
@@ -79,9 +88,8 @@ describe("console auth (M1)", () => {
     };
     const result = await initConsole(api, input);
 
-    expect(result).toEqual(response);
-    // No hay envoltorio de cookies: `/init` no abre sesión.
-    expect("setCookies" in result).toBe(false);
+    expect(result.data).toEqual(response);
+    expect(result.setCookies[0]).toContain("console.session_token=session-value");
     expect(calls[0]).toMatchObject({
       url: "http://127.0.0.1:9797/auth/console/init",
       method: "POST",
@@ -89,35 +97,40 @@ describe("console auth (M1)", () => {
     });
   });
 
-  it("loginConsole devuelve el challenge de enrolamiento sin cookies", async () => {
+  it("loginConsole sin 2FA devuelve la sesión directamente", async () => {
     const response: ConsoleLoginResponse = {
-      admin: { id: "admin-1", name: "Admin", email: "admin@example.com" },
-      twoFactorRequired: true,
-      enrollmentRequired: true,
-      enrollmentToken: "enroll-token",
+      admin: {
+        id: "admin-1",
+        name: "Admin",
+        email: "admin@example.com",
+        twoFactorEnabled: false,
+      },
+      twoFactorRequired: false,
     };
-    const { api, calls } = stubApi([{ body: response }]);
+    const { api, calls } = stubApi([
+      {
+        body: response,
+        setCookie: ["console.session_token=session-value; Path=/; HttpOnly; SameSite=Lax"],
+      },
+    ]);
 
     const result = await loginConsole(api, {
       email: "admin@example.com",
       password: "Contraseña123",
     });
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       admin: response.admin,
-      twoFactorRequired: true,
-      enrollmentRequired: true,
-      enrollmentToken: "enroll-token",
-      setCookies: [],
+      twoFactorRequired: false,
     });
+    expect(result.setCookies[0]).toContain("console.session_token=session-value");
     expect(calls[0]?.url).toBe("http://127.0.0.1:9797/auth/console/login");
   });
 
-  it("loginConsole con 2FA ya activo reenvía solo la cookie del challenge", async () => {
+  it("loginConsole con 2FA activo reenvía solo la cookie del challenge", async () => {
     const response: ConsoleLoginResponse = {
       admin: null,
       twoFactorRequired: true,
-      enrollmentRequired: false,
     };
     const { api } = stubApi([
       {
@@ -134,63 +147,85 @@ describe("console auth (M1)", () => {
     expect(result).toMatchObject({
       admin: null,
       twoFactorRequired: true,
-      enrollmentRequired: false,
     });
-    expect(result.enrollmentToken).toBeUndefined();
     expect(result.setCookies).toHaveLength(1);
     expect(result.setCookies[0]).toContain("console.two_factor=challenge-value");
   });
 
-  it("setupConsoleTwoFactor exige email+password y devuelve payload + cookies", async () => {
-    const response: TwoFactorSetupResponse = {
-      totpUri: "otpauth://totp/TuCatalogo:admin@example.com?secret=XYZ",
+  it("enableConsoleTwoFactor envía contraseña y devuelve QR URI, secreto Base32 y backup codes", async () => {
+    const response: TwoFactorEnableResponse = {
+      totpUri:
+        "otpauth://totp/TuCatalogo:admin%40example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=TuCatalogo&algorithm=SHA1&digits=6&period=30",
+      secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+      issuer: "TuCatalogo",
+      account: "admin@example.com",
       backupCodes: ["code-1", "code-2"],
-      enrollmentToken: "enroll-token",
     };
     const { api, calls } = stubApi([{ body: response }]);
 
-    const result = await setupConsoleTwoFactor(
+    const result = await enableConsoleTwoFactor(
       api,
-      { email: "admin@example.com", password: "Contraseña123" },
-      CONTEXT,
+      { password: "Contraseña123" },
+      SESSION_CONTEXT,
     );
 
-    expect(result).toEqual({ ...response, setCookies: [] });
+    expect(result).toEqual(response);
     expect(calls[0]).toMatchObject({
-      url: "http://127.0.0.1:9797/auth/console/2fa/setup",
+      url: "http://127.0.0.1:9797/auth/console/2fa/enable",
       method: "POST",
-      body: { email: "admin@example.com", password: "Contraseña123" },
+      body: { password: "Contraseña123" },
     });
   });
 
-  it("verifyConsoleTwoFactor acepta enrollmentToken y devuelve la cookie de sesión", async () => {
+  it("confirmConsoleTwoFactor y disableConsoleTwoFactor propagan cookies rotadas", async () => {
+    const { api, calls } = stubApi([
+      { status: 204, setCookie: ["console.session_token=rotated-1; Path=/; HttpOnly"] },
+      { status: 204, setCookie: ["console.session_token=rotated-2; Path=/; HttpOnly"] },
+    ]);
+
+    const confirmed = await confirmConsoleTwoFactor(api, { code: "123456" }, SESSION_CONTEXT);
+    expect(confirmed.setCookies[0]).toContain("rotated-1");
+    expect(calls[0]).toMatchObject({
+      url: "http://127.0.0.1:9797/auth/console/2fa/confirm",
+      body: { code: "123456" },
+    });
+
+    const disabled = await disableConsoleTwoFactor(
+      api,
+      { password: "Contraseña123" },
+      SESSION_CONTEXT,
+    );
+    expect(disabled.setCookies[0]).toContain("rotated-2");
+    expect(calls[1]).toMatchObject({
+      url: "http://127.0.0.1:9797/auth/console/2fa/disable",
+      body: { password: "Contraseña123" },
+    });
+  });
+
+  it("verifyConsoleTwoFactor verifica TOTP o backup code y devuelve la cookie de sesión", async () => {
     const { api, calls } = stubApi([
       {
         status: 204,
         setCookie: ["console.session_token=session-value; Path=/; HttpOnly; SameSite=Lax"],
       },
+      { status: 204 },
     ]);
 
     const result = await verifyConsoleTwoFactor(
       api,
-      { code: "123456", type: "totp", enrollmentToken: "enroll-token" },
-      { cookie: "console.two_factor=challenge" },
+      { code: "123456", type: "totp" },
+      CONTEXT,
     );
 
     expect(result.setCookies[0]).toContain("console.session_token=session-value");
     expect(calls[0]).toMatchObject({
       url: "http://127.0.0.1:9797/auth/console/2fa/verify",
       method: "POST",
-      body: { code: "123456", type: "totp", enrollmentToken: "enroll-token" },
+      body: { code: "123456", type: "totp" },
     });
-  });
-
-  it("verifyConsoleTwoFactor con backup no inventa enrollmentToken", async () => {
-    const { api, calls } = stubApi([{ status: 204 }]);
 
     await verifyConsoleTwoFactor(api, { code: "backup-code", type: "backup" }, CONTEXT);
-
-    expect(calls[0]?.body).toEqual({ code: "backup-code", type: "backup" });
+    expect(calls[1]?.body).toEqual({ code: "backup-code", type: "backup" });
   });
 
   it("propaga el envelope de error con reason", async () => {
@@ -210,7 +245,7 @@ describe("console auth (M1)", () => {
 
     const error = await verifyConsoleTwoFactor(
       api,
-      { code: "000000", type: "totp", enrollmentToken: "enroll-token" },
+      { code: "000000", type: "totp" },
       CONTEXT,
     ).catch((caught: unknown) => caught);
 

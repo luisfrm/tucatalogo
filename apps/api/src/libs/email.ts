@@ -3,7 +3,9 @@
  *
  * - `console`: imprime el asunto y el texto en el log (**solo local**; fuera
  *   de local es 503 + log, para no filtrar OTP/enlaces en los logs — M4).
- * - `resend`:  `https://api.resend.com/emails`. Sin `RESEND_API_KEY` → 503.
+ * - `resend`:  `https://api.resend.com/emails`. Exige `RESEND_API_KEY` y
+ *   remitente (`RESEND_FROM` con prioridad sobre `EMAIL_FROM`); falta
+ *   cualquiera → 503 + log. Se acepta en local y en entornos desplegados.
  * - `memory`:  buzón en memoria del isolate (local/E2E y tests). No escribe en
  *   logs ni en D1; expone `GET /dev/outbox` solo con `ENVIRONMENT=local`.
  *

@@ -3,6 +3,7 @@
   "name": "tucatalogo-web",
   "main": "./workers/app.ts",
   "compatibility_date": "2026-11-17",
+  "compatibility_flags": ["nodejs_compat"],
   "observability": {
     "enabled": true
   },

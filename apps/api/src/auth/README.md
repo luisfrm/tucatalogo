@@ -56,27 +56,22 @@ limits y llaman a `auth.api.*` en servidor.
 Reenvía las cookies por nombre-que-llegue (`getSetCookie()`), nunca
 hardcodees el prefijo `__Secure-`: depende del entorno.
 
-### Console: cuándo sale la cookie de sesión (M1)
+### Console: 2FA opcional y cuándo sale la cookie de sesión (M1)
 
-La cookie de sesión de console **solo** la emite `POST /auth/console/2fa/verify`.
+El 2FA TOTP es **opcional** para el admin del console y se activa/desactiva desde **Configuración** (`/configuracion`).
+Cuando el 2FA **está activo** (`twoFactorEnabled = true` y `admin_two_factor.verified = 1`), la cookie de sesión de console **solo** la emite `POST /auth/console/2fa/verify`.
 
 | Petición | Cookies que devuelve | Cuerpo |
 | --- | --- | --- |
-| `POST /auth/console/init` | **ninguna** | `{ admin, totpUri, backupCodes, enrollmentRequired, enrollmentToken }` |
-| `POST /auth/console/2fa/setup` | **ninguna** | `{ totpUri, backupCodes, enrollmentToken }` |
-| `POST /auth/console/login` (2FA pendiente) | **ninguna** | `{ admin, twoFactorRequired: true, enrollmentRequired: true, enrollmentToken }` |
-| `POST /auth/console/login` (2FA ya verificado) | `console.two_factor` | `{ admin: null, twoFactorRequired: true }` |
+| `POST /auth/console/init` | `console.session_token` | `{ admin }` (`twoFactorEnabled: false`) |
+| `POST /auth/console/login` (2FA desactivado) | `console.session_token` | `{ admin, twoFactorRequired: false }` |
+| `POST /auth/console/login` (2FA activo) | `console.two_factor` | `{ admin: null, twoFactorRequired: true }` |
+| `POST /auth/console/2fa/enable` | **ninguna** (exige sesión) | `{ totpUri, secret, issuer, account, backupCodes }` |
+| `POST /auth/console/2fa/confirm` | `console.session_token` rotada | 204 |
+| `POST /auth/console/2fa/disable` | `console.session_token` rotada | 204 |
 | `POST /auth/console/2fa/verify` | `console.session_token` | 204 |
 
-`enrollmentToken` es un challenge propio (32 bytes, hash en
-`admin_verifications`, 10 min, un solo uso) que se envía en el **body** de
-`/2fa/verify` junto al `code`. No es una sesión: usarlo como cookie devuelve
-401. `/2fa/setup` requiere `{ email, password }` porque ya no hay sesión de la
-que colgar el enrolamiento.
-
-`GET /console/*` exige además `admin_two_factor.verified = 1`: una sesión con
-`twoFactorEnabled` a 1 pero la fila de 2FA sin verificar responde 403
-`TWO_FACTOR_REQUIRED`.
+`GET /console/*` y `GET /auth/console/session` exigen consistencia entre `admin_users.two_factor_enabled` y `admin_two_factor.verified`: si difieren (p. ej. `twoFactorEnabled = 1` sin verificar), responden 403 `TWO_FACTOR_REQUIRED`.
 
 
 ## Outbox de email de desarrollo (local)
@@ -127,11 +122,13 @@ enlace en el log de `wrangler dev`.
 | POST | `/auth/store/password/forgot` | 202 `{ ok: true }` (siempre) |
 | POST | `/auth/store/password/reset` | 204 |
 | GET | `/auth/console/init-status` | 200 `{ available }` |
-| POST | `/auth/console/init` | 201 `{ admin, backupCodes, totpUri, enrollmentRequired: true, enrollmentToken }` (sin cookies) |
-| POST | `/auth/console/login` | 200 `{ admin, twoFactorRequired, enrollmentRequired, enrollmentToken? }` |
-| GET | `/auth/console/session` | 200 `{ admin, expiresAt }` (exige 2FA verificado) |
+| POST | `/auth/console/init` | 201 `{ admin }` + cookie de sesión |
+| POST | `/auth/console/login` | 200 `{ admin, twoFactorRequired }` (+ cookie de sesión o challenge) |
+| GET | `/auth/console/session` | 200 `{ admin, expiresAt }` |
 | POST | `/auth/console/logout` | 204 |
-| POST | `/auth/console/2fa/setup` | 200 `{ totpUri, backupCodes, enrollmentToken }` (sin cookies) |
+| POST | `/auth/console/2fa/enable` | 200 `{ totpUri, secret, issuer, account, backupCodes }` (exige sesión + contraseña) |
+| POST | `/auth/console/2fa/confirm` | 204 + cookie de sesión rotada (exige sesión + TOTP) |
+| POST | `/auth/console/2fa/disable` | 204 + cookie de sesión rotada (exige sesión + contraseña) |
 | POST | `/auth/console/2fa/verify` | 204 + cookie de sesión |
 | POST | `/auth/console/password/forgot` | 202 `{ ok: true }` |
 | POST | `/auth/console/password/reset` | 204 |

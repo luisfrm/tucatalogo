@@ -5,7 +5,7 @@
  * aquí se ofrece la escritura atómica del admin (`admin_users` +
  * `admin_accounts`) para que nunca exista un usuario sin contraseña.
  */
-import { and, eq, gt, sql } from "@tucatalogo/db";
+import { and, eq, sql } from "@tucatalogo/db";
 
 import type { Database } from "@tucatalogo/db";
 import {
@@ -112,10 +112,7 @@ export async function deleteAdmin(db: Database, adminId: string): Promise<void> 
 }
 
 /**
- * ¿El 2FA de este admin está **verificado**? `admin_users.two_factor_enabled`
- * lo escribe Better Auth al verificar, pero la fuente de verdad del hallazgo
- * M1 es `admin_two_factor.verified` (una fila a medio enrolar no abre el
- * console).
+ * Checks whether 2FA is verified for this admin in `admin_two_factor`.
  */
 export async function isTwoFactorVerified(db: Database, adminId: string): Promise<boolean> {
   const rows = await db
@@ -126,79 +123,40 @@ export async function isTwoFactorVerified(db: Database, adminId: string): Promis
   return rows[0]?.verified === true;
 }
 
-/**
- * Challenge de enrolamiento (M1): token propio, hasheado en
- * `admin_verifications`, 10 minutos y un solo uso. Nunca es una sesión: solo
- * autoriza completar el TOTP en `/auth/console/2fa/verify`.
- */
-export async function createEnrollmentChallenge(
+/** Returns the admin's two-factor row status, or null if none exists. */
+export async function findAdminTwoFactor(
   db: Database,
-  input: { tokenHash: string; adminId: string; expiresAt: Date; now: Date },
-): Promise<void> {
-  await db.insert(adminVerifications).values({
-    id: crypto.randomUUID(),
-    identifier: `${CONSOLE_ENROLLMENT.prefix}${input.tokenHash}`,
-    value: input.adminId,
-    expiresAt: input.expiresAt,
-    createdAt: input.now,
-    updatedAt: input.now,
-  });
-}
-
-/**
- * Busca el challenge sin consumirlo (la verificación puede fallar y el usuario
- * debe poder reintentar el código dentro de los 5 intentos del challenge).
- */
-export async function findEnrollmentChallenge(
-  db: Database,
-  tokenHash: string,
-  now: Date,
-): Promise<string | null> {
+  adminId: string,
+): Promise<{ id: string; verified: boolean } | null> {
   const rows = await db
-    .select({ value: adminVerifications.value })
-    .from(adminVerifications)
-    .where(
-      and(
-        eq(adminVerifications.identifier, `${CONSOLE_ENROLLMENT.prefix}${tokenHash}`),
-        gt(adminVerifications.expiresAt, now),
-      ),
-    )
+    .select({ id: adminTwoFactor.id, verified: adminTwoFactor.verified })
+    .from(adminTwoFactor)
+    .where(eq(adminTwoFactor.userId, adminId))
     .limit(1);
-  return rows[0]?.value ?? null;
+  return rows[0] ?? null;
 }
 
-/**
- * Consume el challenge (un solo uso) y devuelve el `adminId` asociado.
- * `null` si no existe, ya se usó o caducó. Se llama **después** de verificar el
- * código, para que un error de tecleo no obligue a repetir el enrolamiento.
- */
-export async function consumeEnrollmentChallenge(
+/** Updates the encrypted TOTP secret for an admin's pending 2FA setup. */
+export async function updateAdminTwoFactorSecret(
   db: Database,
-  tokenHash: string,
+  adminId: string,
+  encryptedSecret: string,
   now: Date,
-): Promise<string | null> {
-  const rows = await db
-    .delete(adminVerifications)
-    .where(
-      and(
-        eq(adminVerifications.identifier, `${CONSOLE_ENROLLMENT.prefix}${tokenHash}`),
-        gt(adminVerifications.expiresAt, now),
-      ),
-    )
-    .returning({ value: adminVerifications.value });
-  return rows[0]?.value ?? null;
+): Promise<void> {
+  await db
+    .update(adminTwoFactor)
+    .set({ secret: encryptedSecret, updatedAt: now })
+    .where(eq(adminTwoFactor.userId, adminId));
 }
 
-/** Borra los challenges pendientes de un admin (p. ej. al re-emitir uno). */
-export async function deleteEnrollmentChallenges(db: Database, adminId: string): Promise<void> {
+/** Removes any unverified 2FA setup row left abandoned by the admin. */
+export async function deleteUnverifiedAdminTwoFactor(
+  db: Database,
+  adminId: string,
+): Promise<void> {
   await db
-    .delete(adminVerifications)
-    .where(
-      and(
-        eq(adminVerifications.value, adminId),
-        sql`${adminVerifications.identifier} like ${`${CONSOLE_ENROLLMENT.prefix}%`}`,
-      ),
-    );
+    .delete(adminTwoFactor)
+    .where(and(eq(adminTwoFactor.userId, adminId), eq(adminTwoFactor.verified, false)));
 }
 
 export async function deleteAdminSessionByToken(db: Database, token: string): Promise<void> {

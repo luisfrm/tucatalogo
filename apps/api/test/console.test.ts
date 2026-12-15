@@ -262,37 +262,35 @@ describe("aislamiento de reinos", () => {
     expect(anonymous.status).toBe(401);
   });
 
-  it("exige 2FA: una sesión de console sin verificar no abre el backoffice", async () => {
+  it("rechaza una sesión con 2FA inconsistente (twoFactorEnabled sin fila verificada)", async () => {
     const init = await postJson("/auth/console/init", {
       name: "Admin",
       email: "pendiente@example.com",
       password: "AdminContraseña1",
     });
     expect(init.status).toBe(201);
-    const body = (await init.json()) as { totpUri: string; enrollmentToken: string };
-    expect(totpSecretFromUri(body.totpUri)).toBeTruthy();
-
-    // M1: `/init` ya no emite sesión. Sin cookie, el backoffice no abre.
-    const anonymous = await api("/console/stores");
-    expect(anonymous.status).toBe(401);
-
-    // Ni siquiera usar el challenge de enrolamiento como cookie da acceso.
-    const forged = await api("/console/stores", {
-      headers: { cookie: `console.session_token=${body.enrollmentToken}` },
-    });
-    expect(forged.status).toBe(401);
-
-    // Una sesión real cuyo 2FA no está verificado en D1 tampoco (M1).
-    const verify = await postJson("/auth/console/2fa/verify", {
-      code: await totp(totpSecretFromUri(body.totpUri)),
-      enrollmentToken: body.enrollmentToken,
-    });
-    expect(verify.status).toBe(204);
-    const cookie = cookiePair(verify, "console.session_token");
+    const cookie = cookiePair(init, "console.session_token");
     expect((await api("/console/stores", { headers: { cookie } })).status).toBe(200);
 
+    const enable = await postJson(
+      "/auth/console/2fa/enable",
+      { password: "AdminContraseña1" },
+      { cookie },
+    );
+    expect(enable.status).toBe(200);
+    const { totpUri } = (await enable.json()) as { totpUri: string };
+
+    const confirm = await postJson(
+      "/auth/console/2fa/confirm",
+      { code: await totp(totpSecretFromUri(totpUri)) },
+      { cookie },
+    );
+    expect(confirm.status).toBe(204);
+    const verifiedCookie = cookiePair(confirm, "console.session_token");
+    expect((await api("/console/stores", { headers: { cookie: verifiedCookie } })).status).toBe(200);
+
     await testEnv.DB.prepare("UPDATE admin_two_factor SET verified = 0").run();
-    const blocked = await api("/console/stores", { headers: { cookie } });
+    const blocked = await api("/console/stores", { headers: { cookie: verifiedCookie } });
     expect(blocked.status).toBe(403);
     expect(await readJson(blocked)).toMatchObject({
       error: { code: "FORBIDDEN", reason: "TWO_FACTOR_REQUIRED" },

@@ -25,6 +25,7 @@ export type { StoreSlug } from "./slug";
 export {
   SLUG_CHECK_REASONS,
   adminSessionResponseSchema,
+  adminUserSchema,
   authUserSchema,
   consoleInitResponseSchema,
   consoleInitSchema,
@@ -47,13 +48,16 @@ export {
   storeSessionResponseSchema,
   storeSummarySchema,
   themeIdSchema,
-  twoFactorSetupResponseSchema,
-  twoFactorSetupSchema,
+  twoFactorConfirmSchema,
+  twoFactorDisableSchema,
+  twoFactorEnableResponseSchema,
+  twoFactorEnableSchema,
   twoFactorVerifySchema,
   whatsappNumberSchema,
 } from "./auth";
 export type {
   AdminSessionResponse,
+  AdminUser,
   AuthUser,
   ConsoleInitInput,
   ConsoleInitResponse,
@@ -69,8 +73,10 @@ export type {
   StoreLoginInput,
   StoreSessionResponse,
   StoreSummary,
-  TwoFactorSetupInput,
-  TwoFactorSetupResponse,
+  TwoFactorConfirmInput,
+  TwoFactorDisableInput,
+  TwoFactorEnableInput,
+  TwoFactorEnableResponse,
   TwoFactorVerifyInput,
 } from "./auth";
 

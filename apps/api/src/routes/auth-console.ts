@@ -1,12 +1,9 @@
 /**
- * Rutas del reino **console** (PLAN §8.2): `/auth/console/*`.
+ * Console realm auth routes (`/auth/console/*`).
  *
- * `/init` es one-time y no pide credencial compartida: lo protege Cloudflare
- * Access delante del host del console. Toda sesión de console exige 2FA
- * completado; el reset de contraseña no lo salta.
- *
- * Se encadena la definición para que `AppType` exponga el contrato a Hono RPC
- * (el comportamiento es idéntico al de las llamadas sueltas).
+ * `/init` is one-time and protected externally by Cloudflare Access.
+ * 2FA is optional and can be enabled or disabled from console settings;
+ * when enabled, login requires `/2fa/verify` and password reset never skips it.
  */
 import { Hono } from "hono";
 
@@ -15,7 +12,9 @@ import {
   consoleLoginSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
-  twoFactorSetupSchema,
+  twoFactorConfirmSchema,
+  twoFactorDisableSchema,
+  twoFactorEnableSchema,
   twoFactorVerifySchema,
 } from "@tucatalogo/types";
 
@@ -24,8 +23,11 @@ import { applySetCookies } from "../auth/shared";
 import { AppError } from "../errors";
 import { getClientIp } from "../libs/ip";
 import { parseJsonBody } from "../libs/validate";
-import { dbFor } from "../middleware/session";
+import { dbFor, requireAdminSession } from "../middleware/session";
 import {
+  confirmConsoleTwoFactor,
+  disableConsoleTwoFactor,
+  enableConsoleTwoFactor,
   getInitStatus,
   initConsole,
   loginConsole,
@@ -33,18 +35,25 @@ import {
   readConsoleSession,
   requestConsolePasswordReset,
   resetConsolePassword,
-  setupConsoleTwoFactor,
   verifyConsoleTwoFactor,
 } from "../services/auth-console";
 import type { AppEnv } from "../types";
 
+function requireAdminActor(c: { get(key: "adminUser"): AppEnv["Variables"]["adminUser"] }) {
+  const admin = c.get("adminUser");
+  if (!admin) {
+    throw new AppError("INTERNAL", "Contexto de admin ausente.");
+  }
+  return admin;
+}
+
 export const consoleAuthRoutes = new Hono<AppEnv>()
-  /** GET /auth/console/init-status — ¿queda disponible el alta inicial? */
+  /** GET /auth/console/init-status — whether initial admin setup is still open. */
   .get("/init-status", async (c) => {
     const status = await getInitStatus(dbFor(c));
     return c.json(status);
   })
-  /** POST /auth/console/init — one-time; después 410 exista o no el token. */
+  /** POST /auth/console/init — one-time initial admin creation (410 afterwards). */
   .post("/init", async (c) => {
     const input = await parseJsonBody(c, consoleInitSchema);
     const result = await initConsole(
@@ -56,10 +65,10 @@ export const consoleAuthRoutes = new Hono<AppEnv>()
       getClientIp(c.req.raw.headers),
     );
 
-    // M1: sin `Set-Cookie`; el challenge de enrolamiento va en el body.
+    applySetCookies(c, result.setCookies);
     return c.json(result.response, 201);
   })
-  /** POST /auth/console/login — contraseña → challenge de 2FA o enrolamiento. */
+  /** POST /auth/console/login — password sign-in (or 2FA challenge if enabled). */
   .post("/login", async (c) => {
     const input = await parseJsonBody(c, consoleLoginSchema);
     const result = await loginConsole(
@@ -74,7 +83,7 @@ export const consoleAuthRoutes = new Hono<AppEnv>()
     applySetCookies(c, result.setCookies);
     return c.json(result.response);
   })
-  /** GET /auth/console/session — exige 2FA completado. */
+  /** GET /auth/console/session — validates active console session. */
   .get("/session", async (c) => {
     const result = await readConsoleSession(
       dbFor(c),
@@ -100,22 +109,57 @@ export const consoleAuthRoutes = new Hono<AppEnv>()
     applySetCookies(c, setCookies);
     return c.body(null, 204);
   })
-  /** POST /auth/console/2fa/setup — enrolamiento obligatorio (con contraseña). */
-  .post("/2fa/setup", async (c) => {
-    const input = await parseJsonBody(c, twoFactorSetupSchema);
-    const result = await setupConsoleTwoFactor(
+  /** POST /auth/console/2fa/enable — starts optional 2FA setup from settings. */
+  .post("/2fa/enable", requireAdminSession, async (c) => {
+    const input = await parseJsonBody(c, twoFactorEnableSchema);
+    const admin = requireAdminActor(c);
+    const result = await enableConsoleTwoFactor(
       c.env,
       dbFor(c),
       getConsoleAuth(c.env),
+      admin,
       input,
       c.req.raw,
       getClientIp(c.req.raw.headers),
     );
 
-    // M1: sin `Set-Cookie`; el challenge de enrolamiento va en el body.
-    return c.json(result.response);
+    return c.json(result);
   })
-  /** POST /auth/console/2fa/verify — TOTP o backup code (un solo uso). */
+  /** POST /auth/console/2fa/confirm — confirms first TOTP code and activates 2FA. */
+  .post("/2fa/confirm", requireAdminSession, async (c) => {
+    const input = await parseJsonBody(c, twoFactorConfirmSchema);
+    const admin = requireAdminActor(c);
+    const setCookies = await confirmConsoleTwoFactor(
+      c.env,
+      dbFor(c),
+      getConsoleAuth(c.env),
+      admin,
+      input,
+      c.req.raw,
+      getClientIp(c.req.raw.headers),
+    );
+
+    applySetCookies(c, setCookies);
+    return c.body(null, 204);
+  })
+  /** POST /auth/console/2fa/disable — disables optional 2FA with password check. */
+  .post("/2fa/disable", requireAdminSession, async (c) => {
+    const input = await parseJsonBody(c, twoFactorDisableSchema);
+    const admin = requireAdminActor(c);
+    const setCookies = await disableConsoleTwoFactor(
+      c.env,
+      dbFor(c),
+      getConsoleAuth(c.env),
+      admin,
+      input,
+      c.req.raw,
+      getClientIp(c.req.raw.headers),
+    );
+
+    applySetCookies(c, setCookies);
+    return c.body(null, 204);
+  })
+  /** POST /auth/console/2fa/verify — login 2FA verification (TOTP or backup code). */
   .post("/2fa/verify", async (c) => {
     const input = await parseJsonBody(c, twoFactorVerifySchema);
     const setCookies = await verifyConsoleTwoFactor(
@@ -130,7 +174,7 @@ export const consoleAuthRoutes = new Hono<AppEnv>()
     applySetCookies(c, setCookies);
     return c.body(null, 204);
   })
-  /** POST /auth/console/password/forgot — misma respuesta siempre. */
+  /** POST /auth/console/password/forgot — always returns 202. */
   .post("/password/forgot", async (c) => {
     const input = await parseJsonBody(c, forgotPasswordSchema);
     await requestConsolePasswordReset(
@@ -143,7 +187,7 @@ export const consoleAuthRoutes = new Hono<AppEnv>()
     );
     return c.json({ ok: true }, 202);
   })
-  /** POST /auth/console/password/reset — no salta el 2FA del siguiente login. */
+  /** POST /auth/console/password/reset — revokes sessions without skipping 2FA. */
   .post("/password/reset", async (c) => {
     const input = await parseJsonBody(c, resetPasswordSchema);
     await resetConsolePassword(

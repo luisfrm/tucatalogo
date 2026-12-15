@@ -57,6 +57,7 @@ export function AppShell({
 
   const storesActive = location.pathname === "/" || location.pathname.startsWith("/tiendas");
   const auditActive = location.pathname.startsWith("/auditoria");
+  const settingsActive = location.pathname.startsWith("/configuracion");
 
   return (
     <div className="flex min-h-screen flex-col bg-bg">
@@ -81,6 +82,7 @@ export function AppShell({
           >
             <NavItem to="/" label="Tiendas" active={storesActive} />
             <NavItem to="/auditoria" label="Auditoría" active={auditActive} />
+            <NavItem to="/configuracion" label="Configuración" active={settingsActive} />
           </nav>
 
           <div className="ml-auto flex min-w-0 items-center gap-2">

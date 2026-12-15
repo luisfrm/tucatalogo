@@ -17,6 +17,7 @@ export default [
     index("routes/stores-list.tsx"),
     route("tiendas/:id", "routes/store-detail.tsx"),
     route("auditoria", "routes/audit.tsx"),
+    route("configuracion", "routes/settings.tsx"),
   ]),
 
   // Smoke (PLAN §13.6)

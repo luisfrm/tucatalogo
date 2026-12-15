@@ -9,9 +9,9 @@ export type AppEnv = {
     storeId?: string;
     storeSlug?: string;
     storeOwner?: { id: string; email: string; name: string };
-    /** Contexto resuelto por `requireAdminSession` (2FA completado). */
+    /** Context resolved by `requireAdminSession`. */
     adminId?: string;
-    adminUser?: { id: string; email: string; name: string };
+    adminUser?: { id: string; email: string; name: string; twoFactorEnabled: boolean };
   };
 };
 
