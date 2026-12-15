@@ -4,15 +4,17 @@ Ficheros `woff2`, subset **latino** (el `unicode-range` exacto está en
 `THEME_FONTS` de `src/fonts.ts`), variable cuando la familia lo permite.
 Nunca se carga Google Fonts en runtime: se sirven desde este directorio.
 
-| Tema | Títulos | Cuerpo | Ficheros |
-| --- | --- | --- | --- |
-| `rose` | Fraunces (`100 900`) | Figtree (`300 900`) | `fraunces-latin.woff2`, `figtree-latin.woff2` |
-| `nude-studio` | Cormorant Garamond (`300 700`) | Inter (`100 900`) | `cormorant-garamond-latin.woff2`, `inter-latin.woff2` |
-| `velvet-noir` | Playfair Display (`400 900`) | Montserrat (`100 900`) | `playfair-display-latin.woff2`, `montserrat-latin.woff2` |
-| `sol-de-verano` | Fredoka (`300 700`) | Nunito (`200 900`) | `fredoka-latin.woff2`, `nunito-latin.woff2` |
-| `urban-slate` | Outfit (`100 900`) | Outfit | `outfit-latin.woff2` |
+| Tema | Títulos | Cuerpo | Mono | Ficheros |
+| --- | --- | --- | --- | --- |
+| `rose` | Fraunces (`100 900`) | Overpass (`400 700`) | Azeret Mono (`400 500`) | `fraunces-latin.woff2`, `overpass-latin.woff2`, `azeret-mono-latin.woff2` |
+| `nude-studio` | Cormorant Garamond (`300 700`) | Inter (`100 900`) | sistema | `cormorant-garamond-latin.woff2`, `inter-latin.woff2` |
+| `velvet-noir` | Playfair Display (`400 900`) | Montserrat (`100 900`) | sistema | `playfair-display-latin.woff2`, `montserrat-latin.woff2` |
+| `sol-de-verano` | Fredoka (`300 700`) | Nunito (`200 900`) | sistema | `fredoka-latin.woff2`, `nunito-latin.woff2` |
+| `urban-slate` | Outfit (`100 900`) | Outfit | sistema | `outfit-latin.woff2` |
 
-Total: 9 ficheros, ~343 KB. Cada tema carga como máximo dos (Urban Slate, una).
+Total: 11 ficheros, ~407 KB. Rosé carga 3 familias (excepción decidida por el
+dueño en el issue #6); el resto, como máximo dos (Urban Slate, una). Figtree
+sigue disponible para la marca (commercial/console).
 
 ## Licencias
 
@@ -30,17 +32,18 @@ familia está en `licenses/<slug>-OFL.txt`, descargado del repositorio oficial
 2. Los `.woff2` se publican como assets estáticos: copiar el contenido de este
    directorio a `public/fonts` de la app, o importarlos con
    `@tucatalogo/themes/fonts/<fichero>.woff2?url` (export `./fonts/*`).
-3. `themePreloadLinks(themeId)` devuelve los `<link rel="preload">` de las dos
-   familias del tema (PLAN §9.6: solo lo que se usa en el primer viewport).
-4. Los `@font-face` de las **9** familias se pueden emitir una vez en un CSS
+3. `themePreloadLinks(themeId)` devuelve los `<link rel="preload">` de las
+   familias del tema (PLAN §9.6: solo lo que se usa en el primer viewport; 3 en
+   Rosé).
+4. Los `@font-face` de las **11** familias se pueden emitir una vez en un CSS
    global; el navegador solo descarga las que la página usa. Para el storefront,
-   limitar a las dos del tema con `families` evita cualquier descarga extra.
+   limitar a las del tema con `families` evita cualquier descarga extra.
 
 ```ts
 // En el <head> del storefront (SSR)
-const boot = renderThemeBootstrap({ themeId, mode, primaryColor });
+const boot = renderThemeBootstrap({ themeId, mode });
 // boot.styleTag       → <style> con las variables del tema
-// boot.preloadLinks   → <link rel="preload"> de las 2 familias
+// boot.preloadLinks   → <link rel="preload"> de las familias del tema
 // boot.htmlAttributes → data-theme="..." data-color-mode="..."
 ```
 
@@ -83,6 +86,6 @@ pintado con Georgia de forma permanente en esa misma conexión.
 3. Apuntarla en `THEME_FONT_SLUGS` del tema y actualizar `fontFamilies` y los
    tokens `fontHeading` / `fontBody` de `src/themes/<tema>.ts`.
 
-Los tests de `test/fonts.test.ts` verifican que cada tema declare como máximo
-dos familias, que todas existan en el registro y que el CSS lleve
+Los tests de `test/fonts.test.ts` verifican que Rosé declare 3 familias,
+el resto como máximo dos, que todas existan en el registro y que el CSS lleve
 `font-display: swap` y la licencia.

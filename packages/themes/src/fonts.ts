@@ -11,6 +11,8 @@ import { ThemeNotAvailableError } from "./types";
 export type FontSlug =
   | "fraunces"
   | "figtree"
+  | "overpass"
+  | "azeret-mono"
   | "cormorant-garamond"
   | "inter"
   | "playfair-display"
@@ -67,6 +69,30 @@ export const THEME_FONTS: Record<FontSlug, ThemeFontFile> = {
     licenseFile: "licenses/figtree-OFL.txt",
     copyright: "Copyright 2022 The Figtree Project Authors",
     source: "https://fonts.google.com/specimen/Figtree",
+  },
+  overpass: {
+    slug: "overpass",
+    family: "Overpass",
+    file: "overpass-latin.woff2",
+    weight: "400 700",
+    style: "normal",
+    unicodeRange: LATIN_UNICODE_RANGE,
+    license: "OFL-1.1",
+    licenseFile: "licenses/overpass-OFL.txt",
+    copyright: "Copyright 2021 The Overpass Project Authors (https://github.com/RedHatOfficial/Overpass)",
+    source: "https://fonts.google.com/specimen/Overpass",
+  },
+  "azeret-mono": {
+    slug: "azeret-mono",
+    family: "Azeret Mono",
+    file: "azeret-mono-latin.woff2",
+    weight: "400 500",
+    style: "normal",
+    unicodeRange: LATIN_UNICODE_RANGE,
+    license: "OFL-1.1",
+    licenseFile: "licenses/azeret-mono-OFL.txt",
+    copyright: "Copyright 2021 The Azeret Project Authors (https://github.com/displaay/azeret)",
+    source: "https://fonts.google.com/specimen/Azeret+Mono",
   },
   "cormorant-garamond": {
     slug: "cormorant-garamond",
@@ -154,9 +180,12 @@ export const THEME_FONTS: Record<FontSlug, ThemeFontFile> = {
   },
 };
 
-/** Máximo dos familias por tema (regla del proyecto). */
-export const THEME_FONT_SLUGS: Record<ThemeId, readonly [FontSlug, FontSlug]> = {
-  rose: ["fraunces", "figtree"],
+/**
+ * Familias por tema. Rosé usa 3 por decisión del dueño (títulos, cuerpo/UI y
+ * mono); el resto, como máximo 2.
+ */
+export const THEME_FONT_SLUGS: Record<ThemeId, readonly FontSlug[]> = {
+  rose: ["fraunces", "overpass", "azeret-mono"],
   "nude-studio": ["cormorant-garamond", "inter"],
   "velvet-noir": ["playfair-display", "montserrat"],
   "sol-de-verano": ["fredoka", "nunito"],
@@ -381,7 +410,7 @@ export function fontPreloadHrefs(
 }
 
 /**
- * Preload de las dos familias del tema (variable: un fichero por familia).
+ * Preload de las familias del tema (variable: un fichero por familia).
  * PLAN §9.6: solo lo que se usa en el primer viewport.
  */
 export function themePreloadLinks(

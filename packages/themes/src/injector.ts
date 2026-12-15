@@ -175,7 +175,7 @@ export interface ThemeBootstrap {
   styleTag: string;
   /** Atributos para `<html>`: `data-theme` + `data-color-mode`. */
   htmlAttributes: string;
-  /** `<link rel="preload">` de las dos familias del tema. */
+  /** `<link rel="preload">` de las familias del tema. */
   preloadLinks: string;
 }
 

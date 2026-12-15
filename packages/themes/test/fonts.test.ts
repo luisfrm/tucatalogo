@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   BRAND_FALLBACK_WIDTH_RATIO,
+  BRAND_FONT_SLUGS,
   BRAND_WEBFONT_METRICS,
   FONT_BASE_PATH,
   LATIN_UNICODE_RANGE,
@@ -31,15 +32,35 @@ describe("fuentes self-hosted", () => {
     }
   });
 
-  it("cada tema usa como máximo dos familias y todas existen", () => {
+  it("Rosé usa 3 familias por decisión del dueño; el resto, como máximo 2", () => {
     for (const themeId of THEME_IDS) {
       const slugs = THEME_FONT_SLUGS[themeId];
-      expect(slugs).toHaveLength(2);
-      expect(new Set(slugs).size).toBeLessThanOrEqual(2);
+      if (themeId === "rose") {
+        expect(slugs).toEqual(["fraunces", "overpass", "azeret-mono"]);
+      } else {
+        expect(slugs).toHaveLength(2);
+        expect(new Set(slugs).size).toBeLessThanOrEqual(2);
+      }
       for (const slug of slugs) {
         expect(THEME_FONTS[slug]).toBeTruthy();
       }
     }
+  });
+
+  it("la marca sigue con Fraunces + Figtree y Figtree disponible", () => {
+    expect(BRAND_FONT_SLUGS).toEqual(["fraunces", "figtree"]);
+    expect(THEME_FONTS.figtree.family).toBe("Figtree");
+    expect(THEME_FONT_SLUGS.rose).toContain("fraunces");
+    expect(THEME_FONT_SLUGS.rose).not.toContain("figtree");
+  });
+
+  it("emite Overpass y Azeret Mono con font-display: swap", () => {
+    const css = renderFontFaceCss({ families: ["overpass", "azeret-mono"] });
+    expect(css).toContain('font-family: "Overpass";');
+    expect(css).toContain('font-family: "Azeret Mono";');
+    expect(css).toContain("font-display: swap");
+    expect(css).toContain(`${FONT_BASE_PATH}/overpass-latin.woff2`);
+    expect(css).toContain(`${FONT_BASE_PATH}/azeret-mono-latin.woff2`);
   });
 
   it("emite @font-face con font-display: swap y la ruta de assets", () => {
@@ -64,10 +85,17 @@ describe("fuentes self-hosted", () => {
   });
 
   it("deduplica familias y devuelve una sola entrada para Urban Slate", () => {
-    expect(themeFontFiles("rose")).toHaveLength(2);
+    expect(themeFontFiles("rose")).toHaveLength(3);
     const urban = themeFontFiles("urban-slate");
     expect(urban).toHaveLength(1);
     expect(urban[0]?.family).toBe("Outfit");
+  });
+
+  it("Rosé precarga Fraunces, Overpass y Azeret Mono", () => {
+    const links = themePreloadLinks("rose");
+    expect(links).toContain('href="/fonts/fraunces-latin.woff2"');
+    expect(links).toContain('href="/fonts/overpass-latin.woff2"');
+    expect(links).toContain('href="/fonts/azeret-mono-latin.woff2"');
   });
 
   it("precarga solo las familias del tema activo", () => {
