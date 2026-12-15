@@ -1,7 +1,9 @@
-import { cn } from "@tucatalogo/ui";
-import { Link } from "react-router";
+import type { Currency } from "@tucatalogo/types";
+import { Button, cn } from "@tucatalogo/ui";
+import type { FormEvent } from "react";
+import { Link, useNavigate } from "react-router";
 
-import { categoryFilterOptions } from "~/lib/catalog-filters";
+import { categoryFilterOptions, majorToMinor, minorToMajorInput } from "~/lib/catalog-filters";
 import type { CatalogQuery } from "~/lib/urls";
 import { catalogHref } from "~/lib/urls";
 
@@ -15,19 +17,40 @@ export interface CatalogCategoryData {
  * Sidebar de filtros en escritorio (≥1024px). En móvil no se muestra: los
  * filtros viven en el popover de `MobileFilterPopover`.
  *
- * El filtro `Precio máximo` (#8) se añadirá como nueva sección aquí, usando
- * `categoryFilterOptions`/`activeFilterCount` como base.
+ * `Precio máximo` se escribe en unidades de la moneda de la tienda y viaja a
+ * la URL en unidad mínima (`42` → `?maxPrice=4200`).
  */
 export function CatalogFiltersSidebar({
   categories,
   query,
   siteId,
+  currency,
 }: {
   categories: CatalogCategoryData[];
   query: CatalogQuery;
   siteId: string | null;
+  currency: Currency | null;
 }) {
+  const navigate = useNavigate();
   const options = categoryFilterOptions(categories);
+  const maxPriceInput =
+    currency && query.maxPrice !== null ? minorToMajorInput(query.maxPrice, currency) : "";
+
+  function handleMaxPriceSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!currency) return;
+    const data = new FormData(event.currentTarget);
+    const maxPrice = majorToMinor(String(data.get("maxPriceMajor") ?? ""), currency);
+    navigate(
+      catalogHref({
+        category: query.category,
+        q: query.q,
+        maxPrice,
+        sort: query.sort,
+        siteId,
+      }),
+    );
+  }
 
   return (
     <aside
@@ -57,6 +80,7 @@ export function CatalogFiltersSidebar({
                   to={catalogHref({
                     category: option.value,
                     q: query.q,
+                    maxPrice: query.maxPrice,
                     sort: query.sort,
                     siteId,
                   })}
@@ -77,7 +101,40 @@ export function CatalogFiltersSidebar({
         </ul>
       </section>
 
-      {/* #8: filtro Precio máximo (maxPrice) */}
+      {currency ? (
+        <section aria-labelledby="filtro-precio-titulo" className="flex flex-col gap-3">
+          <h3 id="filtro-precio-titulo" className="text-sm font-semibold text-text">
+            Precio máximo
+          </h3>
+          <form method="get" action="/catalogo" onSubmit={handleMaxPriceSubmit} className="flex flex-col gap-2">
+            {siteId ? <input type="hidden" name="siteId" value={siteId} /> : null}
+            {query.category ? <input type="hidden" name="category" value={query.category} /> : null}
+            {query.q ? <input type="hidden" name="q" value={query.q} /> : null}
+            {query.sort !== "default" ? (
+              <input type="hidden" name="sort" value={query.sort} />
+            ) : null}
+            <label htmlFor="filtro-precio-maximo" className="text-xs font-medium text-text-muted">
+              Precio máximo ({currency})
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                key={query.maxPrice ?? "sin-precio"}
+                id="filtro-precio-maximo"
+                name="maxPriceMajor"
+                type="number"
+                min={0}
+                step="0.01"
+                inputMode="decimal"
+                defaultValue={maxPriceInput}
+                className="h-10 w-full min-w-0 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-sm tabular-nums text-text focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+              />
+              <Button type="submit" variant="secondary" size="md">
+                Aplicar
+              </Button>
+            </div>
+          </form>
+        </section>
+      ) : null}
     </aside>
   );
 }

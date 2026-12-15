@@ -10,7 +10,7 @@ hacia `apps/api`.
 | --- | --- |
 | `/` | Redirección temporal 302 a `/catalogo` conservando la query (la home linktree llega en #10) |
 | `/catalogo` | Única página de catálogo (layout vitrina): barra de contacto si hay dirección/teléfono, sidebar sticky de filtros ≥1024px, popover de filtros en móvil, búsqueda, orden y paginación de 24 |
-| `/catalogo?category=&q=&sort=&page=` | Catálogo con filtros por query GET (compartible, conserva `?siteId` en dev/local); `sort` = `default`, `price-asc`, `price-desc` |
+| `/catalogo?category=&q=&maxPrice=&sort=&page=` | Catálogo con filtros por query GET (compartible, conserva `?siteId` en dev/local); `maxPrice` en unidad mínima; `sort` = `default`, `price-asc`, `price-desc` |
 | `/productos` | Redirección permanente 301 a `/catalogo` conservando la query |
 | `/producto/:slug` | Ficha: galería, precio con la moneda de la tienda, descripción, WhatsApp |
 | `/color-mode` | Resource route (POST) que persiste la cookie `color_mode` y redirige |
@@ -20,6 +20,25 @@ hacia `apps/api`.
 | `/health` | Smoke del worker (no resuelve tienda) |
 
 El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), combinable con cualquier tema; los HTML solo documentan estructura y no se sirven.
+
+### Filtro `Precio máximo` (`/catalogo`)
+
+- Campo numérico (`min=0`, `step=0.01`, `inputMode="decimal"`) en el sidebar de
+  escritorio y dentro del popover móvil (borrador + `Aplicar`, `Limpiar` vacía
+  el borrador sin tocar la URL), con la etiqueta `Precio máximo (<MONEDA>)`.
+- El usuario escribe en unidades de la moneda de la tienda y la URL lleva
+  `?maxPrice=` en **unidad mínima** (`42` → `4200`, `38.5` → `3850`), calculado
+  con `CURRENCY_MINOR_EXPONENT` sin errores de coma flotante
+  (`lib/catalog-filters.ts`: `majorToMinor`/`minorToMajorInput`). El API filtra
+  de forma inclusiva `priceMinor <= maxPrice` antes de paginar.
+- Saneo en el frontend (`lib/urls.ts: parseMaxPriceParam`): `maxPrice=` vacío,
+  negativo, decimal, no numérico o > `100_000_000` se descarta y no se reenvía
+  al API; el catálogo responde 200 sin filtro de precio (nunca 500). El valor
+  aplicado se refleja en el campo al cargar.
+- El badge de filtros activos del popover cuenta `maxPrice` como 1 filtro
+  (2 si además hay categoría). Paginación, orden, enlaces de categoría, chips,
+  buscador global, canonical y `Limpiar` conservan o quitan `maxPrice` según
+  corresponda; `/productos` y `/` lo conservan en el redirect.
 
 ## Resolución de host
 

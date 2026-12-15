@@ -13,7 +13,7 @@ import {
 
 import { ColorModeToggle } from "./color-mode-toggle";
 import type { StoreSummary } from "~/lib/store-context";
-import { catalogHref, homeHref } from "~/lib/urls";
+import { catalogHref, homeHref, parseMaxPriceParam } from "~/lib/urls";
 
 /**
  * Storefront shell (layout vitrina): barra de contacto opcional, header sticky
@@ -81,6 +81,9 @@ export function StorefrontShell({
   const isCatalogPage =
     location.pathname.startsWith("/catalogo") || location.pathname.startsWith("/producto");
   const currentQuery = new URLSearchParams(location.search).get("q") ?? "";
+  const currentMaxPrice = parseMaxPriceParam(
+    new URLSearchParams(location.search).get("maxPrice"),
+  );
 
   const address = store.address?.trim() || null;
   const phone = store.phone?.trim() || null;
@@ -175,6 +178,9 @@ export function StorefrontShell({
             className="order-3 w-full md:order-none md:max-w-md md:flex-1"
           >
             {siteId ? <input type="hidden" name="siteId" value={siteId} /> : null}
+            {currentMaxPrice !== null ? (
+              <input type="hidden" name="maxPrice" value={currentMaxPrice} />
+            ) : null}
             <label htmlFor="storefront-search" className="sr-only">
               Buscar productos en el catálogo
             </label>

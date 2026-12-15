@@ -70,11 +70,17 @@ describe("URLs del storefront", () => {
 
   it("lee y acota los query params del catálogo incluyendo sort", () => {
     const url = new URL("http://demo.localhost:5173/catalogo?category= zapatos &q=&page=0");
-    expect(readCatalogQuery(url)).toEqual({ category: "zapatos", q: null, page: 1, sort: "default" });
+    expect(readCatalogQuery(url)).toEqual({
+      category: "zapatos",
+      q: null,
+      maxPrice: null,
+      page: 1,
+      sort: "default",
+    });
 
     expect(
       readCatalogQuery(new URL("http://demo.localhost:5173/catalogo?q=camisa&page=99999&sort=price-desc")),
-    ).toEqual({ category: null, q: "camisa", page: 10000, sort: "price-desc" });
+    ).toEqual({ category: null, q: "camisa", maxPrice: null, page: 10000, sort: "price-desc" });
 
     expect(
       readCatalogQuery(new URL("http://demo.localhost:5173/catalogo?sort=price-asc")).sort,
@@ -84,6 +90,54 @@ describe("URLs del storefront", () => {
     ).toBe("default");
     expect(readCatalogQuery(new URL("http://demo.localhost:5173/catalogo?page=abc")).page).toBe(1);
     expect(readCatalogQuery(new URL("http://demo.localhost:5173/catalogo?page=-3")).page).toBe(1);
+  });
+
+  it("lee maxPrice en unidad mínima y descarta valores corruptos", () => {
+    expect(
+      readCatalogQuery(new URL("http://demo.localhost:5173/catalogo?maxPrice=4200")).maxPrice,
+    ).toBe(4200);
+    expect(
+      readCatalogQuery(new URL("http://demo.localhost:5173/catalogo?maxPrice=0")).maxPrice,
+    ).toBe(0);
+    expect(
+      readCatalogQuery(new URL("http://demo.localhost:5173/catalogo?maxPrice=100000000")).maxPrice,
+    ).toBe(100_000_000);
+
+    for (const raw of ["", "abc", "-5", "12.5", "100000001", "1e3"]) {
+      expect(
+        readCatalogQuery(
+          new URL(`http://demo.localhost:5173/catalogo?maxPrice=${encodeURIComponent(raw)}`),
+        ).maxPrice,
+        `maxPrice=${raw}`,
+      ).toBeNull();
+    }
+  });
+
+  it("catalogHref conserva maxPrice y lo omite si es null o inválido", () => {
+    expect(
+      catalogHref({
+        category: "ojos",
+        q: null,
+        maxPrice: 4200,
+        sort: "price-asc",
+        page: 2,
+        siteId: "demo",
+      }),
+    ).toBe("/catalogo?category=ojos&maxPrice=4200&sort=price-asc&page=2&siteId=demo");
+    expect(catalogHref({ maxPrice: 0 })).toBe("/catalogo?maxPrice=0");
+    expect(catalogHref({ maxPrice: null })).toBe("/catalogo");
+    expect(catalogHref({ maxPrice: Number.NaN })).toBe("/catalogo");
+    expect(catalogHref({ maxPrice: 100_000_001 })).toBe("/catalogo");
+    expect(catalogHref({ maxPrice: 12.5 })).toBe("/catalogo");
+  });
+
+  it("pageHref y categoryHref conservan maxPrice", () => {
+    expect(pageHref(2, { category: "ojos", maxPrice: 4200, siteId: "demo" })).toBe(
+      "/catalogo?category=ojos&maxPrice=4200&page=2&siteId=demo",
+    );
+    expect(categoryHref("ojos", { maxPrice: 4200, siteId: "demo" })).toBe(
+      "/catalogo?category=ojos&maxPrice=4200&siteId=demo",
+    );
   });
 
   it("calcula el total de páginas", () => {

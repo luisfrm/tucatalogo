@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   activeFilterCount,
   categoryFilterOptions,
+  majorToMinor,
+  minorToMajorInput,
   sortFilterOptions,
 } from "../app/lib/catalog-filters";
 
@@ -23,6 +25,32 @@ describe("filtros del catálogo", () => {
   it("cuenta solo los filtros aplicados (no el borrador ni la búsqueda)", () => {
     expect(activeFilterCount({ category: null })).toBe(0);
     expect(activeFilterCount({ category: "ojos" })).toBe(1);
+    expect(activeFilterCount({ category: null, maxPrice: 4200 })).toBe(1);
+    expect(activeFilterCount({ category: null, maxPrice: 0 })).toBe(1);
+    expect(activeFilterCount({ category: "ojos", maxPrice: 4200 })).toBe(2);
+    expect(activeFilterCount({ category: "ojos", maxPrice: null })).toBe(1);
+  });
+
+  it("convierte precio máximo de unidad mayor a unidad mínima sin errores de coma flotante", () => {
+    expect(majorToMinor("42", "USD")).toBe(4200);
+    expect(majorToMinor("38.5", "EUR")).toBe(3850);
+    expect(majorToMinor("38,5", "USD")).toBe(3850);
+    expect(majorToMinor("0.01", "COP")).toBe(1);
+    expect(majorToMinor("0", "VES")).toBe(0);
+    expect(majorToMinor(" 1 000 ", "ARS")).toBe(100_000);
+    expect(majorToMinor("1000000", "USD")).toBe(100_000_000);
+
+    for (const raw of ["", "  ", "abc", "-1", "12.345", "1000000.01", "1.2.3"]) {
+      expect(majorToMinor(raw, "USD"), raw).toBeNull();
+    }
+  });
+
+  it("formatea la unidad mínima para el input mayor sin ceros sobrantes", () => {
+    expect(minorToMajorInput(4200, "USD")).toBe("42");
+    expect(minorToMajorInput(3850, "USD")).toBe("38.5");
+    expect(minorToMajorInput(4205, "EUR")).toBe("42.05");
+    expect(minorToMajorInput(0, "COP")).toBe("0");
+    expect(minorToMajorInput(100, "USD")).toBe("1");
   });
 
   it("expone las opciones de orden del selector", () => {

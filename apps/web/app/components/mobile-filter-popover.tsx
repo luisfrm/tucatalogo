@@ -1,46 +1,63 @@
+import type { Currency } from "@tucatalogo/types";
 import { Button, cn, Popover } from "@tucatalogo/ui";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 
 import type { CatalogCategoryData } from "./catalog-filters-sidebar";
-import { activeFilterCount, categoryFilterOptions } from "~/lib/catalog-filters";
+import {
+  activeFilterCount,
+  categoryFilterOptions,
+  majorToMinor,
+  minorToMajorInput,
+} from "~/lib/catalog-filters";
 import type { CatalogQuery } from "~/lib/urls";
 import { catalogHref } from "~/lib/urls";
 
 /**
- * Popover de filtros en móvil (<1024px): estado borrador sobre la categoría
- * aplicada en la URL. `Limpiar` vacía el borrador, `Cancelar` (o `Escape`)
- * descarta y `Aplicar` navega a `/catalogo` con la query. El badge del botón
- * cuenta solo filtros aplicados en la URL, nunca el borrador.
+ * Popover de filtros en móvil (<1024px): estado borrador sobre la categoría y
+ * el precio máximo aplicados en la URL. `Limpiar` vacía el borrador, `Cancelar`
+ * (o `Escape`) descarta y `Aplicar` navega a `/catalogo` con la query. El badge
+ * del botón cuenta solo filtros aplicados en la URL, nunca el borrador.
  */
 export function MobileFilterPopover({
   categories,
   query,
   siteId,
+  currency,
 }: {
   categories: CatalogCategoryData[];
   query: CatalogQuery;
   siteId: string | null;
+  currency: Currency | null;
 }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [draftCategory, setDraftCategory] = useState<string | null>(query.category);
+  const appliedMaxPriceInput =
+    currency && query.maxPrice !== null ? minorToMajorInput(query.maxPrice, currency) : "";
+  const [draftMaxPrice, setDraftMaxPrice] = useState(appliedMaxPriceInput);
 
   const options = categoryFilterOptions(categories);
-  const appliedCount = activeFilterCount({ category: query.category });
+  const appliedCount = activeFilterCount({
+    category: query.category,
+    maxPrice: query.maxPrice,
+  });
 
   function handleOpenChange(nextOpen: boolean) {
     if (nextOpen) {
       setDraftCategory(query.category);
+      setDraftMaxPrice(appliedMaxPriceInput);
     }
     setOpen(nextOpen);
   }
 
   function handleApply() {
+    const maxPrice = currency ? majorToMinor(draftMaxPrice, currency) : null;
     navigate(
       catalogHref({
         category: draftCategory,
         q: query.q,
+        maxPrice,
         sort: query.sort,
         siteId,
       }),
@@ -89,7 +106,10 @@ export function MobileFilterPopover({
             variant="ghost"
             size="md"
             className="px-2 text-primary underline"
-            onClick={() => setDraftCategory(null)}
+            onClick={() => {
+              setDraftCategory(null);
+              setDraftMaxPrice("");
+            }}
           >
             Limpiar
           </Button>
@@ -126,7 +146,23 @@ export function MobileFilterPopover({
           </div>
         </fieldset>
 
-        {/* #8: filtro Precio máximo (maxPrice) */}
+        {currency ? (
+          <div className="flex flex-col gap-2">
+            <label htmlFor="mobile-filtro-precio-maximo" className="text-sm font-semibold text-text">
+              Precio máximo ({currency})
+            </label>
+            <input
+              id="mobile-filtro-precio-maximo"
+              type="number"
+              min={0}
+              step="0.01"
+              inputMode="decimal"
+              value={draftMaxPrice}
+              onChange={(event) => setDraftMaxPrice(event.target.value)}
+              className="h-11 w-full min-w-0 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base tabular-nums text-text focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+            />
+          </div>
+        ) : null}
 
         <div className="flex items-center justify-end gap-2 border-t-[length:var(--border-width)] border-border pt-3">
           <Button type="button" variant="ghost" size="md" onClick={() => setOpen(false)}>
