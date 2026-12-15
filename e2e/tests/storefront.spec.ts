@@ -21,7 +21,9 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
     expect(home?.status()).toBe(200);
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(store.storeName);
-    await expect(page.locator("style[data-theme-tokens]")).toContainText("--bg-home:");
+    // `innerHTML()` porque el contenido de <style> no es innerText (toContainText daría "").
+    const homeTokens = await page.locator("style[data-theme-tokens]").innerHTML();
+    expect(homeTokens).toContain("--bg-home: linear-gradient(");
 
     await page.goto(`${base}/productos?q=producto-e2e-1`);
     await expect(page).toHaveURL(/\/catalogo\?q=producto-e2e-1$/);
@@ -215,6 +217,7 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
     const darkTokens = await page.locator("style[data-theme-tokens]").textContent();
     expect(darkTokens).toContain('[data-color-mode="dark"]');
     expect(darkTokens).toContain("--color-bg");
+    expect(darkTokens).toContain("--bg-home: linear-gradient(");
 
     await page.getByRole("button", { name: "Activar modo claro" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-color-mode", "light");
