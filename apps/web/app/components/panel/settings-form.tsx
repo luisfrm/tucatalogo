@@ -1,11 +1,5 @@
 import type { Currency, PanelStore } from "@tucatalogo/types";
-import {
-  THEME_TOKEN_CSS_VARS,
-  THEME_TOKEN_KEYS,
-  applyPrimaryColor,
-  getTheme,
-  type ThemeMetadata,
-} from "@tucatalogo/themes";
+import type { ThemeMetadata } from "@tucatalogo/themes";
 import { Button, Input, Select, cn } from "@tucatalogo/ui";
 import { useId, useMemo, useState } from "react";
 import { Form } from "react-router";
@@ -15,9 +9,9 @@ import { buildWhatsappPreview, whatsappTemplateUsesPlaceholders, type PanelActio
 import { Field, FormError, PanelAlert } from "./panel-ui";
 
 /**
- * Formulario de datos de la tienda. Es cliente solo por los controles
- * sincronizados (color picker ↔ hex) y el preview de WhatsApp; la validación
- * real y la escritura ocurren en el action con los schemas Zod compartidos.
+ * Formulario de datos de la tienda. Es cliente solo por el preview de
+ * WhatsApp; la validación real y la escritura ocurren en el action con los
+ * schemas Zod compartidos.
  */
 
 const CURRENCY_NOTES: Record<Currency, string> = {
@@ -28,43 +22,21 @@ const CURRENCY_NOTES: Record<Currency, string> = {
   ARS: "Peso argentino (2 decimales).",
 };
 
-function isHex(value: string): boolean {
-  return /^#[0-9a-fA-F]{6}$/.test(value);
-}
-
 function ThemeCard({
   theme,
   selected,
   mode,
-  primaryColor,
   onSelect,
 }: {
   theme: ThemeMetadata;
   selected: boolean;
   mode: "light" | "dark";
-  primaryColor: string;
   onSelect: () => void;
 }) {
-  const inlineTokens = useMemo(() => {
-    if (!isHex(primaryColor)) return undefined;
-    try {
-      const def = getTheme(theme.id);
-      const tokens = applyPrimaryColor(def.modes[mode], mode, primaryColor, def.colorProfile);
-      const style: Record<string, string> = {};
-      for (const key of THEME_TOKEN_KEYS) {
-        style[THEME_TOKEN_CSS_VARS[key]] = tokens[key];
-      }
-      return style;
-    } catch {
-      return undefined;
-    }
-  }, [theme.id, mode, primaryColor]);
-
   return (
     <label
       data-theme={theme.id}
       data-color-mode={mode}
-      style={inlineTokens}
       className={cn(
         "relative flex cursor-pointer flex-col gap-2 rounded-[var(--radius-md)] border-[length:var(--border-width)] p-3 transition-colors",
         "bg-bg text-text",
@@ -126,7 +98,6 @@ export function SettingsForm({
 }) {
   const [name, setName] = useState(store.name);
   const [themeId, setThemeId] = useState(store.themeId);
-  const [color, setColor] = useState(store.primaryColor);
   const [colorModeDefault, setColorModeDefault] = useState(store.colorModeDefault);
   const [currency, setCurrency] = useState(store.currency);
   const [whatsappNumber, setWhatsappNumber] = useState(store.whatsappNumber ?? "");
@@ -229,40 +200,12 @@ export function SettingsForm({
             }
           />
         </Field>
-
-        <Field
-          id={`${idPrefix}-color`}
-          label="Color principal"
-          hint="El motor OKLCH ajusta el contraste a AA. Se usa como acento."
-          error={fieldErrors.primaryColor ?? (isHex(color) ? undefined : "Usa un hex #RRGGBB.")}
-          required
-        >
-          <div className="flex items-center gap-2">
-            <input
-              type="color"
-              aria-label="Elegir color principal"
-              value={isHex(color) ? color : store.primaryColor}
-              onChange={(event) => setColor(event.currentTarget.value.toUpperCase())}
-              className="h-11 w-14 cursor-pointer rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface p-1"
-            />
-            <Input
-              id={`${idPrefix}-color`}
-              name="primaryColor"
-              value={color}
-              maxLength={7}
-              invalid={!isHex(color)}
-              aria-describedby={fieldErrors.primaryColor ? `${idPrefix}-color-error` : `${idPrefix}-color-hint`}
-              onChange={(event) => setColor(event.currentTarget.value.trim().toUpperCase())}
-              className="font-mono uppercase"
-            />
-          </div>
-        </Field>
       </div>
 
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm font-medium">Tema del catálogo</legend>
         <p className="text-xs text-text-muted">
-          La vista previa usa tu color principal y modo seleccionados en vivo. El panel siempre mantiene su superficie neutral.
+          La vista previa usa el modo seleccionado en vivo. El panel siempre mantiene su superficie neutral.
         </p>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {themes.map((theme) => (
@@ -270,7 +213,6 @@ export function SettingsForm({
               key={theme.id}
               theme={theme}
               mode={colorModeDefault}
-              primaryColor={color}
               selected={themeId === theme.id}
               onSelect={() => setThemeId(theme.id)}
             />
@@ -278,26 +220,6 @@ export function SettingsForm({
         </div>
         {fieldErrors.themeId ? <FormError message={fieldErrors.themeId} /> : null}
       </fieldset>
-
-      <div className="rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border bg-surface-2 p-3">
-        <p className="text-sm font-medium">Vista del acento elegido</p>
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <span
-            aria-hidden="true"
-            className="size-10 rounded-full border border-black/10"
-            style={{ backgroundColor: isHex(color) ? color : store.primaryColor }}
-          />
-          <span
-            className="inline-flex h-9 items-center rounded-[var(--radius-md)] px-3 text-sm font-medium text-white shadow-[var(--shadow-sm)]"
-            style={{ backgroundColor: isHex(color) ? color : store.primaryColor }}
-          >
-            Botón de ejemplo
-          </span>
-          <span className="text-xs text-text-muted">
-            El texto del botón se recalcula para cumplir contraste al guardar.
-          </span>
-        </div>
-      </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
@@ -361,7 +283,7 @@ export function SettingsForm({
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit">Guardar cambios</Button>
         <span className="text-xs text-text-muted">
-          Los cambios de tema y color se ven en la tienda al guardar.
+          Los cambios de tema se ven en la tienda al guardar.
         </span>
       </div>
     </Form>

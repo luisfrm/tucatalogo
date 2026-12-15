@@ -179,7 +179,6 @@ export async function action({ request, context }: Route.ActionArgs) {
       slug: formData.get("slug"),
       currency: formData.get("currency"),
       themeId: formData.get("themeId"),
-      primaryColor: formData.get("primaryColor") || undefined,
       code: formData.get("code"),
     });
 
@@ -239,13 +238,6 @@ export default function Registro({ loaderData }: Route.ComponentProps) {
   const [step, setStep] = useState<SignupStep>(1);
   const [draft, setDraft] = useState<OwnerDraft>(() => ({ ...EMPTY_OWNER_DRAFT }));
   const [themeId, setThemeId] = useState<string | null>(initialThemeId);
-  const [primaryColor, setPrimaryColor] = useState<string>(
-    () =>
-      themeMetadata.find((t) => t.id === initialThemeId)?.defaultPrimaryColor ??
-      themeMetadata[0]?.defaultPrimaryColor ??
-      "#C09299",
-  );
-  const [colorCustomized, setColorCustomized] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [notice, setNotice] = useState<{ tone: "info" | "error"; text: string } | null>(
     null,
@@ -313,7 +305,6 @@ export default function Registro({ loaderData }: Route.ComponentProps) {
         slug: string;
         currency: OwnerDraft["currency"];
         themeId: string;
-        primaryColor: string;
       }>;
       setDraft((prev) => ({
         ...prev,
@@ -325,10 +316,6 @@ export default function Registro({ loaderData }: Route.ComponentProps) {
       }));
       if (!initialThemeId && saved.themeId && themeIds.includes(saved.themeId as (typeof themeIds)[number])) {
         setThemeId(saved.themeId);
-      }
-      if (saved.primaryColor && /^#[0-9a-fA-F]{6}$/.test(saved.primaryColor)) {
-        setPrimaryColor(saved.primaryColor);
-        setColorCustomized(true);
       }
     } catch {
       // Ignore invalid sessionStorage data.
@@ -355,13 +342,12 @@ export default function Registro({ loaderData }: Route.ComponentProps) {
           slug: draft.slug,
           currency: draft.currency,
           themeId,
-          primaryColor,
         }),
       );
     } catch {
       // Ignore storage errors.
     }
-  }, [draft.name, draft.email, draft.storeName, draft.slug, draft.currency, themeId, primaryColor, step]);
+  }, [draft.name, draft.email, draft.storeName, draft.slug, draft.currency, themeId, step]);
 
   // Comprobación en vivo del slug (debounce 300 ms contra el resource route).
   useEffect(() => {
@@ -606,7 +592,6 @@ export default function Registro({ loaderData }: Route.ComponentProps) {
         slug: draft.slug,
         currency: draft.currency,
         themeId: themeId ?? "",
-        primaryColor: /^#[0-9a-fA-F]{6}$/.test(primaryColor) ? primaryColor : "",
         code: code.trim(),
       },
       { method: "post" },
@@ -697,18 +682,7 @@ export default function Registro({ loaderData }: Route.ComponentProps) {
                 <ThemePicker
                   themes={themeMetadata}
                   value={themeId}
-                  primaryColor={primaryColor}
-                  onChange={(nextThemeId) => {
-                    setThemeId(nextThemeId);
-                    if (!colorCustomized) {
-                      const nextDefault = themeMetadata.find((t) => t.id === nextThemeId)?.defaultPrimaryColor;
-                      if (nextDefault) setPrimaryColor(nextDefault);
-                    }
-                  }}
-                  onPrimaryColorChange={(hex) => {
-                    setColorCustomized(true);
-                    setPrimaryColor(hex);
-                  }}
+                  onChange={(nextThemeId) => setThemeId(nextThemeId)}
                   error={errors.theme}
                 />
               )

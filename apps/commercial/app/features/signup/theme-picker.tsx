@@ -1,29 +1,23 @@
 import { useState } from "react";
 import type { ThemeMetadata } from "@tucatalogo/themes";
 import type { ColorMode } from "@tucatalogo/types";
-import { Badge, Input } from "@tucatalogo/ui";
+import { Badge } from "@tucatalogo/ui";
 
 import { RealStorefrontPreview } from "~/components/real-storefront-preview";
 import { ThemeFontLoader } from "~/components/theme-fonts";
 
-const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
-
 /**
- * Step 2 theme and brand color picker with live light/dark storefront preview.
+ * Step 2 theme picker with live light/dark storefront preview.
  */
 export function ThemePicker({
   themes,
   value,
-  primaryColor,
   onChange,
-  onPrimaryColorChange,
   error,
 }: {
   themes: readonly ThemeMetadata[];
   value: string | null;
-  primaryColor: string;
   onChange: (themeId: string) => void;
-  onPrimaryColorChange: (hex: string) => void;
   error?: string;
 }) {
   const errorId = error ? "signup-theme-error" : undefined;
@@ -31,10 +25,6 @@ export function ThemePicker({
   const [previewMode, setPreviewMode] = useState<ColorMode>(
     selectedTheme?.defaultPreviewMode ?? "light",
   );
-
-  const validHex = HEX_COLOR_RE.test(primaryColor)
-    ? primaryColor
-    : selectedTheme?.defaultPrimaryColor ?? "#C09299";
 
   return (
     <fieldset
@@ -45,12 +35,10 @@ export function ThemePicker({
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <legend className="text-sm font-semibold text-text">
-            Tema y color de tu tienda
-          </legend>
+          <legend className="text-sm font-semibold text-text">Tema de tu tienda</legend>
           <p className="mt-1 text-xs leading-relaxed text-text-muted">
-            Todos los temas tienen versión clara y oscura. El motor OKLCH ajusta tu color de
-            marca para garantizar contraste AA.
+            Todos los temas tienen versión clara y oscura y fijan su propia paleta con
+            contraste AA.
           </p>
         </div>
 
@@ -126,7 +114,6 @@ export function ThemePicker({
                   themeId={theme.id}
                   mode={cardMode}
                   viewport="mobile"
-                  primaryColor={selected ? validHex : undefined}
                 />
               </div>
 
@@ -147,45 +134,6 @@ export function ThemePicker({
             </label>
           );
         })}
-      </div>
-
-      {/* Brand primary color customization */}
-      <div className="rounded-[var(--radius-lg)] border border-border bg-surface-2/60 p-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <label
-              htmlFor="signup-primary-color"
-              className="text-sm font-semibold text-text"
-            >
-              Color principal de tu marca
-            </label>
-            <p className="mt-0.5 text-xs text-text-muted">
-              Personaliza botones y acentos. Se ajusta automáticamente para legibilidad.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <input
-              type="color"
-              aria-label="Selector visual de color principal"
-              value={validHex}
-              onChange={(event) =>
-                onPrimaryColorChange(event.currentTarget.value.toUpperCase())
-              }
-              className="h-11 w-14 cursor-pointer rounded-[var(--radius-md)] border border-border-strong bg-surface p-1"
-            />
-            <Input
-              id="signup-primary-color"
-              name="primaryColor"
-              value={primaryColor}
-              maxLength={7}
-              onChange={(event) =>
-                onPrimaryColorChange(event.currentTarget.value.trim().toUpperCase())
-              }
-              className="w-28 font-mono uppercase"
-              placeholder="#C09299"
-            />
-          </div>
-        </div>
       </div>
 
       {error ? (
