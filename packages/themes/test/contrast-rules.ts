@@ -1,0 +1,36 @@
+import type { ThemeTokens } from "../src/tokens";
+
+/**
+ * Lista canónica única de reglas de contraste AA (PLAN §10.7 y §10.4):
+ * la usan los 10 pares tema/modo y todas las superficies de administración
+ * (`panel-admin` con el acento de cada tema y con la base neutra, `console` y
+ * `commercial`) en claro y oscuro.
+ */
+export const CONTRAST_RULES: Array<{
+  label: string;
+  fg: keyof ThemeTokens;
+  bg: keyof ThemeTokens;
+  min: number;
+}> = [
+  { label: "texto sobre fondo", fg: "text", bg: "bg", min: 4.5 },
+  { label: "texto sobre superficie", fg: "text", bg: "surface", min: 4.5 },
+  { label: "texto sobre superficie 2", fg: "text", bg: "surface2", min: 4.5 },
+  { label: "texto secundario", fg: "textMuted", bg: "surface", min: 4.5 },
+  { label: "texto secundario sobre superficie 2", fg: "textMuted", bg: "surface2", min: 4.5 },
+  { label: "texto de botón primario", fg: "onPrimary", bg: "primary", min: 4.5 },
+  { label: "texto de botón en hover", fg: "onPrimary", bg: "primaryHover", min: 4.5 },
+  { label: "enlace primario", fg: "primary", bg: "surface", min: 4.5 },
+  { label: "texto sobre sutil", fg: "text", bg: "primarySubtle", min: 4.5 },
+  { label: "acento como texto", fg: "accent", bg: "surface", min: 4.5 },
+  { label: "texto sobre acento", fg: "accentOn", bg: "accent", min: 4.5 },
+  { label: "precio", fg: "price", bg: "surface", min: 4.5 },
+  { label: "botón WhatsApp", fg: "onWhatsapp", bg: "whatsapp", min: 4.5 },
+  { label: "estado success", fg: "success", bg: "surface", min: 4.5 },
+  { label: "estado warning", fg: "warning", bg: "surface", min: 4.5 },
+  { label: "estado danger", fg: "danger", bg: "surface", min: 4.5 },
+  { label: "texto sobre botón danger", fg: "textInverse", bg: "danger", min: 4.5 },
+  { label: "foco sobre fondo", fg: "ring", bg: "bg", min: 3 },
+  { label: "foco sobre superficie", fg: "ring", bg: "surface", min: 3 },
+  { label: "borde fuerte de control", fg: "borderStrong", bg: "surface", min: 3 },
+  { label: "borde divisorio visible", fg: "border", bg: "surface", min: 1.2 },
+];

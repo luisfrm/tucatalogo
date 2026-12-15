@@ -160,7 +160,7 @@ describe("CSS de administración", () => {
 
     const commercial = renderAdminCss({ surface: "commercial" });
     expect(commercial).toContain("--color-primary: #A40040;");
-    expect(commercial).toContain("--color-accent: #DD6F23;");
+    expect(commercial).toContain("--color-accent: #A4530E;");
     expect(commercialTheme("light").onPrimary).toBe("#FFFFFF");
   });
 

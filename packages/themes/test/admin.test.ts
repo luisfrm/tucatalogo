@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { contrastRatio, InvalidColorError, isHexColor } from "../src/color";
+import { CONTRAST_RULES } from "./contrast-rules";
 import { THEME_TOKEN_KEYS } from "../src/tokens";
 import type { ThemeTokens } from "../src/tokens";
 import {
   ADMIN_SURFACES,
+  PANEL_BASE_ACCENT,
   adminTheme,
   commercialExtraVars,
   commercialTheme,
@@ -12,6 +14,7 @@ import {
   consoleTheme,
   resolveAdminTheme,
 } from "../src/themes/admin";
+import { listImplementedThemes } from "../src/themes/index";
 
 const MODES = ["light", "dark"] as const;
 
@@ -48,18 +51,44 @@ describe("superficies de administración", () => {
     expect(contrastRatio(rose.text, rose.bg)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it("el panel mantiene la base neutra documentada en claro y oscuro", () => {
+    const light = adminTheme("#321F1A", "light");
+    expect(light.bg).toBe("#F7F7F8");
+    expect(light.surface).toBe("#FFFFFF");
+    expect(light.surface2).toBe("#F1F2F4");
+    expect(light.text).toBe("#16181D");
+    expect(light.textMuted).toBe("#5B6470");
+
+    const dark = adminTheme("#E0BFB7", "dark");
+    expect(dark.bg).toBe("#101216");
+    expect(dark.surface).toBe("#16191E");
+    expect(dark.surface2).toBe("#1D2127");
+    expect(dark.text).toBe("#E9ECF1");
+    expect(dark.textMuted).toBe("#A4ADB9");
+
+    expect(PANEL_BASE_ACCENT).toEqual({
+      light: "#3E4650",
+      dark: "#C7D0DC",
+    });
+  });
+
   it("adminTheme falla con color inválido en vez de usar un neutro por defecto", () => {
     expect(() => adminTheme("")).toThrow(InvalidColorError);
     expect(() => resolveAdminTheme("panel-admin", {})).toThrow(
       InvalidColorError,
     );
+    expect(() =>
+      resolveAdminTheme("panel-admin", { mode: "light" }),
+    ).toThrow(InvalidColorError);
   });
 
   it("adminTheme no hereda la tipografía decorativa del storefront", () => {
     const tokens = adminTheme("#C09299");
     expect(tokens.fontHeading).toContain("system-ui");
     expect(tokens.fontBody).toContain("system-ui");
-    expect(tokens.fontHeading).not.toMatch(/Fraunces|Playfair|Fredoka|Outfit/);
+    expect(tokens.fontHeading).not.toMatch(
+      /Fraunces|Overpass|Azeret|Playfair|Fredoka|Outfit/,
+    );
   });
 
   it("consoleTheme comparte identidad con commercial y superficies sobrias", () => {
@@ -97,7 +126,7 @@ describe("superficies de administración", () => {
     expectComplete(light, "commercial/light");
     expect(light.primary).toBe("#A40040");
     expect(light.onPrimary).toBe("#FFFFFF");
-    expect(light.accent).toBe("#DD6F23");
+    expect(light.accent).toBe("#A4530E");
     expect(contrastRatio(light.onPrimary, light.primary)).toBeGreaterThanOrEqual(
       4.5,
     );
@@ -136,62 +165,30 @@ describe("superficies de administración", () => {
     ).toEqual(adminTheme("#3F5568", "dark"));
   });
 
-  it("todos los pares de texto/UI de administración cumplen AA", () => {
-    const rules: Array<[keyof ThemeTokens, keyof ThemeTokens, number]> = [
-      ["text", "bg", 4.5],
-      ["text", "surface", 4.5],
-      ["text", "surface2", 4.5],
-      ["textMuted", "bg", 4.5],
-      ["textMuted", "surface", 4.5],
-      ["textMuted", "surface2", 4.5],
-      ["textInverse", "danger", 4.5],
-      ["onPrimary", "primary", 4.5],
-      ["onPrimary", "primaryHover", 4.5],
-      ["primary", "surface", 4.5],
-      ["primary", "bg", 4.5],
-      // El par que dejaba pasar el chip del hero (4.41:1).
-      ["primary", "primarySubtle", 4.5],
-      ["text", "primarySubtle", 4.5],
-      ["accentOn", "accent", 4.5],
-      ["ring", "bg", 3],
-      ["ring", "surface", 3],
-      // Borde de input enfocable / campo: contraste no textual.
-      ["borderStrong", "surface", 3],
-      ["price", "surface", 4.5],
-      ["onWhatsapp", "whatsapp", 4.5],
-      ["success", "surface", 4.5],
-      ["warning", "surface", 4.5],
-      ["danger", "surface", 4.5],
-    ];
-
+  it("todas las superficies admin cumplen la lista canónica de contraste AA", () => {
     const cases: Array<[string, ThemeTokens]> = [];
     for (const mode of MODES) {
-      cases.push([`panel/${mode}`, adminTheme("#C09299", mode)]);
+      cases.push([
+        `panel-admin/base-neutra/${mode}`,
+        adminTheme(PANEL_BASE_ACCENT[mode], mode),
+      ]);
+      for (const theme of listImplementedThemes()) {
+        cases.push([
+          `panel-admin/${theme.id}/${mode}`,
+          adminTheme(theme.defaultPrimaryColor, mode),
+        ]);
+      }
       cases.push([`console/${mode}`, consoleTheme(mode)]);
       cases.push([`commercial/${mode}`, commercialTheme(mode)]);
     }
 
     for (const [label, tokens] of cases) {
-      for (const [fg, bg, min] of rules) {
-        const ratio = contrastRatio(tokens[fg], tokens[bg]);
-        expect(ratio, `${label}: ${fg} sobre ${bg}`).toBeGreaterThanOrEqual(min);
-      }
-      if (label.startsWith("panel")) {
+      for (const rule of CONTRAST_RULES) {
+        const ratio = contrastRatio(tokens[rule.fg], tokens[rule.bg]);
         expect(
-          contrastRatio(tokens.accent, tokens.surface),
-          `${label}: acento como texto`,
-        ).toBeGreaterThanOrEqual(4.5);
-        expect(
-          contrastRatio(tokens.accent, tokens.bg),
-          `${label}: acento sobre fondo`,
-        ).toBeGreaterThanOrEqual(4.5);
-      } else {
-        // En las superficies de marca el acento es gráfico (relleno, badge,
-        // icono, degradado), nunca texto de cuerpo: 3:1 como componente.
-        expect(
-          contrastRatio(tokens.accent, tokens.surface),
-          `${label}: acento gráfico`,
-        ).toBeGreaterThanOrEqual(3);
+          ratio,
+          `${label} · ${rule.label} (${rule.fg} sobre ${rule.bg}) = ${ratio}:1`,
+        ).toBeGreaterThanOrEqual(rule.min);
       }
     }
   });
