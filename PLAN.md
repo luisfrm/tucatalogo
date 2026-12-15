@@ -687,7 +687,7 @@ repositories/ → Drizzle/D1 + R2. Devuelve modelos de dominio.
 | GET | `/public/:slug/store` | Tienda + tema + contacto/bio + moneda + WhatsApp (sin `primaryColor`). 404 si no existe o está suspendida |
 | GET | `/public/:slug/links` | Enlaces ordenados por `sortOrder` (empates por `createdAt`) |
 | GET | `/public/:slug/hero` | Slides activos ordenados |
-| GET | `/public/:slug/products` | Filtro por categoría, búsqueda `q`, paginación de 24 |
+| GET | `/public/:slug/products` | Filtro por categoría, búsqueda `q`, precio máximo `maxPrice` (unidad mínima, inclusivo), paginación de 24 |
 | GET | `/public/:slug/products/:productSlug` | Solo `is_active = 1 AND is_deleted = 0` |
 | GET | `/public/:slug/sitemap` | Slugs y `updated_at` para que `web` genere el XML |
 

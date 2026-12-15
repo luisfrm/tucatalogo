@@ -41,6 +41,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     listPublicProducts(runtime.api, slug, {
       category: query.category ?? undefined,
       q: query.q ?? undefined,
+      maxPrice: query.maxPrice ?? undefined,
       page: query.page,
     }),
     listPublicCategories(runtime.api, slug),
@@ -101,6 +102,9 @@ export function meta({ matches }: Route.MetaArgs) {
   const params = new URLSearchParams();
   if (query?.category) params.set("category", query.category);
   if (query?.q) params.set("q", query.q);
+  if (query?.maxPrice !== null && query?.maxPrice !== undefined) {
+    params.set("maxPrice", String(query.maxPrice));
+  }
   if (query && query.page > 1) params.set("page", String(query.page));
   const search = params.toString();
 
@@ -128,8 +132,11 @@ export default function Catalogo({ loaderData }: Route.ComponentProps) {
   const root = useRouteLoaderData<RootData>("root");
   const { query, products, categories, categoryMissing, siteId } = loaderData;
   const storeName = root?.store?.name ?? "la tienda";
+  const currency = root?.store?.currency ?? null;
   const activeCategory = categories.find((category) => category.slug === query.category);
-  const hasFilters = Boolean(query.category || query.q || query.page > 1);
+  const hasFilters = Boolean(
+    query.category || query.q || query.maxPrice !== null || query.page > 1,
+  );
   const pageOutOfRange = products.items.length === 0 && products.total > 0 && query.page > 1;
   const pages = totalPages(products.total, products.pageSize);
   const countLabel = products.total === 1 ? "1 producto" : `${products.total} productos`;
@@ -153,12 +160,22 @@ export default function Catalogo({ loaderData }: Route.ComponentProps) {
 
         <div className="flex flex-wrap items-center gap-3">
           <CatalogSort query={query} siteId={siteId} />
-          <MobileFilterPopover categories={categories} query={query} siteId={siteId} />
+          <MobileFilterPopover
+            categories={categories}
+            query={query}
+            siteId={siteId}
+            currency={currency}
+          />
         </div>
       </section>
 
       <div className="grid items-start gap-8 lg:grid-cols-[240px_minmax(0,1fr)]">
-        <CatalogFiltersSidebar categories={categories} query={query} siteId={siteId} />
+        <CatalogFiltersSidebar
+          categories={categories}
+          query={query}
+          siteId={siteId}
+          currency={currency}
+        />
 
         <div className="flex min-w-0 flex-col gap-5">
           <nav aria-label="Categorías" className="lg:hidden">
@@ -171,6 +188,7 @@ export default function Catalogo({ loaderData }: Route.ComponentProps) {
                       to={catalogHref({
                         category: option.value,
                         q: query.q,
+                        maxPrice: query.maxPrice,
                         sort: query.sort,
                         siteId,
                       })}
@@ -213,6 +231,7 @@ export default function Catalogo({ loaderData }: Route.ComponentProps) {
                       to={pageHref(1, {
                         category: query.category,
                         q: query.q,
+                        maxPrice: query.maxPrice,
                         sort: query.sort,
                         siteId,
                       })}
@@ -225,7 +244,7 @@ export default function Catalogo({ loaderData }: Route.ComponentProps) {
             ) : hasFilters ? (
               <EmptyState
                 title="No encontramos productos"
-                description={`No hay resultados para “${query.q ?? activeCategory?.label ?? query.category ?? "tu búsqueda"}”. Prueba con otras palabras o quita los filtros.`}
+                description={`No hay resultados para “${query.q ?? activeCategory?.label ?? query.category ?? (query.maxPrice !== null ? "el precio máximo" : "tu búsqueda")}”. Prueba con otras palabras o quita los filtros.`}
                 action={
                   <Button asChild variant="secondary" size="md">
                     <Link to={catalogHref({ siteId })}>Quitar filtros</Link>
@@ -245,7 +264,12 @@ export default function Catalogo({ loaderData }: Route.ComponentProps) {
               page={products.page}
               pageSize={products.pageSize}
               total={products.total}
-              query={{ category: query.category, q: query.q, sort: query.sort }}
+              query={{
+                category: query.category,
+                q: query.q,
+                maxPrice: query.maxPrice,
+                sort: query.sort,
+              }}
               siteId={siteId}
             />
           ) : null}

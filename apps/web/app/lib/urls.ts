@@ -49,9 +49,14 @@ export function panelHref(subpath = "", options: StoreHrefOptions = {}): string 
 
 export type CatalogSort = "default" | "price-asc" | "price-desc";
 
+/** Tope del contrato de `maxPrice` (mismo que `priceMinor` del panel, issue #8). */
+export const MAX_PRICE_MINOR = 100_000_000;
+
 export interface CatalogQuery {
   category: string | null;
   q: string | null;
+  /** Precio máximo en unidad mínima de la moneda de la tienda; `null` = sin filtro. */
+  maxPrice: number | null;
   page: number;
   sort: CatalogSort;
 }
@@ -68,20 +73,42 @@ function parseCatalogSort(value: string | null): CatalogSort {
   return "default";
 }
 
-/** Lee `?category=&q=&sort=&page=` sin confiar en el navegador (PLAN §8.4). */
+/**
+ * Valida un `maxPrice` en unidad mínima: entero `0..MAX_PRICE_MINOR`.
+ * Vacío o corrupto → `null` (el frontend nunca reenvía basura al API).
+ */
+export function parseMaxPriceParam(value: string | null): number | null {
+  if (value === null) return null;
+  const text = value.trim();
+  if (!/^\d+$/.test(text)) return null;
+  const parsed = Number(text);
+  if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > MAX_PRICE_MINOR) return null;
+  return parsed;
+}
+
+/** Un número no entero o fuera de rango nunca llega a la URL. */
+function normalizeMaxPrice(value: number | null | undefined): number | null {
+  if (value === null || value === undefined) return null;
+  if (!Number.isInteger(value) || value < 0 || value > MAX_PRICE_MINOR) return null;
+  return value;
+}
+
+/** Lee `?category=&q=&maxPrice=&sort=&page=` sin confiar en el navegador (PLAN §8.4). */
 export function readCatalogQuery(url: URL): CatalogQuery {
   const category = queryText(url.searchParams.get("category"), 80);
   const q = queryText(url.searchParams.get("q"), 80);
+  const maxPrice = parseMaxPriceParam(url.searchParams.get("maxPrice"));
   const rawPage = Number.parseInt(url.searchParams.get("page") ?? "", 10);
   const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.min(rawPage, 10_000) : 1;
   const sort = parseCatalogSort(url.searchParams.get("sort"));
 
-  return { category, q, page, sort };
+  return { category, q, maxPrice, page, sort };
 }
 
 export interface CatalogHrefInput {
   category: string | null;
   q: string | null;
+  maxPrice: number | null;
   sort: CatalogSort;
   page: number;
   siteId?: string | null;
@@ -114,6 +141,7 @@ export function catalogHref(
   const query: Record<string, QueryValue> = {
     category: input.category ?? null,
     q: input.q ?? null,
+    maxPrice: normalizeMaxPrice(input.maxPrice),
     sort,
     page: input.page && input.page > 1 ? input.page : null,
   };
@@ -126,11 +154,17 @@ export function productHref(slug: string, options: { siteId?: string | null } = 
 
 export function categoryHref(
   slug: string,
-  options: { q?: string | null; sort?: string | null; siteId?: string | null } = {},
+  options: {
+    q?: string | null;
+    maxPrice?: number | null;
+    sort?: string | null;
+    siteId?: string | null;
+  } = {},
 ): string {
   return catalogHref({
     category: slug,
     q: options.q ?? null,
+    maxPrice: options.maxPrice ?? null,
     sort: options.sort ?? null,
     siteId: options.siteId,
   });
