@@ -13,6 +13,7 @@ import {
   publicProductListSchema,
   publicProductsQuerySchema,
   publicSitemapSchema,
+  publicStoreLinkListSchema,
   publicStoreSchema,
 } from "@tucatalogo/types";
 
@@ -23,6 +24,7 @@ import { listPublicCategories } from "../services/category";
 import { listPublicHero } from "../services/hero";
 import { getPublicProduct, getPublicSitemap, listPublicProducts } from "../services/product";
 import { toPublicStore } from "../services/store";
+import { listPublicStoreLinks } from "../services/store-links";
 import type { AppEnv } from "../types";
 
 export const publicRoutes = new Hono<AppEnv>()
@@ -36,6 +38,11 @@ export const publicRoutes = new Hono<AppEnv>()
   .get("/:slug/hero", async (c) => {
     const hero = await listPublicHero(c.env, dbFor(c), publicStore(c));
     return c.json(publicHeroSchema.parse(hero));
+  })
+  /** GET /public/:slug/links — enlaces ordenados de la tienda activa. */
+  .get("/:slug/links", async (c) => {
+    const links = await listPublicStoreLinks(dbFor(c), publicStore(c));
+    return c.json(publicStoreLinkListSchema.parse(links));
   })
   /** GET /public/:slug/products?category=&q=&page= — solo activos y vivos. */
   .get("/:slug/products", async (c) => {

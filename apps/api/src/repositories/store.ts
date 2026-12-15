@@ -15,6 +15,7 @@ import {
   products,
   slugReservations,
   storeAccounts,
+  storeLinks,
   storeSessions,
   storeUsers,
   storeVerifications,
@@ -37,7 +38,9 @@ export async function getStoreBySlug(db: Database, slug: string): Promise<Store 
 export interface StoreSettingsUpdate {
   name?: string;
   themeId?: string;
-  primaryColor?: string;
+  address?: string | null;
+  phone?: string | null;
+  bio?: string | null;
   colorModeDefault?: ColorMode;
   currency?: Currency;
   whatsappNumber?: string | null;
@@ -132,6 +135,7 @@ export async function deleteStoreRows(db: Database, input: DeleteStoreInput): Pr
     db.delete(products).where(eq(products.storeId, input.storeId)),
     db.delete(categories).where(eq(categories.storeId, input.storeId)),
     db.delete(heroSlides).where(eq(heroSlides.storeId, input.storeId)),
+    db.delete(storeLinks).where(eq(storeLinks.storeId, input.storeId)),
     db.delete(storeSessions).where(eq(storeSessions.userId, input.ownerId)),
     db.delete(storeAccounts).where(eq(storeAccounts.userId, input.ownerId)),
     /**

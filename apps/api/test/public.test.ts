@@ -47,15 +47,20 @@ describe("GET /public/:slug/store", () => {
 
     const response = await getJson(`/public/${fixture.slug}/store`);
     expect(response.status).toBe(200);
-    expect(await readJson(response)).toMatchObject({
+    const body = await readJson<Record<string, unknown>>(response);
+    expect(body).toMatchObject({
       slug: fixture.slug,
       name: "Tienda Ejemplo",
       themeId: "velvet-noir",
       currency: "COP",
       colorModeDefault: "light",
       whatsappNumber: "584121234567",
+      address: null,
+      phone: null,
+      bio: null,
       logoUrl,
     });
+    expect(body).not.toHaveProperty("primaryColor");
   });
 
   it("404 idéntico para inexistente, suspendida y eliminada", async () => {
