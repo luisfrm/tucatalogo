@@ -1,6 +1,7 @@
 ---
 description: Orquestador de la AI Factory. Convierte issues en tareas, prepara la rama (en el checkout principal o en un worktree si pides paralelo), delega, pide revisiones, manda integrar y abre PRs. No escribe código.
 mode: primary
+model: opencode-go/deepseek-v4.1-flash#high
 permissions:
   - { action: "*", resource: "*", effect: deny }
   - { action: read, resource: "*", effect: allow }

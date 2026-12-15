@@ -95,38 +95,5 @@
     { "action": "tool.use", "resource": "edit:*.dev.vars.example", "effect": "allow" },
     { "action": "tool.use", "resource": "shell:*.dev.vars*", "effect": "deny" },
     { "action": "tool.use", "resource": "shell:*.dev.vars.example*", "effect": "allow" },
-  ],
-
-  "agents": {
-    // Modelos: pon tus IDs reales (`provider/model` o `provider/model#variant`) y descomenta.
-    // Barato para dev e integrator; fuerte para po, orchestrator, reviewer y dev-pro.
-    // "po":           { "model": "PROVEEDOR/MODELO-FUERTE" },
-    // "orchestrator": { "model": "PROVEEDOR/MODELO-FUERTE" },
-    // "reviewer":     { "model": "PROVEEDOR/MODELO-FUERTE" },
-    // "integrator":   { "model": "PROVEEDOR/MODELO-BARATO" },
-
-    // Lo pesado se ejecuta SOLO con los scripts del perfil, que llevan la guardia .factory/bin/main-only.mjs
-    // (fallan dentro de un worktree). Aquí se bloquea llamar a las herramientas a mano, saltándose la guardia.
-    // Ajusta los patrones a tus herramientas reales.
-    "dev": {
-      // "model": "PROVEEDOR/MODELO-BARATO",
-      "permissions": [
-        { "action": "shell", "resource": "*playwright test*", "effect": "deny" },
-        { "action": "shell", "resource": "pnpm dev*", "effect": "deny" },
-        { "action": "shell", "resource": "*wrangler dev*", "effect": "deny" },
-        { "action": "shell", "resource": "*d1 migrations apply*", "effect": "deny" },
-        { "action": "shell", "resource": "*d1 execute*", "effect": "deny" },
-      ]
-    },
-    "dev-pro": {
-      // "model": "PROVEEDOR/MODELO-FUERTE",
-      "permissions": [
-        { "action": "shell", "resource": "*playwright test*", "effect": "deny" },
-        { "action": "shell", "resource": "pnpm dev*", "effect": "deny" },
-        { "action": "shell", "resource": "*wrangler dev*", "effect": "deny" },
-        { "action": "shell", "resource": "*d1 migrations apply*", "effect": "deny" },
-        { "action": "shell", "resource": "*d1 execute*", "effect": "deny" },
-      ]
-    }
-  }
+  ]
 }
