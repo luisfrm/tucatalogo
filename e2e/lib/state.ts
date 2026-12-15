@@ -23,7 +23,6 @@ export interface StoreState {
   productSlug?: string;
   productIds?: string[];
   themeId?: string;
-  primaryColor?: string;
 }
 
 export interface ConsoleAdminState {

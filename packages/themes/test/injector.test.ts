@@ -82,7 +82,7 @@ describe("CSS del tema", () => {
     });
     const staticCss = renderThemeCssFor({ themeId: "rose", mode: "light" });
     expect(withColor).not.toBe(staticCss);
-    expect(staticCss).toContain("--color-primary: #964C5C;");
+    expect(staticCss).toContain("--color-primary: #321F1A;");
   });
 
   it("añade nonce de CSP cuando se pasa", () => {
@@ -160,7 +160,7 @@ describe("CSS de administración", () => {
 
     const commercial = renderAdminCss({ surface: "commercial" });
     expect(commercial).toContain("--color-primary: #A40040;");
-    expect(commercial).toContain("--color-accent: #DD6F23;");
+    expect(commercial).toContain("--color-accent: #A4530E;");
     expect(commercialTheme("light").onPrimary).toBe("#FFFFFF");
   });
 

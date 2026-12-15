@@ -30,6 +30,9 @@ describe("GET/PATCH /panel/store", () => {
       themeId: string;
       currency: string;
       whatsappNumber: string | null;
+      address: string | null;
+      phone: string | null;
+      bio: string | null;
       owner: { email: string };
       logoUrl: string | null;
     }>(response);
@@ -40,14 +43,17 @@ describe("GET/PATCH /panel/store", () => {
       themeId: "rose",
       currency: "USD",
       whatsappNumber: "584121234567",
+      address: null,
+      phone: null,
+      bio: null,
       logoUrl: null,
     });
+    expect(body).not.toHaveProperty("primaryColor");
     expect(body.owner.email).toBe(fixture.email);
 
     const patch = await panelRequest(fixture, "PATCH", "/panel/store", {
       name: "Nueva Tienda",
       themeId: "velvet-noir",
-      primaryColor: "#112233",
       currency: "COP",
       whatsappMessageTemplate: "Hola {tienda}, quiero {producto}",
     });
@@ -55,7 +61,6 @@ describe("GET/PATCH /panel/store", () => {
     expect(await readJson(patch)).toMatchObject({
       name: "Nueva Tienda",
       themeId: "velvet-noir",
-      primaryColor: "#112233",
       currency: "COP",
       whatsappMessageTemplate: "Hola {tienda}, quiero {producto}",
     });
@@ -83,7 +88,7 @@ describe("GET/PATCH /panel/store", () => {
       (await panelRequest(fixture, "PATCH", "/panel/store", { currency: "GBP" })).status,
     ).toBe(400);
     expect(
-      (await panelRequest(fixture, "PATCH", "/panel/store", { primaryColor: "azul" })).status,
+      (await panelRequest(fixture, "PATCH", "/panel/store", { primaryColor: "#112233" })).status,
     ).toBe(400);
     expect(
       (await panelRequest(fixture, "PATCH", "/panel/store", { whatsappNumber: "+58 412" })).status,

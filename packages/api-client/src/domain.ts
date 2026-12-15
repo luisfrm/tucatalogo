@@ -36,6 +36,8 @@ import type {
   PanelProductList,
   PanelProductsQuery,
   PanelStore,
+  PanelStoreLink,
+  PanelStoreLinkList,
   PanelStoreLogoResponse,
   PanelStoreUpdateInput,
   PanelSuspendStoreInput,
@@ -51,12 +53,16 @@ import type {
   PublicProductsQuery,
   PublicSitemap,
   PublicStore,
+  PublicStoreLinkList,
   ReorderInput,
   ResetPasswordInput,
   SignupInput,
   SignupOtpInput,
   SignupResponse,
   SlugCheckResponse,
+  StoreLinkCreateInput,
+  StoreLinkReorderInput,
+  StoreLinkUpdateInput,
   StoreLoginInput,
   StoreSessionResponse,
   TwoFactorConfirmInput,
@@ -501,6 +507,18 @@ export function listPublicCategories(api: ApiClient, slug: string): Promise<Publ
   );
 }
 
+export async function listPublicStoreLinks(
+  api: ApiClient,
+  slug: string,
+): Promise<PublicStoreLinkList> {
+  const result = await requestJson<PublicStoreLinkList>(
+    api,
+    `/public/${encodeURIComponent(slug)}/links`,
+    { method: "GET" },
+  );
+  return result.data;
+}
+
 // ---------------------------------------------------------------------------
 // Panel del dueño — tienda
 // ---------------------------------------------------------------------------
@@ -568,6 +586,72 @@ export async function deletePanelStore(
       init: { body: JSON.stringify(input) },
     }),
   );
+}
+
+// ---------------------------------------------------------------------------
+// Panel del dueño — enlaces (home linktree)
+// ---------------------------------------------------------------------------
+
+export async function listPanelStoreLinks(
+  api: ApiClient,
+  context: ApiContext,
+): Promise<PanelStoreLinkList> {
+  const result = await requestJson<PanelStoreLinkList>(api, "/panel/links", {
+    method: "GET",
+    context,
+  });
+  return result.data;
+}
+
+export async function createPanelStoreLink(
+  api: ApiClient,
+  context: ApiContext,
+  input: StoreLinkCreateInput,
+): Promise<PanelStoreLink> {
+  const result = await requestJson<PanelStoreLink>(api, "/panel/links", {
+    method: "POST",
+    context,
+    body: input,
+  });
+  return result.data;
+}
+
+export async function updatePanelStoreLink(
+  api: ApiClient,
+  context: ApiContext,
+  linkId: string,
+  input: StoreLinkUpdateInput,
+): Promise<PanelStoreLink> {
+  const result = await requestJson<PanelStoreLink>(
+    api,
+    `/panel/links/${encodeURIComponent(linkId)}`,
+    { method: "PATCH", context, body: input },
+  );
+  return result.data;
+}
+
+export async function deletePanelStoreLink(
+  api: ApiClient,
+  context: ApiContext,
+  linkId: string,
+): Promise<void> {
+  await requestJson<undefined>(api, `/panel/links/${encodeURIComponent(linkId)}`, {
+    method: "DELETE",
+    context,
+  });
+}
+
+export async function reorderPanelStoreLinks(
+  api: ApiClient,
+  context: ApiContext,
+  input: StoreLinkReorderInput,
+): Promise<PanelStoreLinkList> {
+  const result = await requestJson<PanelStoreLinkList>(api, "/panel/links/reorder", {
+    method: "PATCH",
+    context,
+    body: input,
+  });
+  return result.data;
 }
 
 // ---------------------------------------------------------------------------

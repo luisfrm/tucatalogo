@@ -1,6 +1,11 @@
 import type { ColorMode } from "@tucatalogo/types";
 
-import { themePreloadLinks } from "./fonts";
+import {
+  FONT_BASE_PATH,
+  renderFontFaceCss,
+  themeFontFiles,
+  themePreloadLinks,
+} from "./fonts";
 import type { ThemeId } from "./ids";
 import { THEME_TOKEN_CSS_VARS, THEME_TOKEN_KEYS, type ThemeTokens } from "./tokens";
 import { getTheme, resolveThemeTokens } from "./themes/index";
@@ -125,15 +130,60 @@ export function renderThemeStyleTag(
   return styleTag(renderThemeCss(themeId, tokens, mode), options);
 }
 
+/**
+ * Emisor único por tema y modo: devuelve el bloque completo
+ * `selector { color-scheme; <31 tokens del contrato>; <ExtraVars del tema> }`.
+ * Cualquier superficie (storefront, preview del panel, preview del registro)
+ * toma sus variables de aquí; ninguna app ensambla CSS de temas por su cuenta.
+ */
+export function emitThemeCss(
+  themeId: string,
+  mode: ColorMode = "light",
+): string {
+  const tokens = resolveThemeTokens({ themeId, mode });
+  return renderThemeCss(themeId, tokens, mode);
+}
+
+/** ExtraVars aditivas del tema (copia; no muta el registro). */
+export function themeExtraVars(themeId: string): ExtraVars {
+  return { ...getTheme(themeId).styleVars };
+}
+
+export interface ThemePreviewCssInput {
+  themeId: string;
+  mode?: ColorMode;
+  /** Prefijo público donde la app sirve los woff2 (`/fonts` por defecto). */
+  basePath?: string;
+}
+
+/**
+ * CSS aislable de un preview de tema: `@font-face` de las familias del tema
+ * (solo las suyas) + el bloque de variables del emisor único. Se inserta dentro
+ * del contenedor `[data-theme][data-color-mode]` del preview; nunca como hoja
+ * global con los 5 temas.
+ */
+export function renderThemePreviewCss(input: ThemePreviewCssInput): string {
+  const mode = input.mode ?? "light";
+  const theme = getTheme(input.themeId);
+  const fontFaceCss = renderFontFaceCss({
+    basePath: input.basePath ?? FONT_BASE_PATH,
+    families: themeFontFiles(theme.id).map((font) => font.slug),
+  });
+  return `${fontFaceCss}\n\n${emitThemeCss(theme.id, mode)}`;
+}
+
 export interface ThemeRenderInput {
   themeId: string;
   /** Claro por defecto (PLAN §10.7). */
   mode?: ColorMode;
-  /** Color de la tienda; si falta, tokens estáticos del tema. */
+  /**
+   * Color para el motor OKLCH (temas custom futuros y previews). Si falta, se
+   * usan los tokens estáticos del tema; el storefront no pasa color de tienda.
+   */
   primaryColor?: string;
 }
 
-/** CSS del tema ya resuelto (tema + modo + color del cliente). */
+/** CSS del tema ya resuelto (tema + modo y, si se pide, color en OKLCH). */
 export function renderThemeCssFor(input: ThemeRenderInput): string {
   const mode = input.mode ?? "light";
   const tokens = resolveThemeTokens({
@@ -175,7 +225,7 @@ export interface ThemeBootstrap {
   styleTag: string;
   /** Atributos para `<html>`: `data-theme` + `data-color-mode`. */
   htmlAttributes: string;
-  /** `<link rel="preload">` de las dos familias del tema. */
+  /** `<link rel="preload">` de las familias del tema. */
   preloadLinks: string;
 }
 
@@ -208,7 +258,7 @@ export interface AdminRenderInput {
   surface: AdminSurface;
   /** Claro por defecto. */
   mode?: ColorMode;
-  /** Color de la tienda: obligatorio en `panel-admin`. */
+  /** Acento de `panel-admin`: primario del tema (o base neutra sin sesión). */
   primaryColor?: string;
   /**
    * Tokens aditivos de la superficie (`--font-display`, degradados…).

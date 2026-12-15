@@ -96,9 +96,10 @@ test.describe("panel autenticado", () => {
 });
 
 /**
- * Landing rediseñada: la sección `#temas` pinta los tokens reales de cada tema,
- * así que se audita **también** con `/theme-fonts.css` ya cargado (el estado en
- * el que el usuario la ve) y con una pregunta del FAQ desplegada.
+ * Landing rediseñada: la sección `#temas` pinta los tokens reales de cada tema
+ * en previews aislados que declaran sus propias fuentes, así que se audita
+ * **también** con la tipografía real del tema activo ya cargada y con una
+ * pregunta del FAQ desplegada.
  */
 test("axe: landing de commercial (1280 y 390)", async ({ page }) => {
   for (const viewport of VIEWPORTS) {
@@ -109,13 +110,12 @@ test("axe: landing de commercial (1280 y 390)", async ({ page }) => {
     await page.evaluate(() => document.fonts.ready);
     await expectNoSeriousA11yViolations(page, `commercial/home-${viewport.width}`);
 
-    // Estado final: previews con la tipografía real de cada tema.
+    // Estado final: preview con la tipografía real del tema activo (Rosé).
     await page.locator("#temas").scrollIntoViewIfNeeded();
-    await expect(page.locator("link[data-theme-fonts]")).toHaveCount(1);
     await expect
       .poll(
-        () => page.evaluate(() => document.fonts.check('16px "Cormorant Garamond"')),
-        { message: "las fuentes de los temas deben estar disponibles en #temas" },
+        () => page.evaluate(() => document.fonts.check('16px "Overpass"')),
+        { message: "las fuentes del tema activo deben estar disponibles en #temas" },
       )
       .toBe(true);
 
@@ -129,9 +129,9 @@ test("axe: landing de commercial (1280 y 390)", async ({ page }) => {
 });
 
 /**
- * Registro de 4 pasos, pasos 1–3. El paso 2 monta `ThemeFontLoader` y cambia
- * el árbol de campos (radios dentro de `<label>`), así que se audita el DOM
- * real de cada paso, no el del primer render.
+ * Registro de 4 pasos, pasos 1–3. El paso 2 monta los previews aislados de
+ * `ThemeSelector` (radios dentro de `<label>`) y carga las fuentes de cada
+ * tema, así que se audita el DOM real de cada paso, no el del primer render.
  */
 test("axe: registro de commercial en los pasos 1 a 3 (1280 y 390)", async ({ page }) => {
   const id = runId();

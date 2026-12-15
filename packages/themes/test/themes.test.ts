@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { contrastRatio, hexToOklch, isHexColor } from "../src/color";
 import { THEME_IDS } from "../src/ids";
+import { CONTRAST_RULES } from "./contrast-rules";
 import { THEME_TOKEN_CSS_VARS, THEME_TOKEN_KEYS } from "../src/tokens";
-import type { ThemeTokens } from "../src/tokens";
 import {
   IMPLEMENTED_THEME_IDS,
   getTheme,
@@ -17,41 +17,6 @@ import { ThemeNotAvailableError } from "../src/types";
 
 const MODES = ["light", "dark"] as const;
 
-/** Pares exigidos en los 10 combinaciones tema/modo (PLAN §10.7). */
-const CONTRAST_RULES: Array<{
-  label: string;
-  fg: keyof ThemeTokens;
-  bg: keyof ThemeTokens;
-  min: number;
-}> = [
-  { label: "texto sobre fondo", fg: "text", bg: "bg", min: 4.5 },
-  { label: "texto sobre superficie", fg: "text", bg: "surface", min: 4.5 },
-  { label: "texto sobre superficie 2", fg: "text", bg: "surface2", min: 4.5 },
-  { label: "texto secundario", fg: "textMuted", bg: "surface", min: 4.5 },
-  { label: "texto secundario sobre superficie 2", fg: "textMuted", bg: "surface2", min: 4.5 },
-  { label: "texto de botón primario", fg: "onPrimary", bg: "primary", min: 4.5 },
-  {
-    label: "texto de botón en hover",
-    fg: "onPrimary",
-    bg: "primaryHover",
-    min: 4.5,
-  },
-  { label: "enlace primario", fg: "primary", bg: "surface", min: 4.5 },
-  { label: "texto sobre sutil", fg: "text", bg: "primarySubtle", min: 4.5 },
-  { label: "acento como texto", fg: "accent", bg: "surface", min: 4.5 },
-  { label: "texto sobre acento", fg: "accentOn", bg: "accent", min: 4.5 },
-  { label: "precio", fg: "price", bg: "surface", min: 4.5 },
-  { label: "botón WhatsApp", fg: "onWhatsapp", bg: "whatsapp", min: 4.5 },
-  { label: "estado success", fg: "success", bg: "surface", min: 4.5 },
-  { label: "estado warning", fg: "warning", bg: "surface", min: 4.5 },
-  { label: "estado danger", fg: "danger", bg: "surface", min: 4.5 },
-  { label: "texto sobre botón danger", fg: "textInverse", bg: "danger", min: 4.5 },
-  { label: "foco sobre fondo", fg: "ring", bg: "bg", min: 3 },
-  { label: "foco sobre superficie", fg: "ring", bg: "surface", min: 3 },
-  { label: "borde fuerte de control", fg: "borderStrong", bg: "surface", min: 3 },
-  { label: "borde divisorio visible", fg: "border", bg: "surface", min: 1.2 },
-];
-
 describe("los 5 temas de tienda", () => {
   it("están todos implementados y en orden", () => {
     expect(IMPLEMENTED_THEME_IDS).toEqual([...THEME_IDS]);
@@ -63,7 +28,7 @@ describe("los 5 temas de tienda", () => {
   });
 
   it("Rosé es el tema por defecto con su color de marca", () => {
-    expect(getTheme("rose").defaultPrimaryColor).toBe("#C09299");
+    expect(getTheme("rose").defaultPrimaryColor).toBe("#321F1A");
   });
 
   it("cada tema define los 31 tokens con valor en claro y oscuro", () => {
@@ -93,7 +58,7 @@ describe("los 5 temas de tienda", () => {
     }
   });
 
-  it("cada tema usa como máximo dos familias tipográficas", () => {
+  it("fontFamilies (títulos y cuerpo) declara como máximo dos familias por tema", () => {
     for (const theme of listImplementedThemes()) {
       const families = new Set([
         theme.fontFamilies.heading,

@@ -11,11 +11,7 @@ import {
   panelStoreUpdateSchema,
   panelSuspendStoreSchema,
 } from "@tucatalogo/types";
-import {
-  FONT_BASE_PATH,
-  listThemeMetadata,
-  renderFontFaceCss,
-} from "@tucatalogo/themes";
+import { listThemeMetadata } from "@tucatalogo/themes";
 import { Button, Checkbox, Input, PasswordInput } from "@tucatalogo/ui";
 import { Form, data, useActionData, useNavigation } from "react-router";
 
@@ -43,35 +39,22 @@ import {
   redirectTo,
   requirePanelContext,
 } from "~/lib/panel.server";
-import { fail } from "~/lib/runtime.server";
-import { buildThemePreviewCss } from "~/lib/theme-preview";
 import { panelHref } from "~/lib/urls";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const context = await requirePanelContext(request);
+  // `listThemeMetadata()` sale del registro estático de `packages/themes`: los
+  // mismos ids que resuelve `getTheme`, así que aquí no hay CSS de temas que
+  // emitir ni un `ThemeNotAvailableError` que capturar. Un `theme_id` corrupto
+  // en D1 lo rechaza `root.loader` con `fail(500, "theme.invalid_panel_theme")`;
+  // si el registro se corrompiera, `ThemePreview` lanza en SSR (500), nunca
+  // pinta un tema por defecto.
   const themes = listThemeMetadata();
-
-  let previewCss: string;
-  try {
-    previewCss = buildThemePreviewCss(themes, context.store.primaryColor);
-  } catch (error) {
-    fail(
-      context.runtime.requestId,
-      500,
-      "El tema de la tienda no está disponible.",
-      "panel.settings_theme_preview_failed",
-      {
-        message: error instanceof Error ? error.message : String(error),
-      },
-    );
-  }
 
   return {
     siteId: context.siteId,
     store: context.store,
     themes,
-    fontFaceCss: renderFontFaceCss({ basePath: FONT_BASE_PATH }),
-    previewCss,
     flash: panelFlashMessage(new URL(request.url).searchParams.get("ok")),
   };
 }
@@ -117,7 +100,6 @@ export async function action({ request }: Route.ActionArgs) {
     const parsed = panelStoreUpdateSchema.safeParse({
       name: String(form.get("name") ?? "").trim(),
       themeId: String(form.get("themeId") ?? "").trim(),
-      primaryColor: String(form.get("primaryColor") ?? "").trim(),
       colorModeDefault: String(form.get("colorModeDefault") ?? "light"),
       currency: String(form.get("currency") ?? ""),
       whatsappNumber: whatsappNumber.length > 0 ? whatsappNumber : null,
@@ -307,19 +289,16 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
       <PanelFlash message={loaderData.flash} />
       {error ? <PanelAlert tone="danger" title="La acción no se completó">{error}</PanelAlert> : null}
 
-      <style dangerouslySetInnerHTML={{ __html: loaderData.fontFaceCss }} />
-
       <PanelCard>
         <h2 className="font-heading text-base font-semibold">Datos y apariencia</h2>
         <p className="mt-1 text-sm text-text-muted">
-          El panel mantiene su superficie neutral; el tema y el color se aplican al catálogo
-          público.
+          El panel mantiene su superficie neutral; el tema se aplica al catálogo público con su
+          propia paleta, tipografía y radios.
         </p>
         <div className="mt-4">
           <SettingsForm
             store={store}
             themes={loaderData.themes}
-            previewCss={loaderData.previewCss}
             actionData={actionData}
           />
         </div>

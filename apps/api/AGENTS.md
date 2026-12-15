@@ -13,8 +13,8 @@ Hono sobre Workers. ÚNICO worker con acceso a D1 y R2. Sin ruta pública: solo 
 ## Endpoints (detalle en PLAN.md §8.2)
 - Auth tienda: slug-check, signup/otp, signup (crea tras verificar el OTP), login (exige `store.owner_id === user.id`), logout, session, password forgot/reset.
 - Auth console: init, login, 2fa/verify, 2fa/setup, logout, session, password forgot/reset.
-- Panel (sesión `store`): store (GET/PATCH), logo, suspend, reactivate, DELETE store, products (+status, images, reorder), categories, hero (+reorder).
-- Público (solo servidor): `/public/:slug/store|hero|products|products/:productSlug|sitemap`. Solo `is_active = 1 AND is_deleted = 0` y tiendas `active`.
+- Panel (sesión `store`): store (GET/PATCH; contacto y bio incluidos, `primaryColor` fuera del contrato), logo, suspend, reactivate, DELETE store, links (CRUD + reorder, tope 10), products (+status, images, reorder), categories, hero (+reorder).
+- Público (solo servidor): `/public/:slug/store|links|hero|products|products/:productSlug|categories|sitemap`. Solo `is_active = 1 AND is_deleted = 0` y tiendas `active`.
 - Console (sesión admin con 2FA): stores (listado/detalle), suspend, reactivate, delete, audit.
 - `/health`: valida env/config, D1 y `MEDIA_BASE_URL`; 503 si algo falta.
 - `/media/*`: **solo dev/local**, sirve objetos de R2 para `MEDIA_BASE_URL=http://127.0.0.1:9797/media`. En prod no se monta.

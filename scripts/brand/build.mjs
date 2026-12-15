@@ -33,8 +33,8 @@ const OUT_BRAND = join(ROOT, "assets/brand");
 const C = {
   wine: "#A40040",
   wineHover: "#870037",
-  accent: "#DD6F23",
-  accentOn: "#2A0F04",
+  accent: "#A4530E",
+  accentOn: "#FFFFFF",
   paper: "#FCF4EE",
   surface: "#FFFCFA",
   ink: "#23151A",

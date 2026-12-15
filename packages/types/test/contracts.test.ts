@@ -3,8 +3,20 @@ import { describe, expect, it } from "vitest";
 import {
   ERROR_CODES,
   apiErrorEnvelopeSchema,
+  consoleStoreDetailSchema,
   currencySchema,
   httpStatusForErrorCode,
+  panelStoreLinkListSchema,
+  panelStoreLinkSchema,
+  panelStoreSchema,
+  panelStoreUpdateSchema,
+  publicStoreLinkListSchema,
+  publicStoreLinkSchema,
+  publicStoreSchema,
+  signupSchema,
+  storeLinkCreateSchema,
+  storeLinkReorderSchema,
+  storeLinkUpdateSchema,
   storeSlugSchema,
 } from "../src/index";
 
@@ -42,5 +54,175 @@ describe("store schemas", () => {
     expect(storeSlugSchema.safeParse("mi-tienda").success).toBe(true);
     expect(storeSlugSchema.safeParse("-mi-tienda").success).toBe(false);
     expect(storeSlugSchema.safeParse("MiTienda").success).toBe(false);
+  });
+
+  it("los contratos de tienda exponen contacto/bio y no primaryColor", () => {
+    const base = {
+      slug: "mi-tienda",
+      name: "Mi Tienda",
+      themeId: "rose",
+      address: null,
+      phone: null,
+      bio: null,
+    };
+    const publicResult = publicStoreSchema.parse({
+      ...base,
+      colorModeDefault: "light",
+      currency: "USD",
+      whatsappNumber: null,
+      whatsappMessageTemplate: null,
+      logoUrl: null,
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      primaryColor: "#112233",
+    });
+    expect(publicResult).not.toHaveProperty("primaryColor");
+    expect(publicResult).toMatchObject({ address: null, phone: null, bio: null });
+
+    const panelResult = panelStoreSchema.parse({
+      ...base,
+      id: "store-1",
+      status: "active",
+      suspendedBy: null,
+      suspendedReason: null,
+      suspendedAt: null,
+      colorModeDefault: "light",
+      currency: "USD",
+      whatsappNumber: null,
+      whatsappMessageTemplate: null,
+      logoKey: null,
+      logoUrl: null,
+      plan: "free",
+      owner: { id: "owner-1", email: "owner@example.test", name: "Dueña" },
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      primaryColor: "#112233",
+    });
+    expect(panelResult).not.toHaveProperty("primaryColor");
+
+    const consoleResult = consoleStoreDetailSchema.parse({
+      id: "store-1",
+      slug: "mi-tienda",
+      name: "Mi Tienda",
+      status: "active",
+      suspendedBy: null,
+      suspendedAt: null,
+      ownerEmail: "owner@example.test",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      suspendedReason: null,
+      themeId: "rose",
+      colorModeDefault: "light",
+      currency: "USD",
+      plan: "free",
+      whatsappNumber: null,
+      owner: { id: "owner-1", email: "owner@example.test", name: "Dueña" },
+      productCount: 0,
+      categoryCount: 0,
+      slideCount: 0,
+      imageCount: 0,
+      primaryColor: "#112233",
+    });
+    expect(consoleResult).not.toHaveProperty("primaryColor");
+  });
+
+  it("panelStoreUpdateSchema acepta contacto/bio y rechaza primaryColor y campos desconocidos", () => {
+    const valid = panelStoreUpdateSchema.safeParse({
+      address: "Av. Álvaro Obregón 185, Col. Roma Norte, CDMX",
+      phone: "+52 55 4820 9130",
+      bio: "Maquillaje y accesorios para tu día a día.",
+    });
+    expect(valid.success).toBe(true);
+
+    expect(panelStoreUpdateSchema.safeParse({ address: "" }).success).toBe(true);
+    expect(panelStoreUpdateSchema.safeParse({ phone: "" }).success).toBe(true);
+    expect(panelStoreUpdateSchema.safeParse({ bio: "" }).success).toBe(true);
+
+    const rejectedColor = panelStoreUpdateSchema.safeParse({ primaryColor: "#112233" });
+    expect(rejectedColor.success).toBe(false);
+
+    const rejectedUnknown = panelStoreUpdateSchema.safeParse({ otro: "x" });
+    expect(rejectedUnknown.success).toBe(false);
+
+    expect(panelStoreUpdateSchema.safeParse({ address: "a".repeat(161) }).success).toBe(false);
+    expect(panelStoreUpdateSchema.safeParse({ bio: "a".repeat(301) }).success).toBe(false);
+    expect(panelStoreUpdateSchema.safeParse({ phone: "1".repeat(31) }).success).toBe(false);
+    expect(panelStoreUpdateSchema.safeParse({ phone: "abc" }).success).toBe(false);
+    expect(panelStoreUpdateSchema.safeParse({ phone: "12345" }).success).toBe(false);
+    expect(panelStoreUpdateSchema.safeParse({ phone: "+52 55 4820 9130" }).success).toBe(true);
+  });
+
+  it("signupSchema ya no acepta primaryColor", () => {
+    const payload = {
+      name: "Dueña Ejemplo",
+      email: "owner@example.test",
+      password: "Contraseña123",
+      storeName: "Tienda Ejemplo",
+      slug: "mi-tienda",
+      currency: "USD",
+      themeId: "rose",
+      code: "123456",
+    };
+    expect(signupSchema.safeParse(payload).success).toBe(true);
+    expect(signupSchema.safeParse({ ...payload, primaryColor: "#112233" }).success).toBe(false);
+  });
+});
+
+describe("store link schemas", () => {
+  it("valida URLs http/https absolutas o rutas internas y rechaza esquemas peligrosos", () => {
+    const base = { label: "Catálogo" };
+    for (const url of [
+      "https://wa.me/584121234567",
+      "http://example.com/path",
+      "/catalogo",
+      "/",
+    ]) {
+      expect(storeLinkCreateSchema.safeParse({ ...base, url }).success).toBe(true);
+    }
+
+    for (const url of [
+      "javascript:alert(1)",
+      "data:text/html,hola",
+      "mailto:hola@example.test",
+      "//evil.com",
+      "catalogo",
+      "ftp://example.com",
+      "",
+      `https://example.com/${"a".repeat(500)}`,
+    ]) {
+      expect(storeLinkCreateSchema.safeParse({ ...base, url }).success).toBe(false);
+    }
+
+    expect(storeLinkCreateSchema.safeParse({ label: "", url: "/catalogo" }).success).toBe(false);
+    expect(
+      storeLinkCreateSchema.safeParse({ label: "a".repeat(41), url: "/catalogo" }).success,
+    ).toBe(false);
+    expect(
+      storeLinkCreateSchema.safeParse({ label: "Orden", url: "/catalogo", sortOrder: 10001 })
+        .success,
+    ).toBe(false);
+    expect(
+      storeLinkCreateSchema.safeParse({ label: "Orden", url: "/catalogo", sortOrder: 0 }).success,
+    ).toBe(true);
+  });
+
+  it("update exige al menos un campo y reorder acepta ids", () => {
+    expect(storeLinkUpdateSchema.safeParse({}).success).toBe(false);
+    expect(storeLinkUpdateSchema.safeParse({ label: "Nuevo" }).success).toBe(true);
+    expect(storeLinkUpdateSchema.safeParse({ url: "/catalogo" }).success).toBe(true);
+    expect(storeLinkUpdateSchema.safeParse({ url: "javascript:alert(1)" }).success).toBe(false);
+
+    expect(storeLinkReorderSchema.safeParse({ ids: ["a", "b"] }).success).toBe(true);
+    expect(storeLinkReorderSchema.safeParse({ ids: [] }).success).toBe(false);
+  });
+
+  it("los contratos de respuesta exponen solo los campos acordados", () => {
+    const link = { id: "link-1", label: "Catálogo", url: "/catalogo", sortOrder: 0 };
+    expect(panelStoreLinkSchema.parse(link)).toEqual(link);
+    expect(panelStoreLinkListSchema.parse({ items: [link], limit: 10 })).toEqual({
+      items: [link],
+      limit: 10,
+    });
+    expect(publicStoreLinkSchema.parse(link)).toEqual(link);
+    expect(publicStoreLinkListSchema.parse({ items: [link] })).toEqual({ items: [link] });
   });
 });

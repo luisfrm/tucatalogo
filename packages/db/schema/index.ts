@@ -21,4 +21,5 @@ export * from "./rate-limit-counter";
 export * from "./signup-intent";
 export * from "./slug-reservation";
 export * from "./store";
+export * from "./store-link";
 export * from "./audit-log";

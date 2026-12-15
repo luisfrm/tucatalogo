@@ -1,13 +1,6 @@
-import { useMemo } from "react";
-import { applyPrimaryColor, getTheme } from "@tucatalogo/themes";
-import type { ColorMode } from "@tucatalogo/types";
-import { THEME_TOKEN_CSS_VARS, THEME_TOKEN_KEYS } from "@tucatalogo/themes";
-
 export interface RealStorefrontPreviewProps {
   themeId: string;
-  mode?: ColorMode;
   viewport?: "mobile" | "desktop";
-  primaryColor?: string;
   className?: string;
 }
 
@@ -67,43 +60,21 @@ const DEMO_PRODUCTS = [
 ] as const;
 
 /**
- * Interactive, high-fidelity storefront preview using the exact CSS token
- * contract of `packages/themes` and real product photography.
+ * Contenido de la preview de tienda: consume los tokens del tema desde el
+ * `ThemePreview` compartido que lo envuelve (datos, variables y fuentes
+ * aisladas en su contenedor). No declara `data-theme` ni CSS propios.
  */
 export function RealStorefrontPreview({
   themeId,
-  mode = "light",
   viewport = "mobile",
-  primaryColor,
   className,
 }: RealStorefrontPreviewProps) {
   const storeMeta = DEMO_STORE_NAMES[themeId] ?? DEMO_STORE_NAMES.rose;
-
-  const inlineStyle = useMemo(() => {
-    if (!primaryColor || !/^#[0-9a-fA-F]{6}$/.test(primaryColor)) {
-      return undefined;
-    }
-    try {
-      const theme = getTheme(themeId);
-      const base = theme.modes[mode];
-      const resolved = applyPrimaryColor(base, mode, primaryColor, theme.colorProfile);
-      const vars: Record<string, string> = {};
-      for (const key of THEME_TOKEN_KEYS) {
-        vars[THEME_TOKEN_CSS_VARS[key]] = resolved[key];
-      }
-      return vars as React.CSSProperties;
-    } catch {
-      return undefined;
-    }
-  }, [themeId, mode, primaryColor]);
 
   const products = viewport === "desktop" ? DEMO_PRODUCTS : DEMO_PRODUCTS.slice(0, 2);
 
   return (
     <div
-      data-theme={themeId}
-      data-color-mode={mode}
-      style={inlineStyle}
       aria-hidden="true"
       className={[
         "flex flex-col overflow-hidden bg-[var(--color-bg)] font-body text-[var(--color-text)] transition-colors duration-200",

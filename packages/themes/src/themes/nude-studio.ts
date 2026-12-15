@@ -18,6 +18,7 @@ export const nudeStudioTheme: ThemeDefinition = defineTheme({
     "--tracking-heading": "0.01em",
     "--radius-button": "0.1875rem",
     "--radius-card": "0.375rem",
+    "--font-mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
     "--hero-overlay": "linear-gradient(180deg, rgb(32 25 20 / 0.04) 0%, rgb(32 25 20 / 0.52) 100%)",
   },
   colorProfile: {

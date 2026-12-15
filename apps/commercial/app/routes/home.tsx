@@ -3,7 +3,7 @@ import { useRouteLoaderData } from "react-router";
 
 import type { ThemeMetadata } from "@tucatalogo/themes";
 import type { ColorMode } from "@tucatalogo/types";
-import { Badge, Button, Tabs, TabsList, TabsTrigger } from "@tucatalogo/ui";
+import { Badge, Button, ThemePreview, cn } from "@tucatalogo/ui";
 
 import type { Route } from "./+types/home";
 import type { loader as rootLoader } from "~/root";
@@ -11,7 +11,6 @@ import type { loader as rootLoader } from "~/root";
 import { RealStorefrontPreview } from "~/components/real-storefront-preview";
 import { SiteFooter } from "~/components/site-footer";
 import { SiteHeader } from "~/components/site-header";
-import { ThemeFontLoader } from "~/components/theme-fonts";
 import { commercialMeta } from "~/lib/social";
 
 export const HOME_TITLE = "TuCatálogo · Tu catálogo con pedidos por WhatsApp";
@@ -66,7 +65,7 @@ const STEPS = [
   },
   {
     title: "Elige el tema",
-    text: "Ves una preview real de la portada con cada tema y con tu color de marca antes de decidir.",
+    text: "Ves una preview real de la portada con cada tema antes de decidir.",
   },
   {
     title: "Verifica y publica",
@@ -91,9 +90,9 @@ const FAQ = [
       "Por WhatsApp. El botón de cada producto abre tu chat con el mensaje preparado; tú confirmas disponibilidad, pago y envío como siempre.",
   },
   {
-    question: "¿Puedo cambiar el tema o el color después?",
+    question: "¿Puedo cambiar el tema después?",
     answer:
-      "Sí. Desde el panel puedes cambiar el tema, el color de marca, el nombre, la moneda y el número de WhatsApp cuando quieras.",
+      "Sí. Desde el panel puedes cambiar el tema, el nombre, la moneda y el número de WhatsApp cuando quieras. El color, la tipografía y los radios los define cada tema.",
   },
   {
     question: "¿Qué pasa con mi contraseña?",
@@ -194,6 +193,52 @@ function Icon({
  * Piezas de la landing
  * ------------------------------------------------------------------ */
 
+/**
+ * Switcher de vista (modo y tamaño) con `aria-pressed`. No son pestañas que
+ * cambian de panel, así que no usan Radix `Tabs` (evita `aria-controls`
+ * apuntando a `TabsContent` inexistentes).
+ */
+function PreviewToggle<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="inline-flex flex-wrap items-center gap-1 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-[var(--color-border)] bg-[var(--color-surface-2)] p-1"
+    >
+      {options.map((option) => {
+        const selected = value === option.value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              "inline-flex min-h-10 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] px-3 py-1.5 text-sm font-medium transition-colors",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]",
+              selected
+                ? "bg-[var(--color-surface)] text-[var(--color-text)] shadow-[var(--shadow-sm)]"
+                : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
+            )}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function HeroPreview({ themes }: { themes: ThemeMetadata[] }) {
   const [selectedId, setSelectedId] = useState<string>(themes[0]?.id ?? "rose");
   const activeTheme = themes.find((t) => t.id === selectedId) ?? themes[0];
@@ -271,7 +316,9 @@ function HeroPreview({ themes }: { themes: ThemeMetadata[] }) {
                 <span className="sr-only">
                   Vista previa de la portada del tema {activeTheme.name}.
                 </span>
-                <RealStorefrontPreview themeId={activeTheme.id} mode={mode} viewport="mobile" />
+                <ThemePreview themeId={activeTheme.id} mode={mode}>
+                  <RealStorefrontPreview themeId={activeTheme.id} viewport="mobile" />
+                </ThemePreview>
               </>
             ) : (
               <p className="p-4 text-sm text-text-muted">Preview no disponible.</p>
@@ -283,7 +330,7 @@ function HeroPreview({ themes }: { themes: ThemeMetadata[] }) {
           <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent" />
           <span>
             {activeTheme
-              ? `Vista real del tema ${activeTheme.name} en modo ${mode === "dark" ? "oscuro" : "claro"}. Personaliza el color principal en segundos.`
+              ? `Vista real del tema ${activeTheme.name} en modo ${mode === "dark" ? "oscuro" : "claro"}. Elige tu tema en segundos: el color, la tipografía y los radios los define el tema.`
               : "No pudimos cargar la vista previa del tema."}
           </span>
         </p>
@@ -345,22 +392,24 @@ function InteractiveThemeShowcase({ themes }: { themes: ThemeMetadata[] }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Tabs value={mode} onValueChange={(v) => setMode(v as ColorMode)}>
-            <TabsList>
-              <TabsTrigger value="light">Claro</TabsTrigger>
-              <TabsTrigger value="dark">Oscuro</TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          <Tabs
+          <PreviewToggle
+            label="Modo de la vista previa"
+            value={mode}
+            options={[
+              { value: "light", label: "Claro" },
+              { value: "dark", label: "Oscuro" },
+            ]}
+            onChange={setMode}
+          />
+          <PreviewToggle
+            label="Tamaño de la vista previa"
             value={viewport}
-            onValueChange={(v) => setViewport(v as "desktop" | "mobile")}
-          >
-            <TabsList>
-              <TabsTrigger value="desktop">Escritorio</TabsTrigger>
-              <TabsTrigger value="mobile">Móvil</TabsTrigger>
-            </TabsList>
-          </Tabs>
+            options={[
+              { value: "desktop", label: "Escritorio" },
+              { value: "mobile", label: "Móvil" },
+            ]}
+            onChange={setViewport}
+          />
         </div>
       </div>
 
@@ -386,11 +435,12 @@ function InteractiveThemeShowcase({ themes }: { themes: ThemeMetadata[] }) {
               </span>
             </div>
 
-            <RealStorefrontPreview
-              themeId={activeTheme.id}
-              mode={mode}
-              viewport={viewport}
-            />
+            <ThemePreview themeId={activeTheme.id} mode={mode}>
+              <RealStorefrontPreview
+                themeId={activeTheme.id}
+                viewport={viewport}
+              />
+            </ThemePreview>
           </div>
         </div>
 
@@ -483,8 +533,6 @@ export default function Home() {
       <SiteHeader />
 
       <main id="contenido" className="flex-1">
-        <ThemeFontLoader />
-
         {/* ---------------------------------------------------------- Hero */}
         <section className="relative bg-hero">
           <div className="relative mx-auto grid max-w-6xl gap-12 px-4 pt-12 pb-16 sm:px-6 sm:pt-14 lg:grid-cols-[1.06fr_0.94fr] lg:items-center lg:gap-14 lg:pt-20 lg:pb-24">

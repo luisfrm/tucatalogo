@@ -20,7 +20,9 @@ test("publica el catálogo de la tienda", async ({ page }) => {
 
     await expect(page.locator("html")).toHaveAttribute("data-theme", store.themeId ?? "nude-studio");
     await expect(page.getByRole("heading", { name: store.storeName, level: 1 })).toBeVisible();
-    await expect(page.getByText("10 productos en el catálogo")).toBeVisible();
+    await expect(
+      page.getByText("10 productos disponibles en el catálogo.", { exact: true }),
+    ).toBeVisible();
     await expect(page.getByRole("region", { name: "Destacados de la tienda" })).toBeVisible();
 
     const productLinks = page.locator('a[href^="/producto/"]');

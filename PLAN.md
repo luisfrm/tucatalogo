@@ -338,12 +338,15 @@ Ninguna tabla se comparte entre reinos. El mismo email puede existir en `store_u
 | `suspended_reason` | text null | Obligatorio cuando `suspended_by = admin` |
 | `suspended_at` | integer null | — |
 | `theme_id` | text not null | Debe existir en `packages/themes`; validado al escribir |
-| `primary_color` | text not null | Hex `#RRGGBB`; validado al escribir |
+| `primary_color` | text not null | **Columna legada** (issue #9): el color no es customizable y ya no está en los contratos; el service escribe internamente `getTheme(theme_id).defaultPrimaryColor` para satisfacer el `NOT NULL` sin `DEFAULT`. Limpieza física pendiente en una tarea `schema` futura |
 | `color_mode_default` | text not null | `light` (único admitido como valor por defecto en el MVP) |
 | `currency` | text not null | `USD` \| `EUR` \| `COP` \| `VES` \| `ARS` |
 | `plan` | text not null | **Sin `DEFAULT` en DDL**: el service asigna `free` en el MVP. Los valores de plan se fijan en F2 (Stripe/tiers) |
 | `whatsapp_number` | text null | E.164 sin `+`; si es null el botón no se muestra |
 | `whatsapp_message_template` | text null | Variables `{producto}`, `{precio}`, `{tienda}` |
+| `address` | text null | Dirección visible en la barra de contacto (≤ 160; vacío → null) |
+| `phone` | text null | Teléfono de contacto (≤ 30; 6..30 con dígitos, `+`, espacios, `-`, `(`, `)`) |
+| `bio` | text null | Bio de la home linktree (≤ 300; vacío → null) |
 | `logo_key` | text null | **Key** de R2, no URL |
 | `created_at`, `updated_at` | integer not null | — |
 
@@ -352,6 +355,21 @@ Sin `isActive`. Checks:
 - `status IN ('pending','active','suspended')`.
 - Coherencia de suspensión: `status = 'suspended'` ⇔ `suspended_by IS NOT NULL`.
 - `currency` y `color_mode_default` acotados por check.
+
+### 6.5.1 `store_link`
+
+Enlaces ordenables de la home linktree (issue #9).
+
+| Campo | Tipo | Notas |
+| --- | --- | --- |
+| `id` | text PK | — |
+| `store_id` | text not null | FK → `store` (cascade) |
+| `label` | text not null | 1..40 caracteres |
+| `url` | text not null | 1..500: `http://`/`https://` absoluta o ruta interna `/...` (nunca `//`); rechaza `javascript:`, `data:`, `mailto:` y texto sin esquema |
+| `sort_order` | integer not null | Orden; índice `(store_id, sort_order)` |
+| `created_at`, `updated_at` | integer not null | — |
+
+Sin `is_active`: si el dueño no quiere un enlace, lo borra. Tope de 10 enlaces por tienda validado en el service (`400 LINK_LIMIT_REACHED`). Los enlaces se borran con la tienda (FK cascade y borrado explícito en el batch D1).
 
 ### 6.6 `category`
 
@@ -470,6 +488,7 @@ product (store_id, is_deleted, is_active, sort_order)
 product (store_id, category_id)
 product_image (product_id, sort_order)
 hero_slide (store_id, is_active, sort_order)
+store_link (store_id, sort_order)
 signup_intent (email)
 signup_intent (expires_at)
 slug_reservation (reserved_until)
@@ -482,7 +501,7 @@ audit_log (action, created_at DESC)
 
 | Operación | Efecto |
 | --- | --- |
-| Eliminar tienda | R2 `stores/<storeId>/*` → `product_image` → `product` → `category` → `hero_slide` → sesiones/cuentas/verificaciones de `store_users` → `store` → `store_users` → `slug_reservation(slug, +90 d)` → `audit_log`. En ese orden, dentro de lo que permita D1 por transacción |
+| Eliminar tienda | R2 `stores/<storeId>/*` → `product_image` → `product` → `category` → `hero_slide` → `store_link` → sesiones/cuentas/verificaciones de `store_users` → `store` → `store_users` → `slug_reservation(slug, +90 d)` → `audit_log`. En ese orden, dentro de lo que permita D1 por transacción |
 | Suspender | Solo `status`, `suspended_by`, `suspended_reason`, `suspended_at`. Nada se borra |
 | Eliminar producto | `is_deleted = 1` (lógico); las imágenes y objetos R2 se conservan hasta el borrado definitivo de la tienda |
 | Eliminar imagen | Borra la fila y los dos objetos R2 (`-full`, `-thumb`) |
@@ -638,11 +657,14 @@ repositories/ → Drizzle/D1 + R2. Devuelve modelos de dominio.
 
 | Método | Ruta | Notas |
 | --- | --- | --- |
-| GET/PATCH | `/panel/store` | Datos, tema, color, moneda, WhatsApp |
+| GET/PATCH | `/panel/store` | Datos, tema, contacto (`address`, `phone`), `bio`, moneda, WhatsApp; sin `primaryColor` (objeto estricto) |
 | POST | `/panel/store/logo` | Subida a R2 → `logo_key` |
 | POST | `/panel/store/suspend` | `{reason?}` → `suspended_by = owner` (motivo opcional) |
 | POST | `/panel/store/reactivate` | Solo si `suspended_by = owner`, si no 403 |
 | DELETE | `/panel/store` | `{password, confirmSlug}` |
+| GET/POST | `/panel/links` | Enlaces de la tienda (`{ items, limit: 10 }` / crear) |
+| PATCH/DELETE | `/panel/links/:id` | `{ label?, url? }` / borrar |
+| PATCH | `/panel/links/reorder` | `{ ids }`, orden completo |
 | GET/POST | `/panel/products` | Listado con búsqueda y paginación / creación |
 | GET/PATCH/DELETE | `/panel/products/:id` | `DELETE` es lógico (`is_deleted = 1`) |
 | PATCH | `/panel/products/:id/status` | `is_active` 0/1 |
@@ -662,7 +684,8 @@ repositories/ → Drizzle/D1 + R2. Devuelve modelos de dominio.
 
 | Método | Ruta | Notas |
 | --- | --- | --- |
-| GET | `/public/:slug/store` | Tienda + tema + moneda + WhatsApp. 404 si no existe o está suspendida |
+| GET | `/public/:slug/store` | Tienda + tema + contacto/bio + moneda + WhatsApp (sin `primaryColor`). 404 si no existe o está suspendida |
+| GET | `/public/:slug/links` | Enlaces ordenados por `sortOrder` (empates por `createdAt`) |
 | GET | `/public/:slug/hero` | Slides activos ordenados |
 | GET | `/public/:slug/products` | Filtro por categoría, búsqueda `q`, paginación de 24 |
 | GET | `/public/:slug/products/:productSlug` | Solo `is_active = 1 AND is_deleted = 0` |
@@ -801,7 +824,7 @@ Se aplican en el **route**, antes de tocar el service, con los valores de §7.7.
 
 - SSR con streaming; el HTML del storefront no depende de JS para verse.
 - Imágenes con `width`/`height` explícitos, `loading="lazy"` salvo el primer slide; `srcset` con full/thumb.
-- Fuentes self-hosted con subset latino y `font-display: swap`; preload solo de las dos variantes usadas en el primer viewport.
+- Fuentes self-hosted con subset latino y `font-display: swap`; preload solo de las familias del tema activo usadas en el primer viewport.
 - Sin JS de cliente para secciones estáticas (landing, ficha de producto salvo el carrusel).
 - Presupuesto: Lighthouse móvil ≥ 90 en rendimiento y accesibilidad (§15).
 
@@ -840,16 +863,19 @@ Cada tema define el mismo conjunto de tokens; los componentes solo usan tokens.
 
 Regla de variantes: cada variante de componente declara **qué tokens usa**; el tema los sobrescribe. Una variante no puede introducir un hex directo.
 
+Variables aditivas de personalidad (`--font-mono`, `--radius-card`, `--radius-button`, `--font-heading-weight`, `--tracking-heading`, `--hero-overlay`) viven en `styleVars` del tema y no amplían el contrato de 31 tokens. Cada tema declara todas sus variables (31 tokens + ExtraVars) en un único módulo emisor; `emitThemeCss(themeId, mode)` devuelve el bloque completo y ninguna app ensambla CSS de temas por su cuenta.
+
 ### 10.3 Los 5 temas de tienda
 
 | Tema | Base | Carácter | Radios / bordes | Tipografía |
 | --- | --- | --- | --- | --- |
-| **Rosé** (default) | `#C09299` | Femenino, suave, redondeado | Grandes, sombras difusas | Sans humanista + display suave |
+| **Rosé** (default) | `#321F1A` | Cálido y editorial, paleta y radios del layout vitrina | 4/12/16/9999 px; tarjeta 8 px, botón pill; sombras difusas | Fraunces (títulos) + Overpass (cuerpo/UI) + Azeret Mono (mono) |
 | **Nude Studio** | Neutros cálidos | Minimal, editorial, elegante | Finos, casi sin sombra | Serif elegante en títulos |
 | **Velvet Noir** | Oscuro con acentos dorados | Glam, nocturno | Pequeños, bordes definidos | Display de alto contraste |
 | **Sol de Verano** | Vivos y cálidos | Alegre, juvenil | Muy grandes | Sans amigable, redondeada |
 | **Urban Slate** | Grises + azul pizarra | Masculino, sobrio | Mínimos, esquinas rectas | Sans geométrica, condensada en títulos |
 
+- **Enmienda (decisión del dueño, issue #6):** el color lo lleva el tema y **no es customizable por tienda**. Se elimina la elección de color en `/panel-admin/settings` y tampoco se ofrece en el registro de `commercial`; las tiendas existentes no conservan un `primary_color` propio (el contrato se retiró en el issue #9 y la columna legada se limpia en una tarea `schema` posterior según el ADR 0003; al pintar se ignora). Rosé adopta la paleta, tipografía y radios del layout vitrina con base `#321F1A`. El motor OKLCH se conserva para temas custom futuros y previews.
 - Cada tema existe en **claro y oscuro** (10 combinaciones) y comparte layout y grilla con los demás.
 - Cambian: paleta, tipografías, radios, bordes, sombras, estilo de botones y tarjetas.
 - No cambian: estructura de home, grilla de productos, orden de la ficha, navegación.
@@ -860,22 +886,28 @@ Regla de variantes: cada variante de componente declara **qué tokens usa**; el 
 
 | Superficie | Estilo | Acento |
 | --- | --- | --- |
-| `/panel-admin` | Neutro, densidad media, mobile-first | Color principal de la tienda como acento (nunca como fondo de texto) |
+| `/panel-admin` | Neutro, densidad media, mobile-first, en **todas** sus rutas (incluida `/panel-admin/settings`) | Color primario del **tema** de la tienda (`getTheme(themeId).defaultPrimaryColor`) como acento puntual (foco, ítem activo, botón primario; nunca como fondo de texto); sin sesión, base neutra explícita `PANEL_BASE_ACCENT` |
 | Console | Neutro, densidad alta, tablas | Neutro; color de estado para `active`/`suspended` |
-| Commercial | Neutro orientado a conversión | CTA deep rose `#8E5F67` con texto blanco; `#C09299` como acento de marca |
+| Commercial | Neutro orientado a conversión | Identidad de marca compartida con console; tokens de `packages/themes` |
+
+- Los previews de tema (`ThemePreview`/`ThemeSelector` de `packages/ui`) montan el bloque de variables y las fuentes del tema dentro de un contenedor aislado (`data-theme`, `data-color-mode`, `isolation: isolate`); nunca como hoja global con los 5 temas en la página. `/panel-admin/settings` no inyecta CSS de temas ni `@font-face` decorativas a nivel de página.
+- Contraste AA verificado por script con una lista canónica única de reglas en los 10 pares tema/modo y en `panel-admin` (acento de cada uno de los 5 temas + base neutra), `console` y `commercial` en claro y oscuro.
 
 ### 10.5 Theme injector (SSR)
 
-- Se resuelve en el servidor, por request: tienda → `theme_id` + `primary_color` + modo (cookie) → tokens finales.
-- Salida: `<style>` con `:root` (o `[data-theme="..."]` y `[data-color-mode="dark"]`) en el `<head>`, antes de cualquier contenido.
+- Se resuelve en el servidor, por request: tienda → `theme_id` + modo (cookie) → tokens finales del tema. El `primary_color` legado de la tienda no se lee ni se pasa al injector (limpieza física según el ADR 0003).
+- Salida: `<style>` con `:root` (o `[data-theme="..."]` y `[data-color-mode="dark"]`) en el `<head>`, antes de cualquier contenido. Selector SSR estable: `[data-theme="<id>"]` (claro) y `[data-theme="<id>"][data-color-mode="dark"]` (oscuro).
+- Emisión encapsulada por tema: emisor único por tema/modo (`emitThemeCss`) con los 31 tokens del contrato + sus ExtraVars; `renderThemePreviewCss` añade solo las familias del tema y se inserta dentro del contenedor del preview. El contrato de 31 claves no cambia.
 - También fija `color-scheme` para que los controles nativos acompañen.
 - Sin CSS-in-JS en cliente, sin flash, sin `useEffect` para el color.
-- Si el tema o el color no existen al leer → 500 + log (P1), nunca un tema por defecto.
-- `/panel-admin` usa el tema neutro de administración con el color de la tienda como acento; no hereda la tipografía decorativa del storefront.
+- Si el tema no existe al leer (o el color en el motor OKLCH) → 500 + log (P1), nunca un tema por defecto. Un tema inválido en un preview lanza `ThemeNotAvailableError` (500 + log en la app).
+- `/panel-admin` usa el tema neutro de administración en todas sus rutas con el color primario del tema de la tienda como acento (sin sesión, base neutra explícita `PANEL_BASE_ACCENT`); su único bloque de tokens es `<style data-admin-tokens>` (`[data-surface="panel-admin"]`), sin `data-theme` ni tipografía decorativa del storefront.
 
 ### 10.6 Motor de color OKLCH
 
-Entrada: color principal del cliente (hex `#RRGGBB`) + tema + modo.
+El motor OKLCH se conserva para temas custom futuros y previews; **no** se alimenta del color de la tienda: el color lo define el tema.
+
+Entrada: color principal (hex `#RRGGBB`) + tema + modo.
 
 1. sRGB → OKLCH.
 2. Derivar `primary`, `hover`, `subtle`, `ring`, `on-primary` y `accent` manteniendo el tono.
@@ -905,9 +937,10 @@ Reglas transversales del storefront:
 ### 10.9 Fuentes
 
 - Self-hosted en `packages/themes` (sin Google Fonts en producción), subset latino, `woff2`.
-- `font-display: swap`; preload solo de las variantes del primer viewport.
+- `font-display: swap`; preload solo de las variantes del primer viewport (las familias del tema activo).
 - Licencias OFL/compatibles documentadas junto a los archivos.
 - La selección final de familias se hace con `ui-ux-pro-max` y se cierra en F0/F4.
+- **Enmienda (decisión del dueño, issue #6):** Rosé usa las 3 familias del layout vitrina — Fraunces (títulos), Overpass (cuerpo/UI) y Azeret Mono (mono) —; la regla de máximo 2 familias queda en suspenso para Rosé y sigue vigente para los otros 4 temas (`--font-mono` de sistema). La marca (commercial/console) mantiene Fraunces + Figtree.
 
 ---
 
@@ -962,8 +995,8 @@ Regla: **ningún fallo se oculta con un valor por defecto**. Si falta algo, se f
 | `theme_id` desconocido al leer | Log de error + alerta; no se aplica un tema por defecto | 500 |
 | `theme_id` desconocido al escribir | Rechazo con mensaje en español | 400 |
 | `currency` inválida al escribir | Rechazo | 400 |
-| `primary_color` inválido al escribir | Rechazo | 400 |
-| Color o moneda corruptos en D1 (lectura) | Log de error + alerta | 500 |
+| `primary_color` en payloads (retirado del contrato) | Rechazo (campo desconocido) | 400 |
+| Moneda corrupta en D1 (lectura) | Log de error + alerta | 500 |
 | Binding del API ausente | Error explícito en la app | 503 |
 | Turnstile no disponible | El registro no continúa | 503 |
 | Resend falla al enviar OTP | Mensaje de reintento; el intent no se marca como enviado | 502 |
@@ -1128,7 +1161,7 @@ Regla: ningún test depende de datos de producción. Los E2E crean sus propias t
 | 1 | Registro en commercial → OTP → tienda `active` accesible en `slug.tucatalogo.live` en prod, sin intervención manual | E2E en dev + prueba manual en prod |
 | 2 | Login en `/panel-admin`, 10 productos con varias imágenes, hero con 2+ slides (desktop y mobile) visibles en la tienda | E2E + revisión visual |
 | 3 | Recuperación de contraseña de extremo a extremo | E2E con bandeja de prueba |
-| 4 | Cambio de tema y color principal: los 5 temas en claro y oscuro, sin parpadeo | Revisión + captura de HTML inicial (CSS en `<head>`) + axe |
+| 4 | Cambio de tema: los 5 temas en claro y oscuro (color, tipografía y radios del tema), sin parpadeo | Revisión + captura de HTML inicial (CSS en `<head>`) + axe |
 | 5 | Cambio de moneda y enlace de WhatsApp correcto con el mensaje configurado | Unit de plantilla + E2E |
 | 6 | Suspender → 404 público; eliminar → datos e imágenes borrados | E2E + verificación en D1/R2 |
 | 7 | Aislamiento: A no puede leer ni escribir datos de B | Suite de aislamiento |

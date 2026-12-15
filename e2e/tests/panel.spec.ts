@@ -9,7 +9,7 @@ import { patchState, readState } from "../lib/state";
 /**
  * Panel del dueño (PLAN §15.1 #2, #3, #5, #6 y §15.2):
  * login, categoría, 10 productos con imágenes, hero con 2 slides
- * (escritorio + móvil), tema/color/moneda/WhatsApp, suspensión del owner y
+ * (escritorio + móvil), tema/moneda/WhatsApp (sin color de tienda), suspensión del owner y
  * recuperación de contraseña.
  *
  * **Sin `mode: "serial"` ni aserciones de axe**: este proyecto es dependencia de
@@ -150,14 +150,16 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await expect(page.getByRole("heading", { name: "Colección E2E 2" })).toBeVisible();
 
     await expect(page.getByRole("heading", { name: store.storeName })).toBeVisible();
-    await expect(page.getByText(`${PRODUCT_COUNT} productos en el catálogo`)).toBeVisible();
+    await expect(
+      page.getByText(`${PRODUCT_COUNT} productos disponibles en el catálogo.`, { exact: true }),
+    ).toBeVisible();
     const card = page.locator('a[href="/producto/producto-e2e-1"]').first();
     await expect(card.locator("img")).toBeVisible();
 
     // Ficha de producto con precio formateado y sin WhatsApp todavía.
     await page.locator('a[href="/producto/producto-e2e-1"]').first().click();
     await expect(page.getByRole("heading", { name: "Producto E2E 1", level: 1, exact: true })).toBeVisible();
-    await expect(page.getByText(/49,90/)).toBeVisible();
+    await expect(page.locator("article > div.grid").getByText(/49,90/)).toBeVisible();
     await expect(page.getByRole("link", { name: "Pedir por WhatsApp" })).toHaveCount(0);
 
     // SEO: sitemap y robots responden (navegación real: `page.request` no
@@ -167,11 +169,21 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     expect(await page.content()).toContain("producto-e2e-1");
   });
 
-  await test.step("cambia tema, color, moneda y WhatsApp y lo verifica en la tienda", async () => {
+  await test.step("cambia tema, moneda y WhatsApp y lo verifica en la tienda", async () => {
     await page.goto(panelUrl(store.slug, "settings"));
 
+    // Ajustes usa la misma superficie neutra del panel; los previews de tema
+    // viven aislados en sus propias tarjetas, no como hoja global.
+    await expect(page.locator("html")).toHaveAttribute("data-surface", "panel-admin");
+    expect(await page.locator("html").getAttribute("data-theme")).toBeNull();
+    await expect(page.locator("style[data-admin-tokens]")).toHaveCount(1);
+    await expect(page.locator("style[data-theme-tokens]")).toHaveCount(0);
+    await expect(page.locator('[data-theme][data-color-mode]')).toHaveCount(5);
+    await expect(page.locator('input[name="themeId"]')).toHaveCount(5);
+
+    await expect(page.locator('input[name="primaryColor"]')).toHaveCount(0);
+    await expect(page.locator('input[type="color"]')).toHaveCount(0);
     await page.locator('input[name="themeId"][value="nude-studio"]').check({ force: true });
-    await page.locator('input[name="primaryColor"]').fill("#2F6F4F");
     await page.getByRole("combobox", { name: "Moneda" }).click();
     await page.getByRole("option", { name: /^COP\b/ }).click();
     await page.locator('input[name="whatsappNumber"]').fill("584141234567");
@@ -185,7 +197,6 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
       disposable: {
         ...readState().disposable,
         themeId: "nude-studio",
-        primaryColor: "#2F6F4F",
       },
     });
 

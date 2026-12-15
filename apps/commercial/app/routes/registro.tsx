@@ -20,6 +20,10 @@ import { getApi } from "~/lib/api";
 import { getEnv, requireTurnstileSiteKey } from "~/lib/env";
 import { commercialMeta } from "~/lib/social";
 import { DoneStep } from "~/features/signup/done-step";
+import {
+  SIGNUP_DRAFT_STORAGE_KEY,
+  parseSignupDraft,
+} from "~/features/signup/draft";
 import { OtpStep } from "~/features/signup/otp-step";
 import { OwnerStep } from "~/features/signup/owner-step";
 import {
@@ -179,7 +183,6 @@ export async function action({ request, context }: Route.ActionArgs) {
       slug: formData.get("slug"),
       currency: formData.get("currency"),
       themeId: formData.get("themeId"),
-      primaryColor: formData.get("primaryColor") || undefined,
       code: formData.get("code"),
     });
 
@@ -213,7 +216,6 @@ export async function action({ request, context }: Route.ActionArgs) {
 
 const SLUG_DEBOUNCE_MS = 300;
 const OTP_DEFAULT_EXPIRY_MINUTES = 10;
-const SIGNUP_DRAFT_STORAGE_KEY = "tucatalogo_signup_draft_v1";
 
 export default function Registro({ loaderData }: Route.ComponentProps) {
   const { turnstileSiteKey, storeDomain } = loaderData;
@@ -239,13 +241,6 @@ export default function Registro({ loaderData }: Route.ComponentProps) {
   const [step, setStep] = useState<SignupStep>(1);
   const [draft, setDraft] = useState<OwnerDraft>(() => ({ ...EMPTY_OWNER_DRAFT }));
   const [themeId, setThemeId] = useState<string | null>(initialThemeId);
-  const [primaryColor, setPrimaryColor] = useState<string>(
-    () =>
-      themeMetadata.find((t) => t.id === initialThemeId)?.defaultPrimaryColor ??
-      themeMetadata[0]?.defaultPrimaryColor ??
-      "#C09299",
-  );
-  const [colorCustomized, setColorCustomized] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [notice, setNotice] = useState<{ tone: "info" | "error"; text: string } | null>(
     null,
@@ -306,15 +301,8 @@ export default function Registro({ loaderData }: Route.ComponentProps) {
     try {
       const raw = sessionStorage.getItem(SIGNUP_DRAFT_STORAGE_KEY);
       if (!raw) return;
-      const saved = JSON.parse(raw) as Partial<{
-        name: string;
-        email: string;
-        storeName: string;
-        slug: string;
-        currency: OwnerDraft["currency"];
-        themeId: string;
-        primaryColor: string;
-      }>;
+      const saved = parseSignupDraft(raw);
+      if (!saved) return;
       setDraft((prev) => ({
         ...prev,
         name: saved.name ?? prev.name,
@@ -325,10 +313,6 @@ export default function Registro({ loaderData }: Route.ComponentProps) {
       }));
       if (!initialThemeId && saved.themeId && themeIds.includes(saved.themeId as (typeof themeIds)[number])) {
         setThemeId(saved.themeId);
-      }
-      if (saved.primaryColor && /^#[0-9a-fA-F]{6}$/.test(saved.primaryColor)) {
-        setPrimaryColor(saved.primaryColor);
-        setColorCustomized(true);
       }
     } catch {
       // Ignore invalid sessionStorage data.
@@ -355,13 +339,12 @@ export default function Registro({ loaderData }: Route.ComponentProps) {
           slug: draft.slug,
           currency: draft.currency,
           themeId,
-          primaryColor,
         }),
       );
     } catch {
       // Ignore storage errors.
     }
-  }, [draft.name, draft.email, draft.storeName, draft.slug, draft.currency, themeId, primaryColor, step]);
+  }, [draft.name, draft.email, draft.storeName, draft.slug, draft.currency, themeId, step]);
 
   // Comprobación en vivo del slug (debounce 300 ms contra el resource route).
   useEffect(() => {
@@ -606,7 +589,6 @@ export default function Registro({ loaderData }: Route.ComponentProps) {
         slug: draft.slug,
         currency: draft.currency,
         themeId: themeId ?? "",
-        primaryColor: /^#[0-9a-fA-F]{6}$/.test(primaryColor) ? primaryColor : "",
         code: code.trim(),
       },
       { method: "post" },
@@ -697,18 +679,7 @@ export default function Registro({ loaderData }: Route.ComponentProps) {
                 <ThemePicker
                   themes={themeMetadata}
                   value={themeId}
-                  primaryColor={primaryColor}
-                  onChange={(nextThemeId) => {
-                    setThemeId(nextThemeId);
-                    if (!colorCustomized) {
-                      const nextDefault = themeMetadata.find((t) => t.id === nextThemeId)?.defaultPrimaryColor;
-                      if (nextDefault) setPrimaryColor(nextDefault);
-                    }
-                  }}
-                  onPrimaryColorChange={(hex) => {
-                    setColorCustomized(true);
-                    setPrimaryColor(hex);
-                  }}
+                  onChange={(nextThemeId) => setThemeId(nextThemeId)}
                   error={errors.theme}
                 />
               )
