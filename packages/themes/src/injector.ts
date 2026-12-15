@@ -129,11 +129,14 @@ export interface ThemeRenderInput {
   themeId: string;
   /** Claro por defecto (PLAN §10.7). */
   mode?: ColorMode;
-  /** Color de la tienda; si falta, tokens estáticos del tema. */
+  /**
+   * Color para el motor OKLCH (temas custom futuros y previews). Si falta, se
+   * usan los tokens estáticos del tema; el storefront no pasa color de tienda.
+   */
   primaryColor?: string;
 }
 
-/** CSS del tema ya resuelto (tema + modo + color del cliente). */
+/** CSS del tema ya resuelto (tema + modo y, si se pide, color en OKLCH). */
 export function renderThemeCssFor(input: ThemeRenderInput): string {
   const mode = input.mode ?? "light";
   const tokens = resolveThemeTokens({
@@ -175,7 +178,7 @@ export interface ThemeBootstrap {
   styleTag: string;
   /** Atributos para `<html>`: `data-theme` + `data-color-mode`. */
   htmlAttributes: string;
-  /** `<link rel="preload">` de las dos familias del tema. */
+  /** `<link rel="preload">` de las familias del tema. */
   preloadLinks: string;
 }
 
@@ -208,7 +211,7 @@ export interface AdminRenderInput {
   surface: AdminSurface;
   /** Claro por defecto. */
   mode?: ColorMode;
-  /** Color de la tienda: obligatorio en `panel-admin`. */
+  /** Acento de `panel-admin`: primario del tema (o base neutra sin sesión). */
   primaryColor?: string;
   /**
    * Tokens aditivos de la superficie (`--font-display`, degradados…).

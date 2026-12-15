@@ -6,60 +6,77 @@ import {
 } from "../app/lib/theme-head";
 
 describe("injector SSR del tema", () => {
-  it("emite los tokens del tema y del modo elegido", () => {
-    const head = buildStorefrontThemeHead({
-      themeId: "rose",
-      mode: "dark",
-    });
+  it("emite los tokens estáticos del tema y del modo elegido", () => {
+    const light = buildStorefrontThemeHead({ themeId: "rose", mode: "light" });
+    expect(light.themeId).toBe("rose");
+    expect(light.mode).toBe("light");
+    expect(light.css).toContain('[data-theme="rose"]');
+    expect(light.css).toContain("--color-primary: #321F1A;");
+    expect(light.css).toContain("--color-bg: #FFF8F6;");
+    expect(light.css).toContain("--color-accent: #7F543C;");
 
-    expect(head.themeId).toBe("rose");
-    expect(head.mode).toBe("dark");
-    expect(head.css).toContain('[data-theme="rose"][data-color-mode="dark"]');
-    expect(head.css).toContain("color-scheme: dark");
-    expect(head.css).toContain("--color-primary:");
-    expect(head.css).toContain("--font-heading:");
+    const dark = buildStorefrontThemeHead({ themeId: "rose", mode: "dark" });
+    expect(dark.css).toContain('[data-theme="rose"][data-color-mode="dark"]');
+    expect(dark.css).toContain("color-scheme: dark");
+    expect(dark.css).toContain("--color-primary: #E0BFB7;");
+    expect(dark.css).toContain("--color-bg: #151312;");
+    expect(dark.css).toContain("--color-accent: #F3BA9D;");
+    expect(light.css).not.toBe(dark.css);
   });
 
   it("solo emite y precarga las fuentes del tema activo", () => {
-    const head = buildStorefrontThemeHead({
-      themeId: "rose",
-      mode: "light",
-    });
+    const head = buildStorefrontThemeHead({ themeId: "rose", mode: "light" });
 
     expect(head.fontFaceCss).toContain('font-family: "Fraunces"');
-    expect(head.fontFaceCss).toContain('font-family: "Figtree"');
+    expect(head.fontFaceCss).toContain('font-family: "Overpass"');
+    expect(head.fontFaceCss).toContain('font-family: "Azeret Mono"');
     expect(head.fontFaceCss).not.toContain("Playfair");
+    expect(head.fontFaceCss).not.toContain("Figtree");
     expect(head.preloadHrefs).toEqual([
       "/fonts/fraunces-latin.woff2",
-      "/fonts/figtree-latin.woff2",
+      "/fonts/overpass-latin.woff2",
+      "/fonts/azeret-mono-latin.woff2",
     ]);
   });
 
-  it("usa el color del tema, sin color customizable de tienda", () => {
-    const light = buildStorefrontThemeHead({ themeId: "rose", mode: "light" });
-    const dark = buildStorefrontThemeHead({ themeId: "rose", mode: "dark" });
+  it("ignora el primaryColor legado: el color lo define el tema", () => {
+    const legacy = {
+      themeId: "rose",
+      mode: "light" as const,
+      primaryColor: "#C09299",
+    };
+    const withLegacy = buildStorefrontThemeHead(legacy);
+    const plain = buildStorefrontThemeHead({ themeId: "rose", mode: "light" });
 
-    expect(light.css).toContain('[data-theme="rose"]');
-    expect(light.css).toContain("--color-primary:");
-    expect(light.css).not.toBe(dark.css);
+    expect(withLegacy.css).toBe(plain.css);
+    expect(withLegacy.css).toContain("--color-primary: #321F1A;");
+    expect(withLegacy.css).not.toContain("#c09299");
   });
 
   it("no cae a un tema por defecto", () => {
     expect(() => buildStorefrontThemeHead({ themeId: "no-existe", mode: "light" })).toThrow();
   });
 
-  it("el panel-admin usa la superficie neutra con acento y sin fuentes decorativas", () => {
-    const css = buildAdminThemeCss({ mode: "light" });
+  it("el panel-admin usa la superficie neutra con el primario del tema y sin fuentes decorativas", () => {
+    const rose = buildAdminThemeCss({ themeId: "rose", mode: "light" });
+    const nude = buildAdminThemeCss({ themeId: "nude-studio", mode: "light" });
 
-    expect(css).toContain('[data-surface="panel-admin"]');
-    expect(css).toContain("--color-primary:");
-    expect(css).not.toContain("Fraunces");
-    expect(css).not.toContain("Figtree");
+    expect(rose).toContain('[data-surface="panel-admin"]');
+    expect(rose).toContain("--color-primary:");
+    expect(rose).not.toContain("Fraunces");
+    expect(rose).not.toContain("Figtree");
+    expect(rose).not.toBe(nude);
   });
 
-  it("el panel-admin usa la base neutra del surface en claro y oscuro", () => {
-    expect(buildAdminThemeCss({ mode: "light" })).not.toBe(
-      buildAdminThemeCss({ mode: "dark" }),
-    );
+  it("el panel-admin sin tienda resoluble mantiene la base neutra explícita", () => {
+    const light = buildAdminThemeCss({ themeId: null, mode: "light" });
+    const dark = buildAdminThemeCss({ themeId: null, mode: "dark" });
+    expect(light).toContain('[data-surface="panel-admin"]');
+    expect(light).toContain("--color-primary:");
+    expect(light).not.toBe(dark);
+  });
+
+  it("el panel-admin no cae a un tema por defecto", () => {
+    expect(() => buildAdminThemeCss({ themeId: "no-existe", mode: "light" })).toThrow();
   });
 });

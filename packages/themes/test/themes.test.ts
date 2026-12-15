@@ -63,7 +63,7 @@ describe("los 5 temas de tienda", () => {
   });
 
   it("Rosé es el tema por defecto con su color de marca", () => {
-    expect(getTheme("rose").defaultPrimaryColor).toBe("#C09299");
+    expect(getTheme("rose").defaultPrimaryColor).toBe("#321F1A");
   });
 
   it("cada tema define los 31 tokens con valor en claro y oscuro", () => {
@@ -93,7 +93,7 @@ describe("los 5 temas de tienda", () => {
     }
   });
 
-  it("cada tema usa como máximo dos familias tipográficas", () => {
+  it("fontFamilies (títulos y cuerpo) declara como máximo dos familias por tema", () => {
     for (const theme of listImplementedThemes()) {
       const families = new Set([
         theme.fontFamilies.heading,

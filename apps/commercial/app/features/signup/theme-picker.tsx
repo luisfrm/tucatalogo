@@ -7,7 +7,8 @@ import { RealStorefrontPreview } from "~/components/real-storefront-preview";
 import { ThemeFontLoader } from "~/components/theme-fonts";
 
 /**
- * Step 2 theme picker with live light/dark storefront preview.
+ * Paso 2 del registro: elección de tema con preview real en claro y oscuro.
+ * El color lo define el tema; no hay selector de color por tienda.
  */
 export function ThemePicker({
   themes,
@@ -35,10 +36,12 @@ export function ThemePicker({
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <legend className="text-sm font-semibold text-text">Tema de tu tienda</legend>
+          <legend className="text-sm font-semibold text-text">
+            Tema de tu tienda
+          </legend>
           <p className="mt-1 text-xs leading-relaxed text-text-muted">
-            Todos los temas tienen versión clara y oscura y fijan su propia paleta con
-            contraste AA.
+            Cada tema define su propia paleta con contraste AA, tipografía y radios, con versión
+            clara y oscura.
           </p>
         </div>
 

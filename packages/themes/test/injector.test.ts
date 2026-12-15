@@ -82,7 +82,7 @@ describe("CSS del tema", () => {
     });
     const staticCss = renderThemeCssFor({ themeId: "rose", mode: "light" });
     expect(withColor).not.toBe(staticCss);
-    expect(staticCss).toContain("--color-primary: #964C5C;");
+    expect(staticCss).toContain("--color-primary: #321F1A;");
   });
 
   it("añade nonce de CSP cuando se pasa", () => {

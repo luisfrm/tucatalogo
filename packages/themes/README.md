@@ -26,13 +26,15 @@ introduce un hex fuera de los tokens.
 
 ## Temas de tienda
 
-| id | Carácter | Títulos / cuerpo | Radios |
+| id | Carácter | Títulos / cuerpo / mono | Radios |
 | --- | --- | --- | --- |
-| `rose` (default, `#C09299`) | Femenino, suave, sombras difusas | Fraunces / Figtree | grandes |
-| `nude-studio` | Neutros cálidos, editorial | Cormorant Garamond / Inter | finos |
-| `velvet-noir` | Oscuro-glam con oro | Playfair Display / Montserrat | pequeños |
-| `sol-de-verano` | Vivo y cálido | Fredoka / Nunito | muy grandes |
-| `urban-slate` | Grises y azul pizarra | Outfit / Outfit | mínimos |
+| `rose` (default, `#321F1A`) | Cálido y editorial, paleta del layout vitrina | Fraunces / Overpass / Azeret Mono | 4/12/16/9999 px; tarjeta 8 px, botón pill |
+| `nude-studio` | Neutros cálidos, editorial | Cormorant Garamond / Inter / sistema | finos |
+| `velvet-noir` | Oscuro-glam con oro | Playfair Display / Montserrat / sistema | pequeños |
+| `sol-de-verano` | Vivo y cálido | Fredoka / Nunito / sistema | muy grandes |
+| `urban-slate` | Grises y azul pizarra | Outfit / Outfit / sistema | mínimos |
+
+El color lo lleva el tema y no es customizable por tienda (enmienda de `PLAN.md` §10.3, decisión del dueño en el issue #6). Rosé usa 3 familias por la misma decisión; el resto, como máximo 2, y `--font-mono` vive en `styleVars`.
 
 ```ts
 import {
@@ -41,7 +43,8 @@ import {
 
 getTheme("rose");                       // ThemeDefinition (lanza si no existe)
 listThemeMetadata();                    // picker: id, nombre, swatches, fuentes, modos
-resolveThemeTokens({ themeId, mode, primaryColor }); // tokens finales
+resolveThemeTokens({ themeId, mode });  // tokens estáticos del tema (storefront)
+resolveThemeTokens({ themeId, mode, primaryColor }); // motor OKLCH (temas custom/previews)
 ```
 
 ## Motor de color
@@ -62,10 +65,14 @@ resolveThemeTokens({ themeId, mode, primaryColor }); // tokens finales
 ```ts
 import { renderThemeBootstrap } from "@tucatalogo/themes";
 
-const boot = renderThemeBootstrap({ themeId, mode, primaryColor });
+const boot = renderThemeBootstrap({ themeId, mode });
 // <html {...}> usa boot.htmlAttributes
 // <head> recibe boot.styleTag (CSS vars + color-scheme) y boot.preloadLinks
 ```
+
+El storefront usa los tokens estáticos del tema; no lee ni pasa el
+`store.primary_color` legado. `renderThemeBootstrap` sigue aceptando
+`primaryColor` opcional para previews y temas custom futuros (motor OKLCH).
 
 `renderThemeCssFor` / `renderThemeStyleTagFor` devuelven solo el bloque de CSS;
 `tokensToCssVariables`, `renderThemeCss` y `renderThemeStyleTag` mantienen la
@@ -79,19 +86,21 @@ import {
   renderAdminStyleTag,
 } from "@tucatalogo/themes";
 
-adminTheme("#C09299", "light");            // panel-admin: neutro + acento de la tienda
+adminTheme("#321F1A", "light");            // panel-admin: neutro + acento del tema de la tienda
 consoleTheme("dark");                      // console: neutro, densidad alta
 commercialTheme("light");                  // CTA #8E5F67 / acento #C09299
-renderAdminStyleTag({ surface: "panel-admin", primaryColor: "#C09299" });
+renderAdminStyleTag({ surface: "panel-admin", primaryColor: "#321F1A" });
 ```
 
 Usan el mismo contrato de tokens y tipografía de sistema (no heredan la del
-storefront). `panel-admin` exige `primaryColor`: sin color lanza
-`InvalidColorError` en lugar de inventar un neutro.
+storefront). `panel-admin` exige `primaryColor` en el injector de bajo nivel:
+sin color lanza `InvalidColorError`; `apps/web` le pasa el primario del tema
+de la tienda (`getTheme(themeId).defaultPrimaryColor`) y, sin sesión, la base
+neutra explícita del panel.
 
 ## Fuentes
 
-`fonts/` contiene 9 woff2 variables, subset latino, con su `OFL.txt` en
+`fonts/` contiene 11 woff2 variables, subset latino, con su `OFL.txt` en
 `fonts/licenses`. Ver `fonts/README.md` para servirlas y precargarlas.
 
 ## Tests

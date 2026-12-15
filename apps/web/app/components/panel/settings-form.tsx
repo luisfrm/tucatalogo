@@ -9,9 +9,10 @@ import { buildWhatsappPreview, whatsappTemplateUsesPlaceholders, type PanelActio
 import { Field, FormError, PanelAlert } from "./panel-ui";
 
 /**
- * Formulario de datos de la tienda. Es cliente solo por el preview de
- * WhatsApp; la validación real y la escritura ocurren en el action con los
- * schemas Zod compartidos.
+ * Formulario de datos de la tienda. Es cliente solo por los controles
+ * sincronizados (tema, modo) y el preview de WhatsApp; la validación real y la
+ * escritura ocurren en el action con los schemas Zod compartidos. El color lo
+ * define el tema: no hay selector de color por tienda.
  */
 
 const CURRENCY_NOTES: Record<Currency, string> = {
@@ -205,7 +206,8 @@ export function SettingsForm({
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm font-medium">Tema del catálogo</legend>
         <p className="text-xs text-text-muted">
-          La vista previa usa el modo seleccionado en vivo. El panel siempre mantiene su superficie neutral.
+          La vista previa usa los colores, la tipografía y los radios del tema seleccionado en
+          vivo. El panel siempre mantiene su superficie neutral.
         </p>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {themes.map((theme) => (

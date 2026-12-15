@@ -311,7 +311,8 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
       <PanelCard>
         <h2 className="font-heading text-base font-semibold">Datos y apariencia</h2>
         <p className="mt-1 text-sm text-text-muted">
-          El panel mantiene su superficie neutral; el tema se aplica al catálogo público.
+          El panel mantiene su superficie neutral; el tema se aplica al catálogo público con su
+          propia paleta, tipografía y radios.
         </p>
         <div className="mt-4">
           <SettingsForm

@@ -824,7 +824,7 @@ Se aplican en el **route**, antes de tocar el service, con los valores de §7.7.
 
 - SSR con streaming; el HTML del storefront no depende de JS para verse.
 - Imágenes con `width`/`height` explícitos, `loading="lazy"` salvo el primer slide; `srcset` con full/thumb.
-- Fuentes self-hosted con subset latino y `font-display: swap`; preload solo de las dos variantes usadas en el primer viewport.
+- Fuentes self-hosted con subset latino y `font-display: swap`; preload solo de las familias del tema activo usadas en el primer viewport.
 - Sin JS de cliente para secciones estáticas (landing, ficha de producto salvo el carrusel).
 - Presupuesto: Lighthouse móvil ≥ 90 en rendimiento y accesibilidad (§15).
 
@@ -863,16 +863,19 @@ Cada tema define el mismo conjunto de tokens; los componentes solo usan tokens.
 
 Regla de variantes: cada variante de componente declara **qué tokens usa**; el tema los sobrescribe. Una variante no puede introducir un hex directo.
 
+Variables aditivas de personalidad (`--font-mono`, `--radius-card`, `--radius-button`, `--font-heading-weight`, `--tracking-heading`, `--hero-overlay`) viven en `styleVars` del tema y no amplían el contrato de 31 tokens.
+
 ### 10.3 Los 5 temas de tienda
 
 | Tema | Base | Carácter | Radios / bordes | Tipografía |
 | --- | --- | --- | --- | --- |
-| **Rosé** (default) | `#C09299` | Femenino, suave, redondeado | Grandes, sombras difusas | Sans humanista + display suave |
+| **Rosé** (default) | `#321F1A` | Cálido y editorial, paleta y radios del layout vitrina | 4/12/16/9999 px; tarjeta 8 px, botón pill; sombras difusas | Fraunces (títulos) + Overpass (cuerpo/UI) + Azeret Mono (mono) |
 | **Nude Studio** | Neutros cálidos | Minimal, editorial, elegante | Finos, casi sin sombra | Serif elegante en títulos |
 | **Velvet Noir** | Oscuro con acentos dorados | Glam, nocturno | Pequeños, bordes definidos | Display de alto contraste |
 | **Sol de Verano** | Vivos y cálidos | Alegre, juvenil | Muy grandes | Sans amigable, redondeada |
 | **Urban Slate** | Grises + azul pizarra | Masculino, sobrio | Mínimos, esquinas rectas | Sans geométrica, condensada en títulos |
 
+- **Enmienda (decisión del dueño, issue #6):** el color lo lleva el tema y **no es customizable por tienda**. Se elimina la elección de color en `/panel-admin/settings` y tampoco se ofrece en el registro de `commercial`; las tiendas existentes no conservan un `primary_color` propio (el contrato se retiró en el issue #9 y la columna legada se limpia en una tarea `schema` posterior según el ADR 0003; al pintar se ignora). Rosé adopta la paleta, tipografía y radios del layout vitrina con base `#321F1A`. El motor OKLCH se conserva para temas custom futuros y previews.
 - Cada tema existe en **claro y oscuro** (10 combinaciones) y comparte layout y grilla con los demás.
 - Cambian: paleta, tipografías, radios, bordes, sombras, estilo de botones y tarjetas.
 - No cambian: estructura de home, grilla de productos, orden de la ficha, navegación.
@@ -883,22 +886,24 @@ Regla de variantes: cada variante de componente declara **qué tokens usa**; el 
 
 | Superficie | Estilo | Acento |
 | --- | --- | --- |
-| `/panel-admin` | Neutro, densidad media, mobile-first | Color principal de la tienda como acento (nunca como fondo de texto) |
+| `/panel-admin` | Neutro, densidad media, mobile-first | Color primario del **tema** de la tienda (`getTheme(themeId).defaultPrimaryColor`) como acento (nunca como fondo de texto); sin sesión, base neutra explícita |
 | Console | Neutro, densidad alta, tablas | Neutro; color de estado para `active`/`suspended` |
 | Commercial | Neutro orientado a conversión | CTA deep rose `#8E5F67` con texto blanco; `#C09299` como acento de marca |
 
 ### 10.5 Theme injector (SSR)
 
-- Se resuelve en el servidor, por request: tienda → `theme_id` + `primary_color` + modo (cookie) → tokens finales.
+- Se resuelve en el servidor, por request: tienda → `theme_id` + modo (cookie) → tokens finales del tema. El `primary_color` legado de la tienda no se lee ni se pasa al injector (limpieza física según el ADR 0003).
 - Salida: `<style>` con `:root` (o `[data-theme="..."]` y `[data-color-mode="dark"]`) en el `<head>`, antes de cualquier contenido.
 - También fija `color-scheme` para que los controles nativos acompañen.
 - Sin CSS-in-JS en cliente, sin flash, sin `useEffect` para el color.
-- Si el tema o el color no existen al leer → 500 + log (P1), nunca un tema por defecto.
-- `/panel-admin` usa el tema neutro de administración con el color de la tienda como acento; no hereda la tipografía decorativa del storefront.
+- Si el tema no existe al leer (o el color en el motor OKLCH) → 500 + log (P1), nunca un tema por defecto.
+- `/panel-admin` usa el tema neutro de administración con el color primario del tema de la tienda como acento (sin sesión, base neutra explícita); no hereda la tipografía decorativa del storefront.
 
 ### 10.6 Motor de color OKLCH
 
-Entrada: color principal del cliente (hex `#RRGGBB`) + tema + modo.
+El motor OKLCH se conserva para temas custom futuros y previews; **no** se alimenta del color de la tienda: el color lo define el tema.
+
+Entrada: color principal (hex `#RRGGBB`) + tema + modo.
 
 1. sRGB → OKLCH.
 2. Derivar `primary`, `hover`, `subtle`, `ring`, `on-primary` y `accent` manteniendo el tono.
@@ -928,9 +933,10 @@ Reglas transversales del storefront:
 ### 10.9 Fuentes
 
 - Self-hosted en `packages/themes` (sin Google Fonts en producción), subset latino, `woff2`.
-- `font-display: swap`; preload solo de las variantes del primer viewport.
+- `font-display: swap`; preload solo de las variantes del primer viewport (las familias del tema activo).
 - Licencias OFL/compatibles documentadas junto a los archivos.
 - La selección final de familias se hace con `ui-ux-pro-max` y se cierra en F0/F4.
+- **Enmienda (decisión del dueño, issue #6):** Rosé usa las 3 familias del layout vitrina — Fraunces (títulos), Overpass (cuerpo/UI) y Azeret Mono (mono) —; la regla de máximo 2 familias queda en suspenso para Rosé y sigue vigente para los otros 4 temas (`--font-mono` de sistema). La marca (commercial/console) mantiene Fraunces + Figtree.
 
 ---
 
@@ -1151,7 +1157,7 @@ Regla: ningún test depende de datos de producción. Los E2E crean sus propias t
 | 1 | Registro en commercial → OTP → tienda `active` accesible en `slug.tucatalogo.live` en prod, sin intervención manual | E2E en dev + prueba manual en prod |
 | 2 | Login en `/panel-admin`, 10 productos con varias imágenes, hero con 2+ slides (desktop y mobile) visibles en la tienda | E2E + revisión visual |
 | 3 | Recuperación de contraseña de extremo a extremo | E2E con bandeja de prueba |
-| 4 | Cambio de tema y color principal: los 5 temas en claro y oscuro, sin parpadeo | Revisión + captura de HTML inicial (CSS en `<head>`) + axe |
+| 4 | Cambio de tema: los 5 temas en claro y oscuro (color, tipografía y radios del tema), sin parpadeo | Revisión + captura de HTML inicial (CSS en `<head>`) + axe |
 | 5 | Cambio de moneda y enlace de WhatsApp correcto con el mensaje configurado | Unit de plantilla + E2E |
 | 6 | Suspender → 404 público; eliminar → datos e imágenes borrados | E2E + verificación en D1/R2 |
 | 7 | Aislamiento: A no puede leer ni escribir datos de B | Suite de aislamiento |

@@ -18,6 +18,7 @@ export const urbanSlateTheme: ThemeDefinition = defineTheme({
     "--tracking-heading": "-0.03em",
     "--radius-button": "0.125rem",
     "--radius-card": "0.25rem",
+    "--font-mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
     "--hero-overlay": "linear-gradient(180deg, rgb(15 23 42 / 0.08) 0%, rgb(15 23 42 / 0.66) 100%)",
   },
   colorProfile: {

@@ -16,7 +16,7 @@ describe("preview de temas del panel", () => {
     expect(css).not.toContain(">");
   });
 
-  it("incluye los 5 temas en claro y oscuro", () => {
+  it("incluye los 5 temas en claro y oscuro con tokens estáticos", () => {
     const css = buildThemePreviewCss(themes);
 
     for (const theme of themes) {
@@ -25,5 +25,6 @@ describe("preview de temas del panel", () => {
     }
     expect(css).toContain("color-scheme: light");
     expect(css).toContain("color-scheme: dark");
+    expect(css).toContain("--color-primary: #321F1A;");
   });
 });

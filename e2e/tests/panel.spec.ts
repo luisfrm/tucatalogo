@@ -9,7 +9,7 @@ import { patchState, readState } from "../lib/state";
 /**
  * Panel del dueño (PLAN §15.1 #2, #3, #5, #6 y §15.2):
  * login, categoría, 10 productos con imágenes, hero con 2 slides
- * (escritorio + móvil), tema/color/moneda/WhatsApp, suspensión del owner y
+ * (escritorio + móvil), tema/moneda/WhatsApp (sin color de tienda), suspensión del owner y
  * recuperación de contraseña.
  *
  * **Sin `mode: "serial"` ni aserciones de axe**: este proyecto es dependencia de
@@ -170,6 +170,8 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
   await test.step("cambia tema, moneda y WhatsApp y lo verifica en la tienda", async () => {
     await page.goto(panelUrl(store.slug, "settings"));
 
+    await expect(page.locator('input[name="primaryColor"]')).toHaveCount(0);
+    await expect(page.locator('input[type="color"]')).toHaveCount(0);
     await page.locator('input[name="themeId"][value="nude-studio"]').check({ force: true });
     await page.getByRole("combobox", { name: "Moneda" }).click();
     await page.getByRole("option", { name: /^COP\b/ }).click();

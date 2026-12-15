@@ -56,7 +56,7 @@ export async function loader({ request }: Route.LoaderArgs): Promise<RootData> {
 
   /*
    * `/panel-admin` debe seguir vivo cuando la tienda pública responde 404
-   * (suspendida, o recién eliminada). En ese caso el acento se resuelve con la
+   * (suspendida, o recién eliminada). En ese caso el tema se resuelve con la
    * sesión del dueño + `getPanelStore`. Sin sesión se usa la base neutra
    * explícita del surface admin (`PANEL_BASE_ACCENT`), nunca un tema de tienda.
    */
@@ -109,9 +109,14 @@ export async function loader({ request }: Route.LoaderArgs): Promise<RootData> {
 
   if (surface === "panel-admin") {
     try {
-      adminCss = buildAdminThemeCss({ mode });
+      // Acento del tema de la tienda si se conoce; base neutra del panel si no.
+      adminCss = buildAdminThemeCss({
+        themeId: store?.themeId ?? panelStore?.themeId ?? null,
+        mode,
+      });
     } catch (error) {
-      fail(runtime.requestId, 500, "El tema del panel no está disponible.", "theme.invalid_store_theme", {
+      fail(runtime.requestId, 500, "El tema de la tienda no está disponible.", "theme.invalid_panel_theme", {
+        themeId: store?.themeId ?? panelStore?.themeId ?? null,
         mode,
         message: error instanceof Error ? error.message : String(error),
       });

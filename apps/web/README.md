@@ -35,14 +35,22 @@ hacia `apps/api`.
 
 ## Tema, modo y `/panel-admin`
 
-- `app/lib/theme-head.ts`: `renderThemeBootstrap` valida tema/modo/color y
+- `app/lib/theme-head.ts`: `renderThemeBootstrap` valida tema/modo y
   `renderThemeCss`/`renderFontFaceCss` producen el CSS que el root inyecta en el
   `<head>` **después** del CSS de Tailwind y antes de cualquier contenido.
-  Tema o color inválido en D1 → 500 + log; nunca un tema por defecto.
+  El color lo define el tema: el `primary_color` legado de la tienda no se lee
+  ni se pasa al injector (se retiró del contrato en el issue #9; la columna
+  legada se limpia en una migración posterior según ADR 0003). Tema inválido en
+  D1 → 500 + log; nunca un tema por defecto.
 - `<html data-theme="…" data-color-mode="…">`; las fuentes del tema activo se
-  precargan y el `@font-face` solo incluye sus dos familias (una en Urban Slate).
-- `/panel-admin` usa `renderAdminCss({ surface: "panel-admin", primaryColor: PANEL_BASE_ACCENT[mode] })` (base neutra; el color no es customizable, issue #9)
-  y `<html data-surface="panel-admin">`, sin fuentes decorativas.
+  precargan y el `@font-face` solo incluye sus familias (3 en Rosé: Fraunces,
+  Overpass y Azeret Mono; una en Urban Slate).
+- `/panel-admin` usa `renderAdminCss({ surface: "panel-admin", primaryColor })`
+  con el primario del **tema** de la tienda (`getTheme(themeId).defaultPrimaryColor`;
+  sin sesión, base neutra explícita) y `<html data-surface="panel-admin">`, sin
+  fuentes decorativas.
+- `/panel-admin/settings` no tiene selector de color: el tema se elige con
+  preview estática de los 5 temas y el action no envía `primaryColor` al API.
 - Modo oscuro: cookie host-only `color_mode` (sin `Domain`), leída en el loader.
   El POST de `/color-mode` responde 303 con `Set-Cookie`; el HTML siguiente ya
   sale en el modo correcto (sin FOUC ni `useEffect`).

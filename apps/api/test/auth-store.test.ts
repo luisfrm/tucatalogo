@@ -147,7 +147,8 @@ describe("POST /auth/store/signup", () => {
       status: "active",
       plan: "free",
       theme_id: "rose",
-      primary_color: "#C09299",
+      // El service escribe internamente el primario por defecto del tema (issue #9).
+      primary_color: "#321F1A",
       color_mode_default: "light",
       currency: "USD",
       name: "Tienda Ejemplo",
