@@ -3,7 +3,7 @@ import { useRouteLoaderData } from "react-router";
 
 import type { ThemeMetadata } from "@tucatalogo/themes";
 import type { ColorMode } from "@tucatalogo/types";
-import { Badge, Button, Tabs, TabsList, TabsTrigger, ThemePreview } from "@tucatalogo/ui";
+import { Badge, Button, ThemePreview, cn } from "@tucatalogo/ui";
 
 import type { Route } from "./+types/home";
 import type { loader as rootLoader } from "~/root";
@@ -193,6 +193,52 @@ function Icon({
  * Piezas de la landing
  * ------------------------------------------------------------------ */
 
+/**
+ * Switcher de vista (modo y tamaño) con `aria-pressed`. No son pestañas que
+ * cambian de panel, así que no usan Radix `Tabs` (evita `aria-controls`
+ * apuntando a `TabsContent` inexistentes).
+ */
+function PreviewToggle<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="inline-flex flex-wrap items-center gap-1 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-[var(--color-border)] bg-[var(--color-surface-2)] p-1"
+    >
+      {options.map((option) => {
+        const selected = value === option.value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              "inline-flex min-h-10 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] px-3 py-1.5 text-sm font-medium transition-colors",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]",
+              selected
+                ? "bg-[var(--color-surface)] text-[var(--color-text)] shadow-[var(--shadow-sm)]"
+                : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
+            )}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function HeroPreview({ themes }: { themes: ThemeMetadata[] }) {
   const [selectedId, setSelectedId] = useState<string>(themes[0]?.id ?? "rose");
   const activeTheme = themes.find((t) => t.id === selectedId) ?? themes[0];
@@ -346,22 +392,24 @@ function InteractiveThemeShowcase({ themes }: { themes: ThemeMetadata[] }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Tabs value={mode} onValueChange={(v) => setMode(v as ColorMode)}>
-            <TabsList>
-              <TabsTrigger value="light">Claro</TabsTrigger>
-              <TabsTrigger value="dark">Oscuro</TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          <Tabs
+          <PreviewToggle
+            label="Modo de la vista previa"
+            value={mode}
+            options={[
+              { value: "light", label: "Claro" },
+              { value: "dark", label: "Oscuro" },
+            ]}
+            onChange={setMode}
+          />
+          <PreviewToggle
+            label="Tamaño de la vista previa"
             value={viewport}
-            onValueChange={(v) => setViewport(v as "desktop" | "mobile")}
-          >
-            <TabsList>
-              <TabsTrigger value="desktop">Escritorio</TabsTrigger>
-              <TabsTrigger value="mobile">Móvil</TabsTrigger>
-            </TabsList>
-          </Tabs>
+            options={[
+              { value: "desktop", label: "Escritorio" },
+              { value: "mobile", label: "Móvil" },
+            ]}
+            onChange={setViewport}
+          />
         </div>
       </div>
 

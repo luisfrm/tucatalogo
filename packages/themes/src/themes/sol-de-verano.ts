@@ -40,7 +40,7 @@ export const solDeVeranoTheme: ThemeDefinition = defineTheme({
       text: "#24180C",
       textMuted: "#6B5536",
       textInverse: "#FFFFFF",
-      primary: "#BE3F12",
+      primary: "#BD3E11",
       onPrimary: "#FFFFFF",
       primaryHover: "#9B310B",
       primarySubtle: "#FFE6CC",

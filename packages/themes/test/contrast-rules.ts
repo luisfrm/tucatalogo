@@ -21,6 +21,7 @@ export const CONTRAST_RULES: Array<{
   { label: "texto de botón en hover", fg: "onPrimary", bg: "primaryHover", min: 4.5 },
   { label: "enlace primario", fg: "primary", bg: "surface", min: 4.5 },
   { label: "texto sobre sutil", fg: "text", bg: "primarySubtle", min: 4.5 },
+  { label: "primario sobre sutil", fg: "primary", bg: "primarySubtle", min: 4.5 },
   { label: "acento como texto", fg: "accent", bg: "surface", min: 4.5 },
   { label: "texto sobre acento", fg: "accentOn", bg: "accent", min: 4.5 },
   { label: "precio", fg: "price", bg: "surface", min: 4.5 },
