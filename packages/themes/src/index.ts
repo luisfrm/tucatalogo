@@ -7,11 +7,12 @@ export {
 } from "./tokens";
 export type { ThemeTokenKey, ThemeTokens } from "./tokens";
 
-export { ThemeNotAvailableError } from "./types";
+export { ThemeNotAvailableError, resolveThemeStyleVars } from "./types";
 export type {
   ThemeDefinition,
   ThemeFontFamilies,
   ThemeMetadata,
+  ThemeStyleVarValue,
 } from "./types";
 
 export {

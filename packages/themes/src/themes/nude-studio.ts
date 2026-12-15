@@ -20,6 +20,10 @@ export const nudeStudioTheme: ThemeDefinition = defineTheme({
     "--radius-card": "0.375rem",
     "--font-mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
     "--hero-overlay": "linear-gradient(180deg, rgb(32 25 20 / 0.04) 0%, rgb(32 25 20 / 0.52) 100%)",
+    "--bg-home": {
+      light: "linear-gradient(170deg, #F9F6F0 0%, #EFE8DD 55%, #EFE6DA 100%)",
+      dark: "linear-gradient(170deg, #13100D 0%, #25201B 55%, #2C231D 100%)",
+    },
   },
   colorProfile: {
     primaryUsage: "both",

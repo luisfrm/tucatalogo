@@ -8,6 +8,7 @@ import {
 } from "./fonts";
 import type { ThemeId } from "./ids";
 import { THEME_TOKEN_CSS_VARS, THEME_TOKEN_KEYS, type ThemeTokens } from "./tokens";
+import { resolveThemeStyleVars } from "./types";
 import { getTheme, resolveThemeTokens } from "./themes/index";
 import { resolveAdminTheme, type AdminSurface } from "./themes/admin";
 
@@ -113,11 +114,12 @@ export function renderThemeCss(
   mode: ColorMode,
 ): string {
   const theme = getTheme(themeId);
+  const styleVars = resolveThemeStyleVars(theme.styleVars, mode);
   return renderTokensCss(
     themeSelector(themeId, mode),
     tokens,
     mode,
-    Object.keys(theme.styleVars).length > 0 ? theme.styleVars : undefined,
+    Object.keys(styleVars).length > 0 ? styleVars : undefined,
   );
 }
 
@@ -144,9 +146,9 @@ export function emitThemeCss(
   return renderThemeCss(themeId, tokens, mode);
 }
 
-/** ExtraVars aditivas del tema (copia; no muta el registro). */
-export function themeExtraVars(themeId: string): ExtraVars {
-  return { ...getTheme(themeId).styleVars };
+/** ExtraVars aditivas del tema para un modo (copia; no muta el registro). */
+export function themeExtraVars(themeId: string, mode: ColorMode = "light"): ExtraVars {
+  return { ...resolveThemeStyleVars(getTheme(themeId).styleVars, mode) };
 }
 
 export interface ThemePreviewCssInput {

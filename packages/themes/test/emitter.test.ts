@@ -5,6 +5,7 @@ import {
   extraVarsToCss,
   renderThemePreviewCss,
   renderThemeBootstrap,
+  themeExtraVars,
   themeSelector,
 } from "../src/injector";
 import { THEME_TOKEN_CSS_VARS, THEME_TOKEN_KEYS } from "../src/tokens";
@@ -28,7 +29,7 @@ describe("emisor único por tema", () => {
             `${THEME_TOKEN_CSS_VARS[key]}: ${theme.modes[mode][key]};`,
           );
         }
-        for (const [name, value] of Object.entries(theme.styleVars)) {
+        for (const [name, value] of Object.entries(themeExtraVars(theme.id, mode))) {
           expect(name, `${theme.id}/${mode}`).toMatch(/^--[a-z0-9-]+$/);
           expect(value, `${theme.id}/${mode}/${name}`).not.toMatch(/[<>;{}]/);
           expect(css, `${theme.id}/${mode}/${name}`).toContain(

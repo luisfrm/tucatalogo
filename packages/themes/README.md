@@ -36,7 +36,7 @@ introduce un hex fuera de los tokens.
 
 El color lo lleva el tema y no es customizable por tienda (enmienda de `PLAN.md` §10.3, decisión del dueño en el issue #6). Rosé usa 3 familias por la misma decisión; el resto, como máximo 2, y `--font-mono` vive en `styleVars`.
 
-Cada tema declara todas sus variables en un único módulo emisor (`src/themes/<id>.ts`): los 31 tokens del contrato por modo más sus **ExtraVars** aditivas (`styleVars`: `--font-mono`, `--radius-card`, `--radius-button`, `--font-heading-weight`, `--tracking-heading`, `--hero-overlay`…). `emitThemeCss(themeId, mode)` devuelve el bloque completo `selector { color-scheme; <31 vars>; <ExtraVars> }`; las apps no ensamblan CSS de temas por su cuenta.
+Cada tema declara todas sus variables en un único módulo emisor (`src/themes/<id>.ts`): los 31 tokens del contrato por modo más sus **ExtraVars** aditivas (`styleVars`: `--font-mono`, `--radius-card`, `--radius-button`, `--font-heading-weight`, `--tracking-heading`, `--hero-overlay`, `--bg-home`). Una ExtraVar es un string o un par `{ light, dark }` cuando depende del modo; `--bg-home` (gradiente de fondo de la home linktree) se define así en los 5 temas. `emitThemeCss(themeId, mode)` devuelve el bloque completo `selector { color-scheme; <31 vars>; <ExtraVars del modo> }` y `themeExtraVars(themeId, mode)` su copia resuelta; las apps no ensamblan CSS de temas por su cuenta.
 
 ```ts
 import {
@@ -49,7 +49,8 @@ listThemeMetadata();                    // picker: id, nombre, swatches, fuentes
 resolveThemeTokens({ themeId, mode });  // tokens estáticos del tema (storefront)
 resolveThemeTokens({ themeId, mode, primaryColor }); // motor OKLCH (temas custom/previews)
 emitThemeCss("rose", "light");          // bloque [data-theme="rose"] con 31 tokens + ExtraVars
-themeExtraVars("rose");                 // copia de las ExtraVars del tema
+themeExtraVars("rose");                 // copia de las ExtraVars del tema (claro por defecto)
+themeExtraVars("rose", "dark");         // ExtraVars resueltas para el modo oscuro (--bg-home)
 renderThemePreviewCss({ themeId: "rose", mode: "dark" });
 // @font-face de las familias del tema + bloque de emitThemeCss; va dentro del preview
 ```
@@ -114,6 +115,8 @@ previews de tema viven aislados en `ThemePreview`/`ThemeSelector`
 La lista canónica de reglas AA de `test/contrast-rules.ts` se aplica a los 10
 pares tema/modo y a las superficies admin en claro y oscuro: `panel-admin` con
 el acento de cada tema y con `PANEL_BASE_ACCENT`, `console` y `commercial`.
+Incluye `HOME_GRADIENT_RULES`: `text`, `textMuted` y `primary` deben cumplir
+AA sobre todos los stops hex de `--bg-home` en claro y oscuro.
 
 ## Fuentes
 
