@@ -9,7 +9,6 @@ describe("injector SSR del tema", () => {
   it("emite los tokens del tema y del modo elegido", () => {
     const head = buildStorefrontThemeHead({
       themeId: "rose",
-      primaryColor: "#C09299",
       mode: "dark",
     });
 
@@ -24,7 +23,6 @@ describe("injector SSR del tema", () => {
   it("solo emite y precarga las fuentes del tema activo", () => {
     const head = buildStorefrontThemeHead({
       themeId: "rose",
-      primaryColor: "#C09299",
       mode: "light",
     });
 
@@ -37,33 +35,21 @@ describe("injector SSR del tema", () => {
     ]);
   });
 
-  it("aplica el color principal del cliente (motor OKLCH)", () => {
-    const withClientColor = buildStorefrontThemeHead({
-      themeId: "rose",
-      primaryColor: "#1F5F8B",
-      mode: "light",
-    });
-    const withBrandColor = buildStorefrontThemeHead({
-      themeId: "rose",
-      primaryColor: "#C09299",
-      mode: "light",
-    });
+  it("usa el color del tema, sin color customizable de tienda", () => {
+    const light = buildStorefrontThemeHead({ themeId: "rose", mode: "light" });
+    const dark = buildStorefrontThemeHead({ themeId: "rose", mode: "dark" });
 
-    expect(withClientColor.css).not.toBe(withBrandColor.css);
-    expect(withClientColor.css).toContain('[data-theme="rose"]');
+    expect(light.css).toContain('[data-theme="rose"]');
+    expect(light.css).toContain("--color-primary:");
+    expect(light.css).not.toBe(dark.css);
   });
 
-  it("no cae a un tema ni a un color por defecto", () => {
-    expect(() =>
-      buildStorefrontThemeHead({ themeId: "no-existe", primaryColor: "#C09299", mode: "light" }),
-    ).toThrow();
-    expect(() =>
-      buildStorefrontThemeHead({ themeId: "rose", primaryColor: "rosa", mode: "light" }),
-    ).toThrow();
+  it("no cae a un tema por defecto", () => {
+    expect(() => buildStorefrontThemeHead({ themeId: "no-existe", mode: "light" })).toThrow();
   });
 
   it("el panel-admin usa la superficie neutra con acento y sin fuentes decorativas", () => {
-    const css = buildAdminThemeCss({ primaryColor: "#C09299", mode: "light" });
+    const css = buildAdminThemeCss({ mode: "light" });
 
     expect(css).toContain('[data-surface="panel-admin"]');
     expect(css).toContain("--color-primary:");
@@ -71,7 +57,9 @@ describe("injector SSR del tema", () => {
     expect(css).not.toContain("Figtree");
   });
 
-  it("el panel-admin exige un color de tienda", () => {
-    expect(() => buildAdminThemeCss({ primaryColor: "", mode: "light" })).toThrow();
+  it("el panel-admin usa la base neutra del surface en claro y oscuro", () => {
+    expect(buildAdminThemeCss({ mode: "light" })).not.toBe(
+      buildAdminThemeCss({ mode: "dark" }),
+    );
   });
 });

@@ -167,11 +167,10 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     expect(await page.content()).toContain("producto-e2e-1");
   });
 
-  await test.step("cambia tema, color, moneda y WhatsApp y lo verifica en la tienda", async () => {
+  await test.step("cambia tema, moneda y WhatsApp y lo verifica en la tienda", async () => {
     await page.goto(panelUrl(store.slug, "settings"));
 
     await page.locator('input[name="themeId"][value="nude-studio"]').check({ force: true });
-    await page.locator('input[name="primaryColor"]').fill("#2F6F4F");
     await page.getByRole("combobox", { name: "Moneda" }).click();
     await page.getByRole("option", { name: /^COP\b/ }).click();
     await page.locator('input[name="whatsappNumber"]').fill("584141234567");
@@ -185,7 +184,6 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
       disposable: {
         ...readState().disposable,
         themeId: "nude-studio",
-        primaryColor: "#2F6F4F",
       },
     });
 

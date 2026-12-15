@@ -70,6 +70,7 @@ motivo. Solo se leen productos `is_active = 1 AND is_deleted = 0`.
 | Método | Ruta | Respuesta 200 |
 | --- | --- | --- |
 | GET | `/public/:slug/store` | `PublicStore` |
+| GET | `/public/:slug/links` | `{ items: PublicStoreLink[] }` (ordenados por `sortOrder`, empates por `createdAt`) |
 | GET | `/public/:slug/hero` | `{ items: PublicHeroSlide[] }` (solo activos, ordenados) |
 | GET | `/public/:slug/products?category=<slug>&q=<texto>&page=<n>` | `{ items, page, pageSize: 24, total, hasMore }` |
 | GET | `/public/:slug/products/:productSlug` | `PublicProductDetail` |
@@ -77,7 +78,8 @@ motivo. Solo se leen productos `is_active = 1 AND is_deleted = 0`.
 
 ```ts
 PublicStore = {
-  slug, name, themeId, primaryColor,
+  slug, name, themeId,
+  address: string | null, phone: string | null, bio: string | null,
   colorModeDefault: "light" | "dark",
   currency: "USD" | "EUR" | "COP" | "VES" | "ARS",
   whatsappNumber: string | null,
@@ -85,6 +87,8 @@ PublicStore = {
   logoUrl: string | null,
   updatedAt: string // ISO
 }
+
+PublicStoreLink = { id, label, url, sortOrder }
 
 PublicHeroSlide = {
   id, title, subtitle, ctaLabel, ctaUrl,
@@ -124,7 +128,7 @@ devolviendo `status`, `suspendedBy` y `suspendedReason` para el banner.
 | Método | Ruta | Entrada | Respuesta |
 | --- | --- | --- | --- |
 | GET | `/panel/store` | — | `PanelStore` |
-| PATCH | `/panel/store` | `{ name?, themeId?, primaryColor?, colorModeDefault?, currency?, whatsappNumber?: string\|null, whatsappMessageTemplate?: string\|null }` | `PanelStore` |
+| PATCH | `/panel/store` | `{ name?, themeId?, address?: string\|null, phone?: string\|null, bio?: string\|null, colorModeDefault?, currency?, whatsappNumber?: string\|null, whatsappMessageTemplate?: string\|null }` (objeto estricto) | `PanelStore` |
 | POST | `/panel/store/logo` | multipart `logo` | `201 { logoKey, logoUrl }` |
 | POST | `/panel/store/suspend` | `{ reason? }` | `PanelStore` |
 | POST | `/panel/store/reactivate` | — | `PanelStore` |
@@ -137,7 +141,8 @@ PanelStore = {
   suspendedBy: "owner" | "admin" | null,
   suspendedReason: string | null,
   suspendedAt: string | null,
-  themeId, primaryColor,
+  themeId,
+  address: string | null, phone: string | null, bio: string | null,
   colorModeDefault, currency,
   whatsappNumber, whatsappMessageTemplate,
   logoKey, logoUrl,
@@ -149,14 +154,39 @@ PanelStore = {
 
 Reglas:
 
-- `PATCH` valida tema (400 `THEME_UNAVAILABLE`), color `#RRGGBB` y moneda;
-  `whatsappNumber: null` oculta el botón de forma explícita.
+- `PATCH` valida tema (400 `THEME_UNAVAILABLE`) y moneda; `whatsappNumber: null`
+  oculta el botón de forma explícita; `address` (≤ 160), `bio` (≤ 300) y
+  `phone` (≤ 30, 6..30 con dígitos, `+`, espacios, `-`, `(`, `)`) se normalizan:
+  vacío o solo espacios guarda `null`. `primaryColor` y campos desconocidos se
+  rechazan con `400 VALIDATION_ERROR` (objeto estricto).
 - El dueño solo reactiva si `suspendedBy = "owner"`; si es `"admin"` → `403
   STORE_SUSPENDED_BY_ADMIN` (igual al intentar suspender).
 - `DELETE` reautentica con Better Auth (`verifyPassword`, sin crear sesión),
   exige el slug exacto (`400 CONFIRM_SLUG_MISMATCH`), borra **R2 primero** y
-  después D1 en un batch: hijos → `store` → `store_users` → cuarentena de slug
-  90 días → `audit_log`. Si R2 falla → `502` y D1 queda intacto.
+  después D1 en un batch: hijos (incluidos `store_link`) → `store` →
+  `store_users` → cuarentena de slug 90 días → `audit_log`. Si R2 falla → `502`
+  y D1 queda intacto.
+
+### Enlaces de la tienda (home linktree)
+
+| Método | Ruta | Entrada | Respuesta |
+| --- | --- | --- | --- |
+| GET | `/panel/links` | — | `{ items: PanelStoreLink[], limit: 10 }` |
+| POST | `/panel/links` | `{ label, url, sortOrder? }` | `201 PanelStoreLink` |
+| PATCH | `/panel/links/reorder` | `{ ids: string[] }` | `{ items, limit }` |
+| PATCH | `/panel/links/:id` | `{ label?, url? }` | `PanelStoreLink` |
+| DELETE | `/panel/links/:id` | — | `204` |
+
+- `label` 1..40; `url` 1..500: `http://`/`https://` absoluta o ruta interna
+  `/...` (nunca `//`); se rechazan `javascript:`, `data:`, `mailto:` y texto sin
+  esquema (`400 VALIDATION_ERROR`).
+- Sin `sortOrder` se añade al final (`0` el primero). Tope 10 enlaces →
+  `400 LINK_LIMIT_REACHED` sin insertar.
+- `reorder` exige el conjunto exacto de ids de la tienda (`400
+  REORDER_MISMATCH`). Enlace ajeno o inexistente → `404` sin revelar si existe
+  en otra tienda.
+- `DELETE /panel/store` y `DELETE /console/stores/:id` borran los `store_link`
+  en el mismo batch de D1 antes de `store`.
 
 ### Productos
 
@@ -245,8 +275,9 @@ metadatos: no hay endpoints de productos ni imágenes editables.
 - `q` busca por slug, nombre o email del dueño. `status` filtra por
   `pending|active|suspended`.
 - `ConsoleStoreDetail` = datos de lista + `suspendedReason`, `themeId`,
-  `primaryColor`, `colorModeDefault`, `currency`, `plan`, `whatsappNumber`,
-  `owner`, `productCount`, `categoryCount`, `slideCount`, `imageCount`.
+  `colorModeDefault`, `currency`, `plan`, `whatsappNumber`, `owner`,
+  `productCount`, `categoryCount`, `slideCount`, `imageCount` (sin
+  `primaryColor`).
 - Suspender exige motivo; es idempotente (actualiza motivo y audita). Reactivar
   siempre está permitido.
 - Eliminar exige el slug exacto, reutiliza el hard delete (R2 → D1 en batch →

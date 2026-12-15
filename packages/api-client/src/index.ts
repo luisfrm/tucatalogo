@@ -48,6 +48,7 @@ export {
   getPublicProduct,
   getPublicSitemap,
   listPublicCategories,
+  listPublicStoreLinks,
   // Panel — tienda
   getPanelStore,
   updatePanelStore,
@@ -56,6 +57,12 @@ export {
   suspendPanelStore,
   reactivatePanelStore,
   deletePanelStore,
+  // Panel — enlaces
+  listPanelStoreLinks,
+  createPanelStoreLink,
+  updatePanelStoreLink,
+  deletePanelStoreLink,
+  reorderPanelStoreLinks,
   // Panel — productos
   listPanelProducts,
   createPanelProduct,

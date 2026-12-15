@@ -34,7 +34,12 @@ export const stores = sqliteTable(
     suspendedAt: integer("suspended_at", { mode: "timestamp_ms" }),
     /** Debe existir en `packages/themes`; validado al escribir. */
     themeId: text("theme_id").notNull(),
-    /** Hex `#RRGGBB`; validado (y ajustado a AA) al escribir. */
+    /**
+     * Columna **legada**: el color no es customizable y ya no forma parte de
+     * los contratos. Se mantiene `NOT NULL` sin `DEFAULT` para no romper
+     * filas existentes; el service escribe internamente el color del tema.
+     * Limpieza física anotada para una tarea `schema` futura (issue #9).
+     */
     primaryColor: text("primary_color").notNull(),
     colorModeDefault: text("color_mode_default", { enum: COLOR_MODES }).notNull(),
     currency: text("currency", { enum: CURRENCIES }).notNull(),
@@ -44,6 +49,11 @@ export const stores = sqliteTable(
     whatsappNumber: text("whatsapp_number"),
     /** Variables `{producto}`, `{precio}`, `{tienda}`. */
     whatsappMessageTemplate: text("whatsapp_message_template"),
+    /** Contacto visible en la vitrina (barra de contacto). */
+    address: text("address"),
+    phone: text("phone"),
+    /** Bio de la home linktree. */
+    bio: text("bio"),
     /** **Key** de R2, no URL. */
     logoKey: text("logo_key"),
     ...timestamps(),

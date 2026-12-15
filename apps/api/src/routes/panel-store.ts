@@ -40,7 +40,7 @@ export const panelStoreRoutes = new Hono<AppEnv>()
     const store = await getPanelStore(c.env, dbFor(c), sessionStoreId(c));
     return c.json(panelStoreSchema.parse(store));
   })
-  /** PATCH /panel/store — tema, color, modo, moneda y WhatsApp validados. */
+  /** PATCH /panel/store — tema, contacto, bio, modo, moneda y WhatsApp validados. */
   .patch("/", async (c) => {
     const input = await parseJsonBody(c, panelStoreUpdateSchema);
     const updated = await updatePanelStore(c.env, dbFor(c), context(c), input);

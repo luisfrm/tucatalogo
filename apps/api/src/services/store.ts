@@ -117,7 +117,9 @@ export function toPublicStore(env: Env, store: Store): PublicStore {
     slug: store.slug,
     name: store.name,
     themeId: store.themeId,
-    primaryColor: store.primaryColor,
+    address: store.address,
+    phone: store.phone,
+    bio: store.bio,
     colorModeDefault: store.colorModeDefault as ColorMode,
     currency: store.currency as Currency,
     whatsappNumber: store.whatsappNumber,
@@ -164,7 +166,9 @@ export function toPanelStore(env: Env, store: Store, owner: StoreOwner): PanelSt
     suspendedReason: store.suspendedReason,
     suspendedAt: iso(store.suspendedAt),
     themeId: store.themeId,
-    primaryColor: store.primaryColor,
+    address: store.address,
+    phone: store.phone,
+    bio: store.bio,
     colorModeDefault: store.colorModeDefault as ColorMode,
     currency: store.currency as Currency,
     whatsappNumber: store.whatsappNumber,
@@ -186,7 +190,14 @@ export async function getPanelStore(env: Env, db: Database, storeId: string): Pr
   return toPanelStore(env, context.store, context.owner);
 }
 
-/** `PATCH /panel/store`: tema y color validados al escribir (400 si no existen). */
+/** Cadena vacía o solo espacios se guarda como `null` (regla del service). */
+function normalizeNullableText(value: string | null): string | null {
+  if (value === null) return null;
+  const trimmed = value.trim();
+  return trimmed === "" ? null : trimmed;
+}
+
+/** `PATCH /panel/store`: tema validado al escribir (400 si no existe). */
 export async function updatePanelStore(
   env: Env,
   db: Database,
@@ -208,7 +219,11 @@ export async function updatePanelStore(
     {
       ...(input.name !== undefined ? { name: input.name } : {}),
       ...(input.themeId !== undefined ? { themeId: input.themeId } : {}),
-      ...(input.primaryColor !== undefined ? { primaryColor: input.primaryColor } : {}),
+      ...(input.address !== undefined
+        ? { address: normalizeNullableText(input.address) }
+        : {}),
+      ...(input.phone !== undefined ? { phone: normalizeNullableText(input.phone) } : {}),
+      ...(input.bio !== undefined ? { bio: normalizeNullableText(input.bio) } : {}),
       ...(input.colorModeDefault !== undefined
         ? { colorModeDefault: input.colorModeDefault as ColorMode }
         : {}),

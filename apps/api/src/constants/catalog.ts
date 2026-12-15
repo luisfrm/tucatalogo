@@ -29,6 +29,9 @@ export const MEDIA_LIMITS = {
   heroSlides: 10,
 } as const;
 
+/** Enlaces por tienda en la home linktree (issue #9). Regla del service. */
+export const STORE_LINKS_LIMIT = 10;
+
 /** Un solo MIME admitido: WebP real (magic bytes, no `Content-Type`). */
 export const MEDIA_CONTENT_TYPE = "image/webp";
 
@@ -70,6 +73,8 @@ export const CATALOG_REASONS = {
   categorySlugTaken: "CATEGORY_SLUG_TAKEN",
   heroNotFound: "HERO_NOT_FOUND",
   heroLimit: "HERO_LIMIT_REACHED",
+  linkNotFound: "LINK_NOT_FOUND",
+  linkLimit: "LINK_LIMIT_REACHED",
   heroCtaIncomplete: "HERO_CTA_INCOMPLETE",
   imageLimit: "IMAGE_LIMIT_REACHED",
   imageNotFound: "IMAGE_NOT_FOUND",
@@ -99,6 +104,8 @@ export const CATALOG_MESSAGES = {
   categorySlugTaken: "Ya tienes una categoría con ese identificador.",
   heroNotFound: "El slide no existe.",
   heroLimit: `No puedes tener más de ${MEDIA_LIMITS.heroSlides} slides.`,
+  linkNotFound: "El enlace no existe.",
+  linkLimit: `No puedes tener más de ${STORE_LINKS_LIMIT} enlaces.`,
   heroCtaIncomplete: "El botón necesita texto y enlace, o ninguno de los dos.",
   imageLimit: `Un producto admite como máximo ${MEDIA_LIMITS.productImages} imágenes.`,
   imageNotFound: "La imagen no existe.",

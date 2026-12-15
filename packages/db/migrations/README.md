@@ -7,6 +7,10 @@ Migraciones SQL versionadas generadas con
   reinos de auth (`admin_*`, `store_*`), negocio (`store`, `category`,
   `product`, `product_image`, `hero_slide`, `signup_intent`,
   `slug_reservation`, `audit_log`), checks e índices de listado.
+- `0002_fluffy_solo.sql` (issue #9): aditiva y compatible hacia atrás.
+  Añade `store.address`, `store.phone`, `store.bio` (text null, sin `DEFAULT`)
+  y la tabla `store_link` con índice `(store_id, sort_order)` y FK cascade a
+  `store`. No toca `store.primary_color` (columna legada).
 
 ## Reglas
 

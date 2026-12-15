@@ -41,7 +41,7 @@ hacia `apps/api`.
   Tema o color inválido en D1 → 500 + log; nunca un tema por defecto.
 - `<html data-theme="…" data-color-mode="…">`; las fuentes del tema activo se
   precargan y el `@font-face` solo incluye sus dos familias (una en Urban Slate).
-- `/panel-admin` usa `renderAdminCss({ surface: "panel-admin", primaryColor })`
+- `/panel-admin` usa `renderAdminCss({ surface: "panel-admin", primaryColor: PANEL_BASE_ACCENT[mode] })` (base neutra; el color no es customizable, issue #9)
   y `<html data-surface="panel-admin">`, sin fuentes decorativas.
 - Modo oscuro: cookie host-only `color_mode` (sin `Domain`), leída en el loader.
   El POST de `/color-mode` responde 303 con `Set-Cookie`; el HTML siguiente ya
