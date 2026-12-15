@@ -159,7 +159,7 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     // Ficha de producto con precio formateado y sin WhatsApp todavía.
     await page.locator('a[href="/producto/producto-e2e-1"]').first().click();
     await expect(page.getByRole("heading", { name: "Producto E2E 1", level: 1, exact: true })).toBeVisible();
-    await expect(page.getByText(/49,90/)).toBeVisible();
+    await expect(page.locator("article > div.grid").getByText(/49,90/)).toBeVisible();
     await expect(page.getByRole("link", { name: "Pedir por WhatsApp" })).toHaveCount(0);
 
     // SEO: sitemap y robots responden (navegación real: `page.request` no
