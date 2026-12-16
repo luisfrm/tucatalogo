@@ -1,5 +1,5 @@
 {
-  "version": "0.4.1",
+  "version": "0.5.0",
   "frontend": [
     "react-router"
   ],
@@ -18,16 +18,18 @@
   "monorepo": "yes",
   "entrega": "por-tarea",
   "confirmar": "no",
+  "agy": "no",
   "name": "tucatalogo",
-  "model": "opencode-go/deepseek-flash-4.1-flash#high",
+  "model": "opencode-go/deepseek-v4.1-flash#high",
   "base": "master",
   "prod": "master",
+  "agyModel": "gemini-pro-orchestrator-neon",
   "agentModels": {
     "dev-pro": "opencode-go/deepseek-v4.1-flash#high",
     "dev": "opencode-go/deepseek-v4.1-flash#high",
     "integrator": "opencode-go/deepseek-v4.1-flash#high",
     "orchestrator": "opencode-go/deepseek-v4.1-flash#high",
-    "po": "opencode-go/deepseek-v4.1-flash#high",
+    "po": "opencode-go/glm-5.3#high",
     "reviewer": "opencode-go/deepseek-v4.1-flash#high"
   }
 }

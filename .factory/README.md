@@ -60,7 +60,11 @@ Tú apruebas los issues, haces todos los merges en GitHub y pasas a producción.
 
 Los worktrees (solo en modo paralelo) se crean fuera del proyecto, en `dir_worktrees` del perfil. Cada uno es una copia completa del proyecto con su propio `node_modules`, porque el dev necesita pasar tests ahí; desaparece cuando se limpia la tarea. La primera vez, opencode puede pedirte permiso para escribir fuera del proyecto: apruébalo.
 
-Ver lo que sobra, desde la carpeta del proyecto: `node .factory/bin/clean-task.mjs --list`.
+Desde la carpeta del proyecto:
+- Ver lo que sobra: `node .factory/bin/clean-task.mjs --list`
+- Borrarlo (archivos sin tarea viva y carpetas de `.factory/state/worktrees` que ya no son worktrees): `node .factory/bin/clean-task.mjs --orphans`
+
+En Windows, si un worktree no se puede borrar porque hay archivos en uso, cierra lo que use esa carpeta (editor, terminal, servidor de desarrollo, tests) y vuelve a ejecutarlo.
 
 ## Llevar la memoria a otra PC (opcional)
 

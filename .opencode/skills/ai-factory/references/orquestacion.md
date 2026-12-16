@@ -129,4 +129,4 @@ Lee `sesiones.md`. Por cada sesión `en curso`, continúala por `sessionID` pidi
 - Nada de mensajes de cortesía entre agentes. No sondees: espera los `<subagent>`.
 - El estado vive en archivos y en Engram, no en tu memoria de conversación.
 - `sesiones.md` solo tiene tareas vivas: una fila por sesión, que actualizas (no añades filas por ronda).
-- Si `node .factory/bin/clean-task.mjs --list` muestra archivos sin tarea viva o worktrees dentro del proyecto, propónme limpiarlos.
+- Si `node .factory/bin/clean-task.mjs --list` muestra archivos sin tarea viva, carpetas huérfanas o worktrees dentro del proyecto, propón limpiarlos al dueño; con su OK, `--orphans`.

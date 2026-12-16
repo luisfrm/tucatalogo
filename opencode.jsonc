@@ -3,100 +3,350 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "default_agent": "orchestrator",
-
   // Worktrees del modo paralelo (relativo al checkout principal).
-  "worktree": { "directory": "../tucatalogo.worktrees" },
-
+  "worktree": {
+    "directory": "../tucatalogo.worktrees"
+  },
   // Memoria del proyecto. Solo hace falta el binario `engram` instalado en la PC.
   "mcp": {
     "servers": {
-      "engram": { "type": "local", "command": ["engram", "mcp", "--tools=agent"] }
+      "engram": {
+        "type": "local",
+        "command": [
+          "engram",
+          "mcp",
+          "--tools=agent"
+        ]
+      }
     }
   },
-
   // Base para todos los agentes de este repo.
   "permissions": [
-    { "action": "external_directory", "resource": "*", "effect": "ask" }
+    {
+      "action": "external_directory",
+      "resource": "*",
+      "effect": "ask"
+    }
   ],
-
   // POLÍTICAS = reglas duras. Binarias: ganan a cualquier "allow" y a "Permitir siempre".
   // Comodines de valor completo (sin regex). Se aplican también a ti cuando usas opencode en este repo.
   "policies": [
     // R1. Nadie hace merge: lo hace el dueño en GitHub.
-    { "action": "tool.use", "resource": "shell:*gh pr merge*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*glab mr merge*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*gh api*", "effect": "deny" },
-
+    {
+      "action": "tool.use",
+      "resource": "shell:*gh pr merge*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*glab mr merge*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*gh api*",
+      "effect": "deny"
+    },
     // R2. Sin force push ni push a ramas protegidas (la barrera real son los rulesets de GitHub).
-    { "action": "tool.use", "resource": "shell:*git push*--force*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*git push* -f*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*git push* +*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*git push*--delete*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*git push* main", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*git push* main *", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*git push*:main", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*git push*:main *", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*git push* master", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*git push* master *", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*git push*:master", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*git push*:master *", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*git push* develop", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*git push* develop *", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*git push*:develop", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*git push*:develop *", "effect": "deny" },
-
+    {
+      "action": "tool.use",
+      "resource": "shell:*git push*--force*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*git push* -f*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*git push* +*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*git push*--delete*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*git push* main",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*git push* main *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*git push*:main",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*git push*:main *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*git push* master",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*git push* master *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*git push*:master",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*git push*:master *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*git push* develop",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*git push* develop *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*git push*:develop",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*git push*:develop *",
+      "effect": "deny"
+    },
     // R3. Secretos: ni leer, ni editar, ni imprimir.
-    { "action": "tool.use", "resource": "read:*.env", "effect": "deny" },
-    { "action": "tool.use", "resource": "read:*.env.*", "effect": "deny" },
-    { "action": "tool.use", "resource": "read:*.env.example", "effect": "allow" },
-    { "action": "tool.use", "resource": "read:*.env.sample", "effect": "allow" },
-    { "action": "tool.use", "resource": "read:*.env.template", "effect": "allow" },
-    { "action": "tool.use", "resource": "edit:*.env", "effect": "deny" },
-    { "action": "tool.use", "resource": "edit:*.env.*", "effect": "deny" },
-    { "action": "tool.use", "resource": "edit:*.env.example", "effect": "allow" },
-    { "action": "tool.use", "resource": "read:*.pem", "effect": "deny" },
-    { "action": "tool.use", "resource": "read:*.key", "effect": "deny" },
-    { "action": "tool.use", "resource": "read:*/.ssh/*", "effect": "deny" },
-    { "action": "tool.use", "resource": "read:*/.engram/engram.db", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*.env*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*.env.example*", "effect": "allow" },
-    { "action": "tool.use", "resource": "shell:*printenv*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*/proc/*/environ*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*docker inspect*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*Get-ChildItem Env:*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*$env:*", "effect": "deny" },
-
+    {
+      "action": "tool.use",
+      "resource": "read:*.env",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.env.*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.env.example",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.env.sample",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.env.template",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.env",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.env.*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.env.example",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.pem",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.key",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*/.ssh/*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*/.engram/engram.db",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*.env*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*.env.example*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*printenv*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*/proc/*/environ*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*docker inspect*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*Get-ChildItem Env:*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*$env:*",
+      "effect": "deny"
+    },
     // R5. Operaciones destructivas sobre la máquina.
-    { "action": "tool.use", "resource": "shell:*rm -rf /", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*rm -rf ~*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*rm -rf $HOME*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*Remove-Item*-Recurse*", "effect": "deny" },
-
+    {
+      "action": "tool.use",
+      "resource": "shell:*rm -rf /",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*rm -rf ~*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*rm -rf $HOME*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*Remove-Item*-Recurse*",
+      "effect": "deny"
+    },
     // R7. Las herramientas no se actualizan desde un agente.
-    { "action": "tool.use", "resource": "shell:*opencode upgrade*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*npm i* -g *", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*npm install* -g *", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*winget *", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*brew upgrade*", "effect": "deny" },
-
+    {
+      "action": "tool.use",
+      "resource": "shell:*opencode upgrade*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*npm i* -g *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*npm install* -g *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*winget *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*brew upgrade*",
+      "effect": "deny"
+    },
     // Producción de Cloudflare: solo el dueño.
-    { "action": "tool.use", "resource": "shell:*wrangler deploy*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*wrangler versions upload*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*wrangler versions deploy*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*wrangler rollback*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*wrangler secret*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*wrangler login*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*--remote*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*run deploy*", "effect": "deny" },
+    {
+      "action": "tool.use",
+      "resource": "shell:*wrangler deploy*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*wrangler versions upload*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*wrangler versions deploy*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*wrangler rollback*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*wrangler secret*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*wrangler login*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*--remote*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*run deploy*",
+      "effect": "deny"
+    },
     // Secretos locales de Wrangler.
-    { "action": "tool.use", "resource": "read:*.dev.vars*", "effect": "deny" },
-    { "action": "tool.use", "resource": "read:*.dev.vars.example", "effect": "allow" },
-    { "action": "tool.use", "resource": "edit:*.dev.vars*", "effect": "deny" },
-    { "action": "tool.use", "resource": "edit:*.dev.vars.example", "effect": "allow" },
-    { "action": "tool.use", "resource": "shell:*.dev.vars*", "effect": "deny" },
-    { "action": "tool.use", "resource": "shell:*.dev.vars.example*", "effect": "allow" },
+    {
+      "action": "tool.use",
+      "resource": "read:*.dev.vars*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.dev.vars.example",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.dev.vars*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.dev.vars.example",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*.dev.vars*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*.dev.vars.example*",
+      "effect": "allow"
+    },
   ],
   "agents": {
-    "explore": { "model": "opencode-go/deepseek-flash-4.1-flash" }
+    "explore": {
+      "model": "opencode-go/deepseek-v4.1-flash"
+    }
   }
 }
