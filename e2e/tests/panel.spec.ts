@@ -28,7 +28,11 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
   await test.step("login del dueño", async () => {
     await loginPanel(page, store.slug, store.email, store.password);
     await savePanelSession(page);
-    await expect(page.getByText(`panel-admin · ${store.slug}`).or(page.getByText(store.slug)).first()).toBeVisible();
+    // El chrome del panel muestra solo el nombre de la tienda; el slug vive en el dashboard.
+    await expect(page.getByRole("link", { name: store.storeName, exact: true })).toBeVisible();
+    await expect(page.locator("aside")).not.toContainText(store.slug);
+    await expect(page.getByText("Dirección")).toBeVisible();
+    await expect(page.getByText(store.slug, { exact: true })).toBeVisible();
   });
 
   await test.step("crea una categoría", async () => {
@@ -37,6 +41,11 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await page.locator("#category-slug").fill("sandalias");
     await page.getByRole("button", { name: "Crear categoría" }).click();
     await expect(page.getByText("Categoría creada.")).toBeVisible();
+    await expect(page.locator("#category-name")).toHaveValue("");
+    await expect(page.locator("#category-slug")).toHaveValue("");
+    // `slugTouched` vuelve a false: el slug se autogenera del nombre otra vez.
+    await page.locator("#category-name").fill("Botas");
+    await expect(page.locator("#category-slug")).toHaveValue("botas");
     await expect(page.getByRole("listitem").filter({ hasText: "Sandalias" })).toBeVisible();
     patchState({ disposable: { ...store, categorySlug: "sandalias" } });
   });
@@ -52,7 +61,19 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
       await page.locator('form input[name="name"]').first().fill(name);
       await page.locator('form input[name="slug"]').first().fill(slug);
       await page.locator('form input[name="price"]').first().fill("49,90");
-      await page.getByRole("combobox", { name: "Categoría" }).click();
+      const category = page.getByRole("combobox", { name: "Categoría" });
+      if (index === 1) {
+        // Toggle: pulsar el trigger abierto lo cierra sin perder la selección.
+        await category.click();
+        const openCategory = page.locator('form [role="combobox"][aria-expanded="true"]');
+        await expect(page.getByRole("listbox")).toBeVisible();
+        await expect(openCategory).toHaveCount(1);
+        await openCategory.click();
+        await expect(page.getByRole("listbox")).toHaveCount(0);
+        await expect(category).toHaveAttribute("aria-expanded", "false");
+        await expect(category).toBeFocused();
+      }
+      await category.click();
       await page.getByRole("option", { name: "Sandalias" }).click();
       await page
         .locator('form textarea[name="description"]')
@@ -236,6 +257,9 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await expect(page.getByText(`${PRODUCT_COUNT} productos`, { exact: true })).toBeVisible();
     const card = page.locator('a[href="/producto/producto-e2e-1"]').first();
     await expect(card.locator("img")).toBeVisible();
+    await expect(card.getByRole("heading", { level: 2, name: "Producto E2E 1" })).toBeVisible();
+    await expect(card).toContainText("Sandalias");
+    await expect(card).toContainText(/49,90/);
 
     // Ficha de producto con precio formateado y sin WhatsApp todavía.
     await card.click();
@@ -268,7 +292,15 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await expect(page.locator('input[name="primaryColor"]')).toHaveCount(0);
     await expect(page.locator('input[type="color"]')).toHaveCount(0);
     await page.locator('input[name="themeId"][value="nude-studio"]').check({ force: true });
-    await page.getByRole("combobox", { name: "Moneda" }).click();
+    const currency = page.getByRole("combobox", { name: "Moneda" });
+    await currency.click();
+    const openCurrency = page.locator('form [role="combobox"][aria-expanded="true"]');
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await openCurrency.click();
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(currency).toHaveAttribute("aria-expanded", "false");
+    await expect(currency).toBeFocused();
+    await currency.click();
     await page.getByRole("option", { name: /^COP\b/ }).click();
     await page.locator('input[name="whatsappNumber"]').fill("584141234567");
     await page

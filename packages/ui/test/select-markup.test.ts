@@ -45,6 +45,14 @@ describe("Select (single parameterized component)", () => {
     expect(html).toContain("cursor-pointer");
     expect(html).toContain('aria-hidden="true"');
     expect(html).toContain('focusable="false"');
+    expect(html).toContain('aria-required="true"');
+    expect(html).toMatch(/<select[^>]*required=""/);
+  });
+
+  it("does not mark the trigger or native select as required when required is not set", () => {
+    const html = renderSelect({ name: "currency" });
+    expect(html).not.toContain("aria-required");
+    expect(html).not.toMatch(/<select[^>]*required/);
   });
 
   it("supports empty-string options without leaking internal sentinel values", () => {
@@ -62,6 +70,11 @@ describe("Select (single parameterized component)", () => {
     const disabled = renderSelect({ name: "currency", disabled: true });
     expect(disabled).toContain("disabled");
     expect(disabled).toContain("disabled:opacity-60");
+  });
+
+  it("keeps the open trigger hit-testable so it can toggle the dropdown closed", () => {
+    const html = renderSelect();
+    expect(html).toContain("data-[state=open]:pointer-events-auto");
   });
 });
 

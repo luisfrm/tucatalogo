@@ -7,6 +7,7 @@ import type { PanelStore } from "@tucatalogo/types";
 
 import { NavigationPendingProvider } from "../app/components/navigation-pending-context";
 import { PanelShell } from "../app/components/panel/panel-shell";
+import panelShellSource from "../app/components/panel/panel-shell.tsx?raw";
 import { StorefrontShell } from "../app/components/storefront-shell";
 import type { NavigationFlags } from "../app/lib/navigation-pending";
 import type { StoreSummary } from "../app/lib/store-context";
@@ -81,7 +82,11 @@ function renderStorefront(pending: NavigationFlags, path = "/catalogo"): string 
   );
 }
 
-function renderPanel(pending: NavigationFlags, path = "/panel-admin"): string {
+function renderPanel(
+  pending: NavigationFlags,
+  path = "/panel-admin",
+  storeOverrides: Partial<PanelStore> = {},
+): string {
   return renderAt(
     path,
     createElement(
@@ -89,7 +94,7 @@ function renderPanel(pending: NavigationFlags, path = "/panel-admin"): string {
       {
         value: pending,
         children: createElement(PanelShell, {
-          store: panelStore,
+          store: { ...panelStore, ...storeOverrides },
           user: { name: "Dueña", email: "owner@example.com" },
           mode: "light",
           siteId: null,
@@ -192,5 +197,47 @@ describe("PanelShell con loading de navegación (#32)", () => {
     expect(main).not.toContain("aria-busy");
     expect(main).not.toContain("hidden");
     expect(main).toContain('data-panel-content="true"');
+  });
+});
+
+describe("PanelShell brand y menú móvil (#39)", () => {
+  it("el sidebar muestra solo el nombre de la tienda, no el slug", () => {
+    const html = renderPanel(idlePending, "/panel-admin");
+    const aside = html.match(/<aside[\s\S]*<\/aside>/)?.[0] ?? "";
+
+    expect(aside).not.toBe("");
+    expect(aside).toContain("Luna");
+    expect(aside).not.toContain("luna");
+    expect(aside).toContain("Ver tienda");
+    expect(aside).toContain("Abrir menú del panel");
+  });
+
+  it("el nombre largo se trunca sin romper el layout del sidebar", () => {
+    const longName = "Tienda con un nombre muy largo que no cabe en el sidebar";
+    const html = renderPanel(idlePending, "/panel-admin", { name: longName });
+    const aside = html.match(/<aside[\s\S]*<\/aside>/)?.[0] ?? "";
+
+    expect(aside).toContain(longName);
+    expect(aside).toContain("min-w-0");
+    expect(aside).toContain("truncate");
+    expect(aside).not.toContain("luna");
+  });
+
+  it("el diálogo móvil conserva su título y «Ver tienda» sin pintar el slug", () => {
+    expect(panelShellSource).not.toContain("store.slug");
+    expect(panelShellSource).toContain("<DialogTitle>{store.name}</DialogTitle>");
+
+    // «Ver tienda» vive en SidebarSessionActions, compartido por escritorio y diálogo móvil.
+    const actions = panelShellSource.slice(
+      panelShellSource.indexOf("function SidebarSessionActions"),
+      panelShellSource.indexOf("export function PanelShell"),
+    );
+    expect(actions).toContain("Ver tienda");
+    expect(panelShellSource.match(/<SidebarSessionActions/g)).toHaveLength(2);
+
+    const mobileDialog = panelShellSource.slice(panelShellSource.indexOf("<DialogContent"));
+    expect(mobileDialog).toContain("<SidebarSessionActions");
+    expect(mobileDialog).toContain("NavList");
+    expect(mobileDialog).not.toContain("store.slug");
   });
 });

@@ -163,7 +163,6 @@ export function PanelShell({ store, user, mode, siteId, children }: PanelShellPr
                 <span className="block truncate font-heading text-base font-semibold leading-tight">
                   {store.name}
                 </span>
-                <span className="block truncate text-xs text-text-muted">{store.slug}</span>
               </span>
             </Link>
 
