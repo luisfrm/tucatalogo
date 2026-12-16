@@ -21,6 +21,10 @@ export const velvetNoirTheme: ThemeDefinition = defineTheme({
     "--radius-card": "0.375rem",
     "--font-mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
     "--hero-overlay": "linear-gradient(180deg, rgb(9 8 11 / 0.12) 0%, rgb(9 8 11 / 0.72) 100%)",
+    "--bg-home": {
+      light: "linear-gradient(140deg, #FAF7F0 0%, #F1EAE0 55%, #EFE5D1 100%)",
+      dark: "linear-gradient(140deg, #09080B 0%, #1C1823 55%, #251E18 100%)",
+    },
   },
   colorProfile: {
     primaryUsage: "both",

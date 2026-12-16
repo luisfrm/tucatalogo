@@ -8,14 +8,45 @@ hacia `apps/api`.
 
 | Ruta | Contenido |
 | --- | --- |
-| `/` | Home: hero, catálogo, filtro por categoría, búsqueda y paginación de 24 |
-| `/?category=&q=&page=` | Mismo catálogo con filtros por query (formulario GET, compartible) |
+| `/` | Home tipo linktree: logo (si hay), nombre, bio (`store.bio`, si hay) y botones-enlace apilados en orden de `sortOrder`; fondo con gradiente `--bg-home` del tema; externas con `noopener noreferrer`, internas conservan `?siteId` en dev/local |
+| `/catalogo` | Única página de catálogo (layout vitrina): barra de contacto si hay dirección/teléfono, sidebar sticky de filtros ≥1024px, popover de filtros en móvil, búsqueda, orden y paginación de 24 |
+| `/catalogo?category=&q=&maxPrice=&sort=&page=` | Catálogo con filtros por query GET (compartible, conserva `?siteId` en dev/local); `maxPrice` en unidad mínima; `sort` = `default`, `price-asc`, `price-desc` |
+| `/productos` | Redirección permanente 301 a `/catalogo` conservando la query |
 | `/producto/:slug` | Ficha: galería, precio con la moneda de la tienda, descripción, WhatsApp |
 | `/color-mode` | Resource route (POST) que persiste la cookie `color_mode` y redirige |
-| `/sitemap.xml` | Sitemap por tienda (`getPublicSitemap` + URLs del storefront) |
+| `/sitemap.xml` | Sitemap por tienda: `/`, `/catalogo`, `/catalogo?category=<slug>` y `/producto/<slug>` |
 | `/robots.txt` | `Disallow: /` fuera de producción; sitemap en producción |
-| `/panel-admin` | Placeholder de F5 (login/CRUD los implementa `@panel-dev`) |
+| `/panel-admin` | Panel del dueño (login/CRUD/settings); `/panel-admin/enlaces` gestiona los enlaces de la home y settings incluye la bio y Dirección/Teléfono opcionales del contacto |
 | `/health` | Smoke del worker (no resuelve tienda) |
+
+El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), combinable con cualquier tema; los HTML solo documentan estructura y no se sirven.
+
+### Filtro `Precio máximo` (`/catalogo`)
+
+- Campo numérico (`min=0`, `step=0.01`, `inputMode="decimal"`) en el sidebar de
+  escritorio y dentro del popover móvil (borrador + `Aplicar`, `Limpiar` vacía
+  el borrador sin tocar la URL), con la etiqueta `Precio máximo (<MONEDA>)`.
+- El usuario escribe en unidades de la moneda de la tienda y la URL lleva
+  `?maxPrice=` en **unidad mínima** (`42` → `4200`, `38.5` → `3850`), calculado
+  con `CURRENCY_MINOR_EXPONENT` sin errores de coma flotante
+  (`lib/catalog-filters.ts`: `majorToMinor`/`minorToMajorInput`). El API filtra
+  de forma inclusiva `priceMinor <= maxPrice` antes de paginar.
+- Saneo en el frontend (`lib/urls.ts: parseMaxPriceParam`): `maxPrice=` vacío,
+  negativo, decimal, no numérico o > `100_000_000` se descarta y no se reenvía
+  al API; el catálogo responde 200 sin filtro de precio (nunca 500). El valor
+  aplicado se refleja en el campo al cargar.
+- El input lleva `max` derivado del tope en la moneda de la tienda
+  (`MAX_PRICE_MINOR / 10**CURRENCY_MINOR_EXPONENT[moneda]`). Al aplicar, un
+  valor no vacío e inválido (negativo, más decimales de los permitidos o sobre
+  el tope) muestra un error accesible con `aria-invalid` junto al input y **no**
+  navega ni borra en silencio el filtro; vaciar el campo y aplicar sí lo quita.
+- **Requiere JavaScript**: la conversión a unidad mínima se hace en el cliente.
+  Sin JS el campo `Precio máximo` no aplica filtro (el formulario del sidebar
+  conserva el resto de la query y muestra un aviso `<noscript>`).
+- El badge de filtros activos del popover cuenta `maxPrice` como 1 filtro
+  (2 si además hay categoría). Paginación, orden, enlaces de categoría, chips,
+  buscador global, canonical y `Limpiar` conservan o quitan `maxPrice` según
+  corresponda; `/productos` y `/` lo conservan en el redirect.
 
 ## Resolución de host
 
@@ -59,7 +90,13 @@ hacia `apps/api`.
   de su contenedor.
 - Modo oscuro: cookie host-only `color_mode` (sin `Domain`), leída en el loader.
   El POST de `/color-mode` responde 303 con `Set-Cookie`; el HTML siguiente ya
-  sale en el modo correcto (sin FOUC ni `useEffect`).
+  sale en el modo correcto (sin FOUC ni `useEffect`), incluido el gradiente
+  `--bg-home` de la home linktree (ExtraVar por tema y modo del emisor).
+- La home linktree resuelve los enlaces con `listPublicStoreLinks` y los pinta
+  con `Linktree` (`app/components/linktree.tsx`): logo/nombre/bio sin
+  placeholders cuando faltan datos y botones `w-full`; `app/lib/home.ts`
+  descarta esquemas peligrosos (`javascript:`, `data:`, `mailto:`, `//`, `/\`)
+  y conserva `?siteId` en rutas internas durante dev/local.
 - Fuentes: copia de `packages/themes/fonts` en `public/fonts` (ver su README).
 
 ## Datos y errores
@@ -70,8 +107,9 @@ hacia `apps/api`.
   503 + log; fallo del API → 502; validación propia → 400.
 - `packages/api-client` transporta HTML ya formateado (precios) para no cargar
   Zod en el cliente.
-- `?category=` inexistente devuelve `404 CATEGORY_NOT_FOUND` en el API; la home
-  lo muestra como estado vacío (200) para no romper el catálogo.
+- `?category=` inexistente devuelve `404 CATEGORY_NOT_FOUND` en el API; el
+  catálogo lo muestra como estado vacío `Esa categoría no existe` (200) para no
+  romper la navegación.
 
 ## Entorno local
 

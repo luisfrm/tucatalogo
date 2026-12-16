@@ -20,6 +20,10 @@ export const urbanSlateTheme: ThemeDefinition = defineTheme({
     "--radius-card": "0.25rem",
     "--font-mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
     "--hero-overlay": "linear-gradient(180deg, rgb(15 23 42 / 0.08) 0%, rgb(15 23 42 / 0.66) 100%)",
+    "--bg-home": {
+      light: "linear-gradient(180deg, #F4F6F8 0%, #E8EDF2 55%, #E2E9F1 100%)",
+      dark: "linear-gradient(180deg, #0B0F17 0%, #1A2230 55%, #1C2736 100%)",
+    },
   },
   colorProfile: {
     primaryUsage: "both",

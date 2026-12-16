@@ -47,10 +47,18 @@ export function panelHref(subpath = "", options: StoreHrefOptions = {}): string 
   return storeHref(path, options);
 }
 
+export type CatalogSort = "default" | "price-asc" | "price-desc";
+
+/** Tope del contrato de `maxPrice` (mismo que `priceMinor` del panel, issue #8). */
+export const MAX_PRICE_MINOR = 100_000_000;
+
 export interface CatalogQuery {
   category: string | null;
   q: string | null;
+  /** Precio máximo en unidad mínima de la moneda de la tienda; `null` = sin filtro. */
+  maxPrice: number | null;
   page: number;
+  sort: CatalogSort;
 }
 
 function queryText(value: string | null, max: number): string | null {
@@ -60,51 +68,108 @@ function queryText(value: string | null, max: number): string | null {
   return text.slice(0, max);
 }
 
-/** Lee `?category=&q=&page=` sin confiar en el navegador (PLAN §8.4). */
+function parseCatalogSort(value: string | null): CatalogSort {
+  if (value === "price-asc" || value === "price-desc") return value;
+  return "default";
+}
+
+/**
+ * Valida un `maxPrice` en unidad mínima: entero `0..MAX_PRICE_MINOR`.
+ * Vacío o corrupto → `null` (el frontend nunca reenvía basura al API).
+ */
+export function parseMaxPriceParam(value: string | null): number | null {
+  if (value === null) return null;
+  const text = value.trim();
+  if (!/^\d+$/.test(text)) return null;
+  const parsed = Number(text);
+  if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > MAX_PRICE_MINOR) return null;
+  return parsed;
+}
+
+/** Un número no entero o fuera de rango nunca llega a la URL. */
+function normalizeMaxPrice(value: number | null | undefined): number | null {
+  if (value === null || value === undefined) return null;
+  if (!Number.isInteger(value) || value < 0 || value > MAX_PRICE_MINOR) return null;
+  return value;
+}
+
+/** Lee `?category=&q=&maxPrice=&sort=&page=` sin confiar en el navegador (PLAN §8.4). */
 export function readCatalogQuery(url: URL): CatalogQuery {
   const category = queryText(url.searchParams.get("category"), 80);
   const q = queryText(url.searchParams.get("q"), 80);
+  const maxPrice = parseMaxPriceParam(url.searchParams.get("maxPrice"));
   const rawPage = Number.parseInt(url.searchParams.get("page") ?? "", 10);
   const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.min(rawPage, 10_000) : 1;
+  const sort = parseCatalogSort(url.searchParams.get("sort"));
 
-  return { category, q, page };
+  return { category, q, maxPrice, page, sort };
 }
 
-export interface CatalogHrefInput extends CatalogQuery {
+export interface CatalogHrefInput {
+  category: string | null;
+  q: string | null;
+  maxPrice: number | null;
+  sort: CatalogSort;
+  page: number;
   siteId?: string | null;
 }
 
-export function homeHref(input: Partial<CatalogHrefInput> = {}): string {
-  const query: Record<string, QueryValue> = {
-    category: input.category ?? null,
-    q: input.q ?? null,
-    page: input.page && input.page > 1 ? input.page : null,
-  };
-  return storeHref("/", { siteId: input.siteId, query });
+export interface RedirectTarget {
+  location: string;
+  status: 301 | 302;
 }
 
-export function productsHref(
-  input: Partial<CatalogHrefInput> & { sort?: string | null } = {},
+/** `/productos` deja de existir: 301 permanente a `/catalogo` conservando la query. */
+export function legacyProductsRedirect(url: URL): RedirectTarget {
+  return { location: `/catalogo${url.search}`, status: 301 };
+}
+
+/** Enlace a Inicio (`/`, home linktree). El catálogo vive en `/catalogo`. */
+export function homeHref(options: { siteId?: string | null } = {}): string {
+  return storeHref("/", { siteId: options.siteId });
+}
+
+export function catalogHref(
+  input: Partial<Omit<CatalogHrefInput, "sort">> & { sort?: string | null } = {},
 ): string {
+  const sort = input.sort && input.sort !== "default" ? input.sort : null;
   const query: Record<string, QueryValue> = {
     category: input.category ?? null,
     q: input.q ?? null,
-    sort: input.sort ?? null,
+    maxPrice: normalizeMaxPrice(input.maxPrice),
+    sort,
     page: input.page && input.page > 1 ? input.page : null,
   };
-  return storeHref("/productos", { siteId: input.siteId, query });
+  return storeHref("/catalogo", { siteId: input.siteId, query });
 }
 
 export function productHref(slug: string, options: { siteId?: string | null } = {}): string {
   return storeHref(`/producto/${encodeURIComponent(slug)}`, { siteId: options.siteId });
 }
 
-export function categoryHref(slug: string, options: { q?: string | null; siteId?: string | null } = {}): string {
-  return homeHref({ category: slug, q: options.q ?? null, siteId: options.siteId });
+export function categoryHref(
+  slug: string,
+  options: {
+    q?: string | null;
+    maxPrice?: number | null;
+    sort?: string | null;
+    siteId?: string | null;
+  } = {},
+): string {
+  return catalogHref({
+    category: slug,
+    q: options.q ?? null,
+    maxPrice: options.maxPrice ?? null,
+    sort: options.sort ?? null,
+    siteId: options.siteId,
+  });
 }
 
-export function pageHref(page: number, input: Omit<CatalogHrefInput, "page">): string {
-  return homeHref({ ...input, page });
+export function pageHref(
+  page: number,
+  input: Partial<Omit<CatalogHrefInput, "page">>,
+): string {
+  return catalogHref({ ...input, page });
 }
 
 export function totalPages(total: number, pageSize: number): number {

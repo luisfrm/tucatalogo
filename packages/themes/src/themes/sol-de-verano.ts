@@ -19,6 +19,10 @@ export const solDeVeranoTheme: ThemeDefinition = defineTheme({
     "--radius-card": "1.5rem",
     "--font-mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
     "--hero-overlay": "linear-gradient(180deg, rgb(36 24 12 / 0.04) 0%, rgb(36 24 12 / 0.54) 100%)",
+    "--bg-home": {
+      light: "linear-gradient(150deg, #FFFDF6 0%, #FFF0DB 55%, #FFE6CC 100%)",
+      dark: "linear-gradient(150deg, #181009 0%, #2E2012 55%, #3B2611 100%)",
+    },
   },
   colorProfile: {
     primaryUsage: "both",

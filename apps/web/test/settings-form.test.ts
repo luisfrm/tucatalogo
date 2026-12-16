@@ -22,4 +22,21 @@ describe("ajustes del panel sin color de tienda", () => {
     expect(formSource).toContain("fieldErrors.themeId");
     expect(formSource).not.toContain("themes.map");
   });
+
+  it("incluye la bio de la home linktree con su límite y error de campo", () => {
+    expect(formSource).toContain('name="bio"');
+    expect(formSource).toContain("maxLength={300}");
+    expect(formSource).toContain("fieldErrors.bio");
+    expect(formSource).toContain("Bio de la página de inicio");
+  });
+
+  it("incluye Dirección y Teléfono opcionales con sus límites y error de campo", () => {
+    expect(formSource).toContain('name="address"');
+    expect(formSource).toContain("maxLength={160}");
+    expect(formSource).toContain("fieldErrors.address");
+    expect(formSource).toContain('name="phone"');
+    expect(formSource).toContain("maxLength={30}");
+    expect(formSource).toContain("fieldErrors.phone");
+    expect(formSource).toContain("+52 55 4820 9130");
+  });
 });

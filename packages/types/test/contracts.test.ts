@@ -10,6 +10,7 @@ import {
   panelStoreLinkSchema,
   panelStoreSchema,
   panelStoreUpdateSchema,
+  publicProductsQuerySchema,
   publicStoreLinkListSchema,
   publicStoreLinkSchema,
   publicStoreSchema,
@@ -167,6 +168,42 @@ describe("store schemas", () => {
   });
 });
 
+describe("public products query schema", () => {
+  it("acepta maxPrice entero en unidad mínima dentro de 0..100_000_000", () => {
+    expect(publicProductsQuerySchema.parse({ maxPrice: "4200" })).toMatchObject({
+      maxPrice: 4200,
+      page: 1,
+    });
+    expect(publicProductsQuerySchema.parse({ maxPrice: "0" }).maxPrice).toBe(0);
+    expect(publicProductsQuerySchema.parse({ maxPrice: "100000000" }).maxPrice).toBe(100_000_000);
+    expect(publicProductsQuerySchema.parse({}).maxPrice).toBeUndefined();
+  });
+
+  it("trata maxPrice vacío como ausente y no lo expone", () => {
+    const parsed = publicProductsQuerySchema.parse({ maxPrice: "" });
+    expect(parsed.maxPrice).toBeUndefined();
+    expect(publicProductsQuerySchema.parse({ maxPrice: "  " }).maxPrice).toBeUndefined();
+  });
+
+  it("rechaza maxPrice inválido: -1, abc, 12.5 y fuera de rango", () => {
+    for (const value of ["-1", "abc", "12.5", "100000001"]) {
+      const result = publicProductsQuerySchema.safeParse({ maxPrice: value });
+      expect(result.success, `maxPrice=${value}`).toBe(false);
+    }
+  });
+
+  it("combina maxPrice con category, q y page", () => {
+    expect(
+      publicProductsQuerySchema.parse({
+        category: "ojos",
+        q: "labial",
+        maxPrice: "4200",
+        page: "2",
+      }),
+    ).toEqual({ category: "ojos", q: "labial", maxPrice: 4200, page: 2 });
+  });
+});
+
 describe("store link schemas", () => {
   it("valida URLs http/https absolutas o rutas internas y rechaza esquemas peligrosos", () => {
     const base = { label: "Catálogo" };
@@ -184,6 +221,7 @@ describe("store link schemas", () => {
       "data:text/html,hola",
       "mailto:hola@example.test",
       "//evil.com",
+      "/\\evil.com",
       "catalogo",
       "ftp://example.com",
       "",

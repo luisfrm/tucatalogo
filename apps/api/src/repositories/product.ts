@@ -4,7 +4,7 @@
  * Todas las consultas filtran por `store_id`: un id de otra tienda no devuelve
  * filas jamás (P4). El borrado de producto es lógico (`is_deleted = 1`).
  */
-import { and, asc, eq, sql } from "@tucatalogo/db";
+import { and, asc, eq, lte, sql } from "@tucatalogo/db";
 
 import type { Database, Product, ProductImage } from "@tucatalogo/db";
 import { productImages, products } from "@tucatalogo/db/schema";
@@ -15,6 +15,8 @@ export interface ProductFilters {
   q?: string;
   categoryId?: string;
   status?: ProductStatusFilter;
+  /** Precio máximo en unidad mínima (inclusivo): `price_minor <= maxPriceMinor`. */
+  maxPriceMinor?: number;
 }
 
 /** Escapa los comodines de `LIKE` para que `q` sea texto literal. */
@@ -30,6 +32,9 @@ function productConditions(storeId: string, filters: ProductFilters) {
   if (filters.status === "active") conditions.push(eq(products.isActive, true));
   if (filters.status === "inactive") conditions.push(eq(products.isActive, false));
   if (filters.categoryId !== undefined) conditions.push(eq(products.categoryId, filters.categoryId));
+  if (filters.maxPriceMinor !== undefined) {
+    conditions.push(lte(products.priceMinor, filters.maxPriceMinor));
+  }
   if (filters.q) {
     const pattern = likePattern(filters.q);
     conditions.push(

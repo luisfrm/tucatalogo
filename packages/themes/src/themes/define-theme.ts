@@ -3,10 +3,23 @@ import type { ColorMode } from "@tucatalogo/types";
 import { isHexColor, type ThemeColorProfile } from "../color";
 import type { ThemeId } from "../ids";
 import { THEME_TOKEN_CSS_VARS, THEME_TOKEN_KEYS, type ThemeTokens } from "../tokens";
-import type { ThemeDefinition, ThemeFontFamilies } from "../types";
+import type { ThemeDefinition, ThemeFontFamilies, ThemeStyleVarValue } from "../types";
 
 const CUSTOM_PROPERTY_PATTERN = /^--[a-z0-9-]+$/;
 const UNSAFE_EXTRA_VALUE_PATTERN = /[<>;{}]/;
+
+function assertSafeExtraValue(themeId: string, name: string, value: unknown, suffix = ""): asserts value is string {
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new Error(
+      `[themes] ${themeId}: ExtraVar ${name}${suffix} sin valor.`,
+    );
+  }
+  if (UNSAFE_EXTRA_VALUE_PATTERN.test(value)) {
+    throw new Error(
+      `[themes] ${themeId}: ExtraVar ${name} contiene caracteres no permitidos.`,
+    );
+  }
+}
 
 export interface DefineThemeInput {
   id: ThemeId;
@@ -17,7 +30,7 @@ export interface DefineThemeInput {
   colorProfile: ThemeColorProfile;
   fonts: ThemeFontFamilies;
   highlights: readonly string[];
-  styleVars?: Readonly<Record<string, string>>;
+  styleVars?: Readonly<Record<string, ThemeStyleVarValue>>;
   modes: Record<ColorMode, ThemeTokens>;
 }
 
@@ -58,10 +71,14 @@ export function defineTheme(input: DefineThemeInput): ThemeDefinition {
     if (!CUSTOM_PROPERTY_PATTERN.test(name)) {
       throw new Error(`[themes] ${input.id}: ExtraVar con nombre inválido (${name}).`);
     }
-    if (UNSAFE_EXTRA_VALUE_PATTERN.test(value)) {
-      throw new Error(
-        `[themes] ${input.id}: ExtraVar ${name} contiene caracteres no permitidos.`,
-      );
+    if (typeof value === "string") {
+      assertSafeExtraValue(input.id, name, value);
+    } else if (value && typeof value === "object") {
+      for (const mode of ["light", "dark"] as const) {
+        assertSafeExtraValue(input.id, name, value[mode], ` (${mode})`);
+      }
+    } else {
+      throw new Error(`[themes] ${input.id}: ExtraVar ${name} sin valor.`);
     }
   }
 

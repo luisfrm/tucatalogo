@@ -10,7 +10,7 @@ import { formatStorePrice, priceDecimal } from "~/lib/price";
 import { notFound, resolveStoreQuery, throwApiFailure } from "~/lib/runtime.server";
 import { seoDescriptors, truncateText } from "~/lib/seo";
 import type { RootData } from "~/lib/store-context";
-import { homeHref, productHref, productsHref } from "~/lib/urls";
+import { catalogHref, homeHref, productHref } from "~/lib/urls";
 import { resolveWhatsappLink } from "~/lib/whatsapp";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -97,21 +97,21 @@ export default function Product({ loaderData }: Route.ComponentProps) {
   const whatsapp = resolveWhatsappLink(product.whatsappUrl);
 
   return (
-    <article className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+    <article className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
       <nav aria-label="Ruta de navegación" className="mb-4 flex flex-wrap items-center gap-1.5 text-xs text-text-muted">
-        <Link to={homeHref({ siteId })} className="hover:text-text">
+        <Link to={homeHref({ siteId })} className="hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]">
           Inicio
         </Link>
         <span aria-hidden="true">/</span>
-        <Link to={productsHref({ siteId })} className="hover:text-text">
-          Productos
+        <Link to={catalogHref({ siteId })} className="hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]">
+          Catálogo
         </Link>
         {product.category ? (
           <>
             <span aria-hidden="true">/</span>
             <Link
-              to={productsHref({ category: product.category.slug, siteId })}
-              className="hover:text-text"
+              to={catalogHref({ category: product.category.slug, siteId })}
+              className="hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
             >
               {product.category.name}
             </Link>
@@ -127,18 +127,18 @@ export default function Product({ loaderData }: Route.ComponentProps) {
         <div className="flex flex-col gap-4">
           {product.category ? (
             <Link
-              to={productsHref({ category: product.category.slug, siteId })}
-              className="inline-flex w-fit min-h-9 items-center rounded-full border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-xs font-medium uppercase tracking-wide text-text-muted hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)]"
+              to={catalogHref({ category: product.category.slug, siteId })}
+              className="inline-flex min-h-10 w-fit items-center rounded-full border-[length:var(--border-width)] border-border-strong bg-surface px-4 text-xs font-semibold uppercase tracking-wide text-accent hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)]"
             >
               {product.category.name}
             </Link>
           ) : null}
 
           <div className="flex flex-col gap-2">
-            <h1 className="font-heading text-2xl font-semibold leading-tight sm:text-3xl">
+            <h1 className="font-heading text-2xl font-semibold leading-tight tracking-[var(--tracking-heading,normal)] sm:text-3xl">
               {product.name}
             </h1>
-            <p className="text-2xl font-semibold text-price">{priceLabel}</p>
+            <p className="font-heading text-2xl font-semibold tabular-nums text-price">{priceLabel}</p>
           </div>
 
           {whatsapp ? (
@@ -184,13 +184,13 @@ export default function Product({ loaderData }: Route.ComponentProps) {
               También te puede interesar
             </h2>
             <Link
-              to={productsHref({ category: product.category?.slug, siteId })}
+              to={catalogHref({ category: product.category?.slug, siteId })}
               className="text-sm font-medium text-primary hover:underline"
             >
               Ver más
             </Link>
           </div>
-          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:gap-5">
+          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 lg:gap-6">
             {related.map((item) => (
               <li key={item.id}>
                 <ProductCard product={item} siteId={siteId} headingTag="h3" />

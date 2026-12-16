@@ -39,7 +39,21 @@ function optionalQueryText(max: number) {
   );
 }
 
+/**
+ * Entero opcional de query: `?param=` vacío se trata como ausente, igual que
+ * `?q=`. Cualquier otro valor debe ser un entero dentro del rango.
+ */
+function optionalQueryInteger(min: number, max: number) {
+  return z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.coerce.number().int().min(min).max(max).optional(),
+  );
+}
+
 export const pageQuerySchema = z.coerce.number().int().min(1).max(10_000).default(1);
+
+/** Precio máximo en unidad mínima entera (mismo techo que `priceMinor` del panel). */
+export const maxPriceQuerySchema = optionalQueryInteger(0, 100_000_000);
 
 /** Paginación de respuesta. `pageSize` lo fija el API, nunca el cliente. */
 export const paginationShape = {
@@ -63,8 +77,9 @@ export const ctaUrlSchema = z
 
 /**
  * URL de un enlace de la tienda: `http://`/`https://` absoluta o ruta interna
- * `/...` (nunca `//`). Rechaza `javascript:`, `data:`, `mailto:` y texto sin
- * esquema (decisión del dueño, issue #9).
+ * `/...` (nunca `//` ni `/\`, que el navegador normaliza a `//`). Rechaza
+ * `javascript:`, `data:`, `mailto:` y texto sin esquema (decisión del dueño,
+ * issue #9).
  */
 export const storeLinkUrlSchema = z
   .string()
@@ -72,7 +87,7 @@ export const storeLinkUrlSchema = z
   .min(1, "Escribe la URL del enlace")
   .max(500)
   .refine(
-    (value) => /^https?:\/\/[^\s]+$/i.test(value) || /^\/(?!\/)[^\s]*$/.test(value),
+    (value) => /^https?:\/\/[^\s]+$/i.test(value) || /^\/(?![/\\])[^\s\\]*$/.test(value),
     "El enlace debe empezar por http://, https:// o por /",
   );
 
@@ -153,6 +168,8 @@ export type PublicHero = z.infer<typeof publicHeroSchema>;
 export const publicProductsQuerySchema = z.object({
   category: optionalQueryText(80),
   q: optionalQueryText(80),
+  /** Filtro inclusivo `priceMinor <= maxPrice`; se aplica antes de paginar. */
+  maxPrice: maxPriceQuerySchema,
   page: pageQuerySchema,
 });
 export type PublicProductsQuery = z.infer<typeof publicProductsQuerySchema>;

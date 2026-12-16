@@ -3,7 +3,7 @@ import { defineTheme } from "./define-theme";
 
 /**
  * Rosé (tema por defecto, PLAN §10.3): paleta, tipografía y radios del layout
- * vitrina (`layouts/rose/*.html`, líneas 1-155). Cálido, editorial y
+ * vitrina (`layouts/vitrina/*.html`, líneas 1-155). Cálido, editorial y
  * redondeado: Fraunces (títulos), Overpass (cuerpo/UI) y Azeret Mono (datos).
  */
 export const roseTheme: ThemeDefinition = defineTheme({
@@ -20,6 +20,10 @@ export const roseTheme: ThemeDefinition = defineTheme({
     "--radius-card": "8px",
     "--font-mono": '"Azeret Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
     "--hero-overlay": "linear-gradient(180deg, rgb(50 31 26 / 0.05) 0%, rgb(50 31 26 / 0.58) 100%)",
+    "--bg-home": {
+      light: "linear-gradient(160deg, #FFF8F6 0%, #F9F2F0 55%, #FFDBCA 100%)",
+      dark: "linear-gradient(160deg, #151312 0%, #1E1B1A 55%, #4A342E 100%)",
+    },
   },
   colorProfile: {
     primaryUsage: "both",

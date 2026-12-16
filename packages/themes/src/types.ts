@@ -29,6 +29,13 @@ export interface ThemeMetadata {
   highlights: readonly string[];
 }
 
+/**
+ * Valor de una ExtraVar del tema: un string (se emite igual en claro y oscuro)
+ * o un par claro/oscuro cuando la variable depende del modo (p. ej. `--bg-home`).
+ * Las ExtraVars son aditivas: no forman parte del contrato de 31 tokens.
+ */
+export type ThemeStyleVarValue = string | Readonly<Record<ColorMode, string>>;
+
 export interface ThemeDefinition {
   id: ThemeId;
   name: string;
@@ -39,10 +46,30 @@ export interface ThemeDefinition {
   /** Perfil del motor OKLCH: cómo se deriva el primario del cliente. */
   colorProfile: ThemeColorProfile;
   fontFamilies: ThemeFontFamilies;
-  /** Variables CSS aditivas de personalidad (peso, tracking, radios de tarjeta/botón). */
-  styleVars: Readonly<Record<string, string>>;
+  /** Variables CSS aditivas de personalidad (peso, tracking, radios de tarjeta/botón, fondo de home). */
+  styleVars: Readonly<Record<string, ThemeStyleVarValue>>;
   /** Metadata del picker derivada del tema (misma fuente de verdad). */
   metadata: ThemeMetadata;
+}
+
+/** Resuelve las ExtraVars del tema para un modo concreto (sin defaults silenciosos). */
+export function resolveThemeStyleVars(
+  styleVars: ThemeDefinition["styleVars"],
+  mode: ColorMode,
+): Record<string, string> {
+  const resolved: Record<string, string> = {};
+  for (const [name, value] of Object.entries(styleVars)) {
+    if (typeof value === "string") {
+      resolved[name] = value;
+      continue;
+    }
+    const modeValue = value[mode];
+    if (typeof modeValue !== "string" || modeValue.trim() === "") {
+      throw new Error(`[themes] ExtraVar ${name} sin valor para el modo ${mode}.`);
+    }
+    resolved[name] = modeValue;
+  }
+  return resolved;
 }
 
 export class ThemeNotAvailableError extends Error {

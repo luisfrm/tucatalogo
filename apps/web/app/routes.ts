@@ -7,7 +7,8 @@ import {
 
 export default [
   index("routes/home.tsx"),
-  route("productos", "routes/products.tsx"),
+  route("catalogo", "routes/catalogo.tsx"),
+  route("productos", "routes/products-legacy.ts"),
   route("producto/:slug", "routes/product.tsx"),
   route("color-mode", "routes/color-mode.ts"),
   route("sitemap.xml", "routes/sitemap.ts"),
@@ -28,6 +29,7 @@ export default [
       route("productos/:id", "routes/panel-admin/product-edit.tsx"),
       route("categorias", "routes/panel-admin/categories.tsx"),
       route("hero", "routes/panel-admin/hero.tsx"),
+      route("enlaces", "routes/panel-admin/links.tsx"),
       route("settings", "routes/panel-admin/settings.tsx"),
     ]),
   ]),

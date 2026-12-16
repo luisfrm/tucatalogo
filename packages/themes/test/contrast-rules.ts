@@ -35,3 +35,23 @@ export const CONTRAST_RULES: Array<{
   { label: "borde fuerte de control", fg: "borderStrong", bg: "surface", min: 3 },
   { label: "borde divisorio visible", fg: "border", bg: "surface", min: 1.2 },
 ];
+
+/**
+ * Reglas AA para la home linktree (#10): texto, texto secundario y enlaces se
+ * pintan directamente sobre los stops de `--bg-home`, así que cada stop debe
+ * mantener el contraste mínimo. Se aplica a los 5 temas en claro y oscuro.
+ */
+export const HOME_GRADIENT_RULES: Array<{
+  label: string;
+  fg: keyof ThemeTokens;
+  min: number;
+}> = [
+  { label: "texto sobre gradiente de la home", fg: "text", min: 4.5 },
+  { label: "texto secundario sobre gradiente de la home", fg: "textMuted", min: 4.5 },
+  { label: "enlace primario sobre gradiente de la home", fg: "primary", min: 4.5 },
+];
+
+/** Stops hex `#RRGGBB` de un valor `linear-gradient(...)` del tema. */
+export function gradientHexStops(gradient: string): string[] {
+  return gradient.match(/#[0-9a-f]{6}\b/gi) ?? [];
+}

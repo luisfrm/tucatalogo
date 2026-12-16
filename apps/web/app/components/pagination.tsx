@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import type { CatalogQuery } from "~/lib/urls";
 import { pageHref, totalPages } from "~/lib/urls";
 
-/** Paginación de 24 productos por página, conservando filtros y `siteId`. */
+/** Paginación de 24 productos por página, conservando filtros, orden y `siteId`. */
 export function Pagination({
   page,
   pageSize,
@@ -15,7 +15,7 @@ export function Pagination({
   page: number;
   pageSize: number;
   total: number;
-  query: Pick<CatalogQuery, "category" | "q">;
+  query: Pick<CatalogQuery, "category" | "q" | "maxPrice" | "sort">;
   siteId: string | null;
 }) {
   const pages = totalPages(total, pageSize);

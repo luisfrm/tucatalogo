@@ -96,12 +96,18 @@ export async function action({ request }: Route.ActionArgs) {
   if (intent === "save-store") {
     const whatsappNumber = String(form.get("whatsappNumber") ?? "").trim();
     const whatsappTemplate = String(form.get("whatsappMessageTemplate") ?? "").trim();
+    const address = String(form.get("address") ?? "").trim();
+    const phone = String(form.get("phone") ?? "").trim();
+    const bio = String(form.get("bio") ?? "").trim();
 
     const parsed = panelStoreUpdateSchema.safeParse({
       name: String(form.get("name") ?? "").trim(),
       themeId: String(form.get("themeId") ?? "").trim(),
       colorModeDefault: String(form.get("colorModeDefault") ?? "light"),
       currency: String(form.get("currency") ?? ""),
+      address: address.length > 0 ? address : null,
+      phone: phone.length > 0 ? phone : null,
+      bio: bio.length > 0 ? bio : null,
       whatsappNumber: whatsappNumber.length > 0 ? whatsappNumber : null,
       whatsappMessageTemplate: whatsappTemplate.length > 0 ? whatsappTemplate : null,
     });

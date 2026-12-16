@@ -24,6 +24,17 @@ describe("injector SSR del tema", () => {
     expect(light.css).not.toBe(dark.css);
   });
 
+  it("emite el gradiente --bg-home del tema en claro y oscuro sin FOUC", () => {
+    const light = buildStorefrontThemeHead({ themeId: "rose", mode: "light" });
+    const dark = buildStorefrontThemeHead({ themeId: "rose", mode: "dark" });
+
+    expect(light.css).toContain("--bg-home: linear-gradient(");
+    expect(dark.css).toContain("--bg-home: linear-gradient(");
+    expect(light.css).not.toContain("--bg-home: linear-gradient(160deg, #151312");
+    expect(dark.css).toContain("--bg-home: linear-gradient(160deg, #151312");
+    expect(light.css).not.toBe(dark.css);
+  });
+
   it("solo emite y precarga las fuentes del tema activo", () => {
     const head = buildStorefrontThemeHead({ themeId: "rose", mode: "light" });
 

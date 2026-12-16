@@ -78,12 +78,83 @@ describe("action de /panel-admin/settings", () => {
       themeId: "rose",
       colorModeDefault: "dark",
       currency: "USD",
+      address: null,
+      phone: null,
+      bio: null,
       whatsappNumber: "584141234567",
       whatsappMessageTemplate: "Hola {tienda}, quiero {producto}.",
     });
     expect(payload).not.toHaveProperty("primaryColor");
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toContain("ok=store-saved");
+  });
+
+  it("envía dirección y teléfono al API y vaciarlos guarda null", async () => {
+    await action({
+      request: saveRequest({
+        address: "Av. Álvaro Obregón 185, Col. Roma Norte, CDMX",
+        phone: "+52 55 4820 9130",
+      }),
+      params: {},
+      context: {},
+    } as never);
+
+    const [, , payload] = mocks.updatePanelStore.mock.calls[0] as unknown[];
+    expect(payload).toMatchObject({
+      address: "Av. Álvaro Obregón 185, Col. Roma Norte, CDMX",
+      phone: "+52 55 4820 9130",
+    });
+
+    await action({
+      request: saveRequest({ address: "   ", phone: "" }),
+      params: {},
+      context: {},
+    } as never);
+
+    const [, , cleared] = mocks.updatePanelStore.mock.calls[1] as unknown[];
+    expect(cleared).toMatchObject({ address: null, phone: null });
+  });
+
+  it("devuelve 400 con error de campo si el teléfono no es válido", async () => {
+    const result = (await action({
+      request: saveRequest({ phone: "abc" }),
+      params: {},
+      context: {},
+    } as never)) as { init?: { status?: number }; data?: { fieldErrors?: Record<string, string> } };
+
+    expect(mocks.updatePanelStore).not.toHaveBeenCalled();
+    expect(result.init?.status).toBe(400);
+    expect(result.data?.fieldErrors?.phone).toBeTruthy();
+  });
+
+  it("guarda la bio y vaciarla guarda null", async () => {
+    await action({
+      request: saveRequest({ bio: "  Zapatos hechos a mano en Bogotá.  " }),
+      params: {},
+      context: {},
+    } as never);
+    const [, , payload] = mocks.updatePanelStore.mock.calls[0] as unknown[];
+    expect(payload).toMatchObject({ bio: "Zapatos hechos a mano en Bogotá." });
+
+    await action({
+      request: saveRequest({ bio: "   " }),
+      params: {},
+      context: {},
+    } as never);
+    const [, , cleared] = mocks.updatePanelStore.mock.calls[1] as unknown[];
+    expect(cleared).toMatchObject({ bio: null });
+  });
+
+  it("rechaza con 400 una bio de más de 300 caracteres sin llamar al API", async () => {
+    const result = (await action({
+      request: saveRequest({ bio: "a".repeat(301) }),
+      params: {},
+      context: {},
+    } as never)) as { init?: { status?: number }; data?: { fieldErrors?: Record<string, string> } };
+
+    expect(mocks.updatePanelStore).not.toHaveBeenCalled();
+    expect(result.init?.status).toBe(400);
+    expect(result.data?.fieldErrors?.bio).toBeTruthy();
   });
 
   it("ignora un primaryColor inyectado en el formulario", async () => {
