@@ -15,6 +15,7 @@ import {
   useMutationFeedback,
   type PanelActionData,
 } from "~/lib/panel-feedback";
+import { isCreateSuccess } from "~/lib/panel-form-reset";
 
 import { Field, FormError, PanelAlert, PanelToast } from "./panel-ui";
 
@@ -58,8 +59,9 @@ export function ProductImageUploader({
   const fetcher = useFetcher<PanelActionData>();
   const feedback = useMutationFeedback(fetcher.data);
   const inputRef = useRef<HTMLInputElement>(null);
+  const initialAltRef = useRef(productName);
   const [file, setFile] = useState<File | null>(null);
-  const [alt, setAlt] = useState(productName);
+  const [alt, setAlt] = useState(initialAltRef.current);
   const [phase, setPhase] = useState<"idle" | "optimizing" | "uploading">("idle");
   const [error, setError] = useState<string | null>(null);
   const preview = useObjectPreview(file);
@@ -67,8 +69,10 @@ export function ProductImageUploader({
   const atLimit = currentCount >= maxImages;
 
   useEffect(() => {
-    if (fetcher.data?.ok) {
+    if (isCreateSuccess(fetcher.data, "upload-image")) {
       setFile(null);
+      // El alt no debe conservar el texto de la imagen anterior: vuelve al inicial.
+      setAlt(initialAltRef.current);
       setPhase("idle");
       setError(null);
       if (inputRef.current) inputRef.current.value = "";
@@ -214,7 +218,7 @@ export function LogoUploader({ currentLogoUrl }: { currentLogoUrl: string | null
   const busy = phase !== "idle" || fetcher.state !== "idle";
 
   useEffect(() => {
-    if (fetcher.data?.ok) {
+    if (isCreateSuccess(fetcher.data, "upload-logo")) {
       setFile(null);
       setPhase("idle");
       setError(null);
@@ -318,11 +322,18 @@ function HeroFileField({
   onChange: (file: File | null) => void;
 }) {
   const preview = useObjectPreview(file);
+  const inputRef = useRef<HTMLInputElement>(null);
   const isMobile = id.includes("mobile");
+
+  useEffect(() => {
+    // Al resetear el estado (`file` vuelve a null) se limpia también el input file nativo.
+    if (!file && inputRef.current) inputRef.current.value = "";
+  }, [file]);
 
   return (
     <Field id={id} label={label} hint={hint} required>
       <input
+        ref={inputRef}
         id={id}
         name={id}
         type="file"
@@ -422,7 +433,7 @@ export function HeroCreateForm({
   const busy = hero.phase !== "idle" || fetcher.state !== "idle";
 
   useEffect(() => {
-    if (fetcher.data?.ok) {
+    if (isCreateSuccess(fetcher.data, "create-hero")) {
       setTitle("");
       setSubtitle("");
       setCtaLabel("");
@@ -549,7 +560,7 @@ export function HeroImagesForm({ slideId }: { slideId: string }) {
   const busy = hero.phase !== "idle" || fetcher.state !== "idle";
 
   useEffect(() => {
-    if (fetcher.data?.ok) hero.reset();
+    if (isCreateSuccess(fetcher.data, "replace-hero-images")) hero.reset();
   }, [fetcher.data]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {

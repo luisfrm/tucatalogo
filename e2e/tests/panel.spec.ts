@@ -128,6 +128,9 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
       await expect(page.getByRole("status").filter({ hasText: "Imagen añadida" })).toBeVisible({
         timeout: 60_000,
       });
+      // Alta de imagen: se limpian archivo, preview y el alt vuelve al nombre del producto.
+      await expect(page.locator("#product-image-alt")).toHaveValue("Producto E2E 1");
+      await expect(page.locator("#product-image-file")).toHaveValue("");
     }
 
     // Producto E2E 1 ya traía 1 imagen del alta; suman 3 tras estas dos subidas.
@@ -238,6 +241,14 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
       await expect(page.getByRole("status").filter({ hasText: "Slide añadido" })).toBeVisible({
         timeout: 60_000,
       });
+      // Alta de slide: textos vacíos, inputs file nativos limpios y sin previews.
+      await expect(page.locator("#hero-title")).toHaveValue("");
+      await expect(page.locator("#hero-subtitle")).toHaveValue("");
+      await expect(page.locator("#hero-cta-label")).toHaveValue("");
+      await expect(page.locator("#hero-cta-url")).toHaveValue("");
+      await expect(page.locator("#hero-desktop")).toHaveValue("");
+      await expect(page.locator("#hero-mobile")).toHaveValue("");
+      await expect(page.getByAltText("Vista previa de recorte")).toHaveCount(0);
     }
 
     await expect(page.getByText(/2 de 10 slides|2 slides/).first()).toBeVisible();

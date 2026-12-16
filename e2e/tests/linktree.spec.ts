@@ -75,18 +75,25 @@ test("edita bio y enlaces en el panel y los publica en la home linktree", async 
     // puede seguir visible del alta anterior.
     await expect(page.locator("article")).toHaveCount(1);
     await expect(page.getByText("Enlace añadido a la página de inicio.")).toBeVisible();
+    await expect(page.locator("#link-label")).toHaveValue("");
+    await expect(page.locator("#link-url")).toHaveValue("");
 
     await page.locator("#link-label").fill("Instagram");
     await page.locator("#link-url").fill("https://example.com/instagram");
     await page.getByRole("button", { name: "Añadir enlace" }).click();
     await expect(page.locator("article")).toHaveCount(2);
     await expect(page.getByText("Enlace añadido a la página de inicio.")).toBeVisible();
+    await expect(page.locator("#link-label")).toHaveValue("");
+    await expect(page.locator("#link-url")).toHaveValue("");
 
     await page.locator("#link-label").fill("Malo");
     await page.locator("#link-url").fill("javascript:alert(1)");
     await page.getByRole("button", { name: "Añadir enlace" }).click();
     await expect(page.getByRole("alert").filter({ hasText: /El enlace debe empezar/ })).toBeVisible();
     await expect(page.locator("article")).toHaveCount(2);
+    // Un fallo no limpia lo escrito.
+    await expect(page.locator("#link-label")).toHaveValue("Malo");
+    await expect(page.locator("#link-url")).toHaveValue("javascript:alert(1)");
 
     await page.getByRole("button", { name: "Bajar Catálogo" }).click();
     await expect(page.getByText("Orden de los enlaces actualizado.")).toBeVisible();
@@ -97,6 +104,9 @@ test("edita bio y enlaces en el panel y los publica en la home linktree", async 
     await instagram.getByRole("button", { name: "Guardar" }).click();
     await expect(page.locator("article").filter({ hasText: "Tienda en Instagram" })).toBeVisible();
     await expect(page.getByText("Enlace actualizado.")).toBeVisible();
+    // Reorder/update comparten fetcher con el alta: su éxito no limpia sus campos.
+    await expect(page.locator("#link-label")).toHaveValue("Malo");
+    await expect(page.locator("#link-url")).toHaveValue("javascript:alert(1)");
   });
 
   await test.step("la home pública muestra logo/nombre/bio y botones en orden con URLs seguras", async () => {
