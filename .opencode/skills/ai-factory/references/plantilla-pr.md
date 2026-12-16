@@ -68,10 +68,10 @@ Entrega `por-tarea`: el dev de la tarea, con su informe y los datos que le pasa 
 - **Rama y título:** `<tipo>` es `feat`, `fix`, `chore`, `docs`, `refactor` o `test`; `<ámbito>` es la app o paquete principal (`api`, `web`, `db`…).
 - **`Closes` / `Refs` / `Depends on`:** `Closes` solo para los issues que la PR termina; `Refs` para relacionados; `Depends on` si la PR necesita otra que aún no está unida. Quita las líneas que no apliquen.
 - **Qué hace:** sale del informe del dev (o de todos, en `una-pr`).
-- **Decisiones:** enlaza el comentario del issue donde se registraron (las decisiones también están en `decisions.jsonl`). Si quedó algo para más tarde, abre o enlaza un issue de seguimiento.
+- **Decisiones:** enlaza el comentario del issue donde se registraron. Si quedó algo para más tarde, abre o enlaza un issue de seguimiento.
 - **Verificado en entorno real:** solo lo que alguien ejecutó de verdad (e2e, migraciones locales, prueba manual). Si no hubo nada, escribe "Nada todavía" y explícalo en "No probado".
 - **Tests:** "Base" es el resultado en la rama base antes del cambio y "Esta PR" el resultado con el cambio (de los informes del dev y del integrador). Nunca inventes números: si falta un dato, pon "sin dato".
-- **Revisión:** qué revisor, cuántas rondas y qué se corrigió (el orquestador lo tiene en `.factory/state/reviews/` y se lo pasa al dev).
+- **Revisión:** qué revisor, cuántas rondas y qué se corrigió (el orquestador lo tiene en `.factory/state/reviews/` y se lo pasa al dev). Es lo único que queda de la revisión cuando la tarea se limpia: incluye los hallazgos que quedaron sin corregir.
 - **No probado:** lo que los informes marcan como INFERIDO o no verificable.
 - **Riesgo:** Alto si toca una ruta de riesgo del perfil (`risk:critical`) o migraciones; Medio si cambia un contrato compartido; Bajo en el resto.
 - **Cómo revertir:** siempre. Si hay migraciones, explica si son compatibles hacia atrás (el revert del código basta) o qué hay que hacer con el esquema y los datos. Si hay feature flag, di cuál apagar.

@@ -26,7 +26,7 @@ gh issue list --label factory:ready --json number,title,labels
 gh issue view 12 --json number,title,body,labels,comments
 gh issue edit 12 --add-label factory:in-progress --remove-label factory:ready
 gh issue comment 12 --body "Encargado a dev · rama feat/12-logo · worktree <ruta>"
-gh pr create --base develop --head feat/12-logo --title "feat(web): subir logo de la tienda (#12)" --body-file .factory/state/pr-feat-12-logo.md
+gh pr create --base develop --head feat/12-logo --title "feat(web): subir logo de la tienda (#12)" --body-file .factory/state/pr-entrega-logo.md
 gh pr view 34 --json state,mergedAt,url
 gh pr checks 34
 ```

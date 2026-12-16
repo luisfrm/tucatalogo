@@ -14,6 +14,7 @@ Este repo trae su propia fábrica de agentes para opencode V2. Todo está en el 
 | `apps/*/AGENTS.md`, `packages/*/AGENTS.md` | Reglas de cada app o paquete. Se cargan solas cuando un agente toca esa carpeta | Sí |
 | `.factory/profile.md` | Ramas, comandos, rutas de riesgo y recursos compartidos de este proyecto | Sí |
 | `.factory/bin/main-only.mjs` | Guardia: los scripts pesados fallan dentro de un worktree | No |
+| `.factory/bin/clean-task.mjs` | Limpia una tarea cerrada: su worktree, sus archivos de `.factory/state/` y sus filas | No |
 | `.factory/DRILL.md` | Simulacro para comprobar que todo funciona | No |
 | `.factory/kit.json` | Versión del kit y opciones de instalación | No |
 | `.factory/state/` | Sesiones, encargos, informes, revisiones de ESTA máquina | No se sube a git |
@@ -51,7 +52,15 @@ Tú apruebas los issues, haces todos los merges en GitHub y pasas a producción.
 4. Recomendado: en `C:\Users\<tu usuario>\.config\opencode\opencode.jsonc` pon `{ "update": "disable" }` para que opencode no se actualice solo (este ajuste solo funciona ahí).
 5. Abre una terminal en la carpeta del repo, ejecuta `opencode`, pulsa `Ctrl+X` y luego `A`: deben salir `orchestrator` y `po`. Pregúntale al orquestador "¿qué subagentes puedes lanzar?": debe nombrar `dev`, `dev-pro`, `reviewer` e `integrator`.
 
-`.factory/state/` empieza vacío en cada PC.
+`.factory/state/` no está en git (es el estado de trabajo de cada PC). En un clon nuevo no existe: el orquestador lo crea la primera vez que lo abres.
+
+## Qué se guarda en local y cuándo se borra
+
+`.factory/state/` solo tiene lo de las tareas vivas: el encargo, los informes, las revisiones y el cuerpo de la PR de cada una, y una fila por sesión en `sesiones.md`. Cuando la PR de una tarea está mergeada, el orquestador lo comprueba (al arrancar y en `/status`), guarda en Engram lo que sirva para el futuro y ejecuta `node .factory/bin/clean-task.mjs <tarea>`, que borra todo lo de esa tarea y su worktree. Lo que queda para siempre está en GitHub (issue y PR) y en Engram.
+
+Los worktrees (solo en modo paralelo) se crean fuera del proyecto, en `dir_worktrees` del perfil. Cada uno es una copia completa del proyecto con su propio `node_modules`, porque el dev necesita pasar tests ahí; desaparece cuando se limpia la tarea. La primera vez, opencode puede pedirte permiso para escribir fuera del proyecto: apruébalo.
+
+Ver lo que sobra, desde la carpeta del proyecto: `node .factory/bin/clean-task.mjs --list`.
 
 ## Llevar la memoria a otra PC (opcional)
 

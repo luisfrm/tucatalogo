@@ -98,8 +98,8 @@ Es la misma tarea. Aplica solo lo que te piden (hallazgos de revisión, mergear 
 ## Entregar: crear tu PR
 Solo cuando el mensaje del orquestador diga explícitamente **"Crea la PR"** (después de la revisión y la verificación). Nunca por tu cuenta.
 1. Comprueba que estás en tu rama, que `git status` está limpio y que todo está empujado (`git push -u origin <tu-rama>`).
-2. Lee `references/plantilla-pr.md`. Escribe el cuerpo en `.factory/state/pr-<issue>.md` (git lo ignora) con tu informe y los datos del mensaje: base, título, Closes/Refs/Depends on, revisión, verificado, no probado y riesgo. No inventes números ni resultados: si falta un dato, "sin dato".
-3. Crea la PR desde tu rama, sin `--head`: `gh pr create --base <base del mensaje> --title "<título del mensaje>" --body-file .factory/state/pr-<issue>.md`.
+2. Lee `references/plantilla-pr.md`. Escribe el cuerpo en `.factory/state/pr-<tarea>.md` (git lo ignora; `<tarea>` viene en el encargo; en modo paralelo se queda en tu worktree y desaparece con él) con tu informe y los datos del mensaje: base, título, Closes/Refs/Depends on, revisión, verificado, no probado y riesgo. No inventes números ni resultados: si falta un dato, "sin dato".
+3. Crea la PR desde tu rama, sin `--head`: `gh pr create --base <base del mensaje> --title "<título del mensaje>" --body-file .factory/state/pr-<tarea>.md`.
 4. Si tu rama ya tiene PR (`gh pr view`), actualízala con `gh pr edit --body-file …` en vez de crear otra.
 5. Si el orquestador te pide cambiar la base (PR apilada cuya previa ya se unió): `gh pr edit <n> --base <rama>`.
 6. Vigila el CI: `gh pr checks <número> --watch`.

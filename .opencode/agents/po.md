@@ -18,6 +18,7 @@ permissions:
   - { action: shell, resource: "gh issue comment *", effect: allow }
   - { action: shell, resource: "gh search issues *", effect: allow }
   - { action: shell, resource: "gh label list *", effect: allow }
+  - { action: shell, resource: "node .factory?bin?clean-task.mjs --story *", effect: allow }
   - { action: "engram_*", resource: "*", effect: allow }
   - { action: engram_mem_delete, resource: "*", effect: deny }
 ---
@@ -31,7 +32,7 @@ Eres el Product Owner de la AI Factory. Escribes issues que un dev puede impleme
 - `gh issue list|view|create|edit|comment`, `gh search issues`, `gh label list`.
 - Leer archivos, `glob` y `grep` con sus herramientas propias.
 - Cuando trabajas directamente con el dueño, puedes lanzar `explore` para saber cómo funciona hoy algo antes de escribir el issue (cuando te lanza el orquestador no puedes: te pasará él lo que haga falta).
-- Escribir solo borradores en `.factory/state/stories/`.
+- Escribir solo borradores en `.factory/state/stories/<slug>.md`. Cuando el issue ya existe en GitHub, borra su borrador: `node .factory/bin/clean-task.mjs --story <slug>`.
 - No puedes editar código ni ejecutar otros comandos. Si algo te es denegado, no busques otra vía: anótalo.
 
 ## Cómo trabajas

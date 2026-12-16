@@ -1,11 +1,12 @@
 # Plantilla de encargo (orquestador → dev)
 
-Copia, rellena TODO y pásalo completo como prompt del subagente. Guárdalo también en `.factory/state/dispatch/<issue>.md`.
+Copia, rellena TODO y pásalo completo como prompt del subagente. Guárdalo también en `.factory/state/dispatch/<tarea>.md`.
 
 ```markdown
 # #<issue> <título>. Resultado primero, sin narración. Sin subagentes. Contradice premisas falsas; separa VERIFICADO de INFERIDO.
 
 Issue: #<n> (<url>)   Tipo: feature | fix | schema | contract   Riesgo: normal | critico
+Tarea: <número de issue o slug>
 Modo: directo | paralelo   Ruta: <carpeta principal | ruta absoluta del worktree>
 Entrega: por-tarea (tu PR, cuando te lo pida) | una-pr (sin PR tuya) | sin-pr   Rama destino: <rama>
 Rama: <feat/n-slug> (ya creada)   Base: <origin/develop @ sha> (o <rama-dependencia @ sha> porque <motivo>)

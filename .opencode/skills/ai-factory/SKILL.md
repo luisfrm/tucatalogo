@@ -36,8 +36,9 @@ Plantilla de encargo (la escribe el orquestador): `references/plantilla-encargo.
 
 - `.factory/profile.md` (versionado): comandos, ramas, rutas de riesgo, recursos compartidos. Es la única fuente de comandos del proyecto.
 - `.factory/bin/main-only.mjs` (versionado): guardia que hace fallar los scripts pesados dentro de un worktree.
-- `.factory/state/` (ignorado por git, solo en el checkout principal; lo escribe el orquestador, y `stories/` el PO):
-  - `sesiones.md`: registro de sesiones de subagentes.
+- `.factory/bin/clean-task.mjs` (versionado): limpia una tarea cerrada (worktree, archivos y filas).
+- `.factory/state/` (ignorado por git, solo en el checkout principal; lo escribe el orquestador, y `stories/` el PO). Es temporal: solo lo de las tareas vivas.
+  - `sesiones.md`: una fila por sesión de las tareas vivas.
   - `backlog.md`: cola priorizada.
-  - `dispatch/<issue>.md`, `reports/<issue>-<n>.md`, `reviews/<issue>-<n>.md`, `stories/` (borradores del PO).
-  - `decisions.jsonl`: una línea JSON por decisión.
+  - `dispatch/<tarea>.md`, `reports/<tarea>-<ronda>.md`, `reviews/<tarea>-<ronda>.md`, `pr-<tarea>.md`, `stories/<slug>.md` (borradores del PO).
+  - `<tarea>` = número del issue, o un slug que empieza por letra si no hay issue.

@@ -1,35 +1,41 @@
 # Registro de sesiones (`.factory/state/sesiones.md`)
 
-Solo lo escribe el orquestador. Una fila por sesión de subagente. Nunca borres filas: cambia el estado.
+Solo lo escribe el orquestador. Solo tiene las **tareas vivas**: una fila por sesión de subagente, que se **actualiza** (ronda, estado, fecha). No se añaden filas por ronda. Cuando la tarea se cierra, `clean-task.mjs` quita sus filas.
 
 ```markdown
-| issue | agente | sessionID | rama | worktree | ronda | estado | actualizado |
+| tarea | agente | sessionID | rama | worktree | ronda | estado | actualizado |
 |---|---|---|---|---|---|---|---|
-| #12 | dev | ses_xxx | feat/12-logo | /abs/repo.worktrees/12-logo | 1 | en curso | 2026-12-15 10:40 |
-| #12 | reviewer | ses_yyy | feat/12-logo | /abs/repo.worktrees/12-logo | 1 | en espera (NO APTO) | 2026-12-15 11:05 |
-| #12 | dev | ses_xxx | feat/12-logo | /abs/repo.worktrees/12-logo | 2 | en curso | 2026-12-15 11:06 |
-| #12 | reviewer | ses_yyy | feat/12-logo | /abs/repo.worktrees/12-logo | 2 | pendiente | 2026-12-15 11:06 |
-| #20 | dev | ses_aaa | feat/20-precios | principal | 1 | en curso | 2026-12-15 11:10 |
-| #12 | integrator | ses_zzz | feat/12-logo | principal | 1 | cerrada (verificar: VERDE) | 2026-12-15 12:00 |
-| #12 | dev | ses_xxx | feat/12-logo | /abs/repo.worktrees/12-logo | 3 | cerrada (PR #34) | 2026-12-15 12:20 |
+| 12 | dev | ses_xxx | feat/12-logo | C:\…\proyecto.worktrees\12-logo | 3 | pr-abierta (#34) | 2026-12-15 12:20 |
+| 12 | reviewer | ses_yyy | feat/12-logo | C:\…\proyecto.worktrees\12-logo | 2 | terminada (APTO) | 2026-12-15 11:40 |
+| 20 | dev | ses_aaa | feat/20-precios | principal | 1 | en curso | 2026-12-15 11:10 |
+| fix-login | dev | ses_bbb | fix/fix-login | principal | 1 | esperando dueño | 2026-12-15 11:30 |
 ```
 
-Estados: `en curso`, `pendiente`, `en espera`, `esperando dueño`, `bloqueada`, `cerrada (<resultado>)`.
+- `tarea`: número del issue, o un slug que empieza por letra si no hay issue.
+- `worktree`: ruta absoluta del worktree (modo paralelo) o `principal` (modo directo).
+- Estados: `en curso`, `pendiente`, `en espera`, `esperando dueño`, `bloqueada`, `terminada (<resultado>)`, `pr-abierta (#n)`, `entregada (sin PR)`.
 
 Reglas:
-- Ronda nueva del MISMO dev en la MISMA tarea: mismo `sessionID`, fila nueva con `ronda` +1.
-- Primera revisión de una tarea: `sessionID` nuevo. Re-revisiones de esa tarea: el MISMO `sessionID` del revisor, fila nueva con `ronda` +1.
+- Ronda nueva del MISMO dev o del MISMO revisor en la MISMA tarea: mismo `sessionID`, actualiza `ronda`, `estado` y `actualizado` en su fila.
+- Primera revisión de una tarea: `sessionID` nuevo y fila nueva. Re-revisiones: la misma fila.
 - Tarea nueva: siempre `sessionID` nuevo (dev y revisor).
-- Columna `worktree`: ruta del worktree en modo paralelo; `principal` en modo directo.
 
-## `.factory/state/decisions.jsonl`
+## Archivos de cada tarea
 
-Una línea por decisión:
+| Archivo | Lo escribe | Se borra |
+|---|---|---|
+| `dispatch/<tarea>.md` | orquestador | al limpiar la tarea |
+| `reports/<tarea>-<ronda>.md` | orquestador (informe del dev o del integrador) | al limpiar la tarea |
+| `reviews/<tarea>-<ronda>.md` (`-a`, `-b` con dos revisores) | orquestador | al limpiar la tarea |
+| `pr-<tarea>.md` | dev (en modo paralelo, dentro de su worktree) | al limpiar la tarea o con el worktree |
+| `stories/<slug>.md` | PO | cuando el issue ya existe (`clean-task.mjs --story <slug>`) |
 
-```json
-{"id":"D-2026-12-15-01","fecha":"2026-12-15","quien":"orchestrator|dueño","issue":12,"que":"...","por_que":"...","revertir":"..."}
-```
+Limpiar una tarea: `node .factory/bin/clean-task.mjs <tarea>`. Ver lo que sobra: `node .factory/bin/clean-task.mjs --list`.
+
+## Decisiones
+
+No se guardan en archivos locales. Cada decisión explícita del dueño va como comentario en el issue (si hay issue) y a Engram (`mem_save`, tipo `decision`).
 
 ## `.factory/state/backlog.md`
 
-Lista priorizada: `#issue · título · bloqueado por · notas`. Máximo 1 tarea en cola por slot de dev.
+Lista priorizada: `#issue · título · bloqueado por · notas`. Máximo 1 tarea en cola por slot de dev. Quita la línea cuando la tarea arranca.
