@@ -62,6 +62,16 @@
   --animate-modal-sheet-out: modal-sheet-out 300ms cubic-bezier(0.4, 0, 1, 1);
   --animate-modal-dialog-in: modal-dialog-in 300ms cubic-bezier(0.32, 0.72, 0, 1);
   --animate-modal-dialog-out: modal-dialog-out 280ms ease-in;
+  --animate-navigation-progress-shimmer: navigation-progress-shimmer 1.2s ease-in-out infinite;
+
+  @keyframes navigation-progress-shimmer {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
+    }
+  }
 
   @keyframes modal-overlay-in {
     from {

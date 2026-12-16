@@ -134,6 +134,7 @@ describe("ResponsiveModal (SSR y encapisulado de Radix)", () => {
         "@radix-ui/react-slot",
         "@radix-ui/react-switch",
         "@radix-ui/react-tabs",
+        "@tucatalogo/shared",
         "@tucatalogo/themes",
         "class-variance-authority",
         "clsx",

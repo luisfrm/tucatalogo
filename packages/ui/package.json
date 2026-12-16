@@ -16,9 +16,13 @@
     "./dialog": "./src/dialog.tsx",
     "./input": "./src/input.tsx",
     "./input-group": "./src/input-group.tsx",
+    "./navigation-pending": "./src/navigation-pending.tsx",
+    "./navigation-pending-content": "./src/navigation-pending-content.tsx",
+    "./navigation-progress": "./src/navigation-progress.tsx",
     "./password-input": "./src/password-input.tsx",
     "./popover": "./src/popover.tsx",
     "./responsive-modal": "./src/responsive-modal.tsx",
+    "./route-loading-skeleton": "./src/route-loading-skeleton.tsx",
     "./select": "./src/select.tsx",
     "./skeleton": "./src/skeleton.tsx",
     "./switch": "./src/switch.tsx",
@@ -38,6 +42,7 @@
     "@radix-ui/react-slot": "1.5.0",
     "@radix-ui/react-switch": "1.4.1",
     "@radix-ui/react-tabs": "1.2.1",
+    "@tucatalogo/shared": "workspace:*",
     "@tucatalogo/themes": "workspace:*",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
@@ -45,7 +50,8 @@
   },
   "peerDependencies": {
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "react-router": "8.5.1"
   },
   "devDependencies": {
     "@types/node": "22.20.5",
