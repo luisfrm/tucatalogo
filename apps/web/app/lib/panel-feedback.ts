@@ -131,6 +131,15 @@ export function panelErrorCopy(code: string | null | undefined, reason?: string 
   return GENERIC_ERROR_COPY;
 }
 
+/**
+ * El formulario de alta de categoría comparte fetcher con update/delete/reorder:
+ * solo debe limpiarse cuando la respuesta es el create exitoso de ese mismo
+ * formulario, nunca con otros intents del fetcher ni con errores.
+ */
+export function shouldResetNewCategoryForm(data: PanelActionData | undefined): boolean {
+  return Boolean(data?.ok && data.intent === "create");
+}
+
 const INFRASTRUCTURE_CODES = new Set(["INTERNAL", "STORAGE_ERROR", "SERVICE_UNAVAILABLE"]);
 
 export function isInfrastructureFailure(data: PanelActionData | undefined): boolean {
