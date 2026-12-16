@@ -8,10 +8,11 @@ import { describe, expect, it } from "vitest";
  *   de `@tucatalogo/shared` o rutas fijas `panelHref`/`storeHref`/`catalogHref`),
  * - crear redirects a mano con `new Response` y cabecera `location` (usar
  *   `redirect` de React Router o `redirectTo`/`redirectWithCookies`),
- * - escribir el sufijo `.data` como literal salvo el entry del worker que
- *   normaliza la request (los helpers normalizadores viven en `packages/shared`),
- * - llamar `fetch(` o `window.location` en componentes/rutas TSX (el navegador
- *   nunca llama al API; navegar es cosa de React Router).
+ * - escribir el sufijo `.data` como literal en código de app (los helpers
+ *   normalizadores viven en `packages/shared`),
+ * - llamar `fetch(` en módulos de `apps/web/app` o componentes/rutas TSX de
+ *   cualquier app, o usar `window.location` (el navegador nunca llama al API;
+ *   navegar es cosa de React Router).
  *
  * Los tests quedan fuera del glob. Los helpers normalizadores permitidos viven
  * fuera de `apps/*` (`packages/shared/src/libs/document-path.ts`).
@@ -28,8 +29,6 @@ const appSources = import.meta.glob<string>(
   ],
   { query: "?raw", import: "default", eager: true },
 );
-
-const ALLOWED_DATA_LITERAL_FILES = [/(?:^|\/)workers\/app\.ts$/];
 
 function lineNumber(source: string, index: number): number {
   return source.slice(0, index).split("\n").length;
@@ -62,6 +61,10 @@ function withoutCommentLines(source: string): string {
 
 function isComponentOrRoute(file: string): boolean {
   return /\.tsx$/.test(file) || /(?:^|\/)components\//.test(file);
+}
+
+function isFetchScanned(file: string): boolean {
+  return file.startsWith("../app/") || isComponentOrRoute(file);
 }
 
 describe("higiene de navegación y peticiones en apps/*", () => {
@@ -102,12 +105,11 @@ describe("higiene de navegación y peticiones en apps/*", () => {
     expect(violations, violations.join("\n")).toEqual([]);
   });
 
-  it("no escribe .data literal en código de app (salvo workers/app.ts permitido)", () => {
+  it("no escribe .data literal en código de app", () => {
     const violations: string[] = [];
     const pattern = /(?<![\w"'`])(["'`])(?:\\.|(?!\1)[^\\\n])*\.data\b(?:\\.|(?!\1)[^\\\n])*\1/g;
 
     for (const [file, source] of Object.entries(appSources)) {
-      if (ALLOWED_DATA_LITERAL_FILES.some((allowed) => allowed.test(file))) continue;
       const code = withoutCommentLines(source);
       for (const match of code.matchAll(pattern)) {
         violations.push(`${file}:${lineNumber(code, match.index ?? 0)} → ${match[0]}`);
@@ -117,11 +119,11 @@ describe("higiene de navegación y peticiones en apps/*", () => {
     expect(violations, violations.join("\n")).toEqual([]);
   });
 
-  it("no llama fetch() ni usa window.location en componentes/rutas", () => {
+  it("no llama fetch() en módulos de apps/web/app ni componentes/rutas, ni usa window.location", () => {
     const violations: string[] = [];
 
     for (const [file, source] of Object.entries(appSources)) {
-      if (isComponentOrRoute(file)) {
+      if (isFetchScanned(file)) {
         for (const match of source.matchAll(/\bfetch\s*\(/g)) {
           violations.push(`${file}:${lineNumber(source, match.index ?? 0)} → fetch(`);
         }
