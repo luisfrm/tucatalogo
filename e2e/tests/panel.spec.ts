@@ -138,17 +138,20 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await expect(page).toHaveURL(/\/panel-admin\/productos(\?|$)/, { timeout: 30_000 });
     expect(page.url()).not.toContain(".data");
     expect(page.url()).not.toContain("_routes");
+    expect(new URL(page.url()).search).toBe("");
     await expect(page.getByText("Visibilidad del producto actualizada.")).toBeVisible();
     await expect(row.getByText("Oculto")).toBeVisible();
 
     await row.getByRole("button", { name: "Mostrar", exact: true }).click();
     await expect(page).toHaveURL(/\/panel-admin\/productos(\?|$)/, { timeout: 30_000 });
     expect(page.url()).not.toContain(".data");
+    expect(new URL(page.url()).search).toBe("");
     await expect(page.getByText("Visibilidad del producto actualizada.")).toBeVisible();
 
     await page.getByRole("button", { name: "Subir Producto E2E 2" }).first().click();
     await expect(page).toHaveURL(/\/panel-admin\/productos(\?|$)/, { timeout: 30_000 });
     expect(page.url()).not.toContain(".data");
+    expect(new URL(page.url()).search).toBe("");
     await expect(page.getByText("Orden de productos actualizado.")).toBeVisible();
   });
 
@@ -164,17 +167,40 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await expect(page).toHaveURL(new RegExp(`${editPath}(\\?|$)`), { timeout: 30_000 });
     expect(page.url()).not.toContain(".data");
     expect(page.url()).not.toContain("_routes");
+    expect(new URL(page.url()).search).toBe("");
     await expect(page.getByText("Producto actualizado.")).toBeVisible();
 
     await page.getByRole("button", { name: "Ocultar en la tienda" }).click();
     await expect(page).toHaveURL(new RegExp(`${editPath}(\\?|$)`), { timeout: 30_000 });
     expect(page.url()).not.toContain(".data");
+    expect(new URL(page.url()).search).toBe("");
     await expect(page.getByText("Visibilidad del producto actualizada.")).toBeVisible();
 
     await page.getByRole("button", { name: "Mostrar en la tienda" }).click();
     await expect(page).toHaveURL(new RegExp(`${editPath}(\\?|$)`), { timeout: 30_000 });
     expect(page.url()).not.toContain(".data");
+    expect(new URL(page.url()).search).toBe("");
     await expect(page.getByText("Visibilidad del producto actualizada.")).toBeVisible();
+  });
+
+  await test.step("borrar un producto redirige a la lista canónica sin .data", async () => {
+    await page.goto(panelUrl(store.slug, "productos/nuevo"));
+    await page.locator('form input[name="name"]').first().fill("Producto E2E Borrar");
+    await page.locator('form input[name="slug"]').first().fill("producto-e2e-borrar");
+    await page.locator('form input[name="price"]').first().fill("10,00");
+    await page.getByRole("button", { name: "Crear producto" }).click();
+    await expect(page).toHaveURL(/\/panel-admin\/productos\/(?!nuevo$)[^/?]+(\?|$)/, {
+      timeout: 30_000,
+    });
+    expect(page.url()).not.toContain(".data");
+
+    await page.getByText("Quiero eliminar este producto", { exact: true }).click();
+    await page.getByLabel(/Confirmo que quiero eliminar/).check();
+    await page.getByRole("button", { name: "Eliminar producto" }).click();
+    await expect(page).toHaveURL(/\/panel-admin\/productos(\?|$)/, { timeout: 30_000 });
+    expect(page.url()).not.toContain(".data");
+    expect(page.url()).not.toContain("_routes");
+    await expect(page.getByText("Producto eliminado del catálogo.")).toBeVisible();
   });
 
   await test.step("crea 2 slides de hero (escritorio + móvil)", async () => {
@@ -252,6 +278,8 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await page.locator('input[name="phone"]').fill("+52 55 4820 9130");
     await page.getByRole("button", { name: "Guardar cambios" }).click();
     await expect(page.getByText("Datos de la tienda guardados.")).toBeVisible();
+    expect(page.url()).not.toContain(".data");
+    expect(new URL(page.url()).search).toBe("");
 
     patchState({
       disposable: {
@@ -302,6 +330,8 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await page.getByLabel(/Entiendo que la tienda dejará de ser pública/).check();
     await page.getByRole("button", { name: "Suspender tienda" }).click();
     await expect(page.getByText(/La tienda quedó suspendida/)).toBeVisible();
+    expect(page.url()).not.toContain(".data");
+    expect(new URL(page.url()).search).toBe("");
 
     const storefront = await page.goto(base);
     expect(storefront?.status(), "storefront suspendido").toBe(404);
@@ -315,6 +345,7 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await page.goto(panelUrl(store.slug, "settings"));
     await page.getByRole("button", { name: "Reactivar tienda" }).click();
     await expect(page.getByText(/La tienda volvió a estar activa/)).toBeVisible();
+    expect(new URL(page.url()).search).toBe("");
     expect((await page.goto(base))?.status()).toBe(200);
   });
 
@@ -335,6 +366,7 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await expect(page).toHaveURL(/\/panel-admin\/productos(\?|$)/, { timeout: 30_000 });
     expect(page.url()).not.toContain(".data");
     expect(decodeURIComponent(page.url())).not.toContain("_routes");
+    expect(new URL(page.url()).search).toBe("");
     await savePanelSession(page);
   });
 });
