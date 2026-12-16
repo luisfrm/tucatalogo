@@ -8,7 +8,7 @@ import { Alert } from "../components/alert";
 import { AuthShell } from "../components/auth-shell";
 import { TextField } from "../components/field";
 import { apiContext, getApi } from "../lib/api.server";
-import { describeApiError, statusFromApiError, toApiErrorShape } from "../lib/errors";
+import { consoleErrorCopy, statusFromApiError, toApiErrorShape } from "../lib/errors";
 import { validatePasswordPair } from "../lib/validation.server";
 import { consoleResponseHeaders } from "../lib/http.server";
 import type { Route } from "./+types/reset-password";
@@ -68,7 +68,7 @@ export async function action({ request }: Route.ActionArgs) {
       {
         ok: false,
         tokenInvalid,
-        message: describeApiError(
+        message: consoleErrorCopy(
           error,
           "No pudimos cambiar la contraseña. Inténtalo de nuevo.",
         ),

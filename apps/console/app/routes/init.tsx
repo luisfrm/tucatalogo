@@ -7,7 +7,7 @@ import { Alert } from "../components/alert";
 import { AuthShell } from "../components/auth-shell";
 import { TextField } from "../components/field";
 import { apiContext, getApi } from "../lib/api.server";
-import { describeApiError } from "../lib/errors";
+import { consoleErrorCopy } from "../lib/errors";
 import { consoleResponseHeaders } from "../lib/http.server";
 import { validatePasswordPair } from "../lib/validation.server";
 import type { Route } from "./+types/init";
@@ -70,7 +70,7 @@ export async function action({ request }: Route.ActionArgs) {
         {
           ok: false,
           errors: {},
-          message: describeApiError(error, "No pudimos crear el administrador."),
+          message: consoleErrorCopy(error, "No pudimos crear el administrador."),
         },
         { status: error.status >= 500 ? 500 : 400, headers: consoleResponseHeaders() },
       );

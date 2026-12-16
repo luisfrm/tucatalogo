@@ -7,7 +7,7 @@ import { Alert } from "../components/alert";
 import { AuthShell } from "../components/auth-shell";
 import { TextField } from "../components/field";
 import { apiContext, getApi } from "../lib/api.server";
-import { describeApiError, fieldErrorsFrom, statusFromApiError } from "../lib/errors";
+import { consoleErrorCopy, fieldErrorsFrom, statusFromApiError } from "../lib/errors";
 import { consoleChallengeCookies, consoleResponseHeaders } from "../lib/http.server";
 import { consoleMeta } from "../lib/social";
 import type { Route } from "./+types/login";
@@ -61,7 +61,7 @@ export async function action({ request }: Route.ActionArgs) {
       {
         ok: false,
         errors: fieldErrorsFrom(error),
-        message: describeApiError(error, "No pudimos iniciar sesión. Inténtalo de nuevo."),
+        message: consoleErrorCopy(error, "No pudimos iniciar sesión. Inténtalo de nuevo."),
       },
       { status: statusFromApiError(error), headers: consoleResponseHeaders() },
     );

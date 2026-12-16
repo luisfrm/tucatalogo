@@ -4,7 +4,7 @@ import { CURRENCIES } from "@tucatalogo/types";
 
 import {
   CURRENCY_OPTIONS,
-  describeApiError,
+  describeSignupApiError,
   OTP_COOLDOWN_SECONDS,
   slugReasonMessage,
 } from "../app/features/signup/messages";
@@ -48,7 +48,7 @@ describe("mensajes de la comprobación de slug", () => {
 
 describe("traducción de errores del API", () => {
   it("lleva SLUG_TAKEN al campo slug", () => {
-    const described = describeApiError({
+    const described = describeSignupApiError({
       status: 409,
       code: "CONFLICT",
       message: "Ese identificador ya está en uso.",
@@ -61,7 +61,7 @@ describe("traducción de errores del API", () => {
   });
 
   it("lleva EMAIL_TAKEN al campo email", () => {
-    const described = describeApiError({
+    const described = describeSignupApiError({
       status: 409,
       code: "CONFLICT",
       message: "Ese email ya tiene una cuenta.",
@@ -71,7 +71,7 @@ describe("traducción de errores del API", () => {
   });
 
   it("lleva OTP_EXPIRED al campo del código", () => {
-    const described = describeApiError({
+    const described = describeSignupApiError({
       status: 400,
       code: "VALIDATION_ERROR",
       message: "El código caducó.",
@@ -81,7 +81,7 @@ describe("traducción de errores del API", () => {
   });
 
   it("sugiere espera cuando el OTP está en enfriamiento", () => {
-    const described = describeApiError({
+    const described = describeSignupApiError({
       status: 429,
       code: "RATE_LIMITED",
       message: "Espera un momento antes de pedir otro código.",
@@ -91,7 +91,7 @@ describe("traducción de errores del API", () => {
   });
 
   it("traduce un 429 sin sub-código", () => {
-    const described = describeApiError({
+    const described = describeSignupApiError({
       status: 429,
       code: "RATE_LIMITED",
       message: "Too many requests",
@@ -101,7 +101,7 @@ describe("traducción de errores del API", () => {
   });
 
   it("reparte los detalles de validación por campo", () => {
-    const described = describeApiError({
+    const described = describeSignupApiError({
       status: 400,
       code: "VALIDATION_ERROR",
       message: "Revisa el formulario.",
@@ -111,7 +111,7 @@ describe("traducción de errores del API", () => {
   });
 
   it("no filtra mensajes internos en un 500", () => {
-    const described = describeApiError({
+    const described = describeSignupApiError({
       status: 500,
       code: "INTERNAL",
       message: "D1_ERROR: no such table",
@@ -121,12 +121,22 @@ describe("traducción de errores del API", () => {
   });
 
   it("marca el campo del token cuando falla Turnstile", () => {
-    const described = describeApiError({
+    const described = describeSignupApiError({
       status: 400,
       code: "VALIDATION_ERROR",
       message: "No pudimos verificar que no eres un robot.",
       reason: "TURNSTILE_FAILED",
     });
     expect(described.errors.turnstileToken).toBeDefined();
+  });
+
+  it("un code desconocido cae al copy genérico y nunca pinta el message crudo", () => {
+    const described = describeSignupApiError({
+      status: 409,
+      code: "CODIGO_RARO",
+      message: "D1_ERROR: no such table",
+    });
+    expect(described.message).toBe("No pudimos completar la solicitud. Inténtalo de nuevo.");
+    expect(described.message).not.toContain("D1_ERROR");
   });
 });

@@ -8,7 +8,7 @@ import { Alert } from "../components/alert";
 import { AuthShell } from "../components/auth-shell";
 import { SelectField, TextField } from "../components/field";
 import { apiContext, getApi } from "../lib/api.server";
-import { describeApiError, fieldErrorsFrom, statusFromApiError } from "../lib/errors";
+import { consoleErrorCopy, fieldErrorsFrom, statusFromApiError } from "../lib/errors";
 import { consoleResponseHeaders } from "../lib/http.server";
 import type { Route } from "./+types/two-factor";
 
@@ -65,7 +65,7 @@ export async function action({ request }: Route.ActionArgs) {
     return data<TwoFactorActionData>(
       {
         ok: false,
-        message: describeApiError(error, "El código no es válido."),
+        message: consoleErrorCopy(error, "El código no es válido."),
         fieldErrors: invalidCode
           ? { code: "El código no es válido o ya se usó." }
           : fieldErrorsFrom(error),

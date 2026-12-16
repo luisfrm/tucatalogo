@@ -20,7 +20,7 @@ import { PageHeader } from "../components/page-header";
 import { ProtectedRouteError } from "../components/route-error";
 import { BackupCodes, TotpSetupBlock } from "../components/secret-block";
 import { apiContext, getApi } from "../lib/api.server";
-import { describeApiError, fieldErrorsFrom, statusFromApiError } from "../lib/errors";
+import { consoleErrorCopy, fieldErrorsFrom, statusFromApiError } from "../lib/errors";
 import { consoleResponseHeaders } from "../lib/http.server";
 import { requireConsoleSession, rethrowAuthRedirect } from "../lib/session.server";
 import type { Route } from "./+types/settings";
@@ -95,7 +95,7 @@ export async function action({ request }: Route.ActionArgs) {
         {
           ok: false,
           intent: "enable",
-          message: describeApiError(error, "No pudimos iniciar la configuración del autenticador."),
+          message: consoleErrorCopy(error, "No pudimos iniciar la configuración del autenticador."),
           fieldErrors: fieldErrorsFrom(error),
         },
         { status: statusFromApiError(error), headers: consoleResponseHeaders() },
@@ -130,7 +130,7 @@ export async function action({ request }: Route.ActionArgs) {
         {
           ok: false,
           intent: "confirm",
-          message: describeApiError(error, "El código no es válido."),
+          message: consoleErrorCopy(error, "El código no es válido."),
           fieldErrors: { code: "El código no coincide. Comprueba la hora de tu dispositivo." },
         },
         { status: statusFromApiError(error), headers: consoleResponseHeaders() },
@@ -165,7 +165,7 @@ export async function action({ request }: Route.ActionArgs) {
         {
           ok: false,
           intent: "disable",
-          message: describeApiError(error, "No pudimos desactivar la autenticación en dos pasos."),
+          message: consoleErrorCopy(error, "No pudimos desactivar la autenticación en dos pasos."),
           fieldErrors: fieldErrorsFrom(error),
         },
         { status: statusFromApiError(error), headers: consoleResponseHeaders() },

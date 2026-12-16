@@ -1,11 +1,12 @@
+import { resolveConsoleApiError, resolveFieldErrors } from "@tucatalogo/shared";
+
 /**
  * Traducción de errores del API a mensajes de UI (PLAN §8.3 / §12).
  *
- * El API siempre responde con `{ error: { code, message, reason, details } }`.
- * `ApiClientError` lo convierte en un `Error` con `status`, `code`, `message`,
- * `reason` y `details`. Estas funciones aceptan `unknown` y trabajan sobre esa
- * forma estructural, así que no atan la UI a una clase concreta ni ocultan
- * errores desconocidos: sin forma reconocible se muestra el mensaje genérico.
+ * El copy por `code`/`reason` vive en el mapa único de `@tucatalogo/shared`.
+ * Estas funciones aceptan `unknown` y trabajan sobre la forma estructural del
+ * error, sin atar la UI a una clase concreta y sin pintar nunca el `message`
+ * crudo del API.
  */
 
 export interface ApiErrorShape {
@@ -54,30 +55,13 @@ export function isRateLimited(error: unknown): boolean {
 }
 
 /** Mensaje para el usuario; los 429 incluyen la espera cuando está disponible. */
-export function describeApiError(
-  error: unknown,
-  fallback = "No pudimos completar la solicitud. Inténtalo de nuevo.",
-): string {
-  const shape = toApiErrorShape(error);
-  if (!shape) return fallback;
-
-  if (shape.status === 429) {
-    return shape.retryAfterSeconds
-      ? `${shape.message} Vuelve a intentarlo en ${shape.retryAfterSeconds} s.`
-      : shape.message;
-  }
-
-  return shape.message;
+export function consoleErrorCopy(error: unknown, fallback?: string): string {
+  return resolveConsoleApiError(toApiErrorShape(error), fallback);
 }
 
 /** Errores por campo (`details`) para pintarlos junto al input. */
 export function fieldErrorsFrom(error: unknown): Record<string, string> {
-  const shape = toApiErrorShape(error);
-  const errors: Record<string, string> = {};
-  for (const detail of shape?.details ?? []) {
-    if (detail.path && !errors[detail.path]) errors[detail.path] = detail.message;
-  }
-  return errors;
+  return resolveFieldErrors({ details: toApiErrorShape(error)?.details });
 }
 
 export function statusFromApiError(error: unknown): number {

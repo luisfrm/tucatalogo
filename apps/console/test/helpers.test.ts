@@ -7,7 +7,7 @@ import {
   summarizeMetadata,
 } from "../app/lib/audit";
 import {
-  describeApiError,
+  consoleErrorCopy,
   fieldErrorsFrom,
   isRateLimited,
   statusFromApiError,
@@ -232,16 +232,48 @@ describe("errores del API", () => {
 
   it("incluye la espera del Retry-After cuando está disponible", () => {
     expect(
-      describeApiError({ status: 429, message: "Demasiados intentos.", retryAfterSeconds: 42 }),
-    ).toBe("Demasiados intentos. Vuelve a intentarlo en 42 s.");
-    expect(describeApiError({ status: 429, message: "Demasiados intentos." })).toBe(
-      "Demasiados intentos.",
-    );
+      consoleErrorCopy({
+        status: 429,
+        code: "RATE_LIMITED",
+        message: "Demasiados intentos.",
+        retryAfterSeconds: 42,
+      }),
+    ).toBe("Demasiados intentos. Inténtalo más tarde. Vuelve a intentarlo en 42 s.");
+    expect(
+      consoleErrorCopy({ status: 429, code: "RATE_LIMITED", message: "Demasiados intentos." }),
+    ).toBe("Demasiados intentos. Inténtalo más tarde.");
   });
 
   it("cae al mensaje genérico si el error no tiene forma reconocible", () => {
-    expect(describeApiError(new Error("boom"), "Fallo controlado")).toBe("Fallo controlado");
+    expect(consoleErrorCopy(new Error("boom"), "Fallo controlado")).toBe("Fallo controlado");
     expect(statusFromApiError(new Error("boom"))).toBe(500);
+  });
+
+  it("un code desconocido cae al copy genérico y nunca pinta el message crudo", () => {
+    const copy = consoleErrorCopy({
+      status: 400,
+      code: "CODIGO_RARO",
+      message: "D1_ERROR: no such table",
+    });
+    expect(copy).toBe("No pudimos completar la solicitud. Inténtalo de nuevo.");
+    expect(copy).not.toContain("D1_ERROR");
+  });
+
+  it("INTERNAL y VALIDATION_ERROR con mensaje de ruta usan el copy canónico del code", () => {
+    expect(
+      consoleErrorCopy({
+        status: 500,
+        code: "INTERNAL",
+        message: "No pudimos eliminar la tienda.",
+      }),
+    ).toBe("Error interno. Inténtalo de nuevo.");
+    expect(
+      consoleErrorCopy({
+        status: 400,
+        code: "VALIDATION_ERROR",
+        message: "El identificador no coincide con el de la tienda.",
+      }),
+    ).toBe("Revisa los datos del formulario.");
   });
 
   it("extrae errores por campo de details", () => {
