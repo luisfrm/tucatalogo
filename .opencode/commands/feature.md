@@ -1,9 +1,10 @@
 ---
-description: AI Factory - encarga issues de GitHub. Directo por defecto; añade --paralelo para worktrees (p. ej. /feature --paralelo 12 15 18)
+description: AI Factory - encarga issues. Opciones - --paralelo, --una-pr, --sin-pr, --base <rama>, --rama <rama de entrega> (p. ej. /feature --paralelo --una-pr 18 19)
 agent: orchestrator
 ---
 Ejecuta el ciclo de la AI Factory para: $ARGUMENTS
 
-Modo: si los argumentos incluyen `--paralelo` (o pido "en paralelo"/"en worktrees"), modo paralelo; si no, modo directo, una tarea a la vez en el checkout principal.
+- **Modo:** `--paralelo` (o "en paralelo", "en worktrees") = worktrees; si no, directo, una tarea a la vez en la carpeta principal.
+- **Entrega:** `--una-pr` = una sola PR para todo (rama de entrega con `--rama <nombre>` o la que propongas); `--sin-pr` = solo ramas revisadas; `--base <rama>` = rama destino de las PRs. Si no indico nada, usa `entrega_por_defecto` del perfil, y pregúntame antes de empezar si las tareas son de la misma épica, del mismo issue dividido o dependen entre sí.
 
-Sigue la skill `ai-factory` (`references/orquestacion.md`, secciones 0 a 2): lee los issues, comprueba que están `factory:ready` con criterios (si no, lanza `po`), clasifica riesgo y recursos compartidos, cuéntame el plan en pocas líneas y lanza el trabajo.
+Sigue la skill `ai-factory` (`references/orquestacion.md`): lee los issues, comprueba que están `factory:ready` (si no, lanza `po`), clasifica riesgo, recursos compartidos y dependencias, cuéntame el plan (modo, entrega, orden) y lanza el trabajo.

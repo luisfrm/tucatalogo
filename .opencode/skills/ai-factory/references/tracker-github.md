@@ -1,6 +1,6 @@
 # Tracker: GitHub Issues + PRs (con `gh`)
 
-Solo el orquestador y el PO usan `gh` (el PO, solo issues). Los devs, el revisor y el integrador lo tienen bloqueado.
+Issues: solo el PO (crear y redactar) y el orquestador (etiquetas, comentarios). PRs: cada dev crea la suya cuando el orquestador se lo pide; el orquestador crea las de entrega `una-pr`. Revisor y devs pueden leer issues y PRs. El integrador no usa `gh`.
 
 ## Etiquetas
 
@@ -26,32 +26,16 @@ gh issue list --label factory:ready --json number,title,labels
 gh issue view 12 --json number,title,body,labels,comments
 gh issue edit 12 --add-label factory:in-progress --remove-label factory:ready
 gh issue comment 12 --body "Encargado a dev · rama feat/12-logo · worktree <ruta>"
-gh pr create --base develop --head integration/2026-12-15 --title "..." --body-file <archivo>
+gh pr create --base develop --head feat/12-logo --title "feat(web): subir logo de la tienda (#12)" --body-file .factory/state/pr-feat-12-logo.md
 gh pr view 34 --json state,mergedAt,url
 gh pr checks 34
 ```
 
-## Cuerpo de la PR
+## Issues y PRs: plantillas
 
-Modo directo: título = el del issue, una fila en la tabla. Modo paralelo:
-
-```markdown
-## Integración <fecha>
-
-Closes #12
-Closes #15
-
-| Issue | Rama @ sha | Revisión | Tests |
-|---|---|---|---|
-| #12 | feat/12-logo @ abc123 | APTO (2 revisores) | 14 nuevos |
-
-- Suite completa: <N> tests, 0 fallos
-- E2E: <N> specs, 0 fallos
-- Migraciones incluidas: <lista o "ninguna">
-- Riesgos / para revisar a mano: <...>
-```
-
-Sin atribución a IA. Una PR por integración o por feature completa.
+- Issues (PO): `plantilla-issue.md`. Tipos: Requerimiento, Bug, Seguimiento y Épica.
+- PRs (orquestador): `plantilla-pr.md`. Rama `<tipo>/<issue>-<slug>` y título `<tipo>(<ámbito>): <descripción> (#<issue>)`.
+- Sin atribución a IA.
 
 ## Si más adelante pasas a Jira
 

@@ -1,0 +1,39 @@
+name: Improvement
+description: Mejora de algo que ya existe
+labels: [improvement]
+body:
+  - type: textarea
+    id: situacion
+    attributes:
+      label: Situación actual
+      description: Qué existe hoy y por qué es insuficiente. Cita rutas de archivo.
+    validations:
+      required: true
+  - type: textarea
+    id: propuesta
+    attributes:
+      label: Resultado esperado
+      description: Qué debe cambiar, sin plan de implementación.
+    validations:
+      required: true
+  - type: textarea
+    id: criterios
+    attributes:
+      label: Criterios de aceptación
+      description: Condiciones verificables por un tercero. Definen el resultado, no el número de PRs.
+    validations:
+      required: true
+  - type: textarea
+    id: no-tocar
+    attributes:
+      label: No tocar
+      description: Qué queda fuera del alcance.
+    validations:
+      required: false
+  - type: textarea
+    id: bloqueo
+    attributes:
+      label: Bloqueo
+      description: Qué impide empezar hoy y quién lo desbloquea (una decisión, un disparador o un runbook). Déjalo vacío si se puede empezar ya; si lo llenas, la issue lleva la label `blocked`.
+    validations:
+      required: false

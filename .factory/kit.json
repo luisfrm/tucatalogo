@@ -1,5 +1,5 @@
 {
-  "version": "0.2.1",
+  "version": "0.4.0",
   "frontend": [
     "react-router"
   ],
@@ -16,6 +16,8 @@
   "pm": "pnpm",
   "e2e": "playwright",
   "monorepo": "yes",
+  "entrega": "por-tarea",
+  "confirmar": "no",
   "name": "tucatalogo",
   "model": "opencode-go/deepseek-flash-4.1-flash#high",
   "base": "master",

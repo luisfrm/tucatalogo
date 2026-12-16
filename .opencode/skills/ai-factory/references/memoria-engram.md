@@ -42,8 +42,8 @@ Si algo se repite tanto que debería ser una regla, no lo guardes en Engram: pro
 
 | Agente | Busca | Guarda |
 |---|---|---|
-| `orchestrator` | `mem_context` al empezar cada sesión | Decisiones del dueño y de planificación (`decision`); resumen al cerrar una feature o integración |
-| `po` | Decisiones de producto previas antes de escribir una historia | Cada decisión de producto del dueño (`decision`, `topic_key` `producto/<tema>`) |
+| `orchestrator` | `mem_context` al empezar cada sesión | Solo decisiones que el dueño toma de forma explícita o propuestas que acepta (`decision`); nunca deducidas de un comentario. Resumen al cerrar una entrega |
+| `po` | Decisiones de producto previas antes de escribir un issue | Cada decisión de producto del dueño (`decision`, `topic_key` `producto/<tema>`) |
 | `dev` / `dev-pro` | Al empezar la tarea, por el área que toca | Causas raíz, gotchas, convenciones descubiertas (`bugfix`, `discovery`, `pattern`) |
 | `integrator` | Antes de investigar un fallo de suite o e2e | Fallos de entorno o tests inestables y su causa (`config`, `discovery`) |
 | `reviewer` | **No la usa** (revisión independiente) | Nada |

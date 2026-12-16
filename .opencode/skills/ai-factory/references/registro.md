@@ -10,7 +10,8 @@ Solo lo escribe el orquestador. Una fila por sesión de subagente. Nunca borres 
 | #12 | dev | ses_xxx | feat/12-logo | /abs/repo.worktrees/12-logo | 2 | en curso | 2026-12-15 11:06 |
 | #12 | reviewer | ses_yyy | feat/12-logo | /abs/repo.worktrees/12-logo | 2 | pendiente | 2026-12-15 11:06 |
 | #20 | dev | ses_aaa | feat/20-precios | principal | 1 | en curso | 2026-12-15 11:10 |
-| - | integrator | ses_zzz | integration/2026-12-15 | /abs/repo | 1 | en curso | 2026-12-15 12:00 |
+| #12 | integrator | ses_zzz | feat/12-logo | principal | 1 | cerrada (verificar: VERDE) | 2026-12-15 12:00 |
+| #12 | dev | ses_xxx | feat/12-logo | /abs/repo.worktrees/12-logo | 3 | cerrada (PR #34) | 2026-12-15 12:20 |
 ```
 
 Estados: `en curso`, `pendiente`, `en espera`, `esperando dueño`, `bloqueada`, `cerrada (<resultado>)`.

@@ -6,7 +6,8 @@ Copia, rellena TODO y pásalo completo como prompt del subagente. Guárdalo tamb
 # #<issue> <título>. Resultado primero, sin narración. Sin subagentes. Contradice premisas falsas; separa VERIFICADO de INFERIDO.
 
 Issue: #<n> (<url>)   Tipo: feature | fix | schema | contract   Riesgo: normal | critico
-Modo: directo | paralelo   Ruta: <checkout principal | ruta absoluta del worktree>
+Modo: directo | paralelo   Ruta: <carpeta principal | ruta absoluta del worktree>
+Entrega: por-tarea (tu PR, cuando te lo pida) | una-pr (sin PR tuya) | sin-pr   Rama destino: <rama>
 Rama: <feat/n-slug> (ya creada)   Base: <origin/develop @ sha> (o <rama-dependencia @ sha> porque <motivo>)
 Paso 0: (paralelo) mueve tu sesión a la ruta; (los dos) comprueba `pwd` y `git branch --show-current`.
 
@@ -18,7 +19,7 @@ Paso 0: (paralelo) mueve tu sesión a la ruta; (los dos) comprueba `pwd` y `git 
 2. ...
 
 ## Alcance
-- Archivos/carpetas esperados: <...>
+- Archivos/carpetas esperados: <...>   (del mapa de `explore`, con una línea de por qué)
 - Fuera de alcance: <...>
 - Contratos de los que dependes: <packages/types/... @ sha>
 

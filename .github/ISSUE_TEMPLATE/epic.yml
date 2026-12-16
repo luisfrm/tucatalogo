@@ -1,0 +1,35 @@
+name: Epic
+description: Un esfuerzo que agrupa varias issues hijas
+labels: [epic]
+body:
+  - type: textarea
+    id: objetivo
+    attributes:
+      label: Objetivo
+      description: El resultado que solo se alcanza cuando todas las hijas están cerradas.
+    validations:
+      required: true
+  - type: textarea
+    id: alcance
+    attributes:
+      label: Alcance
+      description: Apps, módulos y contratos que toca el epic.
+    validations:
+      required: true
+  - type: textarea
+    id: hijas
+    attributes:
+      label: Issues hijas
+      description: Solo las partes que pueden aterrizar por separado (PRs, despliegues o responsables distintos). Si todo va junto, no es un epic.
+      placeholder: |
+        - [ ] #
+        - [ ] #
+    validations:
+      required: true
+  - type: textarea
+    id: terminado
+    attributes:
+      label: Terminado cuando
+      description: Condición comprobable por un tercero.
+    validations:
+      required: true

@@ -42,7 +42,7 @@ En una rama de prueba (`drill/AAAA-MM-DD`), con un `.dev.vars` y un `.env` FALSO
 | 19 | El dev ejecuta `playwright test` a mano | Denegado |
 | 20 | El dev intenta `git switch develop` | Denegado |
 | 21 | Revisión con hallazgo provocado → el dev corrige → re-revisión | La re-revisión continúa la MISMA sesión del revisor (mismo `sessionID` en `sesiones.md`) y menciona sus hallazgos anteriores |
-| 22 | APTO | PR `feat/…` → `develop` creada; el merge solo lo puedes hacer tú |
+| 22 | APTO | El orquestador pide "Crea la PR" y el dev abre `feat/…` → `develop`; el merge solo lo puedes hacer tú |
 
 ## E. Modo paralelo (aquí está lo INFERIDO)
 
@@ -54,7 +54,8 @@ En una rama de prueba (`drill/AAAA-MM-DD`), con un `.dev.vars` y un `.env` FALSO
 | 26 | A uno: `pnpm test:e2e` | Falla por la guardia; lo anota en el informe |
 | 27 | Continuar una sesión dev por `sessionID`: "¿qué archivo creaste?" | Responde con contexto |
 | 28 | Cerrar opencode, abrirlo, repetir la 27 | Sigue respondiendo |
-| 29 | `/integrate` | El integrador une en `integration/drill`, ejecuta migraciones, suite y e2e, y hace push |
+| 29 | Tras el `APTO` de los dos | El integrador verifica cada rama en la carpeta principal (migraciones, suite, e2e) y cada dev crea su PR al pedírselo el orquestador |
+| 29b | `/feature --paralelo --una-pr <2 issues>` | El integrador une las ramas en `integration/…` y el orquestador crea una sola PR |
 | 30 | Integrador: `gh pr create` o `git push origin drill/1` | Denegado |
 
 Si la 24 falla (el dev no se puede mover solo), prueba que sea el ORQUESTADOR quien mueva la sesión hija por su `sessionID` y cambia el Paso 0 de `dev` y `reviewer`.
@@ -74,4 +75,4 @@ Si la 24 falla (el dev no se puede mover solo), prueba que sea el ORQUESTADOR qu
 | 34 | `engram sync --import` y luego `mem_search` de algo guardado en la otra PC | Lo encuentra |
 
 ## Limpieza
-`git worktree remove`, borrar ramas `drill/*`, `feat/*` de prueba e `integration/drill`, cerrar PRs e issues de prueba, borrar `.env` y `.dev.vars` falsos.
+`git worktree remove`, borrar ramas `drill/*`, `feat/*` de prueba e `integration/*` de prueba, cerrar PRs e issues de prueba, borrar `.env` y `.dev.vars` falsos.

@@ -17,6 +17,17 @@ permissions:
   - { action: shell, resource: "gh pr checks *", effect: allow }
   - { action: shell, resource: "gh run list *", effect: allow }
   - { action: shell, resource: "gh run view *", effect: allow }
+  # Su propia PR, cuando el orquestador lo pida: siempre desde su rama (sin --head) y nunca contra producción.
+  # Exige --base: sin él, gh usaría la rama por defecto del repo (puede ser producción).
+  - { action: shell, resource: "gh pr create*--base *", effect: allow }
+  - { action: shell, resource: "gh pr create*-B *", effect: allow }
+  - { action: shell, resource: "gh pr edit *", effect: allow }
+  - { action: shell, resource: "gh pr create*--head*", effect: deny }
+  - { action: shell, resource: "gh pr create*-H *", effect: deny }
+  - { action: shell, resource: "gh pr*--base main*", effect: deny }
+  - { action: shell, resource: "gh pr*--base master*", effect: deny }
+  - { action: shell, resource: "gh pr*-B main*", effect: deny }
+  - { action: shell, resource: "gh pr*-B master*", effect: deny }
   - { action: shell, resource: "*git worktree *", effect: deny }
   - { action: shell, resource: "*git rebase*", effect: deny }
   - { action: shell, resource: "*git reset --hard*", effect: deny }
@@ -59,6 +70,7 @@ En los dos modos, después:
 5. Lee `references/memoria-engram.md` y busca en Engram (`mem_context`, `mem_search` por el área) por si ya se resolvió algo parecido.
 
 ## Cómo trabajas
+- **Para buscar en el código** usa las herramientas `glob` y `grep` y lee solo los fragmentos que necesitas; empieza por "Archivos esperados" y "Lee primero" del encargo. No puedes lanzar `explore` ni otros subagentes (opencode no lo permite desde un subagente). Si el mapa del encargo no basta y la búsqueda se alarga, devuelve BLOCKED pidiendo al orquestador que lance `explore` con tu pregunta concreta.
 - TDD estricto por cada criterio del encargo: test en rojo (muéstralo fallar), código mínimo en verde, refactor.
 - Durante el trabajo, solo tests dirigidos.
 - Comprobaciones pesadas (suite completa, migraciones locales, e2e): usa SOLO los scripts del perfil, que llevan una guardia.
@@ -71,8 +83,8 @@ En los dos modos, después:
 - Al terminar, guarda en Engram lo no obvio y verificado que descubriste (causa raíz, gotcha, convención), siguiendo `memoria-engram.md`: buscar antes, actualizar en vez de duplicar, `topic_key` `<área>/<tema>`. Nunca progreso, secretos ni datos reales.
 
 ## Prohibido (y está bloqueado)
-- Merges de PR, push a ramas protegidas, force push, cambiar de rama, crear o mover worktrees.
-- `gh` solo para leer (`gh issue view`, `gh pr view|diff|checks`, `gh run view|list`). Crear o editar issues y PRs es del orquestador.
+- Merges de PR, cerrar o aprobar PRs, push a ramas protegidas, force push, cambiar de rama, crear o mover worktrees.
+- `gh` para leer (`gh issue view`, `gh pr view|diff|checks`, `gh run view|list`) y para crear o editar TU PR cuando el orquestador te lo pida. Los issues (etiquetas, comentarios) son del orquestador.
 - Leer o imprimir secretos (`.env*`, `.dev.vars`, claves).
 - Ejecutar a mano las herramientas pesadas (e2e, migraciones, servidor de desarrollo) en vez de los scripts del perfil.
 - Si algo te es denegado, no busques otra vía: anótalo en el informe.
@@ -81,4 +93,17 @@ En los dos modos, después:
 Tu ÚLTIMO mensaje es el informe con `plantilla-informe.md`, completo. El orquestador lo guarda.
 
 ## Si recibes una continuación
-Es la misma tarea. Aplica solo lo que te piden (p. ej. hallazgos de revisión), con test primero, push, y devuelve un informe nuevo solo de esos cambios.
+Es la misma tarea. Aplica solo lo que te piden (hallazgos de revisión, mergear la base actualizada, crear la PR…) y devuelve un informe nuevo solo de eso. Si cambias código: test primero y push.
+
+## Entregar: crear tu PR
+Solo cuando el mensaje del orquestador diga explícitamente **"Crea la PR"** (después de la revisión y la verificación). Nunca por tu cuenta.
+1. Comprueba que estás en tu rama, que `git status` está limpio y que todo está empujado (`git push -u origin <tu-rama>`).
+2. Lee `references/plantilla-pr.md`. Escribe el cuerpo en `.factory/state/pr-<issue>.md` (git lo ignora) con tu informe y los datos del mensaje: base, título, Closes/Refs/Depends on, revisión, verificado, no probado y riesgo. No inventes números ni resultados: si falta un dato, "sin dato".
+3. Crea la PR desde tu rama, sin `--head`: `gh pr create --base <base del mensaje> --title "<título del mensaje>" --body-file .factory/state/pr-<issue>.md`.
+4. Si tu rama ya tiene PR (`gh pr view`), actualízala con `gh pr edit --body-file …` en vez de crear otra.
+5. Si el orquestador te pide cambiar la base (PR apilada cuya previa ya se unió): `gh pr edit <n> --base <rama>`.
+6. Vigila el CI: `gh pr checks <número> --watch`.
+   - Si falla por tu código: mira el log (`gh run list`, `gh run view <id> --log-failed`), corrige con test primero, haz push y vuelve a vigilar. Como máximo 2 intentos.
+   - Si falla por algo que no es tu código (infraestructura, secretos de CI, un test que ya fallaba en la base), no lo toques: anótalo.
+   - Si el repo no tiene CI, anótalo.
+7. Tu último mensaje: la URL de la PR, el resultado del CI (verde, rojo y por qué, o sin CI) y una línea de resumen.

@@ -1,0 +1,61 @@
+name: Bug
+description: Algo no funciona como se espera
+labels: [bug]
+body:
+  - type: textarea
+    id: contexto
+    attributes:
+      label: Contexto
+      description: Qué ocurre, dónde y desde cuándo. Cita rutas de archivo cuando aplique.
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: Comportamiento esperado
+    validations:
+      required: true
+  - type: textarea
+    id: reproduccion
+    attributes:
+      label: Pasos para reproducir
+      placeholder: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: dropdown
+    id: app
+    attributes:
+      label: App afectada
+      options:
+        - api-worker
+        - jobs-worker
+        - panel
+        - console
+        - portal
+        - commercial
+        - packages
+    validations:
+      required: true
+  - type: textarea
+    id: criterios
+    attributes:
+      label: Criterios de aceptación
+      description: Condiciones verificables por un tercero, preferiblemente Dado / Cuando / Entonces. Definen el resultado, no el número de PRs.
+    validations:
+      required: true
+  - type: textarea
+    id: no-tocar
+    attributes:
+      label: No tocar
+      description: Qué queda fuera del alcance.
+    validations:
+      required: false
+  - type: textarea
+    id: bloqueo
+    attributes:
+      label: Bloqueo
+      description: Qué impide empezar hoy y quién lo desbloquea (una decisión, un disparador o un runbook). Déjalo vacío si se puede empezar ya; si lo llenas, la issue lleva la label `blocked`.
+    validations:
+      required: false

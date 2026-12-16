@@ -1,25 +1,26 @@
 ---
 name: ai-factory
-description: Protocolo de la AI Factory (orquestador, devs en paralelo en worktrees, revisor ciego, integrador, GitHub Issues/PRs, Engram). Cárgala siempre que seas orchestrator, dev, dev-pro, reviewer o integrator, o cuando trabajes con .factory/.
+description: Protocolo de la AI Factory (PO, orquestador, devs en directo o en worktrees, revisor ciego, integrador, entrega por PR, GitHub Issues, Engram). Cárgala siempre que seas orchestrator, dev, dev-pro, reviewer o integrator, o cuando trabajes con .factory/.
 ---
 # AI Factory
 
 Una fábrica de desarrollo con agentes de opencode V2 sobre un repositorio git:
 
-- `po` (primario o subagente): convierte ideas y PLAN.md en issues con criterios BDD. No escribe código.
+- `po` (primario o subagente): convierte ideas y PLAN.md en issues (requerimiento, bug, seguimiento, épica) con la plantilla del proyecto. No escribe código.
 - `orchestrator` (primario): habla con el dueño, convierte issues en tareas, prepara ramas, delega, registra sesiones, abre PRs.
-- `dev` / `dev-pro` (subagentes): una tarea = una rama. Modo directo en el checkout principal (por defecto) o modo paralelo en su worktree (si el dueño lo pide). TDD. Push de su rama.
+- `dev` / `dev-pro` (subagentes): una tarea = una rama. Modo directo en la carpeta principal (por defecto) o paralelo en su worktree. TDD. Push de su rama y su PR cuando el orquestador lo pida.
 - `reviewer` (subagente): revisión ciega; sesión nueva por tarea y la misma sesión para sus re-revisiones. No edita.
-- `integrator` (subagente, solo modo paralelo): en el checkout principal, merge `--no-ff` a `integration/<fecha>`, migraciones locales, suite completa, e2e.
+- `integrator` (subagente): en la carpeta principal verifica ramas (migraciones locales, suite, e2e) o las une en una rama de entrega cuando el dueño quiere una sola PR.
+- Entrega por defecto: una PR por tarea, creada por su dev cuando el orquestador se lo pide. El dueño puede pedir una sola PR, otra rama destino o ninguna PR.
 - El dueño (humano): decide producto, hace TODOS los merges en GitHub, despliega a producción.
 
 ## Qué leer según tu rol
 
 | Rol | Lee |
 |---|---|
-| po | `references/plantilla-historia.md`, `references/tracker-github.md` |
-| orchestrator | `references/orquestacion.md` (entera), `references/tracker-github.md`, `references/registro.md` |
-| dev, dev-pro | `references/plantilla-informe.md` |
+| po | `references/plantilla-issue.md`, `references/tracker-github.md` |
+| orchestrator | `references/orquestacion.md` (entera), `references/plantilla-pr.md`, `references/tracker-github.md`, `references/registro.md` |
+| dev, dev-pro | `references/plantilla-informe.md`, `references/plantilla-pr.md` |
 | reviewer | `references/plantilla-revision.md` |
 | integrator | `references/plantilla-informe.md` |
 | todos | `references/reglas-duras.md`, `references/memoria-engram.md` |

@@ -1,0 +1,53 @@
+name: Feature
+description: Una capacidad nueva para el producto
+labels: [feature]
+body:
+  - type: textarea
+    id: proposito
+    attributes:
+      label: Propósito
+      description: Qué se necesita y por qué. En historias de usuario, "Como [rol], quiero [acción], para [beneficio]".
+    validations:
+      required: true
+  - type: textarea
+    id: alcance
+    attributes:
+      label: Alcance
+      description: Qué apps y módulos abarca, y qué consume la API si cambia.
+    validations:
+      required: true
+  - type: textarea
+    id: criterios
+    attributes:
+      label: Criterios de aceptación
+      description: Condiciones verificables por un tercero, preferiblemente Dado / Cuando / Entonces. Definen el resultado, no el número de PRs.
+    validations:
+      required: true
+  - type: textarea
+    id: no-tocar
+    attributes:
+      label: No tocar
+      description: Qué queda fuera del alcance (otras apps, migraciones, contratos de la API).
+    validations:
+      required: false
+  - type: textarea
+    id: bloqueo
+    attributes:
+      label: Bloqueo
+      description: Qué impide empezar hoy y quién lo desbloquea (una decisión, un disparador o un runbook). Déjalo vacío si se puede empezar ya; si lo llenas, la issue lleva la label `blocked`.
+    validations:
+      required: false
+  - type: textarea
+    id: terminado
+    attributes:
+      label: Terminado cuando
+      description: Condición comprobable por un tercero, con sus salidas válidas.
+    validations:
+      required: false
+  - type: textarea
+    id: escalar
+    attributes:
+      label: Parar y escalar si
+      description: Dependencia ausente, criterio que contradice el código, o cambio que exige tocar algo fuera del alcance.
+    validations:
+      required: false
