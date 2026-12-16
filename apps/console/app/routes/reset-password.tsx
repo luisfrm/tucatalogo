@@ -1,4 +1,5 @@
 import { resetConsolePassword } from "@tucatalogo/api-client";
+import { documentUrl } from "@tucatalogo/shared";
 import { resetPasswordSchema } from "@tucatalogo/types";
 import { Button } from "@tucatalogo/ui";
 import { data, Form, Link, useActionData, useLoaderData, useNavigation } from "react-router";
@@ -17,7 +18,7 @@ type ResetActionData =
   | { ok: false; tokenInvalid: boolean; message: string; errors: Record<string, string> };
 
 export function loader({ request }: Route.LoaderArgs) {
-  const token = new URL(request.url).searchParams.get("token")?.trim() ?? "";
+  const token = documentUrl(request).searchParams.get("token")?.trim() ?? "";
   return data({ token }, { headers: consoleResponseHeaders() });
 }
 
