@@ -21,6 +21,7 @@ Un solo worker con dos superficies: el **storefront** (`slug.tucatalogo.live/`) 
 
 ## `/panel-admin`
 - Rutas de este worker, sin `basename` propio ni worker aparte. Sesión host-only del reino `store`.
+- Navegación y redirects (#20): los destinos se construyen con `panelHref`/`storeHref`/`panelRoutes` fijos o con el path de documento normalizado (`documentPath`/`documentUrl` de `@tucatalogo/shared`, que quitan `.data` y `_routes`, y `withFlash`). En `apps/*` no se usa `new URL(request.url)` para navegar ni `new Response` con `location` manual (usar `redirectTo`/`redirect`); `safePanelRedirect` y `sanitizeRedirectTarget` rechazan `//`, esquemas externos, `.data`, `_routes` y rutas fuera de `/panel-admin`. Guard de higiene: `apps/web/test/navigation-hygiene.test.ts` (fase 3 lo amplía).
 - Login (correo + contraseña), "olvidé mi contraseña" y restablecimiento.
 - Productos: listado con búsqueda; crear/editar (nombre, precio, categoría, descripción, hasta 8 imágenes con orden); activar/ocultar (`is_active`); eliminación lógica (`is_deleted`).
 - Categorías: CRUD con slug único por tienda.
