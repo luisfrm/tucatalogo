@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   catalogHref,
   categoryHref,
+  clearCatalogSearchHref,
   homeHref,
   humanizeCategorySlug,
   legacyProductsRedirect,
@@ -127,6 +128,26 @@ describe("URLs del storefront", () => {
     expect(categoryHref("ojos", { maxPrice: 4200, siteId: "demo" })).toBe(
       "/catalogo?category=ojos&maxPrice=4200&siteId=demo",
     );
+  });
+
+  it("clearCatalogSearchHref quita q y page y conserva los demas filtros validos", () => {
+    expect(
+      clearCatalogSearchHref(
+        "?q=labial&page=2&category=ojos&maxPrice=4200&sort=price-desc&siteId=demo",
+      ),
+    ).toBe("/catalogo?category=ojos&maxPrice=4200&sort=price-desc&siteId=demo");
+    expect(clearCatalogSearchHref("?q=labial&siteId=demo", { siteId: "demo" })).toBe(
+      "/catalogo?siteId=demo",
+    );
+  });
+
+  it("clearCatalogSearchHref descarta q, page, maxPrice corrupto, sort invalido y categoria vacia", () => {
+    expect(clearCatalogSearchHref("?q=labial&page=3")).toBe("/catalogo");
+    expect(
+      clearCatalogSearchHref("?maxPrice=abc&sort=inventado&category=%20&q=x&page=2"),
+    ).toBe("/catalogo");
+    expect(clearCatalogSearchHref("")).toBe("/catalogo");
+    expect(clearCatalogSearchHref("?q=x&maxPrice=0")).toBe("/catalogo?maxPrice=0");
   });
 
   it("calcula el total de páginas", () => {
