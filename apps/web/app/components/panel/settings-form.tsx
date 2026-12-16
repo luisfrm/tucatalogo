@@ -41,6 +41,7 @@ export function SettingsForm({
   const showFormError = data?.ok === false && data.intent === "save-store";
   const fieldErrors = showFormError ? data.fieldErrors ?? {} : {};
   const errorCopy = showFormError ? panelErrorCopy(data.code, data.reason) : null;
+  const showInlineError = Boolean(showFormError && errorCopy);
   const pending = fetcher.state !== "idle";
   const [name, setName] = useState(store.name);
   const [themeId, setThemeId] = useState(store.themeId);
@@ -74,7 +75,9 @@ export function SettingsForm({
     <fetcher.Form method="post" className="flex flex-col gap-5" noValidate>
       <input type="hidden" name="intent" value="save-store" />
 
-      {feedback.message ? <PanelToast tone={feedback.tone} message={feedback.message} /> : null}
+      {feedback.message && !showInlineError ? (
+        <PanelToast tone={feedback.tone} message={feedback.message} />
+      ) : null}
       {showFormError && errorCopy ? (
         <PanelAlert tone="danger" title="No se guardaron los cambios">
           <p>{errorCopy}</p>

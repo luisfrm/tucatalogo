@@ -165,6 +165,7 @@ export function ProductForm({
   const actionError = showError
     ? panelErrorCopy(activeActionData.code, activeActionData.reason)
     : null;
+  const showInlineError = Boolean(showError && actionError);
   const formProps = {
     method: "post" as const,
     encType: "multipart/form-data" as const,
@@ -174,7 +175,7 @@ export function ProductForm({
   };
   const formContent = (
     <>
-      {mode === "edit" && editFeedback.message ? (
+      {mode === "edit" && editFeedback.message && !showInlineError ? (
         <PanelToast tone={editFeedback.tone} message={editFeedback.message} />
       ) : null}
       <input type="hidden" name="intent" value={mode === "create" ? "create" : "update"} />
