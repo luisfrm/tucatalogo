@@ -179,6 +179,21 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
 - Reduced motion: barra estática/rellena y `Skeleton`/spinner de `Button` sin
   animación (`motion-reduce:animate-none`); tokens semánticos, sin hex.
 
+## Botones con loading
+
+- `Button loading` (de `@tucatalogo/ui`) conserva children/texto, `leftIcon` y
+  dimensiones; añade `disabled` + `aria-busy` y un spinner `aria-hidden` como
+  right icon (`motion-reduce:animate-none`) sin padding extra (ver
+  `packages/ui/AGENTS.md`).
+- Las mutaciones del panel/auth pasan `loading={pending|submitting|busy}` con
+  label fijo (`Crear producto`, `Guardar cambios`, `Subir imagen`,
+  `Iniciar sesión`, `Enviar enlace`, `Cambiar contraseña`, etc.) y mueven los
+  textos de progreso (`Optimizando…`, `Subiendo…`, `Guardando…`, `Entrando…`,
+  `Enviando…`) a un `role="status"` separado. Los botones antes solo `disabled`
+  (categorías, enlaces, hero, ajustes, edición/lista de productos y confirmar
+  de `ConfirmDeleteDialog`) también muestran spinner. Tras un fallo `ok:false`
+  el botón vuelve habilitado con su label original (sin estado loading pegado).
+
 ## Datos y errores
 
 - Todo dato viene de `packages/api-client` en loaders/actions/resource routes.

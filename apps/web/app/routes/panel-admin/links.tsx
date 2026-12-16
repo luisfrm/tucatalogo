@@ -265,7 +265,7 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
               />
             </Field>
             <div>
-              <Button type="submit" disabled={pending || limitReached}>
+              <Button type="submit" disabled={limitReached} loading={pending && !limitReached}>
                 Añadir enlace
               </Button>
             </div>
@@ -305,7 +305,8 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
                               type="submit"
                               variant="ghost"
                               size="icon"
-                              disabled={pending || isFirst}
+                              disabled={isFirst}
+                              loading={pending && !isFirst}
                               aria-label={`Subir ${link.label}`}
                             >
                               ↑
@@ -319,7 +320,8 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
                               type="submit"
                               variant="ghost"
                               size="icon"
-                              disabled={pending || isLast}
+                              disabled={isLast}
+                              loading={pending && !isLast}
                               aria-label={`Bajar ${link.label}`}
                             >
                               ↓
@@ -333,6 +335,7 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
                             intent="delete"
                             fields={{ linkId: link.id }}
                             disabled={pending}
+                            loading={pending}
                             fetcher={fetcher}
                           />
                         </div>
@@ -385,7 +388,7 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
                             />
                           </Field>
                           <div>
-                            <Button type="submit" variant="secondary" size="sm" disabled={pending}>
+                            <Button type="submit" variant="secondary" size="sm" loading={pending}>
                               Guardar
                             </Button>
                           </div>

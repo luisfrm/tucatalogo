@@ -405,8 +405,23 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
 
     await page.locator("#login-email").fill(store.email);
     await page.locator("#login-password").fill(store.password);
+
+    // Durante el envío el botón conserva su nombre accesible (el spinner es
+    // aria-hidden) y marca aria-busy sin cambiar el label por "Entrando…".
+    const loginDataPattern = /\/panel-admin\/login\.data/;
+    let loginIntercepted = false;
+    await page.route(loginDataPattern, async (route) => {
+      loginIntercepted = true;
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      await route.continue();
+    });
     await page.getByRole("button", { name: "Iniciar sesión" }).click();
+    const submitButton = page.getByRole("button", { name: "Iniciar sesión", exact: true });
+    await expect(submitButton).toHaveAttribute("aria-busy", "true");
+    await expect(submitButton).toContainText("Iniciar sesión");
+    expect(loginIntercepted).toBe(true);
     await expect(page).toHaveURL(/\/panel-admin\/productos(\?|$)/, { timeout: 30_000 });
+    await page.unroute(loginDataPattern);
     expect(page.url()).not.toContain(".data");
     expect(decodeURIComponent(page.url())).not.toContain("_routes");
     expect(new URL(page.url()).search).toBe("");

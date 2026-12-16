@@ -187,16 +187,13 @@ export function ProductImageUploader({
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" disabled={busy || atLimit || !file}>
-          {phase === "optimizing"
-            ? "Optimizando…"
-            : phase === "uploading" || fetcher.state !== "idle"
-              ? "Subiendo…"
-              : "Subir imagen"}
+        <Button type="submit" loading={busy} disabled={atLimit || !file}>
+          Subir imagen
         </Button>
         {busy ? (
           <span role="status" className="text-xs text-text-muted">
-            No cierres esta página mientras se procesa.
+            {phase === "optimizing" ? "Optimizando…" : "Subiendo…"} No cierres esta página
+            mientras se procesa.
           </span>
         ) : null}
       </div>
@@ -291,13 +288,14 @@ export function LogoUploader({ currentLogoUrl }: { currentLogoUrl: string | null
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant="secondary" disabled={busy || !file}>
-          {phase === "optimizing"
-            ? "Optimizando…"
-            : phase === "uploading" || fetcher.state !== "idle"
-              ? "Subiendo…"
-              : "Actualizar logo"}
+        <Button type="submit" variant="secondary" loading={busy} disabled={!file}>
+          Actualizar logo
         </Button>
+        {busy ? (
+          <span role="status" className="text-xs text-text-muted">
+            {phase === "optimizing" ? "Optimizando…" : "Subiendo…"}
+          </span>
+        ) : null}
       </div>
 
       {error ? <FormError message={error} /> : null}
@@ -540,9 +538,14 @@ export function HeroCreateForm({
       </label>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" disabled={busy || disabled}>
-          {hero.phase === "optimizing" ? "Optimizando…" : fetcher.state !== "idle" ? "Guardando…" : "Añadir slide"}
+        <Button type="submit" loading={busy} disabled={disabled}>
+          Añadir slide
         </Button>
+        {busy ? (
+          <span role="status" className="text-xs text-text-muted">
+            {hero.phase === "optimizing" ? "Optimizando…" : "Guardando…"}
+          </span>
+        ) : null}
         {disabled ? <span className="text-xs text-text-muted">Alcanzaste el máximo de 10 slides.</span> : null}
       </div>
 
@@ -592,10 +595,15 @@ export function HeroImagesForm({ slideId }: { slideId: string }) {
           onChange={hero.setMobileFile}
         />
       </div>
-      <div>
-        <Button type="submit" variant="secondary" size="sm" disabled={busy}>
-          {hero.phase === "optimizing" ? "Optimizando…" : fetcher.state !== "idle" ? "Guardando…" : "Reemplazar imágenes"}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" variant="secondary" size="sm" loading={busy}>
+          Reemplazar imágenes
         </Button>
+        {busy ? (
+          <span role="status" className="text-xs text-text-muted">
+            {hero.phase === "optimizing" ? "Optimizando…" : "Guardando…"}
+          </span>
+        ) : null}
       </div>
       {hero.error ? <FormError message={hero.error} /> : null}
       {feedback.message ? <PanelToast tone={feedback.tone} message={feedback.message} /> : null}
