@@ -67,6 +67,10 @@ function redirectResult(result: unknown): { status: number; location: string } {
   };
 }
 
+function actionData(result: unknown): Record<string, unknown> | undefined {
+  return (result as { data?: Record<string, unknown> }).data;
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.readStoreSession.mockResolvedValue({ data: { storeId: "store-1" } });
@@ -88,14 +92,12 @@ beforeEach(() => {
 });
 
 describe("action de /panel-admin/productos con Request .data", () => {
-  it("toggle redirige a la lista canónica con ok=product-status", async () => {
-    const result = redirectResult(
-      await action({
-        request: actionRequest(DATA_URL, { intent: "toggle", productId: "prod-a", isActive: "true" }),
-        params: {},
-        context: {},
-      } as never),
-    );
+  it("toggle devuelve ok con code product-status sin redirect ni ?ok=", async () => {
+    const result = await action({
+      request: actionRequest(DATA_URL, { intent: "toggle", productId: "prod-a", isActive: "true" }),
+      params: {},
+      context: {},
+    } as never);
 
     expect(mocks.setPanelProductStatus).toHaveBeenCalledWith(
       runtime.api,
@@ -103,15 +105,15 @@ describe("action de /panel-admin/productos con Request .data", () => {
       "prod-a",
       { isActive: true },
     );
-    expect(result.status).toBe(303);
-    expect(result.location).toBe(
-      "/panel-admin/productos?q=zapatos&page=2&siteId=luna&ok=product-status",
-    );
-    expect(result.location).not.toContain(".data");
-    expect(result.location).not.toContain("_routes");
+    expect(result).not.toBeInstanceOf(Response);
+    expect(actionData(result)).toMatchObject({
+      ok: true,
+      intent: "toggle",
+      code: "product-status",
+    });
   });
 
-  it("delete redirige a la lista canónica con ok=product-deleted", async () => {
+  it("delete redirige a la lista canónica sin .data ni _routes", async () => {
     const result = redirectResult(
       await action({
         request: actionRequest(DATA_URL, {
@@ -130,36 +132,32 @@ describe("action de /panel-admin/productos con Request .data", () => {
       "prod-a",
     );
     expect(result.status).toBe(303);
-    expect(result.location).toBe(
-      "/panel-admin/productos?q=zapatos&page=2&siteId=luna&ok=product-deleted",
-    );
+    expect(result.location).toBe("/panel-admin/productos?ok=product-deleted&siteId=luna");
     expect(result.location).not.toContain(".data");
     expect(result.location).not.toContain("_routes");
   });
 
-  it("reorder redirige a la lista canónica con ok=product-reordered", async () => {
-    const result = redirectResult(
-      await action({
-        request: actionRequest(DATA_URL, {
-          intent: "reorder",
-          productId: "prod-b",
-          direction: "up",
-        }),
-        params: {},
-        context: {},
-      } as never),
-    );
+  it("reorder devuelve ok con code product-reordered sin redirect ni ?ok=", async () => {
+    const result = await action({
+      request: actionRequest(DATA_URL, {
+        intent: "reorder",
+        productId: "prod-b",
+        direction: "up",
+      }),
+      params: {},
+      context: {},
+    } as never);
 
     expect(mocks.reorderPanelProducts).toHaveBeenCalledWith(
       runtime.api,
       { storeSlug: "luna", cookie: undefined, clientIp: undefined },
       { ids: ["prod-b", "prod-a"] },
     );
-    expect(result.status).toBe(303);
-    expect(result.location).toBe(
-      "/panel-admin/productos?q=zapatos&page=2&siteId=luna&ok=product-reordered",
-    );
-    expect(result.location).not.toContain(".data");
-    expect(result.location).not.toContain("_routes");
+    expect(result).not.toBeInstanceOf(Response);
+    expect(actionData(result)).toMatchObject({
+      ok: true,
+      intent: "reorder",
+      code: "product-reordered",
+    });
   });
 });

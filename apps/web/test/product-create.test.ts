@@ -38,6 +38,12 @@ vi.mock("react-router", async (importOriginal) => {
     useSubmit: () => mocks.submit,
     useNavigation: () => ({ state: "idle" }),
     useNavigate: () => mocks.navigate,
+    useFetcher: () => ({
+      data: undefined,
+      state: "idle",
+      Form: ({ children, ...props }: Record<string, unknown>) =>
+        createElement("form", props, children as React.ReactNode),
+    }),
   };
 });
 
@@ -112,7 +118,9 @@ function actionResult(result: unknown) {
     data?: {
       ok?: boolean;
       intent?: string;
-      formError?: string;
+      code?: string;
+      reason?: string;
+      status?: number;
       fieldErrors?: Record<string, string>;
       createdProductHref?: string;
     };
@@ -195,7 +203,8 @@ describe("action de /panel-admin/productos/nuevo", () => {
     expect(result.status).toBe(400);
     expect(result.data?.ok).toBe(false);
     expect(result.data?.intent).toBe("product-create");
-    expect(result.data?.formError).toBe("Ese slug ya está ocupado.");
+    expect(result.data?.code).toBe("VALIDATION_ERROR");
+    expect(result.data?.reason).toBe("SLUG_TAKEN");
   });
 
   it("un fallo real de transporte/infra (5xx) no se presenta como error de validación", async () => {
@@ -209,7 +218,8 @@ describe("action de /panel-admin/productos/nuevo", () => {
     expect(result.status).not.toBe(400);
     expect(result.data?.ok).toBe(false);
     expect(result.data?.fieldErrors ?? {}).toEqual({});
-    expect(result.data?.formError).toBe("No pudimos crear el producto.");
+    expect(result.data?.code).toBe("SERVICE_UNAVAILABLE");
+    expect(result.data?.status).toBe(503);
   });
 
   it("reporta un fallo al subir una imagen y no lo da por exitoso", async () => {
@@ -223,8 +233,8 @@ describe("action de /panel-admin/productos/nuevo", () => {
 
     expect(result.status).toBe(400);
     expect(result.data?.ok).toBe(false);
-    expect(result.data?.formError).toContain("El producto se creó");
-    expect(result.data?.formError).toContain("La imagen no es válida.");
+    expect(result.data?.code).toBe("VALIDATION_ERROR");
+    expect(result.data?.reason).toBe("INVALID_IMAGE");
     expect(result.data?.createdProductHref).toBe("/panel-admin/productos/prod-1");
   });
 
@@ -238,7 +248,8 @@ describe("action de /panel-admin/productos/nuevo", () => {
     expect(result.status).toBeGreaterThanOrEqual(500);
     expect(result.status).not.toBe(400);
     expect(result.data?.ok).toBe(false);
-    expect(result.data?.formError).toContain("El producto se creó");
+    expect(result.data?.code).toBe("SERVICE_UNAVAILABLE");
+    expect(result.data?.createdProductHref).toBe("/panel-admin/productos/prod-1");
   });
 
   it("valida las imágenes antes de crear el producto", async () => {
@@ -251,7 +262,7 @@ describe("action de /panel-admin/productos/nuevo", () => {
 
     expect(result.status).toBe(400);
     expect(mocks.createPanelProduct).not.toHaveBeenCalled();
-    expect(result.data?.formError).toContain("WebP");
+    expect(result.data?.code).toBe("IMAGE_TYPE_INVALID");
   });
 });
 
@@ -279,7 +290,7 @@ describe("ProductForm — alta con imágenes por el mecanismo de datos del route
         actionData: {
           ok: false,
           intent: "product-create",
-          formError: "Ese slug ya está ocupado.",
+          code: "VALIDATION_ERROR",
           fieldErrors: { slug: "Ese slug ya está ocupado." },
         },
       } as never),
@@ -300,13 +311,14 @@ describe("ProductForm — alta con imágenes por el mecanismo de datos del route
         actionData: {
           ok: false,
           intent: "product-create",
-          formError: "El producto se creó, pero falló la imagen 1.",
+          code: "SERVICE_UNAVAILABLE",
+          fieldErrors: {},
           createdProductHref: "/panel-admin/productos/prod-1",
         },
       } as never),
     );
 
-    expect(html).toContain("El producto se creó, pero falló la imagen 1.");
+    expect(html).toContain("El producto se creó, pero falló una imagen");
     expect(html).toContain('href="/panel-admin/productos/prod-1"');
   });
 });

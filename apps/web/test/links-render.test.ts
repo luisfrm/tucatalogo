@@ -8,7 +8,9 @@ const mocks = vi.hoisted(() => ({
         ok?: boolean;
         intent?: string;
         linkId?: string;
-        formError?: string;
+        code?: string;
+        reason?: string;
+        status?: number;
         fieldErrors?: Record<string, string>;
       }
     | null,
@@ -24,8 +26,12 @@ vi.mock("react-router", () => ({
       children as React.ReactNode,
     ),
   data: (payload: unknown, init?: { status?: number }) => ({ data: payload, init }),
-  useActionData: () => mocks.actionData,
-  useNavigation: () => ({ state: "idle" }),
+  useFetcher: () => ({
+    data: mocks.actionData,
+    state: "idle",
+    Form: ({ children, ...props }: Record<string, unknown>) =>
+      createElement("form", props, children as React.ReactNode),
+  }),
 }));
 
 vi.mock("@tucatalogo/api-client", () => ({
@@ -38,8 +44,7 @@ vi.mock("@tucatalogo/api-client", () => ({
 
 vi.mock("~/lib/panel.server", () => ({
   requirePanelContext: vi.fn(),
-  panelActionError: vi.fn(),
-  redirectTo: vi.fn(),
+  panelActionFailure: vi.fn(),
 }));
 
 vi.mock("~/lib/runtime.server", () => ({
@@ -74,7 +79,8 @@ describe("PanelLinks — errores de campo por formulario", () => {
       ok: false,
       intent: "update",
       linkId: "link-2",
-      formError: "Revisa los datos del enlace.",
+      code: "VALIDATION_ERROR",
+      status: 400,
       fieldErrors: {
         url: "El enlace debe empezar por http://, https:// o por /",
       },
@@ -100,7 +106,8 @@ describe("PanelLinks — errores de campo por formulario", () => {
     mocks.actionData = {
       ok: false,
       intent: "create",
-      formError: "Revisa los datos del enlace.",
+      code: "VALIDATION_ERROR",
+      status: 400,
       fieldErrors: { url: "El enlace debe empezar por http://, https:// o por /" },
     };
 

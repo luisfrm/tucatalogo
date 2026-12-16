@@ -1,85 +1,107 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const runtime = {
+  requestId: "req-1",
+  api: { id: "api-client" },
+  environment: "local",
+  appDomain: "tucatalogo.live",
+  isProduction: false,
+  allowSiteId: true,
+  noindex: true,
+  secure: false,
+};
+
 const mocks = vi.hoisted(() => ({
   listPanelStoreLinks: vi.fn(),
   createPanelStoreLink: vi.fn(async () => ({})),
   updatePanelStoreLink: vi.fn(async () => ({})),
   deletePanelStoreLink: vi.fn(async () => undefined),
   reorderPanelStoreLinks: vi.fn(async () => ({ items: [], limit: 10 })),
-  requirePanelContext: vi.fn(),
-  panelActionError: vi.fn((error: unknown, message: string) => ({
-    status: 400,
-    formError: error instanceof Error ? error.message : message,
-    fieldErrors: {},
-  })),
-  throwApiFailure: vi.fn(),
+  readStoreSession: vi.fn(),
+  getPanelStore: vi.fn(),
 }));
 
-vi.mock("@tucatalogo/api-client", () => ({
-  listPanelStoreLinks: mocks.listPanelStoreLinks,
-  createPanelStoreLink: mocks.createPanelStoreLink,
-  updatePanelStoreLink: mocks.updatePanelStoreLink,
-  deletePanelStoreLink: mocks.deletePanelStoreLink,
-  reorderPanelStoreLinks: mocks.reorderPanelStoreLinks,
-}));
-
-vi.mock("~/lib/panel.server", () => ({
-  requirePanelContext: mocks.requirePanelContext,
-  panelActionError: mocks.panelActionError,
-  redirectTo: (url: string) => new Response(null, { status: 303, headers: { location: url } }),
-}));
+vi.mock("@tucatalogo/api-client", async (importOriginal) => {
+  const actual = (await importOriginal()) as Record<string, unknown>;
+  return {
+    ...actual,
+    listPanelStoreLinks: mocks.listPanelStoreLinks,
+    createPanelStoreLink: mocks.createPanelStoreLink,
+    updatePanelStoreLink: mocks.updatePanelStoreLink,
+    deletePanelStoreLink: mocks.deletePanelStoreLink,
+    reorderPanelStoreLinks: mocks.reorderPanelStoreLinks,
+    readStoreSession: mocks.readStoreSession,
+    getPanelStore: mocks.getPanelStore,
+  };
+});
 
 vi.mock("~/lib/runtime.server", () => ({
-  throwApiFailure: mocks.throwApiFailure,
+  createRequestRuntime: () => runtime,
+  resolveStoreRequest: () => ({
+    slug: "luna",
+    siteId: "luna",
+    surface: "panel-admin",
+    runtime,
+  }),
+  throwApiFailure: vi.fn(),
+  fail: vi.fn(),
 }));
 
+import { ApiClientError } from "@tucatalogo/api-client";
+
 import { action } from "../app/routes/panel-admin/links";
+
+const DATA_URL =
+  "https://luna.localhost/panel-admin/enlaces.data?siteId=luna&_routes=panel-admin%2Fenlaces";
 
 function formRequest(fields: Record<string, string>): Request {
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) form.set(key, value);
-  return new Request("https://luna.localhost/panel-admin/enlaces", {
-    method: "POST",
-    body: form,
-  });
+  return new Request(DATA_URL, { method: "POST", body: form });
 }
 
-const context = {
-  runtime: { requestId: "req-1", api: {} },
-  slug: "luna",
-  siteId: null,
-  cookie: "session=abc",
-  store: {},
-};
+interface DataView {
+  ok?: boolean;
+  intent?: string;
+  code?: string;
+  status?: number;
+  reason?: string;
+  linkId?: string;
+  fieldErrors?: Record<string, string>;
+}
 
-const apiContext = {
-  storeSlug: "luna",
-  cookie: "session=abc",
-  clientIp: undefined,
-};
+function actionData(result: unknown): DataView | undefined {
+  return (result as { data?: DataView }).data;
+}
+
+function actionStatus(result: unknown): number | undefined {
+  return (result as { init?: { status?: number } }).init?.status;
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.requirePanelContext.mockResolvedValue(context);
+  mocks.readStoreSession.mockResolvedValue({ data: { storeId: "store-1" } });
+  mocks.getPanelStore.mockResolvedValue({ currency: "USD" });
 });
 
-describe("action de /panel-admin/enlaces", () => {
-  it("crea un enlace válido y redirige con flash", async () => {
-    const response = (await action({
+describe("action de /panel-admin/enlaces con Request .data", () => {
+  it("create devuelve ok con code link-created sin redirect ni ?ok=", async () => {
+    const result = await action({
       request: formRequest({ intent: "create", label: " Catálogo ", url: " /catalogo " }),
       params: {},
       context: {},
-    } as never)) as Response;
+    } as never);
 
-    expect(mocks.createPanelStoreLink).toHaveBeenCalledWith(context.runtime.api, apiContext, {
-      label: "Catálogo",
-      url: "/catalogo",
-    });
-    expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toContain("ok=link-created");
+    expect(mocks.createPanelStoreLink).toHaveBeenCalledWith(
+      runtime.api,
+      { storeSlug: "luna", cookie: undefined, clientIp: undefined },
+      { label: "Catálogo", url: "/catalogo" },
+    );
+    expect(result).not.toBeInstanceOf(Response);
+    expect(actionData(result)).toMatchObject({ ok: true, intent: "create", code: "link-created" });
   });
 
-  it("rechaza con 400 y sin llamar al API esquemas peligrosos", async () => {
+  it("rechaza con 400 y fieldErrors esquemas peligrosos sin llamar al API", async () => {
     for (const url of [
       "javascript:alert(1)",
       "data:text/html,<script>alert(1)</script>",
@@ -87,37 +109,38 @@ describe("action de /panel-admin/enlaces", () => {
       "//evil.com",
       "sin-esquema",
     ]) {
-      const result = (await action({
+      const result = await action({
         request: formRequest({ intent: "create", label: "Malo", url }),
         params: {},
         context: {},
-      } as never)) as { init?: { status?: number }; data?: { fieldErrors?: Record<string, string> } };
-      expect(result.init?.status, url).toBe(400);
-      expect(result.data?.fieldErrors?.url, url).toBeTruthy();
+      } as never);
+      expect(actionStatus(result), url).toBe(400);
+      expect(actionData(result)?.code).toBe("VALIDATION_ERROR");
+      expect(actionData(result)?.fieldErrors?.url, url).toBeTruthy();
     }
     expect(mocks.createPanelStoreLink).not.toHaveBeenCalled();
   });
 
   it("rechaza label vacío o demasiado largo sin llamar al API", async () => {
-    const empty = (await action({
+    const empty = await action({
       request: formRequest({ intent: "create", label: "   ", url: "/catalogo" }),
       params: {},
       context: {},
-    } as never)) as { init?: { status?: number }; data?: { fieldErrors?: Record<string, string> } };
-    expect(empty.init?.status).toBe(400);
-    expect(empty.data?.fieldErrors?.label).toBeTruthy();
+    } as never);
+    expect(actionStatus(empty)).toBe(400);
+    expect(actionData(empty)?.fieldErrors?.label).toBeTruthy();
 
-    const long = (await action({
+    const long = await action({
       request: formRequest({ intent: "create", label: "x".repeat(41), url: "/catalogo" }),
       params: {},
       context: {},
-    } as never)) as { init?: { status?: number } };
-    expect(long.init?.status).toBe(400);
+    } as never);
+    expect(actionStatus(long)).toBe(400);
     expect(mocks.createPanelStoreLink).not.toHaveBeenCalled();
   });
 
-  it("actualiza label y url validando el schema", async () => {
-    const response = (await action({
+  it("update devuelve ok con code link-updated y conserva linkId en errores", async () => {
+    const result = await action({
       request: formRequest({
         intent: "update",
         linkId: "link-1",
@@ -126,78 +149,86 @@ describe("action de /panel-admin/enlaces", () => {
       }),
       params: {},
       context: {},
-    } as never)) as Response;
+    } as never);
 
     expect(mocks.updatePanelStoreLink).toHaveBeenCalledWith(
-      context.runtime.api,
-      apiContext,
+      runtime.api,
+      { storeSlug: "luna", cookie: undefined, clientIp: undefined },
       "link-1",
       { label: "Nuevo", url: "https://example.com" },
     );
-    expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toContain("ok=link-updated");
+    expect(actionData(result)).toMatchObject({
+      ok: true,
+      intent: "update",
+      linkId: "link-1",
+      code: "link-updated",
+    });
 
-    const bad = (await action({
+    const bad = await action({
       request: formRequest({ intent: "update", linkId: "link-1", label: "X", url: "javascript:1" }),
       params: {},
       context: {},
-    } as never)) as {
-      init?: { status?: number };
-      data?: { intent?: string; linkId?: string; fieldErrors?: Record<string, string> };
-    };
-    expect(bad.init?.status).toBe(400);
-    expect(bad.data?.intent).toBe("update");
-    expect(bad.data?.linkId).toBe("link-1");
-    expect(bad.data?.fieldErrors?.url).toContain("El enlace debe empezar");
+    } as never);
+    expect(actionStatus(bad)).toBe(400);
+    expect(actionData(bad)).toMatchObject({
+      ok: false,
+      intent: "update",
+      linkId: "link-1",
+      code: "VALIDATION_ERROR",
+    });
+    expect(actionData(bad)?.fieldErrors?.url).toBeTruthy();
     expect(mocks.updatePanelStoreLink).toHaveBeenCalledTimes(1);
   });
 
-  it("devuelve 400 (nunca 500) cuando el API responde LINK_LIMIT_REACHED al crear", async () => {
+  it("LINK_LIMIT_REACHED devuelve 400 con code estable y reason (nunca 500)", async () => {
     mocks.createPanelStoreLink.mockRejectedValueOnce(
-      Object.assign(new Error("No puedes tener más de 10 enlaces."), {
-        status: 400,
-        code: "VALIDATION_ERROR",
-        reason: "LINK_LIMIT_REACHED",
-      }),
+      new ApiClientError(400, "VALIDATION_ERROR", "raw limit message", "LINK_LIMIT_REACHED"),
     );
-
-    const result = (await action({
+    const result = await action({
       request: formRequest({ intent: "create", label: "Uno más", url: "/catalogo" }),
       params: {},
       context: {},
-    } as never)) as {
-      init?: { status?: number };
-      data?: { intent?: string; formError?: string; fieldErrors?: Record<string, string> };
-    };
-
-    expect(result.init?.status).toBe(400);
-    expect(result.data?.intent).toBe("create");
-    expect(result.data?.formError).toContain("10 enlaces");
+    } as never);
+    expect(actionStatus(result)).toBe(400);
+    expect(actionData(result)).toMatchObject({
+      ok: false,
+      intent: "create",
+      code: "VALIDATION_ERROR",
+      reason: "LINK_LIMIT_REACHED",
+    });
+    expect(JSON.stringify(actionData(result))).not.toContain("raw limit message");
   });
 
-  it("elimina solo con confirmación explícita", async () => {
-    const noConfirm = (await action({
+  it("delete exige confirmación y devuelve ok con code link-deleted", async () => {
+    const noConfirm = await action({
       request: formRequest({ intent: "delete", linkId: "link-1" }),
       params: {},
       context: {},
-    } as never)) as { init?: { status?: number } };
-    expect(noConfirm.init?.status).toBe(400);
+    } as never);
+    expect(actionStatus(noConfirm)).toBe(400);
+    expect(actionData(noConfirm)?.code).toBe("CONFIRM_REQUIRED");
     expect(mocks.deletePanelStoreLink).not.toHaveBeenCalled();
 
-    const response = (await action({
+    const result = await action({
       request: formRequest({ intent: "delete", linkId: "link-1", confirm: "eliminar" }),
       params: {},
       context: {},
-    } as never)) as Response;
+    } as never);
     expect(mocks.deletePanelStoreLink).toHaveBeenCalledWith(
-      context.runtime.api,
-      apiContext,
+      runtime.api,
+      { storeSlug: "luna", cookie: undefined, clientIp: undefined },
       "link-1",
     );
-    expect(response.headers.get("location")).toContain("ok=link-deleted");
+    expect(result).not.toBeInstanceOf(Response);
+    expect(actionData(result)).toMatchObject({
+      ok: true,
+      intent: "delete",
+      linkId: "link-1",
+      code: "link-deleted",
+    });
   });
 
-  it("reordena subiendo/bajando un enlace y rechaza los extremos", async () => {
+  it("reorder devuelve ok con code link-reordered y rechaza los extremos", async () => {
     mocks.listPanelStoreLinks.mockResolvedValue({
       items: [
         { id: "a", label: "A", url: "/a", sortOrder: 0 },
@@ -207,32 +238,38 @@ describe("action de /panel-admin/enlaces", () => {
       limit: 10,
     });
 
-    const response = (await action({
+    const response = await action({
       request: formRequest({ intent: "reorder", linkId: "b", direction: "up" }),
       params: {},
       context: {},
-    } as never)) as Response;
+    } as never);
     expect(mocks.reorderPanelStoreLinks).toHaveBeenCalledWith(
-      context.runtime.api,
-      apiContext,
+      runtime.api,
+      { storeSlug: "luna", cookie: undefined, clientIp: undefined },
       { ids: ["b", "a", "c"] },
     );
-    expect(response.headers.get("location")).toContain("ok=link-reordered");
+    expect(actionData(response)).toMatchObject({
+      ok: true,
+      intent: "reorder",
+      code: "link-reordered",
+    });
 
-    const edge = (await action({
+    const edge = await action({
       request: formRequest({ intent: "reorder", linkId: "a", direction: "up" }),
       params: {},
       context: {},
-    } as never)) as { init?: { status?: number } };
-    expect(edge.init?.status).toBe(400);
+    } as never);
+    expect(actionStatus(edge)).toBe(400);
+    expect(actionData(edge)?.code).toBe("REORDER_EXTREME");
   });
 
   it("devuelve 400 en acciones desconocidas", async () => {
-    const result = (await action({
+    const result = await action({
       request: formRequest({ intent: "otra" }),
       params: {},
       context: {},
-    } as never)) as { init?: { status?: number } };
-    expect(result.init?.status).toBe(400);
+    } as never);
+    expect(actionStatus(result)).toBe(400);
+    expect(actionData(result)?.code).toBe("UNKNOWN_INTENT");
   });
 });

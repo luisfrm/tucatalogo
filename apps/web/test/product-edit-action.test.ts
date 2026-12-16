@@ -55,6 +55,8 @@ vi.mock("~/lib/runtime.server", () => ({
   fail: vi.fn(),
 }));
 
+import { ApiClientError } from "@tucatalogo/api-client";
+
 import { action } from "../app/routes/panel-admin/product-edit";
 
 const DATA_URL =
@@ -66,12 +68,34 @@ function actionRequest(url: string, fields: Record<string, string>): Request {
   return new Request(url, { method: "POST", body: form });
 }
 
-function redirectResult(result: unknown): { status: number; location: string } {
-  expect(result).toBeInstanceOf(Response);
-  const response = result as Response;
+interface ActionDataView {
+  ok?: boolean;
+  intent?: string;
+  code?: string;
+  status?: number;
+  reason?: string;
+  fieldErrors?: Record<string, string>;
+  data?: unknown;
+  init?: { status?: number };
+}
+
+function actionResult(result: unknown): {
+  status?: number;
+  location: string | null;
+  data: ActionDataView | undefined;
+} {
+  if (result instanceof Response) {
+    return {
+      status: result.status,
+      location: result.headers.get("location"),
+      data: undefined,
+    };
+  }
+  const value = result as { data?: ActionDataView; init?: { status?: number } };
   return {
-    status: response.status,
-    location: response.headers.get("location") ?? "",
+    status: value.init?.status,
+    location: null,
+    data: value.data,
   };
 }
 
@@ -80,12 +104,24 @@ beforeEach(() => {
   mocks.readStoreSession.mockResolvedValue({ data: { storeId: "store-1" } });
   mocks.getPanelStore.mockResolvedValue({ currency: "USD" });
   mocks.updatePanelProduct.mockResolvedValue({ id: "prod-1", isActive: true });
-  mocks.setPanelProductStatus.mockResolvedValue({});
+  mocks.setPanelProductStatus.mockResolvedValue({ id: "prod-1", isActive: false });
+  mocks.deletePanelProduct.mockResolvedValue(undefined);
+  mocks.uploadPanelProductImage.mockResolvedValue({ id: "img-1" });
+  mocks.deletePanelProductImage.mockResolvedValue(undefined);
+  mocks.updatePanelProductImage.mockResolvedValue({ id: "img-1" });
+  mocks.reorderPanelProductImages.mockResolvedValue({ id: "prod-1", images: [] });
+  mocks.getPanelProduct.mockResolvedValue({
+    id: "prod-1",
+    images: [
+      { id: "img-1", alt: "A" },
+      { id: "img-2", alt: "B" },
+    ],
+  });
 });
 
 describe("action de /panel-admin/productos/:id con Request .data", () => {
-  it("update redirige a la ficha canónica con ok=product-updated", async () => {
-    const result = redirectResult(
+  it("update devuelve ok con code product-updated (sin redirect ni ?ok=)", async () => {
+    const result = actionResult(
       await action({
         request: actionRequest(DATA_URL, {
           intent: "update",
@@ -113,16 +149,44 @@ describe("action de /panel-admin/productos/:id con Request .data", () => {
         categoryId: null,
       },
     );
-    expect(result.status).toBe(303);
-    expect(result.location).toBe(
-      "/panel-admin/productos/prod-1?tab=imagenes&siteId=luna&ok=product-updated",
-    );
-    expect(result.location).not.toContain(".data");
-    expect(result.location).not.toContain("_routes");
+    expect(result.location).toBeNull();
+    expect(result.data).toMatchObject({
+      ok: true,
+      intent: "product-edit",
+      code: "product-updated",
+    });
   });
 
-  it("toggle-status redirige a la ficha canónica con ok=product-status", async () => {
-    const result = redirectResult(
+  it("update inválido devuelve {ok:false, code, fieldErrors} con 400", async () => {
+    const result = actionResult(
+      await action({
+        request: actionRequest(DATA_URL, {
+          intent: "update",
+          name: "",
+          slug: "sandalias-rojas",
+          price: "49,90",
+          categoryId: "",
+          description: "",
+          isActive: "true",
+        }),
+        params: { id: "prod-1" },
+        context: {},
+      } as never),
+    );
+
+    expect(mocks.updatePanelProduct).not.toHaveBeenCalled();
+    expect(mocks.updatePanelProduct).not.toHaveBeenCalled();
+    expect(result.status).toBe(400);
+    expect(result.data).toMatchObject({
+      ok: false,
+      intent: "product-edit",
+      code: "VALIDATION_ERROR",
+    });
+    expect(result.data?.fieldErrors?.name).toBeTruthy();
+  });
+
+  it("toggle-status devuelve ok con code product-status", async () => {
+    const result = actionResult(
       await action({
         request: actionRequest(DATA_URL, { intent: "toggle-status", isActive: "false" }),
         params: { id: "prod-1" },
@@ -136,11 +200,126 @@ describe("action de /panel-admin/productos/:id con Request .data", () => {
       "prod-1",
       { isActive: false },
     );
-    expect(result.status).toBe(303);
-    expect(result.location).toBe(
-      "/panel-admin/productos/prod-1?tab=imagenes&siteId=luna&ok=product-status",
+    expect(result.location).toBeNull();
+    expect(result.data).toMatchObject({ ok: true, intent: "toggle-status", code: "product-status" });
+  });
+
+  it("error del API devuelve fallo tipado con code/fieldErrors (4xx)", async () => {
+    mocks.setPanelProductStatus.mockRejectedValueOnce(
+      new ApiClientError(403, "FORBIDDEN", "No permitido", "STORE_SUSPENDED_BY_ADMIN"),
     );
+    const result = actionResult(
+      await action({
+        request: actionRequest(DATA_URL, { intent: "toggle-status", isActive: "false" }),
+        params: { id: "prod-1" },
+        context: {},
+      } as never),
+    );
+    expect(result.status).toBe(403);
+    expect(result.data).toMatchObject({
+      ok: false,
+      intent: "toggle-status",
+      code: "FORBIDDEN",
+      reason: "STORE_SUSPENDED_BY_ADMIN",
+    });
+    expect(result.data?.fieldErrors).toEqual({});
+  });
+
+  it("delete-product redirige a la lista canónica sin .data ni _routes", async () => {
+    const result = actionResult(
+      await action({
+        request: actionRequest(DATA_URL, { intent: "delete-product", confirm: "eliminar" }),
+        params: { id: "prod-1" },
+        context: {},
+      } as never),
+    );
+
+    expect(mocks.deletePanelProduct).toHaveBeenCalledWith(
+      runtime.api,
+      { storeSlug: "luna", cookie: undefined, clientIp: undefined },
+      "prod-1",
+    );
+    expect(result.status).toBe(303);
+    expect(result.location).toBe("/panel-admin/productos?ok=product-deleted&siteId=luna");
     expect(result.location).not.toContain(".data");
     expect(result.location).not.toContain("_routes");
+  });
+
+  it("upload-image devuelve ok con code image-uploaded y valida el archivo", async () => {
+    const form = new FormData();
+    form.set("intent", "upload-image");
+    form.set("alt", "Foto");
+    form.set("full", new File([Uint8Array.from([1, 2, 3])], "full.webp", { type: "image/webp" }));
+    form.set("thumb", new File([Uint8Array.from([4, 5])], "thumb.webp", { type: "image/webp" }));
+    const result = actionResult(
+      await action({
+        request: new Request(DATA_URL, { method: "POST", body: form }),
+        params: { id: "prod-1" },
+        context: {},
+      } as never),
+    );
+    expect(mocks.uploadPanelProductImage).toHaveBeenCalledTimes(1);
+    expect(result.data).toMatchObject({ ok: true, intent: "upload-image", code: "image-uploaded" });
+
+    const missing = actionResult(
+      await action({
+        request: actionRequest(DATA_URL, { intent: "upload-image", alt: "Foto" }),
+        params: { id: "prod-1" },
+        context: {},
+      } as never),
+    );
+    expect(missing.status).toBe(400);
+    expect(missing.data).toMatchObject({ ok: false, code: "IMAGE_MISSING" });
+  });
+
+  it("delete-image, update-image y reorder-images devuelven ok sin redirect", async () => {
+    const deleted = actionResult(
+      await action({
+        request: actionRequest(DATA_URL, {
+          intent: "delete-image",
+          imageId: "img-1",
+          confirm: "eliminar",
+        }),
+        params: { id: "prod-1" },
+        context: {},
+      } as never),
+    );
+    expect(deleted.data).toMatchObject({ ok: true, intent: "delete-image", code: "image-deleted" });
+
+    const updated = actionResult(
+      await action({
+        request: actionRequest(DATA_URL, {
+          intent: "update-image",
+          imageId: "img-1",
+          alt: "Nuevo texto",
+        }),
+        params: { id: "prod-1" },
+        context: {},
+      } as never),
+    );
+    expect(updated.data).toMatchObject({ ok: true, intent: "update-image", code: "image-updated" });
+
+    const reordered = actionResult(
+      await action({
+        request: actionRequest(DATA_URL, {
+          intent: "reorder-images",
+          imageId: "img-2",
+          direction: "up",
+        }),
+        params: { id: "prod-1" },
+        context: {},
+      } as never),
+    );
+    expect(mocks.reorderPanelProductImages).toHaveBeenCalledWith(
+      runtime.api,
+      { storeSlug: "luna", cookie: undefined, clientIp: undefined },
+      "prod-1",
+      { ids: ["img-2", "img-1"] },
+    );
+    expect(reordered.data).toMatchObject({
+      ok: true,
+      intent: "reorder-images",
+      code: "images-reordered",
+    });
   });
 });
