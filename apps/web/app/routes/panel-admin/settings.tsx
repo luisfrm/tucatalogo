@@ -302,6 +302,7 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
               confirmLabel="Quitar logo"
               intent="delete-logo"
               disabled={pending}
+              loading={pending}
               fetcher={fetcher}
             />
           ) : null}
@@ -338,7 +339,7 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
             </PanelAlert>
             <fetcher.Form method="post">
               <input type="hidden" name="intent" value="reactivate" />
-              <Button type="submit" disabled={pending}>
+              <Button type="submit" loading={pending}>
                 Reactivar tienda
               </Button>
             </fetcher.Form>
@@ -378,7 +379,7 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
                 Entiendo que la tienda dejará de ser pública (404) hasta que la reactive.
               </label>
               <div>
-                <Button type="submit" variant="secondary" disabled={pending}>
+                <Button type="submit" variant="secondary" loading={pending}>
                   Suspender tienda
                 </Button>
               </div>
@@ -445,7 +446,7 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
               Entiendo que esta acción es permanente y no se puede deshacer.
             </label>
             <div>
-              <Button type="submit" variant="danger" disabled={pending}>
+              <Button type="submit" variant="danger" loading={pending}>
                 Eliminar tienda definitivamente
               </Button>
             </div>

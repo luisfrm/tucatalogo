@@ -310,7 +310,7 @@ function ImageRow({
             className="block h-9 w-full rounded-[var(--radius-sm)] border-[length:var(--border-width)] border-border-strong bg-surface px-2 text-base sm:text-xs focus-visible:border-[var(--color-ring)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
           />
         </label>
-        <Button type="submit" variant="ghost" size="sm" disabled={pendingAction}>
+        <Button type="submit" variant="ghost" size="sm" loading={pendingAction}>
           Guardar
         </Button>
       </fetcher.Form>
@@ -326,7 +326,8 @@ function ImageRow({
               type="submit"
               variant="ghost"
               size="icon"
-              disabled={pendingAction || index === 0}
+              disabled={index === 0}
+              loading={pendingAction && index !== 0}
               aria-label={`Subir imagen ${index + 1}`}
             >
               ↑
@@ -340,7 +341,8 @@ function ImageRow({
               type="submit"
               variant="ghost"
               size="icon"
-              disabled={pendingAction || index === total - 1}
+              disabled={index === total - 1}
+              loading={pendingAction && index !== total - 1}
               aria-label={`Bajar imagen ${index + 1}`}
             >
               ↓
@@ -370,7 +372,7 @@ function ImageRow({
                 />
                 Confirmo que quiero eliminar esta imagen.
               </label>
-              <Button type="submit" variant="danger" size="sm" disabled={pendingAction}>
+              <Button type="submit" variant="danger" size="sm" loading={pendingAction}>
                 Eliminar imagen
               </Button>
             </fetcher.Form>
@@ -443,7 +445,7 @@ export default function PanelProductEdit({ loaderData }: Route.ComponentProps) {
           <fetcher.Form method="post">
             <input type="hidden" name="intent" value="toggle-status" />
             <input type="hidden" name="isActive" value={product.isActive ? "false" : "true"} />
-            <Button type="submit" variant="secondary" size="sm" disabled={pending}>
+            <Button type="submit" variant="secondary" size="sm" loading={pending}>
               {product.isActive ? "Ocultar en la tienda" : "Mostrar en la tienda"}
             </Button>
           </fetcher.Form>
@@ -515,7 +517,7 @@ export default function PanelProductEdit({ loaderData }: Route.ComponentProps) {
               Confirmo que quiero eliminar “{product.name}” del catálogo.
             </label>
             <div>
-              <Button type="submit" variant="danger" size="sm">
+              <Button type="submit" variant="danger" size="sm" loading={pending}>
                 Eliminar producto
               </Button>
             </div>

@@ -172,9 +172,14 @@ export default function PanelLogin({ loaderData }: Route.ComponentProps) {
             />
           </Field>
 
-          <Button type="submit" fullWidth disabled={pending}>
-            {pending ? "Entrando…" : "Iniciar sesión"}
+          <Button type="submit" fullWidth loading={pending}>
+            Iniciar sesión
           </Button>
+          {pending ? (
+            <p role="status" className="text-center text-xs text-text-muted">
+              Entrando…
+            </p>
+          ) : null}
 
           <div className="flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between">
             <Link

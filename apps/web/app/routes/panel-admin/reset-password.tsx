@@ -174,9 +174,14 @@ export default function PanelResetPassword({ loaderData }: Route.ComponentProps)
               />
             </Field>
 
-            <Button type="submit" fullWidth disabled={pending}>
-              {pending ? "Guardando…" : "Cambiar contraseña"}
+            <Button type="submit" fullWidth loading={pending}>
+              Cambiar contraseña
             </Button>
+            {pending ? (
+              <p role="status" className="text-center text-xs text-text-muted">
+                Guardando…
+              </p>
+            ) : null}
 
             <Link
               to={panelHref("recuperar", { siteId: loaderData.siteId })}

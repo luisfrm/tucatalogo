@@ -390,13 +390,14 @@ export function ProductForm({
       ) : null}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={submitting}>
-          {submitting
-            ? (uploadStatus ?? "Guardando...")
-            : mode === "create"
-              ? "Crear producto"
-              : "Guardar cambios"}
+        <Button type="submit" loading={submitting}>
+          {mode === "create" ? "Crear producto" : "Guardar cambios"}
         </Button>
+        {submitting ? (
+          <span role="status" className="text-xs text-text-muted">
+            {uploadStatus ?? "Guardando…"}
+          </span>
+        ) : null}
         <span className="text-xs text-text-muted">
           {mode === "create"
             ? stagedImages.length > 0

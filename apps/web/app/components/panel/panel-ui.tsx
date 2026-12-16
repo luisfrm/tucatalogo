@@ -349,6 +349,7 @@ export function ConfirmDeleteDialog({
   intent,
   fields,
   disabled,
+  loading = false,
   fetcher,
 }: {
   triggerLabel?: string;
@@ -358,6 +359,7 @@ export function ConfirmDeleteDialog({
   intent: string;
   fields?: Record<string, string>;
   disabled?: boolean;
+  loading?: boolean;
   fetcher?: FetcherWithComponents<PanelActionData>;
 }) {
   const [open, setOpen] = useState(false);
@@ -381,7 +383,7 @@ export function ConfirmDeleteDialog({
             Cancelar
           </Button>
         </AlertDialogCancel>
-        <Button type="submit" variant="danger" size="md" disabled={disabled}>
+        <Button type="submit" variant="danger" size="md" disabled={disabled} loading={loading}>
           {confirmLabel}
         </Button>
       </AlertDialogFooter>
