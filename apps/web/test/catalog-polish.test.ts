@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { PublicCategory } from "@tucatalogo/types";
 
 import catalogoSource from "../app/routes/catalogo.tsx?raw";
+import productSource from "../app/routes/product.tsx?raw";
 import sidebarSource from "../app/components/catalog-filters-sidebar.tsx?raw";
 import sortSource from "../app/components/catalog-sort.tsx?raw";
 import modalSource from "../app/components/mobile-filter-modal.tsx?raw";
@@ -345,38 +346,144 @@ describe("filtros, precio máximo y cards (#24)", () => {
     expect(modalSource).toContain("Aplicar");
   });
 
-  it("cards planas: sin sombra/zoom/translate, hover solo borde, token surface-container y tipografía body", () => {
+  const cardProduct = {
+    id: "p1",
+    name: "Botas",
+    slug: "botas",
+    priceMinor: 4200,
+    currency: "USD" as const,
+    categorySlug: "ojos" as string | null,
+    sortOrder: 0,
+    image: null,
+    priceLabel: "42,00 US$",
+  };
+  const cardImage = {
+    id: "img1",
+    alt: "Botas",
+    width: 1200,
+    height: 1500,
+    sortOrder: 0,
+    fullUrl: "https://bucket.tucatalogo.live/full.webp",
+    thumbUrl: "https://bucket.tucatalogo.live/thumb.webp",
+  };
+
+  it("cards planas con inset, imagen al radio de la card y tokens semánticos", () => {
     const html = renderRoute(
       "/producto/botas",
       createElement(ProductCard, {
-        product: {
-          id: "p1",
-          name: "Botas",
-          slug: "botas",
-          priceMinor: 4200,
-          currency: "USD",
-          categorySlug: "ojos",
-          sortOrder: 0,
-          image: null,
-          priceLabel: "42,00 US$",
-        },
+        product: cardProduct,
         siteId: null,
+        categoryLabel: "Ojos",
       }),
     );
-    expect(html).not.toContain("shadow-sm");
+    expect(html).not.toContain("shadow");
     expect(html).not.toContain("hover:shadow-md");
     expect(html).not.toContain("hover:-translate-y-0.5");
     expect(html).not.toContain("scale-[1.03]");
     expect(html).not.toContain("uppercase");
     expect(html).toContain("hover:border-primary");
-    expect(html).toContain("bg-surface-container");
+    expect(html).toContain("rounded-[var(--radius-card,var(--radius-lg))]");
+    expect(html).toMatch(
+      /overflow-hidden rounded-\[var\(--radius-card,var\(--radius-lg\)\)\] bg-surface-container/,
+    );
     expect(html).toContain("font-body");
     expect(html).not.toContain("font-heading");
     expect(html).toContain("text-price");
+    expect(html).toContain("tabular-nums");
     expect(html).toContain("p-2");
-    expect(html).toContain("sm:p-4");
-    expect(html).toContain("gap-1");
+    expect(html).toContain("sm:p-3");
+    expect(html).not.toContain("sm:p-4");
     expect(productCardSource).not.toContain("group-hover:scale");
+  });
+
+  it("fila única: título a la izquierda, precio a la derecha y línea secundaria debajo", () => {
+    const html = renderRoute(
+      "/producto/botas",
+      createElement(ProductCard, {
+        product: cardProduct,
+        siteId: null,
+        categoryLabel: "Ojos",
+      }),
+    );
+    expect(html).toMatch(/<div class="flex items-start justify-between gap-2">/);
+    expect(html).toMatch(/<h2 class="min-w-0 line-clamp-2[^"]*">Botas<\/h2>/);
+    expect(html).toMatch(
+      /<p class="shrink-0 whitespace-nowrap[^"]*tabular-nums[^"]*text-price[^"]*">42,00 US\$<\/p>/,
+    );
+    expect(html).toMatch(
+      /<h2[^>]*>Botas<\/h2><p[^>]*>42,00 US\$<\/p><\/div><span class="text-xs[^"]*text-accent">Ojos<\/span>/,
+    );
+  });
+
+  it("línea secundaria: nombre real de la ruta con fallback humanizado", () => {
+    const real = renderRoute(
+      "/producto/botas",
+      createElement(ProductCard, {
+        product: { ...cardProduct, categorySlug: "cuidado-facial" },
+        siteId: null,
+        categoryLabel: "Rostro",
+      }),
+    );
+    expect(real).toContain(">Rostro</span>");
+    expect(real).not.toContain("Cuidado facial");
+
+    const fallback = renderRoute(
+      "/producto/botas",
+      createElement(ProductCard, {
+        product: { ...cardProduct, categorySlug: "cuidado-facial" },
+        siteId: null,
+      }),
+    );
+    expect(fallback).toContain(">Cuidado facial</span>");
+  });
+
+  it("producto sin categoría: sin línea secundaria vacía ni placeholder", () => {
+    const html = renderRoute(
+      "/producto/botas",
+      createElement(ProductCard, {
+        product: { ...cardProduct, categorySlug: null },
+        siteId: null,
+        categoryLabel: "Ojos",
+      }),
+    );
+    expect(html).not.toContain("text-accent");
+    expect(html).not.toContain("Sin categoría");
+    expect(html).not.toContain("Ojos");
+  });
+
+  it("StoreImage lazy con sizes por grilla (catálogo 2/3 col; relacionados 2/3/4 col)", () => {
+    const catalog = renderRoute(
+      "/catalogo",
+      createElement(ProductCard, {
+        product: { ...cardProduct, image: cardImage },
+        siteId: null,
+        categoryLabel: "Ojos",
+      }),
+    );
+    expect(catalog).toContain('loading="lazy"');
+    expect(catalog).toContain('sizes="(min-width: 1024px) 25vw, 50vw"');
+
+    const related = renderRoute(
+      "/producto/botas",
+      createElement(ProductCard, {
+        product: { ...cardProduct, image: cardImage },
+        siteId: null,
+        headingTag: "h3",
+        sizes: "(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw",
+      }),
+    );
+    expect(related).toContain('sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"');
+    expect(related).toMatch(/<h3 class="min-w-0 line-clamp-2/);
+  });
+
+  it("las rutas resuelven el nombre real de categoría para la línea secundaria", () => {
+    expect(catalogoSource).toContain("categoryLabels");
+    expect(catalogoSource).toMatch(
+      /categoryLabel=\{\s*product\.categorySlug\s*\?\s*categoryLabels\.get\(product\.categorySlug\)\s*\?\?\s*null\s*:\s*null\s*\}/,
+    );
+    expect(productSource).toContain("product.category.name");
+    expect(productSource).toContain('headingTag="h3"');
+    expect(productSource).toContain("33vw");
   });
 
   it("grilla móvil gap-2 y estados vacíos planos con acción primary", () => {
