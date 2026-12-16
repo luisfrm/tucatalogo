@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 // El Layout de root usa los componentes de documento del framework, que en SSR
 // de tests exigen `<HydratedRouter>`; el resto del router es el real.
 vi.mock("react-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("react-router")>();
+  const actual = (await importOriginal()) as Record<string, unknown>;
   return {
     ...actual,
     Meta: () => null,

@@ -11,7 +11,7 @@ import {
 
 // `Meta`/`Links` del framework exigen `<HydratedRouter>` en SSR de tests.
 vi.mock("react-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("react-router")>();
+  const actual = (await importOriginal()) as Record<string, unknown>;
   return {
     ...actual,
     Meta: () => null,
