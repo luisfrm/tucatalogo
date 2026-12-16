@@ -9,7 +9,8 @@
     "./constants": "./src/constants/index.ts",
     "./libs": "./src/libs/index.ts",
     "./social-meta": "./src/libs/social-meta.ts",
-    "./security-headers": "./src/libs/security-headers.ts"
+    "./security-headers": "./src/libs/security-headers.ts",
+    "./testing": "./src/testing/action-request.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
