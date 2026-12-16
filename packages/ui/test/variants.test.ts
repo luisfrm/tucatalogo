@@ -121,6 +121,17 @@ describe("Input", () => {
     expect(invalid).toContain("aria-[invalid=true]:border-[var(--color-danger)]");
     expect(invalid).not.toMatch(/(^|\s)border-\[var\(--color-danger\)\]/);
   });
+
+  it("documenta que el output crudo de state:invalid exige aria-invalid=true", () => {
+    // `inputVariants({ state: "invalid" })` no emite un borde plano de peligro:
+    // pinta borde/ring danger mediante los selectores `aria-[invalid=true]:...`.
+    // Si se usa el output crudo, el control debe llevar `aria-invalid="true"`
+    // (el componente Input lo añade desde invalid/error/state).
+    const invalid = inputVariants({ state: "invalid" });
+    expect(invalid).toContain("aria-[invalid=true]:border-[var(--color-danger)]");
+    expect(invalid).toContain("aria-[invalid=true]:focus-visible:ring-[var(--color-danger)]");
+    expect(invalid).toMatch(/focus-visible:border-\[var\(--color-danger\)\]/);
+  });
 });
 
 describe("SelectTrigger", () => {
