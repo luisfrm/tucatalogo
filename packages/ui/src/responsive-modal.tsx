@@ -13,6 +13,7 @@ import {
 } from "react";
 
 import { cn } from "./cn";
+import { isActiveDragPointer } from "./responsive-modal-drag";
 
 /**
  * Modal responsive sobre `@radix-ui/react-dialog`:
@@ -171,7 +172,7 @@ export function ResponsiveModalContent({
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (dragStartY.current === null) return;
-    if (dragPointerId.current !== null && event.pointerId !== dragPointerId.current) return;
+    if (!isActiveDragPointer(dragPointerId.current, event.pointerId)) return;
     const delta = Math.max(0, event.clientY - dragStartY.current);
     dragOffsetRef.current = delta;
     setDragOffset(delta);
@@ -192,6 +193,21 @@ export function ResponsiveModalContent({
     if (allowClose && delta >= DRAG_CLOSE_THRESHOLD) {
       context.close();
     }
+  };
+
+  const handlePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!isActiveDragPointer(dragPointerId.current, event.pointerId)) return;
+    finishDrag(true, event.clientY);
+  };
+
+  const handlePointerCancel = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!isActiveDragPointer(dragPointerId.current, event.pointerId)) return;
+    finishDrag(false);
+  };
+
+  const handleLostPointerCapture = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!isActiveDragPointer(dragPointerId.current, event.pointerId)) return;
+    finishDrag(false);
   };
 
   const transformStyle =
@@ -225,9 +241,9 @@ export function ResponsiveModalContent({
           className="touch-none select-none lg:pointer-events-none lg:touch-auto lg:select-auto"
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
-          onPointerUp={(event) => finishDrag(true, event.clientY)}
-          onPointerCancel={() => finishDrag(false)}
-          onLostPointerCapture={() => finishDrag(false)}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
+          onLostPointerCapture={handleLostPointerCapture}
         >
           <div
             aria-hidden="true"

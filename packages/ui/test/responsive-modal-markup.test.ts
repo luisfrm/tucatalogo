@@ -107,6 +107,11 @@ describe("ResponsiveModal (SSR y encapisulado de Radix)", () => {
     expect(source).toContain("min-h-8");
     expect(source).toContain("onLostPointerCapture");
     expect(source).toContain("onPointerCancel");
+    expect(source).toContain("isActiveDragPointer");
+    // up/cancel/lostpointercapture ignoran punteros distintos al que inició el drag.
+    expect(source).toMatch(/handlePointerUp[\s\S]*isActiveDragPointer/);
+    expect(source).toMatch(/handlePointerCancel[\s\S]*isActiveDragPointer/);
+    expect(source).toMatch(/handleLostPointerCapture[\s\S]*isActiveDragPointer/);
     expect(source).toContain(
       'button, a, input, textarea, select, label, [role="button"], [role="link"], [contenteditable]:not([contenteditable="false"])',
     );
