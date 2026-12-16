@@ -40,12 +40,16 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
 
     const header = page.locator("header");
     await expect(header).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Inicio" })).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Catálogo" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Navegación principal" })).toHaveCount(0);
+    await expect(header.getByRole("link")).toHaveCount(1);
+    await expect(header.getByRole("link")).toHaveAttribute("href", "/");
     await expect(page.locator('form[role="search"][action="/catalogo"] input[name="q"]')).toBeVisible();
+    await expect(page.locator('form[role="search"][action="/catalogo"] button')).toHaveCount(0);
 
-    // Botón de modo con texto visible en español.
-    await expect(page.getByRole("button", { name: /modo oscuro/i })).toBeVisible();
+    // Botón de modo solo icono: el nombre accesible es su aria-label.
+    const modeToggle = page.getByRole("button", { name: /modo oscuro/i });
+    await expect(modeToggle).toBeVisible();
+    await expect(modeToggle).toHaveText("");
 
     // Fuera de alcance: sin Bolso/Agregar/Envío gratis/Instagram/newsletter/chatbot.
     await expect(page.getByText("Bolso")).toHaveCount(0);
@@ -55,9 +59,13 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
     await expect(page.getByText(/newsletter/i)).toHaveCount(0);
     await expect(page.getByText(/Chatbot/i)).toHaveCount(0);
 
-    await expect(page.locator("footer").getByRole("link", { name: "Inicio" })).toBeVisible();
-    await expect(page.locator("footer").getByRole("link", { name: "Catálogo" })).toBeVisible();
-    await expect(page.locator("footer")).toContainText(`© ${new Date().getFullYear()}`);
+    const footer = page.locator("footer");
+    await expect(footer.getByRole("link", { name: "Inicio", exact: true })).toHaveCount(0);
+    await expect(footer.getByRole("link", { name: "Catálogo", exact: true })).toHaveCount(0);
+    await expect(footer).toContainText("Catálogo");
+    await expect(footer).toContainText(`© ${new Date().getFullYear()}`);
+    await expect(footer).toContainText(/Precios en [A-Z]{3}/);
+    await expect(page.getByRole("button", { name: "Abrir menú de navegación" })).toHaveCount(0);
   });
 
   await test.step("escritorio 1280: sidebar de filtros, contador, orden y grilla de productos", async () => {
@@ -67,8 +75,8 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
     const aside = page.locator('aside[aria-label="Filtros de producto"]');
     await expect(aside).toBeVisible();
     await expect(aside.getByRole("heading", { name: "Categoría" })).toBeVisible();
-    await expect(aside.getByRole("link", { name: "Todas" })).toBeVisible();
-    await expect(aside.getByRole("link", { name: "Sandalias (10)" })).toBeVisible();
+    await expect(aside.getByRole("link", { name: "Todos" })).toBeVisible();
+    await expect(aside.getByRole("link", { name: "Sandalias", exact: true })).toBeVisible();
     await expect(aside.getByRole("link", { name: "Limpiar" })).toHaveAttribute("href", "/catalogo");
 
     await expect(page.getByText("10 productos", { exact: true })).toBeVisible();
@@ -106,24 +114,28 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
     await page.goto(`${base}/catalogo`);
 
     const aside = page.locator('aside[aria-label="Filtros de producto"]');
-    const price = aside.getByRole("spinbutton", { name: /Precio máximo/ });
+    const price = aside.getByRole("textbox", { name: /Precio máximo/ });
     await expect(price).toBeVisible();
-    await expect(price).toHaveAttribute("type", "number");
-    await expect(price).toHaveAttribute("min", "0");
-    await expect(price).toHaveAttribute("max", "1000000");
-    await expect(price).toHaveAttribute("step", "0.01");
+    await expect(price).toHaveAttribute("type", "text");
     await expect(price).toHaveAttribute("inputmode", "decimal");
+    await expect(aside.getByRole("button", { name: "Aplicar" })).toHaveCount(0);
 
-    // Valor inválido: error accesible junto al input, no navega ni borra el filtro.
+    // Valor inválido con Enter y con blur: error accesible junto al input, no navega ni borra el filtro.
     await price.fill("-5");
-    await aside.getByRole("button", { name: "Aplicar" }).click();
+    await price.press("Enter");
+    await expect(aside.getByRole("alert")).toBeVisible();
+    await expect(price).toHaveAttribute("aria-invalid", "true");
+    await expect(page).toHaveURL(/\/catalogo$/);
+
+    await price.fill("abc");
+    await price.blur();
     await expect(aside.getByRole("alert")).toBeVisible();
     await expect(price).toHaveAttribute("aria-invalid", "true");
     await expect(page).toHaveURL(/\/catalogo$/);
 
     // 49 EUR = 4900 (unidad mínima) queda por debajo de los productos de 49,90.
     await price.fill("49");
-    await aside.getByRole("button", { name: "Aplicar" }).click();
+    await price.press("Enter");
     await expect
       .poll(() => new URL(page.url()).searchParams.get("maxPrice"))
       .toBe("4900");
@@ -133,15 +145,26 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
     // 50 EUR = 5000 incluye los 10 productos (49,90) y el campo refleja el valor al recargar.
     await page.goto(`${base}/catalogo?maxPrice=5000`);
     await expect(page.getByText("10 productos", { exact: true })).toBeVisible();
-    await expect(aside.getByRole("spinbutton", { name: /Precio máximo/ })).toHaveValue("50");
+    await expect(aside.getByRole("textbox", { name: /Precio máximo/ })).toHaveValue("50");
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       "href",
       new RegExp("maxPrice=5000"),
     );
 
-    // Vaciar el campo y aplicar quita maxPrice de la URL.
-    await aside.getByRole("spinbutton", { name: /Precio máximo/ }).fill("");
-    await aside.getByRole("button", { name: "Aplicar" }).click();
+    // Al perder el foco (blur) aplica solo si el valor difiere del aplicado.
+    await page.goto(`${base}/catalogo`);
+    const blurPrice = aside.getByRole("textbox", { name: /Precio máximo/ });
+    await blurPrice.fill("50");
+    await blurPrice.blur();
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("maxPrice"))
+      .toBe("5000");
+
+    // Vaciar el campo y salir aplica (quita maxPrice de la URL).
+    await page.goto(`${base}/catalogo?maxPrice=5000`);
+    const clearPrice = aside.getByRole("textbox", { name: /Precio máximo/ });
+    await clearPrice.fill("");
+    await clearPrice.blur();
     await expect
       .poll(() => new URL(page.url()).searchParams.has("maxPrice"))
       .toBe(false);
@@ -150,7 +173,7 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
     const corrupt = await page.goto(`${base}/catalogo?maxPrice=abc`);
     expect(corrupt?.status()).toBe(200);
     await expect(page.getByText("10 productos", { exact: true })).toBeVisible();
-    await expect(aside.getByRole("spinbutton", { name: /Precio máximo/ })).toHaveValue("");
+    await expect(aside.getByRole("textbox", { name: /Precio máximo/ })).toHaveValue("");
   });
 
   await test.step("búsqueda global y estados vacíos", async () => {
@@ -279,7 +302,7 @@ test("catálogo: filtros conservan el scroll sin recargar ni llamar al API", asy
   const aside = page.locator('aside[aria-label="Filtros de producto"]');
 
   await test.step("categoría en el sidebar", async () => {
-    await aside.getByRole("link", { name: "Sandalias (10)" }).click();
+    await aside.getByRole("link", { name: "Sandalias", exact: true }).click();
     await expect
       .poll(() => new URL(page.url()).searchParams.get("category"))
       .toBe(CATEGORY_SLUG);
@@ -287,9 +310,9 @@ test("catálogo: filtros conservan el scroll sin recargar ni llamar al API", asy
   });
 
   await test.step("precio máximo desde el sidebar", async () => {
-    const price = aside.getByRole("spinbutton", { name: /Precio máximo/ });
+    const price = aside.getByRole("textbox", { name: /Precio máximo/ });
     await price.fill("50");
-    await aside.getByRole("button", { name: "Aplicar" }).click();
+    await price.press("Enter");
     await expect
       .poll(() => new URL(page.url()).searchParams.get("maxPrice"))
       .toBe("5000");
@@ -342,7 +365,7 @@ test("catálogo: URL compartida, recarga directa y quitar filtros conservan scro
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(250);
 
   const aside = page.locator('aside[aria-label="Filtros de producto"]');
-  await aside.getByRole("link", { name: "Todas" }).click();
+  await aside.getByRole("link", { name: "Todos" }).click();
   await expect.poll(() => new URL(page.url()).searchParams.has("category")).toBe(false);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(250);
 
@@ -379,7 +402,7 @@ test("catálogo: chips móviles y modal conservan el scroll", async ({ page }) =
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
   await trigger.evaluate((el) => (el as HTMLElement).click());
   await expect(dialog).toBeVisible();
-  await dialog.getByText("Sandalias (10)", { exact: true }).click();
+  await dialog.getByText("Sandalias", { exact: true }).click();
   await dialog.getByRole("button", { name: "Aplicar" }).click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(() => new URL(page.url()).searchParams.get("category")).toBe(CATEGORY_SLUG);
@@ -388,7 +411,7 @@ test("catálogo: chips móviles y modal conservan el scroll", async ({ page }) =
   // Chip de categoría (clic programático para no desplazar antes de medir).
   await page
     .getByRole("navigation", { name: "Categorías" })
-    .getByRole("link", { name: "Todas" })
+    .getByRole("link", { name: "Todos" })
     .evaluate((link) => (link as HTMLElement).click());
   await expect.poll(() => new URL(page.url()).searchParams.has("category")).toBe(false);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
@@ -401,7 +424,7 @@ test("Precio máximo: error accesible con maxPrice válido previo sin navegar ni
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${base}/catalogo?maxPrice=4200`);
   const aside = page.locator('aside[aria-label="Filtros de producto"]');
-  const price = aside.getByRole("spinbutton", { name: /Precio máximo/ });
+  const price = aside.getByRole("textbox", { name: /Precio máximo/ });
   await expect(price).toHaveValue("42");
   await expect(page.getByText("No encontramos productos", { exact: true })).toBeVisible();
 
@@ -409,7 +432,7 @@ test("Precio máximo: error accesible con maxPrice válido previo sin navegar ni
   const mainBefore = await page.locator("main").innerText();
 
   await price.fill("10.999");
-  await aside.getByRole("button", { name: "Aplicar" }).click();
+  await price.press("Enter");
 
   const alert = aside.getByRole("alert");
   await expect(alert).toBeVisible();
@@ -428,20 +451,20 @@ test("Precio máximo: el error se limpia al navegar por categoría o búsqueda",
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${base}/catalogo`);
   const aside = page.locator('aside[aria-label="Filtros de producto"]');
-  const price = aside.getByRole("spinbutton", { name: /Precio máximo/ });
+  const price = aside.getByRole("textbox", { name: /Precio máximo/ });
 
   await price.fill("1000000000");
-  await aside.getByRole("button", { name: "Aplicar" }).click();
+  await price.press("Enter");
   await expect(aside.getByRole("alert")).toBeVisible();
   await expect(price).toHaveAttribute("aria-invalid", "true");
 
-  await aside.getByRole("link", { name: "Sandalias (10)" }).click();
+  await aside.getByRole("link", { name: "Sandalias", exact: true }).click();
   await expect.poll(() => new URL(page.url()).searchParams.get("category")).toBe(CATEGORY_SLUG);
   await expect(aside.getByRole("alert")).toHaveCount(0);
   await expect(price).not.toHaveAttribute("aria-invalid", "true");
 
   await price.fill("1000000000");
-  await aside.getByRole("button", { name: "Aplicar" }).click();
+  await price.press("Enter");
   await expect(aside.getByRole("alert")).toBeVisible();
 
   const search = page.locator('form[role="search"][action="/catalogo"] input[name="q"]');
@@ -457,7 +480,7 @@ test("Precio máximo: el error se limpia al navegar por categoría o búsqueda",
   const trigger = page.getByRole("button", { name: "Filtros", exact: true });
   const dialog = page.getByRole("dialog", { name: "Filtros" });
   await trigger.click();
-  const mobilePrice = dialog.getByRole("spinbutton", { name: /Precio máximo/ });
+  const mobilePrice = dialog.getByRole("textbox", { name: /Precio máximo/ });
   await mobilePrice.fill("1000000000");
   await dialog.getByRole("button", { name: "Aplicar" }).click();
   await expect(dialog.getByRole("alert")).toBeVisible();
@@ -493,7 +516,7 @@ test("móvil 390: modal de filtros (bottom sheet 90dvh) con borrador, Limpiar/Ca
   await expect(trigger).toBeVisible();
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
   await expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
-  await expect(page.getByRole("combobox", { name: /Ordenar/ })).toBeVisible();
+  await expect(page.locator("#catalog-sort")).toBeHidden();
   await expect(page.getByRole("navigation", { name: "Categorías" })).toBeVisible();
 
   await test.step("abrir, foco dentro, bottom sheet 90dvh, aplicar categoría y badge", async () => {
@@ -504,6 +527,7 @@ test("móvil 390: modal de filtros (bottom sheet 90dvh) con borrador, Limpiar/Ca
     await expect(dialog).toBeVisible();
     await expect(dialog).toHaveAttribute("aria-modal", "true");
     await expect(dialog.getByRole("heading", { name: "Filtros" })).toBeVisible();
+    await expect(dialog.getByRole("combobox", { name: "Ordenar" })).toBeVisible();
     await expect
       .poll(() => dialog.evaluate((el) => el.contains(document.activeElement)))
       .toBe(true);
@@ -519,7 +543,7 @@ test("móvil 390: modal de filtros (bottom sheet 90dvh) con borrador, Limpiar/Ca
     ).toBeLessThanOrEqual(1);
     expect(Math.abs(box!.height - viewport!.height * 0.9), "altura 90dvh").toBeLessThanOrEqual(2);
 
-    await dialog.getByText("Sandalias (10)", { exact: true }).click();
+    await dialog.getByText("Sandalias", { exact: true }).click();
     await dialog.getByRole("button", { name: "Aplicar" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`/catalogo\\?category=${CATEGORY_SLUG}`));
@@ -530,10 +554,10 @@ test("móvil 390: modal de filtros (bottom sheet 90dvh) con borrador, Limpiar/Ca
   await test.step("recargar conserva la selección aplicada; Limpiar solo vacía el borrador", async () => {
     await page.reload();
     await trigger.click();
-    await expect(dialog.getByRole("radio", { name: "Sandalias (10)" })).toBeChecked();
+    await expect(dialog.getByRole("radio", { name: "Sandalias" })).toBeChecked();
 
     await dialog.getByRole("button", { name: "Limpiar" }).click();
-    await expect(dialog.getByRole("radio", { name: "Sandalias (10)" })).not.toBeChecked();
+    await expect(dialog.getByRole("radio", { name: "Sandalias" })).not.toBeChecked();
     await expect(page).toHaveURL(new RegExp(`/catalogo\\?category=${CATEGORY_SLUG}`));
 
     await dialog.getByRole("button", { name: "Aplicar" }).click();
@@ -544,7 +568,7 @@ test("móvil 390: modal de filtros (bottom sheet 90dvh) con borrador, Limpiar/Ca
 
   await test.step("Cancelar descarta el borrador; Escape cierra y devuelve el foco", async () => {
     await trigger.click();
-    await dialog.getByText("Sandalias (10)", { exact: true }).click();
+    await dialog.getByText("Sandalias", { exact: true }).click();
     await dialog.getByRole("button", { name: "Cancelar" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page).toHaveURL(/\/catalogo$/);
@@ -559,19 +583,21 @@ test("móvil 390: modal de filtros (bottom sheet 90dvh) con borrador, Limpiar/Ca
 
   await test.step("Precio máximo en el modal: borrador, Aplicar, badge y Limpiar", async () => {
     await trigger.click();
-    const price = dialog.getByRole("spinbutton", { name: /Precio máximo/ });
+    const price = dialog.getByRole("textbox", { name: /Precio máximo/ });
     await expect(price).toBeVisible();
-    await expect(price).toHaveAttribute("type", "number");
-    await expect(price).toHaveAttribute("min", "0");
-    await expect(price).toHaveAttribute("max", "1000000");
-    await expect(price).toHaveAttribute("step", "0.01");
+    await expect(price).toHaveAttribute("type", "text");
     await expect(price).toHaveAttribute("inputmode", "decimal");
 
-    // Valor inválido: error accesible en el popover, no navega ni cierra.
+    // Valor inválido: error accesible en el modal, no navega ni cierra.
     await price.fill("-5");
     await dialog.getByRole("button", { name: "Aplicar" }).click();
     await expect(dialog.getByRole("alert")).toBeVisible();
     await expect(price).toHaveAttribute("aria-invalid", "true");
+    await expect(dialog).toBeVisible();
+
+    await price.fill("abc");
+    await dialog.getByRole("button", { name: "Aplicar" }).click();
+    await expect(dialog.getByRole("alert")).toBeVisible();
     await expect(dialog).toBeVisible();
 
     await price.fill("50");
@@ -586,8 +612,8 @@ test("móvil 390: modal de filtros (bottom sheet 90dvh) con borrador, Limpiar/Ca
     // Al reabrir muestra el valor aplicado; con categoría el badge cuenta 2.
     await page.reload();
     await trigger.click();
-    await expect(dialog.getByRole("spinbutton", { name: /Precio máximo/ })).toHaveValue("50");
-    await dialog.getByText("Sandalias (10)", { exact: true }).click();
+    await expect(dialog.getByRole("textbox", { name: /Precio máximo/ })).toHaveValue("50");
+    await dialog.getByText("Sandalias", { exact: true }).click();
     await dialog.getByRole("button", { name: "Aplicar" }).click();
     await expect(dialog).toHaveCount(0);
     await expect
@@ -601,7 +627,7 @@ test("móvil 390: modal de filtros (bottom sheet 90dvh) con borrador, Limpiar/Ca
     // Limpiar vacía el borrador sin cambiar la URL; Aplicar quita ambos filtros.
     await trigger.click();
     await dialog.getByRole("button", { name: "Limpiar" }).click();
-    await expect(dialog.getByRole("spinbutton", { name: /Precio máximo/ })).toHaveValue("");
+    await expect(dialog.getByRole("textbox", { name: /Precio máximo/ })).toHaveValue("");
     await expect(page).toHaveURL(/maxPrice=5000/);
     await dialog.getByRole("button", { name: "Aplicar" }).click();
     await expect(dialog).toHaveCount(0);
@@ -652,6 +678,42 @@ test("móvil 390: modal de filtros (bottom sheet 90dvh) con borrador, Limpiar/Ca
   });
 });
 
+test("móvil 390: Ordenar vive en el modal, se aplica con Aplicar, se descarta con Cancelar y Limpiar no lo cambia", async ({
+  page,
+}) => {
+  const base = storefrontUrl(store.slug);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${base}/catalogo`);
+
+  await expect(page.locator("#catalog-sort")).toBeHidden();
+  const trigger = page.getByRole("button", { name: "Filtros", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Filtros" });
+
+  await trigger.click();
+  const sort = dialog.getByRole("combobox", { name: "Ordenar" });
+  await expect(sort).toBeVisible();
+  await sort.click();
+  await page.getByRole("option", { name: "Mayor precio" }).click();
+
+  // Limpiar no cambia el orden del borrador.
+  await dialog.getByRole("button", { name: "Limpiar" }).click();
+  await expect(dialog.getByRole("combobox", { name: "Ordenar" })).toContainText("Mayor precio");
+
+  await dialog.getByRole("button", { name: "Aplicar" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(() => new URL(page.url()).searchParams.get("sort")).toBe("price-desc");
+
+  // Cancelar descarta el cambio de orden sin tocar la URL.
+  await trigger.click();
+  const sortAgain = dialog.getByRole("combobox", { name: "Ordenar" });
+  await expect(sortAgain).toContainText("Mayor precio");
+  await sortAgain.click();
+  await page.getByRole("option", { name: "Menor precio" }).click();
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(() => new URL(page.url()).searchParams.get("sort")).toBe("price-desc");
+});
+
 test("slug inexistente, reservado o producto inexistente devuelven 404 controlado", async ({
   page,
 }) => {
@@ -683,13 +745,12 @@ test("la tienda de referencia qa-store sigue intacta y accesible", async ({ page
   await expect(
     page.getByRole("heading", { name: QA_STORE.storeName, level: 1 }),
   ).toBeVisible();
-  // `/` es la home linktree sin chrome del storefront (#17); el enlace al
-  // catálogo del shell vive en `/catalogo`.
+  // `/` es la home linktree sin chrome del storefront (#17); el catálogo vive en `/catalogo`.
   await expect(page.locator("header")).toHaveCount(0);
   await expect(page.locator("footer")).toHaveCount(0);
   await expect(page.getByRole("main")).toHaveCount(1);
 
   const catalog = await page.goto(`${base}/catalogo`);
   expect(catalog?.status()).toBe(200);
-  await expect(page.getByRole("link", { name: "Catálogo" }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Catálogo", exact: true })).toBeVisible();
 });
