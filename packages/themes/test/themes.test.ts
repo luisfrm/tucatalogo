@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { contrastRatio, hexToOklch, isHexColor } from "../src/color";
 import { THEME_IDS } from "../src/ids";
-import { CONTRAST_RULES } from "./contrast-rules";
+import { themeExtraVars } from "../src/injector";
+import { CONTRAST_RULES, EXTRA_SURFACE_CONTRAST_RULES } from "./contrast-rules";
 import { THEME_TOKEN_CSS_VARS, THEME_TOKEN_KEYS } from "../src/tokens";
 import {
   IMPLEMENTED_THEME_IDS,
@@ -122,6 +123,58 @@ describe("los 5 temas de tienda", () => {
       ].join("|");
     });
     expect(new Set(signatures).size).toBe(5);
+  });
+
+  it("define las ExtraVars de superficies y radios en los 5 temas x 2 modos", () => {
+    for (const theme of listImplementedThemes()) {
+      for (const mode of MODES) {
+        const vars = themeExtraVars(theme.id, mode);
+        for (const name of [
+          "--color-surface-container",
+          "--color-surface-container-high",
+          "--radius-input",
+          "--radius-search",
+        ]) {
+          expect(vars[name], `${theme.id}/${mode}/${name}`).toBeTruthy();
+        }
+        expect(isHexColor(vars["--color-surface-container"]!), `${theme.id}/${mode}`).toBe(true);
+        expect(isHexColor(vars["--color-surface-container-high"]!), `${theme.id}/${mode}`).toBe(true);
+        expect(vars["--radius-input"]).toMatch(/^(\d*\.?\d+)(px|rem)$/);
+        expect(vars["--radius-search"]).toMatch(/^(\d*\.?\d+)(px|rem)$/);
+      }
+    }
+  });
+
+  it("Rosé usa los valores exactos del mockup para superficies y radios", () => {
+    const light = themeExtraVars("rose", "light");
+    expect(light["--color-surface-container"]).toBe("#F4ECEB");
+    expect(light["--color-surface-container-high"]).toBe("#EEE7E5");
+    expect(light["--radius-input"]).toBe("8px");
+    expect(light["--radius-search"]).toBe("12px");
+
+    const dark = themeExtraVars("rose", "dark");
+    expect(dark["--color-surface-container"]).toBe("#221F1E");
+    expect(dark["--color-surface-container-high"]).toBe("#2C2928");
+    expect(dark["--radius-input"]).toBe("8px");
+    expect(dark["--radius-search"]).toBe("12px");
+  });
+
+  it("las superficies nuevas cumplen AA con texto y texto secundario en los 10 pares", () => {
+    for (const theme of listImplementedThemes()) {
+      for (const mode of MODES) {
+        const tokens = theme.modes[mode];
+        const extra = themeExtraVars(theme.id, mode);
+        for (const rule of EXTRA_SURFACE_CONTRAST_RULES) {
+          const background = extra[rule.bgVar];
+          expect(isHexColor(background ?? ""), `${theme.id}/${mode} ${rule.bgVar}`).toBe(true);
+          const ratio = contrastRatio(tokens[rule.fg], background!);
+          expect(
+            ratio,
+            `${theme.id}/${mode} · ${rule.label} = ${ratio}:1`,
+          ).toBeGreaterThanOrEqual(rule.min);
+        }
+      }
+    }
   });
 
   it("las sombras y radios son valores CSS, no hex sueltos", () => {

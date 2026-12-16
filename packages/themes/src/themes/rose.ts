@@ -18,6 +18,10 @@ export const roseTheme: ThemeDefinition = defineTheme({
     "--tracking-heading": "-0.02em",
     "--radius-button": "9999px",
     "--radius-card": "8px",
+    "--radius-input": "8px",
+    "--radius-search": "12px",
+    "--color-surface-container": { light: "#F4ECEB", dark: "#221F1E" },
+    "--color-surface-container-high": { light: "#EEE7E5", dark: "#2C2928" },
     "--font-mono": '"Azeret Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
     "--hero-overlay": "linear-gradient(180deg, rgb(50 31 26 / 0.05) 0%, rgb(50 31 26 / 0.58) 100%)",
     "--bg-home": {

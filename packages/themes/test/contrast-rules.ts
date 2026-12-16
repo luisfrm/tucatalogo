@@ -51,6 +51,23 @@ export const HOME_GRADIENT_RULES: Array<{
   { label: "enlace primario sobre gradiente de la home", fg: "primary", min: 4.5 },
 ];
 
+/**
+ * Reglas AA para las superficies ExtraVar (`--color-surface-container` y
+ * `--color-surface-container-high`): fondo de la imagen de la card y hover de
+ * chips (#24). El texto y el texto secundario se pintan sobre ellas.
+ */
+export const EXTRA_SURFACE_CONTRAST_RULES: Array<{
+  label: string;
+  fg: keyof ThemeTokens;
+  bgVar: string;
+  min: number;
+}> = [
+  { label: "texto sobre surface-container", fg: "text", bgVar: "--color-surface-container", min: 4.5 },
+  { label: "texto secundario sobre surface-container", fg: "textMuted", bgVar: "--color-surface-container", min: 4.5 },
+  { label: "texto sobre surface-container-high", fg: "text", bgVar: "--color-surface-container-high", min: 4.5 },
+  { label: "texto secundario sobre surface-container-high", fg: "textMuted", bgVar: "--color-surface-container-high", min: 4.5 },
+];
+
 /** Stops hex `#RRGGBB` de un valor `linear-gradient(...)` del tema. */
 export function gradientHexStops(gradient: string): string[] {
   return gradient.match(/#[0-9a-f]{6}\b/gi) ?? [];
