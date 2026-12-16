@@ -245,6 +245,239 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
   });
 });
 
+test("catálogo: filtros conservan el scroll sin recargar ni llamar al API", async ({ page }) => {
+  const base = storefrontUrl(store.slug);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${base}/catalogo`);
+  await expect(page.getByText("10 productos", { exact: true })).toBeVisible();
+
+  const apiRequests: string[] = [];
+  const documentRequests: string[] = [];
+  page.on("request", (request) => {
+    const url = request.url();
+    if (url.startsWith("http://127.0.0.1:9797") && !url.includes("/media/")) {
+      apiRequests.push(url);
+    }
+    if (request.resourceType() === "document") documentRequests.push(url);
+  });
+
+  await page.evaluate(() => {
+    (window as unknown as { __spaMarker?: string }).__spaMarker = "vivo";
+    window.scrollTo(0, 420);
+  });
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+
+  const expectSpaAndScroll = async () => {
+    expect(
+      await page.evaluate(() => (window as unknown as { __spaMarker?: string }).__spaMarker),
+    ).toBe("vivo");
+    expect(documentRequests, "sin recarga de documento").toEqual([]);
+    expect(apiRequests, "el navegador no llama al API").toEqual([]);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+  };
+
+  const aside = page.locator('aside[aria-label="Filtros de producto"]');
+
+  await test.step("categoría en el sidebar", async () => {
+    await aside.getByRole("link", { name: "Sandalias (10)" }).click();
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("category"))
+      .toBe(CATEGORY_SLUG);
+    await expectSpaAndScroll();
+  });
+
+  await test.step("precio máximo desde el sidebar", async () => {
+    const price = aside.getByRole("spinbutton", { name: /Precio máximo/ });
+    await price.fill("50");
+    await aside.getByRole("button", { name: "Aplicar" }).click();
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("maxPrice"))
+      .toBe("5000");
+    await expectSpaAndScroll();
+  });
+
+  await test.step("orden desde el selector (sin desplazar antes de cambiar)", async () => {
+    await page.evaluate(() => {
+      const trigger = document.querySelector('[role="combobox"]');
+      (trigger as HTMLElement | null)?.focus({ preventScroll: true });
+    });
+    await page.keyboard.press("Enter");
+    await page.getByRole("option", { name: "Mayor precio" }).click();
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("sort"))
+      .toBe("price-desc");
+    await expectSpaAndScroll();
+  });
+
+  await test.step("búsqueda desde la cabecera", async () => {
+    const search = page.locator('form[role="search"][action="/catalogo"] input[name="q"]');
+    await search.fill("Producto E2E");
+    await search.press("Enter");
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("q"))
+      .toBe("Producto E2E");
+    await expect(page.getByText("10 productos", { exact: true })).toBeVisible();
+    await expectSpaAndScroll();
+  });
+
+  await test.step("Limpiar filtros desde el sidebar", async () => {
+    await aside.getByRole("link", { name: "Limpiar" }).click();
+    await expect(page).toHaveURL(/\/catalogo$/);
+    await expect(page.getByText("10 productos", { exact: true })).toBeVisible();
+    await expectSpaAndScroll();
+  });
+});
+
+test("catálogo: URL compartida, recarga directa y quitar filtros conservan scroll normal", async ({
+  page,
+}) => {
+  const base = storefrontUrl(store.slug);
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  const direct = await page.goto(`${base}/catalogo?category=${CATEGORY_SLUG}&maxPrice=5000`);
+  expect(direct?.status()).toBe(200);
+  await expect(page.getByText("10 productos", { exact: true })).toBeVisible();
+
+  await page.evaluate(() => window.scrollTo(0, 350));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(250);
+
+  const aside = page.locator('aside[aria-label="Filtros de producto"]');
+  await aside.getByRole("link", { name: "Todas" }).click();
+  await expect.poll(() => new URL(page.url()).searchParams.has("category")).toBe(false);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(250);
+
+  await page.reload();
+  await expect(page.getByText("10 productos", { exact: true })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 300));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+
+  // Empty state con poca altura de ventana: "Quitar filtros" mantiene la posición.
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await page.goto(`${base}/catalogo?q=zzzz`);
+  await expect(page.getByRole("link", { name: "Quitar filtros" })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const beforeClear = await page.evaluate(() => window.scrollY);
+  expect(beforeClear, "el empty state debe poder desplazarse").toBeGreaterThan(0);
+  await page.getByRole("link", { name: "Quitar filtros" }).click();
+  await expect.poll(() => new URL(page.url()).searchParams.has("q")).toBe(false);
+  await expect(page.getByText("10 productos", { exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+});
+
+test("catálogo: chips móviles y popover conservan el scroll", async ({ page }) => {
+  const base = storefrontUrl(store.slug);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${base}/catalogo`);
+  await expect(page.getByText("10 productos", { exact: true })).toBeVisible();
+
+  const trigger = page.getByRole("button", { name: "Filtros", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Filtros" });
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+
+  // Desplazar con el popover abierto: al aplicar, la navegación no debe subir al inicio.
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+  await dialog.getByText("Sandalias (10)", { exact: true }).click();
+  await dialog.getByRole("button", { name: "Aplicar" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(() => new URL(page.url()).searchParams.get("category")).toBe(CATEGORY_SLUG);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+
+  // Chip de categoría (clic programático para no desplazar antes de medir).
+  await page
+    .getByRole("navigation", { name: "Categorías" })
+    .getByRole("link", { name: "Todas" })
+    .evaluate((link) => (link as HTMLElement).click());
+  await expect.poll(() => new URL(page.url()).searchParams.has("category")).toBe(false);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+});
+
+test("Precio máximo: error accesible con maxPrice válido previo sin navegar ni tocar la grilla", async ({
+  page,
+}) => {
+  const base = storefrontUrl(store.slug);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${base}/catalogo?maxPrice=4200`);
+  const aside = page.locator('aside[aria-label="Filtros de producto"]');
+  const price = aside.getByRole("spinbutton", { name: /Precio máximo/ });
+  await expect(price).toHaveValue("42");
+  await expect(page.getByText("No encontramos productos", { exact: true })).toBeVisible();
+
+  const urlBefore = page.url();
+  const mainBefore = await page.locator("main").innerText();
+
+  await price.fill("10.999");
+  await aside.getByRole("button", { name: "Aplicar" }).click();
+
+  const alert = aside.getByRole("alert");
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText("entre 0 y 1 000 000");
+  await expect(alert).toContainText("2 decimales");
+  await expect(price).toHaveAttribute("aria-invalid", "true");
+  await expect(price).toHaveAttribute("aria-describedby", "filtro-precio-maximo-error");
+  await expect(page.locator("#filtro-precio-maximo-error")).toHaveCount(1);
+  expect(page.url()).toBe(urlBefore);
+  await expect(page.getByText("No encontramos productos", { exact: true })).toBeVisible();
+  expect(await page.locator("main").innerText()).toBe(mainBefore);
+});
+
+test("Precio máximo: el error se limpia al navegar por categoría o búsqueda", async ({ page }) => {
+  const base = storefrontUrl(store.slug);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${base}/catalogo`);
+  const aside = page.locator('aside[aria-label="Filtros de producto"]');
+  const price = aside.getByRole("spinbutton", { name: /Precio máximo/ });
+
+  await price.fill("1000000000");
+  await aside.getByRole("button", { name: "Aplicar" }).click();
+  await expect(aside.getByRole("alert")).toBeVisible();
+  await expect(price).toHaveAttribute("aria-invalid", "true");
+
+  await aside.getByRole("link", { name: "Sandalias (10)" }).click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("category")).toBe(CATEGORY_SLUG);
+  await expect(aside.getByRole("alert")).toHaveCount(0);
+  await expect(price).not.toHaveAttribute("aria-invalid", "true");
+
+  await price.fill("1000000000");
+  await aside.getByRole("button", { name: "Aplicar" }).click();
+  await expect(aside.getByRole("alert")).toBeVisible();
+
+  const search = page.locator('form[role="search"][action="/catalogo"] input[name="q"]');
+  await search.fill("Producto E2E");
+  await search.press("Enter");
+  await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe("Producto E2E");
+  await expect(aside.getByRole("alert")).toHaveCount(0);
+  await expect(price).not.toHaveAttribute("aria-invalid", "true");
+
+  // Popover móvil: un cambio de URL del catálogo con el error visible lo limpia.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${base}/catalogo`);
+  const trigger = page.getByRole("button", { name: "Filtros", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Filtros" });
+  await trigger.click();
+  const mobilePrice = dialog.getByRole("spinbutton", { name: /Precio máximo/ });
+  await mobilePrice.fill("1000000000");
+  await dialog.getByRole("button", { name: "Aplicar" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(mobilePrice).toHaveAttribute("aria-invalid", "true");
+
+  await page.locator('form[role="search"] input[name="q"]').evaluate((input) => {
+    (input as HTMLInputElement).value = "Producto E2E";
+  });
+  await page.locator('form[role="search"]').evaluate((form) => {
+    (form as HTMLFormElement).requestSubmit();
+  });
+  await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe("Producto E2E");
+  if ((await dialog.count()) > 0) {
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    await expect(mobilePrice).not.toHaveAttribute("aria-invalid", "true");
+  } else {
+    await trigger.click();
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+  }
+});
+
 test("móvil 390: popover de filtros con borrador, Limpiar/Cancelar/Aplicar y badge", async ({
   page,
 }) => {

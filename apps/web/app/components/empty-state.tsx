@@ -32,6 +32,7 @@ export function CategoryChip({
   return (
     <Link
       to={to}
+      preventScrollReset
       aria-current={active ? "page" : undefined}
       className={cn(
         "inline-flex min-h-11 items-center rounded-full border-[length:var(--border-width)] px-4 text-sm font-medium transition-colors",

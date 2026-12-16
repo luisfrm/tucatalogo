@@ -1,7 +1,7 @@
 import type { Currency } from "@tucatalogo/types";
 import { Button, cn, Popover } from "@tucatalogo/ui";
-import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 
 import type { CatalogCategoryData } from "./catalog-filters-sidebar";
 import {
@@ -32,6 +32,7 @@ export function MobileFilterPopover({
   currency: Currency | null;
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [open, setOpen] = useState(false);
   const [draftCategory, setDraftCategory] = useState<string | null>(query.category);
   const appliedMaxPriceInput =
@@ -44,6 +45,11 @@ export function MobileFilterPopover({
     category: query.category,
     maxPrice: query.maxPrice,
   });
+
+  // Cualquier cambio de URL del catálogo (categoría, búsqueda, precio…) limpia el error.
+  useEffect(() => {
+    setMaxPriceError(null);
+  }, [location.key]);
 
   function handleOpenChange(nextOpen: boolean) {
     if (nextOpen) {
@@ -73,6 +79,7 @@ export function MobileFilterPopover({
         sort: query.sort,
         siteId,
       }),
+      { preventScrollReset: true },
     );
     setOpen(false);
   }

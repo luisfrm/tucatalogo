@@ -20,11 +20,17 @@ export function CatalogSort({
     if (!formRef.current) return;
     const formData = new FormData(formRef.current);
     formData.set("sort", nextSort);
-    submit(formData, { method: "get", action: "/catalogo" });
+    submit(formData, { method: "get", action: "/catalogo", preventScrollReset: true });
   }
 
   return (
-    <Form ref={formRef} method="get" action="/catalogo" className="flex items-center gap-2">
+    <Form
+      ref={formRef}
+      method="get"
+      action="/catalogo"
+      preventScrollReset
+      className="flex items-center gap-2"
+    >
       {siteId ? <input type="hidden" name="siteId" value={siteId} /> : null}
       {query.category ? <input type="hidden" name="category" value={query.category} /> : null}
       {query.q ? <input type="hidden" name="q" value={query.q} /> : null}

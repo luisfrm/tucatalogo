@@ -82,4 +82,32 @@ describe("filtros del catálogo", () => {
       if (!result.ok) expect(result.error.length).toBeGreaterThan(0);
     }
   });
+
+  it("distingue rango y decimales en el error usando MAX_PRICE_MINOR y el exponente", () => {
+    const range = validateMaxPriceInput("1000000000", "USD");
+    const tooBig = validateMaxPriceInput("1000000.01", "EUR");
+    const negative = validateMaxPriceInput("-5", "COP");
+    const decimals = validateMaxPriceInput("10.999", "USD");
+    const text = validateMaxPriceInput("abc", "USD");
+
+    for (const result of [range, tooBig, negative, decimals, text]) {
+      expect(result.ok, JSON.stringify(result)).toBe(false);
+    }
+    if (range.ok || tooBig.ok || negative.ok || decimals.ok || text.ok) return;
+
+    // Todos los errores cubren el tope real en unidades mayores y el máximo de decimales.
+    for (const error of [range.error, tooBig.error, negative.error, decimals.error, text.error]) {
+      expect(error).toContain("entre 0 y 1 000 000");
+      expect(error).toContain("2 decimales");
+    }
+    // El de rango habla de rango; el de decimales habla de decimales; no son el mismo texto.
+    expect(range.error).toMatch(/entre 0 y 1 000 000/i);
+    expect(range.error).not.toBe(decimals.error);
+    expect(decimals.error).toMatch(/decimales/i);
+    expect(decimals.error).not.toContain("debe estar entre");
+    expect(tooBig.error).toBe(range.error);
+    expect(negative.error).toBe(range.error);
+    expect(text.error).not.toBe(range.error);
+    expect(text.error).not.toBe(decimals.error);
+  });
 });

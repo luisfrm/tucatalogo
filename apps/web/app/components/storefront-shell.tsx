@@ -80,6 +80,7 @@ export function StorefrontShell({
   const year = new Date().getFullYear();
   const isCatalogPage =
     location.pathname.startsWith("/catalogo") || location.pathname.startsWith("/producto");
+  const onCatalogPage = location.pathname === "/catalogo";
   const currentQuery = new URLSearchParams(location.search).get("q") ?? "";
   const currentMaxPrice = parseMaxPriceParam(
     new URLSearchParams(location.search).get("maxPrice"),
@@ -175,6 +176,7 @@ export function StorefrontShell({
             action="/catalogo"
             role="search"
             aria-label="Buscar productos"
+            preventScrollReset={onCatalogPage}
             className="order-3 w-full md:order-none md:max-w-md md:flex-1"
           >
             {siteId ? <input type="hidden" name="siteId" value={siteId} /> : null}
