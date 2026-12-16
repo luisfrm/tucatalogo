@@ -44,7 +44,7 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
     await expect(header.getByRole("link")).toHaveCount(1);
     await expect(header.getByRole("link")).toHaveAttribute("href", "/");
     await expect(page.locator('form[role="search"][action="/catalogo"] input[name="q"]')).toBeVisible();
-    await expect(page.locator('form[role="search"][action="/catalogo"] button')).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Limpiar búsqueda" })).toHaveCount(0);
 
     // Botón de modo solo icono: el nombre accesible es su aria-label.
     const modeToggle = page.getByRole("button", { name: /modo oscuro/i });
@@ -369,6 +369,78 @@ test("catálogo: filtros conservan el scroll sin recargar ni llamar al API", asy
     await expect(page).toHaveURL(/\/catalogo$/);
     await expect(page.getByText("10 productos", { exact: true })).toBeVisible();
     await expectSpaAndScroll();
+  });
+});
+
+test("buscador del storefront: X para limpiar conserva filtros, enfoca y no navega en /producto", async ({
+  page,
+}) => {
+  const base = storefrontUrl(store.slug);
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  const search = page.locator('form[role="search"][action="/catalogo"] input[name="q"]');
+  const clear = page.getByRole("button", { name: "Limpiar búsqueda" });
+
+  await test.step("sin texto no hay X", async () => {
+    await page.goto(`${base}/catalogo?category=${CATEGORY_SLUG}&maxPrice=5000&sort=price-desc`);
+    await expect(search).toHaveValue("");
+    await expect(clear).toHaveCount(0);
+  });
+
+  await test.step("con ?q= muestra la X; limpiar quita q/page, conserva filtros y enfoca", async () => {
+    await page.goto(
+      `${base}/catalogo?category=${CATEGORY_SLUG}&maxPrice=5000&sort=price-desc&q=Producto%20E2E&page=2`,
+    );
+    await expect(search).toHaveValue("Producto E2E");
+    await expect(clear).toBeVisible();
+    await clear.click();
+    await expect(search).toHaveValue("");
+    await expect(search).toBeFocused();
+    await expect(clear).toHaveCount(0);
+    await expect
+      .poll(() => {
+        const url = new URL(page.url());
+        return {
+          q: url.searchParams.get("q"),
+          page: url.searchParams.get("page"),
+          category: url.searchParams.get("category"),
+          maxPrice: url.searchParams.get("maxPrice"),
+          sort: url.searchParams.get("sort"),
+        };
+      })
+      .toEqual({
+        q: null,
+        page: null,
+        category: CATEGORY_SLUG,
+        maxPrice: "5000",
+        sort: "price-desc",
+      });
+  });
+
+  await test.step("teclear muestra la X y Enter sigue enviando GET a /catalogo", async () => {
+    await expect(clear).toHaveCount(0);
+    await search.fill("Producto E2E");
+    await expect(clear).toBeVisible();
+    await search.press("Enter");
+    await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe("Producto E2E");
+    await expect(clear).toBeVisible();
+  });
+
+  await test.step("en /producto limpia y enfoca sin navegar; Enter envía a /catalogo", async () => {
+    await page.goto(`${base}/producto/producto-e2e-1`);
+    const productoUrl = page.url();
+    await search.fill("Producto E2E");
+    await expect(clear).toBeVisible();
+    await clear.click();
+    await expect(search).toHaveValue("");
+    await expect(search).toBeFocused();
+    expect(page.url()).toBe(productoUrl);
+    await expect(clear).toHaveCount(0);
+
+    await search.fill("Producto E2E");
+    await search.press("Enter");
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/catalogo");
+    await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe("Producto E2E");
   });
 });
 
