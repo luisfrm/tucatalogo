@@ -72,6 +72,7 @@ vi.mock("~/lib/runtime.server", () => ({
 }));
 
 import { ApiClientError, ApiTransportError } from "@tucatalogo/api-client";
+import { actionRequest } from "@tucatalogo/shared/testing";
 
 import { ProductForm } from "../app/components/panel/product-form";
 import { action } from "../app/routes/panel-admin/product-new";
@@ -96,13 +97,10 @@ function productRequest(
   form.set("description", "Hechas a mano");
   form.set("isActive", "true");
   for (const [key, value] of Object.entries(extra)) form.set(key, value);
-  return new Request(
-    "https://luna.localhost/panel-admin/productos/nuevo.data?siteId=luna&_routes=panel-admin%2Fproductos%2Fnuevo",
-    {
-      method: "POST",
-      body: form,
-    },
-  );
+  return actionRequest("https://luna.localhost/panel-admin/productos/nuevo?siteId=luna", {
+    method: "POST",
+    body: form,
+  });
 }
 
 function withImage(index: number): Record<string, string | File> {

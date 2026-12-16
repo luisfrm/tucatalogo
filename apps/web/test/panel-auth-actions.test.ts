@@ -52,6 +52,7 @@ vi.mock("~/lib/runtime.server", () => ({
 }));
 
 import { ApiClientError } from "@tucatalogo/api-client";
+import { actionRequest } from "@tucatalogo/shared/testing";
 
 import { action as loginAction } from "../app/routes/panel-admin/login";
 import { action as logoutAction } from "../app/routes/panel-admin/logout";
@@ -62,7 +63,7 @@ import { action as resetAction } from "../app/routes/panel-admin/reset-password"
 function formRequest(url: string, fields: Record<string, string>): Request {
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) form.set(key, value);
-  return new Request(url, { method: "POST", body: form });
+  return actionRequest(url, { method: "POST", body: form });
 }
 
 interface DataView {
@@ -95,7 +96,7 @@ describe("actions de auth del panel con Request .data", () => {
       setCookies: ["store.session_token=abc; Path=/; HttpOnly"],
     });
     const request = formRequest(
-      "https://luna.localhost/panel-admin/login.data?siteId=luna&redirectTo=%2Fpanel-admin%2Fproductos&_routes=panel-admin%2Flogin",
+      "https://luna.localhost/panel-admin/login?siteId=luna&redirectTo=%2Fpanel-admin%2Fproductos",
       { email: "owner@example.test", password: "Password123" },
     );
     const response = (await loginAction({ request, params: {}, context: {} } as never)) as Response;
@@ -114,7 +115,7 @@ describe("actions de auth del panel con Request .data", () => {
       new ApiClientError(401, "UNAUTHORIZED", "raw API credential text", "INVALID_CREDENTIALS"),
     );
     const request = formRequest(
-      "https://luna.localhost/panel-admin/login.data?siteId=luna&_routes=panel-admin%2Flogin",
+      "https://luna.localhost/panel-admin/login?siteId=luna",
       { email: "owner@example.test", password: "mala" },
     );
     const result = await loginAction({ request, params: {}, context: {} } as never);
@@ -132,7 +133,7 @@ describe("actions de auth del panel con Request .data", () => {
 
   it("login con datos inválidos devuelve 400 con fieldErrors", async () => {
     const request = formRequest(
-      "https://luna.localhost/panel-admin/login.data?siteId=luna&_routes=panel-admin%2Flogin",
+      "https://luna.localhost/panel-admin/login?siteId=luna",
       { email: "no-es-email", password: "" },
     );
     const result = await loginAction({ request, params: {}, context: {} } as never);
@@ -144,7 +145,7 @@ describe("actions de auth del panel con Request .data", () => {
 
   it("logout redirige al login canónico conservando Set-Cookie", async () => {
     const request = formRequest(
-      "https://luna.localhost/panel-admin/logout.data?siteId=luna&_routes=panel-admin%2Flogout",
+      "https://luna.localhost/panel-admin/logout?siteId=luna",
       {},
     );
     const response = (await logoutAction({ request, params: {}, context: {} } as never)) as Response;
@@ -157,7 +158,7 @@ describe("actions de auth del panel con Request .data", () => {
 
   it("mode redirige canónico y escribe la cookie del panel", async () => {
     const request = formRequest(
-      "https://luna.localhost/panel-admin/mode.data?siteId=luna&_routes=panel-admin%2Fmode",
+      "https://luna.localhost/panel-admin/mode?siteId=luna",
       { color_mode: "dark", redirectTo: "/panel-admin/productos?siteId=luna" },
     );
     const response = (await modeAction({ request, params: {}, context: {} } as never)) as Response;
@@ -170,7 +171,7 @@ describe("actions de auth del panel con Request .data", () => {
   it("reset-password devuelve fieldErrors y redirige canónico al login", async () => {
     const mismatch = await resetAction({
       request: formRequest(
-        "https://luna.localhost/panel-admin/reset-password.data?siteId=luna&_routes=panel-admin%2Freset-password",
+        "https://luna.localhost/panel-admin/reset-password?siteId=luna",
         { token: "tok", password: "Password123", passwordConfirmation: "Otra12345" },
       ),
       params: {},
@@ -185,7 +186,7 @@ describe("actions de auth del panel con Request .data", () => {
     );
     const invalid = await resetAction({
       request: formRequest(
-        "https://luna.localhost/panel-admin/reset-password.data?siteId=luna&_routes=panel-admin%2Freset-password",
+        "https://luna.localhost/panel-admin/reset-password?siteId=luna",
         { token: "tok", password: "Password123", passwordConfirmation: "Password123" },
       ),
       params: {},
@@ -198,7 +199,7 @@ describe("actions de auth del panel con Request .data", () => {
     mocks.resetStorePassword.mockResolvedValueOnce(undefined);
     const ok = (await resetAction({
       request: formRequest(
-        "https://luna.localhost/panel-admin/reset-password.data?siteId=luna&_routes=panel-admin%2Freset-password",
+        "https://luna.localhost/panel-admin/reset-password?siteId=luna",
         { token: "tok", password: "Password123", passwordConfirmation: "Password123" },
       ),
       params: {},
@@ -212,7 +213,7 @@ describe("actions de auth del panel con Request .data", () => {
   it("recuperar devuelve fieldErrors, ok genérico y fallo 503 tipado", async () => {
     const invalid = await forgotAction({
       request: formRequest(
-        "https://luna.localhost/panel-admin/recuperar.data?siteId=luna&_routes=panel-admin%2Frecuperar",
+        "https://luna.localhost/panel-admin/recuperar?siteId=luna",
         { email: "mal" },
       ),
       params: {},
@@ -225,7 +226,7 @@ describe("actions de auth del panel con Request .data", () => {
     mocks.forgotStorePassword.mockResolvedValueOnce(undefined);
     const ok = await forgotAction({
       request: formRequest(
-        "https://luna.localhost/panel-admin/recuperar.data?siteId=luna&_routes=panel-admin%2Frecuperar",
+        "https://luna.localhost/panel-admin/recuperar?siteId=luna",
         { email: "owner@example.test" },
       ),
       params: {},
@@ -238,7 +239,7 @@ describe("actions de auth del panel con Request .data", () => {
     );
     const failed = await forgotAction({
       request: formRequest(
-        "https://luna.localhost/panel-admin/recuperar.data?siteId=luna&_routes=panel-admin%2Frecuperar",
+        "https://luna.localhost/panel-admin/recuperar?siteId=luna",
         { email: "owner@example.test" },
       ),
       params: {},

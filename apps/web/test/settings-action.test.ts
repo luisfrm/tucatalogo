@@ -50,11 +50,11 @@ vi.mock("~/lib/runtime.server", () => ({
 }));
 
 import { ApiClientError } from "@tucatalogo/api-client";
+import { actionRequest } from "@tucatalogo/shared/testing";
 
 import { action } from "../app/routes/panel-admin/settings";
 
-const DATA_URL =
-  "https://luna.localhost/panel-admin/settings.data?siteId=luna&_routes=panel-admin%2Fsettings";
+const DATA_URL = "https://luna.localhost/panel-admin/settings?siteId=luna";
 
 function saveRequest(extra: Record<string, string> = {}): Request {
   const form = new FormData();
@@ -66,13 +66,13 @@ function saveRequest(extra: Record<string, string> = {}): Request {
   form.set("whatsappNumber", "584141234567");
   form.set("whatsappMessageTemplate", "Hola {tienda}, quiero {producto}.");
   for (const [key, value] of Object.entries(extra)) form.set(key, value);
-  return new Request(DATA_URL, { method: "POST", body: form });
+  return actionRequest(DATA_URL, { method: "POST", body: form });
 }
 
 function fieldsRequest(fields: Record<string, string>): Request {
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) form.set(key, value);
-  return new Request(DATA_URL, { method: "POST", body: form });
+  return actionRequest(DATA_URL, { method: "POST", body: form });
 }
 
 interface DataView {
@@ -257,7 +257,7 @@ describe("action de /panel-admin/settings con Request .data", () => {
     form.set("intent", "upload-logo");
     form.set("logo", new File([Uint8Array.from([1, 2, 3])], "logo.webp", { type: "image/webp" }));
     const uploaded = await action({
-      request: new Request(DATA_URL, { method: "POST", body: form }),
+      request: actionRequest(DATA_URL, { method: "POST", body: form }),
       params: {},
       context: {},
     } as never);

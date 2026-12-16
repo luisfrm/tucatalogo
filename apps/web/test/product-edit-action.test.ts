@@ -56,16 +56,16 @@ vi.mock("~/lib/runtime.server", () => ({
 }));
 
 import { ApiClientError } from "@tucatalogo/api-client";
+import { actionRequest } from "@tucatalogo/shared/testing";
 
 import { action } from "../app/routes/panel-admin/product-edit";
 
-const DATA_URL =
-  "https://luna.localhost/panel-admin/productos/prod-1.data?tab=imagenes&siteId=luna&_routes=panel-admin%2Fproductos%2F%24id";
+const DATA_URL = "https://luna.localhost/panel-admin/productos/prod-1?tab=imagenes&siteId=luna";
 
-function actionRequest(url: string, fields: Record<string, string>): Request {
+function formRequest(url: string, fields: Record<string, string>): Request {
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) form.set(key, value);
-  return new Request(url, { method: "POST", body: form });
+  return actionRequest(url, { method: "POST", body: form });
 }
 
 interface ActionDataView {
@@ -123,7 +123,7 @@ describe("action de /panel-admin/productos/:id con Request .data", () => {
   it("update devuelve ok con code product-updated (sin redirect ni ?ok=)", async () => {
     const result = actionResult(
       await action({
-        request: actionRequest(DATA_URL, {
+        request: formRequest(DATA_URL, {
           intent: "update",
           name: "Sandalias rojas",
           slug: "sandalias-rojas",
@@ -160,7 +160,7 @@ describe("action de /panel-admin/productos/:id con Request .data", () => {
   it("update inválido devuelve {ok:false, code, fieldErrors} con 400", async () => {
     const result = actionResult(
       await action({
-        request: actionRequest(DATA_URL, {
+        request: formRequest(DATA_URL, {
           intent: "update",
           name: "",
           slug: "sandalias-rojas",
@@ -188,7 +188,7 @@ describe("action de /panel-admin/productos/:id con Request .data", () => {
   it("toggle-status devuelve ok con code product-status", async () => {
     const result = actionResult(
       await action({
-        request: actionRequest(DATA_URL, { intent: "toggle-status", isActive: "false" }),
+        request: formRequest(DATA_URL, { intent: "toggle-status", isActive: "false" }),
         params: { id: "prod-1" },
         context: {},
       } as never),
@@ -210,7 +210,7 @@ describe("action de /panel-admin/productos/:id con Request .data", () => {
     );
     const result = actionResult(
       await action({
-        request: actionRequest(DATA_URL, { intent: "toggle-status", isActive: "false" }),
+        request: formRequest(DATA_URL, { intent: "toggle-status", isActive: "false" }),
         params: { id: "prod-1" },
         context: {},
       } as never),
@@ -228,7 +228,7 @@ describe("action de /panel-admin/productos/:id con Request .data", () => {
   it("delete-product redirige a la lista canónica sin .data ni _routes", async () => {
     const result = actionResult(
       await action({
-        request: actionRequest(DATA_URL, { intent: "delete-product", confirm: "eliminar" }),
+        request: formRequest(DATA_URL, { intent: "delete-product", confirm: "eliminar" }),
         params: { id: "prod-1" },
         context: {},
       } as never),
@@ -253,7 +253,7 @@ describe("action de /panel-admin/productos/:id con Request .data", () => {
     form.set("thumb", new File([Uint8Array.from([4, 5])], "thumb.webp", { type: "image/webp" }));
     const result = actionResult(
       await action({
-        request: new Request(DATA_URL, { method: "POST", body: form }),
+        request: actionRequest(DATA_URL, { method: "POST", body: form }),
         params: { id: "prod-1" },
         context: {},
       } as never),
@@ -263,7 +263,7 @@ describe("action de /panel-admin/productos/:id con Request .data", () => {
 
     const missing = actionResult(
       await action({
-        request: actionRequest(DATA_URL, { intent: "upload-image", alt: "Foto" }),
+        request: formRequest(DATA_URL, { intent: "upload-image", alt: "Foto" }),
         params: { id: "prod-1" },
         context: {},
       } as never),
@@ -275,7 +275,7 @@ describe("action de /panel-admin/productos/:id con Request .data", () => {
   it("delete-image, update-image y reorder-images devuelven ok sin redirect", async () => {
     const deleted = actionResult(
       await action({
-        request: actionRequest(DATA_URL, {
+        request: formRequest(DATA_URL, {
           intent: "delete-image",
           imageId: "img-1",
           confirm: "eliminar",
@@ -288,7 +288,7 @@ describe("action de /panel-admin/productos/:id con Request .data", () => {
 
     const updated = actionResult(
       await action({
-        request: actionRequest(DATA_URL, {
+        request: formRequest(DATA_URL, {
           intent: "update-image",
           imageId: "img-1",
           alt: "Nuevo texto",
@@ -301,7 +301,7 @@ describe("action de /panel-admin/productos/:id con Request .data", () => {
 
     const reordered = actionResult(
       await action({
-        request: actionRequest(DATA_URL, {
+        request: formRequest(DATA_URL, {
           intent: "reorder-images",
           imageId: "img-2",
           direction: "up",

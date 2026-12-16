@@ -48,16 +48,16 @@ vi.mock("~/lib/runtime.server", () => ({
 }));
 
 import { ApiClientError } from "@tucatalogo/api-client";
+import { actionRequest } from "@tucatalogo/shared/testing";
 
 import { action } from "../app/routes/panel-admin/links";
 
-const DATA_URL =
-  "https://luna.localhost/panel-admin/enlaces.data?siteId=luna&_routes=panel-admin%2Fenlaces";
+const DATA_URL = "https://luna.localhost/panel-admin/enlaces?siteId=luna";
 
 function formRequest(fields: Record<string, string>): Request {
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) form.set(key, value);
-  return new Request(DATA_URL, { method: "POST", body: form });
+  return actionRequest(DATA_URL, { method: "POST", body: form });
 }
 
 interface DataView {

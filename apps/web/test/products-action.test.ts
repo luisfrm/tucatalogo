@@ -47,15 +47,16 @@ vi.mock("~/lib/runtime.server", () => ({
   fail: vi.fn(),
 }));
 
+import { actionRequest } from "@tucatalogo/shared/testing";
+
 import { action } from "../app/routes/panel-admin/products";
 
-const DATA_URL =
-  "https://luna.localhost/panel-admin/productos.data?q=zapatos&page=2&siteId=luna&_routes=panel-admin%2Fproductos";
+const DATA_URL = "https://luna.localhost/panel-admin/productos?q=zapatos&page=2&siteId=luna";
 
-function actionRequest(url: string, fields: Record<string, string>): Request {
+function formRequest(url: string, fields: Record<string, string>): Request {
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) form.set(key, value);
-  return new Request(url, { method: "POST", body: form });
+  return actionRequest(url, { method: "POST", body: form });
 }
 
 function redirectResult(result: unknown): { status: number; location: string } {
@@ -94,7 +95,7 @@ beforeEach(() => {
 describe("action de /panel-admin/productos con Request .data", () => {
   it("toggle devuelve ok con code product-status sin redirect ni ?ok=", async () => {
     const result = await action({
-      request: actionRequest(DATA_URL, { intent: "toggle", productId: "prod-a", isActive: "true" }),
+      request: formRequest(DATA_URL, { intent: "toggle", productId: "prod-a", isActive: "true" }),
       params: {},
       context: {},
     } as never);
@@ -116,7 +117,7 @@ describe("action de /panel-admin/productos con Request .data", () => {
   it("delete redirige a la lista canónica sin .data ni _routes", async () => {
     const result = redirectResult(
       await action({
-        request: actionRequest(DATA_URL, {
+        request: formRequest(DATA_URL, {
           intent: "delete",
           productId: "prod-a",
           confirm: "eliminar",
@@ -139,7 +140,7 @@ describe("action de /panel-admin/productos con Request .data", () => {
 
   it("reorder devuelve ok con code product-reordered sin redirect ni ?ok=", async () => {
     const result = await action({
-      request: actionRequest(DATA_URL, {
+      request: formRequest(DATA_URL, {
         intent: "reorder",
         productId: "prod-b",
         direction: "up",

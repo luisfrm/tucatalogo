@@ -49,15 +49,16 @@ vi.mock("~/lib/runtime.server", () => ({
   fail: vi.fn(),
 }));
 
+import { actionRequest } from "@tucatalogo/shared/testing";
+
 import { action } from "../app/routes/panel-admin/hero";
 
-const DATA_URL =
-  "https://luna.localhost/panel-admin/hero.data?siteId=luna&_routes=panel-admin%2Fhero";
+const DATA_URL = "https://luna.localhost/panel-admin/hero?siteId=luna";
 
 function fieldsRequest(fields: Record<string, string>): Request {
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) form.set(key, value);
-  return new Request(DATA_URL, { method: "POST", body: form });
+  return actionRequest(DATA_URL, { method: "POST", body: form });
 }
 
 function webp(name: string): File {
@@ -106,7 +107,7 @@ describe("action de /panel-admin/hero con Request .data", () => {
   it("create-hero multipart devuelve ok con code hero-created", async () => {
     const form = heroForm({ intent: "create-hero", title: "Colección", isActive: "true" });
     const result = await action({
-      request: new Request(DATA_URL, { method: "POST", body: form }),
+      request: actionRequest(DATA_URL, { method: "POST", body: form }),
       params: {},
       context: {},
     } as never);
@@ -130,7 +131,7 @@ describe("action de /panel-admin/hero con Request .data", () => {
 
     const ctaForm = heroForm({ intent: "create-hero", ctaLabel: "Ver" });
     const cta = await action({
-      request: new Request(DATA_URL, { method: "POST", body: ctaForm }),
+      request: actionRequest(DATA_URL, { method: "POST", body: ctaForm }),
       params: {},
       context: {},
     } as never);
@@ -228,7 +229,7 @@ describe("action de /panel-admin/hero con Request .data", () => {
   it("replace-hero-images devuelve ok con code hero-images-updated", async () => {
     const form = heroForm({ intent: "replace-hero-images", slideId: "slide-a" });
     const ok = await action({
-      request: new Request(DATA_URL, { method: "POST", body: form }),
+      request: actionRequest(DATA_URL, { method: "POST", body: form }),
       params: {},
       context: {},
     } as never);
