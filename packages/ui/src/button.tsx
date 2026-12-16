@@ -100,7 +100,7 @@ function SpinnerIcon() {
       aria-hidden="true"
       focusable="false"
       viewBox="0 0 24 24"
-      className="size-4 shrink-0 animate-spin"
+      className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
       fill="none"
       stroke="currentColor"
       strokeWidth="2"
