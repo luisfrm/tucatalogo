@@ -213,7 +213,7 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
       },
     });
 
-    // `/` es la home linktree con su gradiente del tema (#10).
+    // `/` es la home linktree con su gradiente del tema (#10) y sin chrome del shell (#17).
     await page.goto(base);
     await expect(page).toHaveURL(/\/$/);
     // El injector SSR deja el tema en el HTML inicial (sin FOUC).
@@ -222,11 +222,23 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     const tokens = await page.locator("style[data-theme-tokens]").innerHTML();
     expect(tokens).toContain("--color-primary");
     expect(tokens).toContain("--bg-home");
-    // La barra de contacto sale de `store.address` y `store.phone` guardados arriba.
+    await expect(page.locator("header")).toHaveCount(0);
+    await expect(page.locator("footer")).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Contacto de la tienda" })).toHaveCount(0);
+
+    // La barra de contacto (store.address / store.phone guardados arriba) sigue en
+    // `/catalogo` y `/producto`, con su header y footer.
+    await page.goto(`${base}/catalogo`);
+    await expect(page.locator("header")).toBeVisible();
+    await expect(page.locator("footer")).toBeVisible();
     await expect(page.getByText("Av. Álvaro Obregón 185, Col. Roma Norte, CDMX")).toBeVisible();
     await expect(page.getByText("+52 55 4820 9130")).toBeVisible();
 
     await page.goto(`${base}/producto/producto-e2e-1`);
+    await expect(page.locator("header")).toBeVisible();
+    await expect(page.locator("footer")).toBeVisible();
+    await expect(page.getByText("Av. Álvaro Obregón 185, Col. Roma Norte, CDMX")).toBeVisible();
+    await expect(page.getByText("+52 55 4820 9130")).toBeVisible();
     await expect(page.getByText(/COP/).first()).toBeVisible();
     const whatsapp = page.getByRole("link", { name: "Pedir por WhatsApp" });
     await expect(whatsapp).toBeVisible();

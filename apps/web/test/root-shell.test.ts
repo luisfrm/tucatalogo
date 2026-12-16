@@ -1,0 +1,101 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  pathname: "/",
+  data: null as Record<string, unknown> | null,
+}));
+
+vi.mock("react-router", () => ({
+  Link: ({ children, to, ...props }: Record<string, unknown>) =>
+    createElement(
+      "a",
+      { href: typeof to === "string" ? to : "#", ...props },
+      children as React.ReactNode,
+    ),
+  Outlet: () => createElement("div", { "data-outlet": "true" }),
+  useLocation: () => ({ pathname: mocks.pathname, search: "" }),
+  useRouteLoaderData: () => mocks.data,
+  isRouteErrorResponse: () => false,
+  Links: () => null,
+  Meta: () => null,
+  Scripts: () => null,
+  ScrollRestoration: () => null,
+  redirect: vi.fn(),
+}));
+
+vi.mock("~/components/navigation-progress", () => ({ NavigationProgress: () => null }));
+
+vi.mock("~/components/storefront-shell", () => ({
+  StorefrontShell: ({ children }: { children: React.ReactNode }) =>
+    createElement("section", { "data-shell": "storefront" }, children),
+}));
+
+vi.mock("~/lib/runtime.server", () => ({
+  createRequestRuntime: vi.fn(),
+  fail: vi.fn(),
+  fetchPanelStoreForRoot: vi.fn(),
+  fetchPublicStoreOrNull: vi.fn(),
+  healthRootData: vi.fn(),
+  notFound: vi.fn(),
+  resolveStoreRequest: vi.fn(),
+}));
+
+import App from "../app/root";
+
+const store = {
+  slug: "luna",
+  name: "Luna",
+  logoUrl: null,
+  currency: "USD",
+  hasWhatsapp: false,
+  address: "Calle 1",
+  phone: "555",
+  bio: null,
+};
+
+function rootData(overrides: Record<string, unknown> = {}) {
+  return {
+    surface: "storefront",
+    store,
+    categories: [],
+    mode: "light",
+    siteId: null,
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  mocks.pathname = "/";
+  mocks.data = rootData();
+});
+
+describe("shell del storefront en root (#17)", () => {
+  it("no envuelve la home linktree `/` en header/footer/barra del shell", () => {
+    const html = renderToStaticMarkup(createElement(App));
+
+    expect(html).toContain('data-outlet="true"');
+    expect(html).not.toContain('data-shell="storefront"');
+  });
+
+  it("mantiene el shell vitrina en `/catalogo` y `/producto/:slug`", () => {
+    for (const pathname of ["/catalogo", "/producto/producto-1"]) {
+      mocks.pathname = pathname;
+      const html = renderToStaticMarkup(createElement(App));
+
+      expect(html, pathname).toContain('data-shell="storefront"');
+      expect(html, pathname).toContain('data-outlet="true"');
+    }
+  });
+
+  it("no cambia `/panel-admin`: sigue sin shell de tienda ni store obligatorio", () => {
+    mocks.pathname = "/panel-admin/productos";
+    mocks.data = rootData({ surface: "panel-admin", store: null });
+
+    const html = renderToStaticMarkup(createElement(App));
+
+    expect(html).toContain('data-outlet="true"');
+    expect(html).not.toContain('data-shell="storefront"');
+  });
+});

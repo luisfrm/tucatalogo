@@ -139,6 +139,21 @@ describe("componente Linktree", () => {
     expect(html).not.toMatch(/sin bio|añade una bio|sin descripción/i);
   });
 
+  it("ocupa al menos el viewport como landmark main, con fondo --bg-home y bloque centrado max-w-md", () => {
+    const html = renderToStaticMarkup(
+      createElement(Linktree, { store: baseStore, siteId: null, links: [] }),
+    );
+
+    const mainTag = html.match(/<main[^>]*>/)?.[0] ?? "";
+    expect(mainTag).toContain("min-h-screen");
+    expect(mainTag).toContain("justify-center");
+    expect(mainTag).toContain("var(--bg-home)");
+    expect(mainTag).not.toContain("overflow-hidden");
+    expect(html).toContain("max-w-md");
+    expect(html).not.toContain("<header");
+    expect(html).not.toContain("<footer");
+  });
+
   it("no renderiza enlaces con URLs corruptas o peligrosas", () => {
     const html = renderToStaticMarkup(
       createElement(Linktree, {

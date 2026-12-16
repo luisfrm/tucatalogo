@@ -6,6 +6,7 @@ import {
   Scripts,
   ScrollRestoration,
   redirect,
+  useLocation,
   useRouteLoaderData,
 } from "react-router";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
@@ -248,8 +249,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   const data = useRouteLoaderData<RootData>("root");
+  const location = useLocation();
 
   if (!data?.store || data.surface === "panel-admin") {
+    return <Outlet />;
+  }
+
+  /*
+   * La home linktree (#17) ocupa el viewport completo y no lleva chrome del
+   * shell vitrina (ni barra de contacto, ni header, ni footer). El shell sigue
+   * aplicando a `/catalogo` y `/producto`.
+   */
+  if (location.pathname === "/") {
     return <Outlet />;
   }
 
