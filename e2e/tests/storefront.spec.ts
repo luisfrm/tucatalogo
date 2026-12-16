@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 
 import { COMMERCIAL_URL, QA_STORE, storefrontUrl } from "../lib/config";
 import { readState } from "../lib/state";
@@ -12,6 +12,20 @@ import { readState } from "../lib/state";
 const state = readState();
 const store = state.disposable;
 const CATEGORY_SLUG = store.categorySlug ?? "sandalias";
+
+/**
+ * Espera a que el modal termine su animación de apertura (sheet desde abajo en
+ * móvil, diálogo en escritorio) antes de medir boundingBox o arrastrar (#41).
+ */
+async function waitForModalSettled(dialog: Locator) {
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAttribute("data-state", "open");
+  await dialog.evaluate(async (el) => {
+    await Promise.all(
+      el.getAnimations().map((animation) => animation.finished.catch(() => undefined)),
+    );
+  });
+}
 
 test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ page }) => {
   const base = storefrontUrl(store.slug);
@@ -533,7 +547,7 @@ test("catálogo: chips móviles y modal conservan el scroll", async ({ page }) =
   await page.evaluate(() => window.scrollTo(0, 400));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
   await trigger.evaluate((el) => (el as HTMLElement).click());
-  await expect(dialog).toBeVisible();
+  await waitForModalSettled(dialog);
   await dialog.getByText("Sandalias", { exact: true }).click();
   await dialog.getByRole("button", { name: "Aplicar" }).click();
   await expect(dialog).toHaveCount(0);
@@ -612,6 +626,7 @@ test("Precio máximo: el error se limpia al navegar por categoría o búsqueda",
   const trigger = page.getByRole("button", { name: "Filtros", exact: true });
   const dialog = page.getByRole("dialog", { name: "Filtros" });
   await trigger.click();
+  await waitForModalSettled(dialog);
   const mobilePrice = dialog.getByRole("textbox", { name: /Precio máximo/ });
   await mobilePrice.fill("1000000000");
   await dialog.getByRole("button", { name: "Aplicar" }).click();
@@ -734,7 +749,7 @@ test("móvil 390: modal de filtros (bottom sheet 90dvh) con borrador, Limpiar/Ca
     await expect(
       page.locator('button[aria-haspopup="dialog"]', { hasText: "Filtros" }),
     ).toHaveAttribute("aria-expanded", "true");
-    await expect(dialog).toBeVisible();
+    await waitForModalSettled(dialog);
     await expect(dialog).toHaveAttribute("aria-modal", "true");
     await expect(dialog.getByRole("heading", { name: "Filtros" })).toBeVisible();
     await expect(dialog.getByRole("combobox", { name: "Ordenar" })).toBeVisible();
@@ -764,6 +779,7 @@ test("móvil 390: modal de filtros (bottom sheet 90dvh) con borrador, Limpiar/Ca
   await test.step("recargar conserva la selección aplicada; Limpiar solo vacía el borrador", async () => {
     await page.reload();
     await trigger.click();
+    await waitForModalSettled(dialog);
     await expect(dialog.getByRole("radio", { name: "Sandalias" })).toBeChecked();
 
     await dialog.getByRole("button", { name: "Limpiar" }).click();
@@ -778,6 +794,7 @@ test("móvil 390: modal de filtros (bottom sheet 90dvh) con borrador, Limpiar/Ca
 
   await test.step("Cancelar descarta el borrador; Escape cierra y devuelve el foco", async () => {
     await trigger.click();
+    await waitForModalSettled(dialog);
     await dialog.getByText("Sandalias", { exact: true }).click();
     await dialog.getByRole("button", { name: "Cancelar" }).click();
     await expect(dialog).toHaveCount(0);
@@ -785,7 +802,7 @@ test("móvil 390: modal de filtros (bottom sheet 90dvh) con borrador, Limpiar/Ca
     await expect(trigger.locator('span[aria-hidden="true"]')).toHaveCount(0);
 
     await trigger.click();
-    await expect(dialog).toBeVisible();
+    await waitForModalSettled(dialog);
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(trigger).toBeFocused();
@@ -793,6 +810,7 @@ test("móvil 390: modal de filtros (bottom sheet 90dvh) con borrador, Limpiar/Ca
 
   await test.step("Precio máximo en el modal: borrador, Aplicar, badge y Limpiar", async () => {
     await trigger.click();
+    await waitForModalSettled(dialog);
     const price = dialog.getByRole("textbox", { name: /Precio máximo/ });
     await expect(price).toBeVisible();
     await expect(price).toHaveAttribute("type", "text");
@@ -822,6 +840,7 @@ test("móvil 390: modal de filtros (bottom sheet 90dvh) con borrador, Limpiar/Ca
     // Al reabrir muestra el valor aplicado; con categoría el badge cuenta 2.
     await page.reload();
     await trigger.click();
+    await waitForModalSettled(dialog);
     await expect(dialog.getByRole("textbox", { name: /Precio máximo/ })).toHaveValue("50");
     await dialog.getByText("Sandalias", { exact: true }).click();
     await dialog.getByRole("button", { name: "Aplicar" }).click();
@@ -836,6 +855,7 @@ test("móvil 390: modal de filtros (bottom sheet 90dvh) con borrador, Limpiar/Ca
 
     // Limpiar vacía el borrador sin cambiar la URL; Aplicar quita ambos filtros.
     await trigger.click();
+    await waitForModalSettled(dialog);
     await dialog.getByRole("button", { name: "Limpiar" }).click();
     await expect(dialog.getByRole("textbox", { name: /Precio máximo/ })).toHaveValue("");
     await expect(page).toHaveURL(/maxPrice=5000/);
@@ -852,17 +872,17 @@ test("móvil 390: modal de filtros (bottom sheet 90dvh) con borrador, Limpiar/Ca
 
   await test.step("drag-to-close: snap-back por debajo del umbral (~120px) y cierre al superarlo", async () => {
     await trigger.click();
-    await expect(dialog).toBeVisible();
+    await waitForModalSettled(dialog);
     const handle = dialog.locator("[data-responsive-modal-handle]");
     const initial = await dialog.boundingBox();
     expect(initial).not.toBeNull();
     const initialY = initial!.y;
 
-    const startDrag = async (deltaY: number) => {
-      const handleBox = await handle.boundingBox();
-      expect(handleBox).not.toBeNull();
-      const cx = handleBox!.x + handleBox!.width / 2;
-      const cy = handleBox!.y + handleBox!.height / 2;
+    const startDrag = async (deltaY: number, from: Locator = handle) => {
+      const targetBox = await from.boundingBox();
+      expect(targetBox).not.toBeNull();
+      const cx = targetBox!.x + targetBox!.width / 2;
+      const cy = targetBox!.y + targetBox!.height / 2;
       await page.mouse.move(cx, cy);
       await page.mouse.down();
       await page.mouse.move(cx, cy + deltaY, { steps: 5 });
@@ -886,6 +906,64 @@ test("móvil 390: modal de filtros (bottom sheet 90dvh) con borrador, Limpiar/Ca
     await expect(dialog).toHaveCount(0);
     await expect(page).toHaveURL(/\/catalogo$/);
   });
+
+  await test.step("drag desde el header cierra; el botón X no inicia drag", async () => {
+    const openAndMeasure = async () => {
+      await trigger.click();
+      await waitForModalSettled(dialog);
+      const box = await dialog.boundingBox();
+      expect(box).not.toBeNull();
+      return box!.y;
+    };
+    const dragFrom = async (from: Locator, deltaY: number) => {
+      const targetBox = await from.boundingBox();
+      expect(targetBox).not.toBeNull();
+      const cx = targetBox!.x + targetBox!.width / 2;
+      const cy = targetBox!.y + targetBox!.height / 2;
+      await page.mouse.move(cx, cy);
+      await page.mouse.down();
+      await page.mouse.move(cx, cy + deltaY, { steps: 5 });
+    };
+
+    // Arrastrar desde el título del header (zona superior) cierra el modal.
+    const headerY = await openAndMeasure();
+    await dragFrom(dialog.getByRole("heading", { name: "Filtros" }), 140);
+    await expect
+      .poll(async () => (await dialog.boundingBox())?.y ?? -1)
+      .toBeGreaterThan(headerY + 100);
+    await page.mouse.up();
+    await expect(dialog).toHaveCount(0);
+
+    // Pulsar el botón X no inicia drag ni cierra el modal por arrastre.
+    const closeY = await openAndMeasure();
+    const closeButton = dialog.getByRole("button", { name: "Cerrar" });
+    await dragFrom(closeButton, 140);
+    await expect
+      .poll(async () => Math.round((await dialog.boundingBox())?.y ?? -999))
+      .toBe(Math.round(closeY));
+    await page.mouse.up();
+    await expect(dialog).toBeVisible();
+    await closeButton.click();
+    await expect(dialog).toHaveCount(0);
+  });
+
+  await test.step("reduced motion: el modal abre sin animación y cierra sin transición", async () => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await trigger.click();
+    await waitForModalSettled(dialog);
+    const styles = await dialog.evaluate((el) => {
+      const computed = getComputedStyle(el);
+      return {
+        animationName: computed.animationName,
+        transitionProperty: computed.transitionProperty,
+      };
+    });
+    expect(styles.animationName).toBe("none");
+    expect(styles.transitionProperty).toBe("none");
+    await dialog.getByRole("button", { name: "Cancelar" }).click();
+    await expect(dialog).toHaveCount(0);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+  });
 });
 
 test("móvil 390: Ordenar vive en el modal, se aplica con Aplicar, se descarta con Cancelar y Limpiar no lo cambia", async ({
@@ -900,6 +978,7 @@ test("móvil 390: Ordenar vive en el modal, se aplica con Aplicar, se descarta c
   const dialog = page.getByRole("dialog", { name: "Filtros" });
 
   await trigger.click();
+  await waitForModalSettled(dialog);
   const sort = dialog.locator("#mobile-filter-sort");
   await expect(sort).toBeVisible();
   await expect(sort).toHaveAttribute("aria-expanded", "false");
@@ -933,6 +1012,7 @@ test("móvil 390: Ordenar vive en el modal, se aplica con Aplicar, se descarta c
 
   // Cancelar descarta el cambio de orden sin tocar la URL.
   await trigger.click();
+  await waitForModalSettled(dialog);
   const sortAgain = dialog.getByRole("combobox", { name: "Ordenar" });
   await expect(sortAgain).toContainText("Mayor precio");
   await sortAgain.click();

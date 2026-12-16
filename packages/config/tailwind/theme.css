@@ -50,6 +50,80 @@
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
   --radius-full: 9999px;
+
+  /*
+   * Animaciones del ResponsiveModal (#41): el sheet entra desde abajo con
+   * `translate` + `opacity` (nunca `transform`, que es el que usa el drag
+   * inline y el centrado desktop). En escritorio, diálogo con fade + `scale`.
+   */
+  --animate-modal-overlay-in: modal-overlay-in 300ms ease-out;
+  --animate-modal-overlay-out: modal-overlay-out 280ms ease-in;
+  --animate-modal-sheet-in: modal-sheet-in 340ms cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-modal-sheet-out: modal-sheet-out 300ms cubic-bezier(0.4, 0, 1, 1);
+  --animate-modal-dialog-in: modal-dialog-in 300ms cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-modal-dialog-out: modal-dialog-out 280ms ease-in;
+
+  @keyframes modal-overlay-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes modal-overlay-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes modal-sheet-in {
+    from {
+      opacity: 0;
+      translate: 0 100%;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+
+  @keyframes modal-sheet-out {
+    from {
+      opacity: 1;
+      translate: 0 0;
+    }
+    to {
+      opacity: 0;
+      translate: 0 100%;
+    }
+  }
+
+  @keyframes modal-dialog-in {
+    from {
+      opacity: 0;
+      scale: 0.96;
+    }
+    to {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+
+  @keyframes modal-dialog-out {
+    from {
+      opacity: 1;
+      scale: 1;
+    }
+    to {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
 }
 
 /*
