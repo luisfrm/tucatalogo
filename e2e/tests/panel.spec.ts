@@ -130,6 +130,53 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     });
   });
 
+  await test.step("Ocultar/Mostrar y reordenar en la lista no dejan .data en la URL", async () => {
+    await page.goto(panelUrl(store.slug, "productos"));
+    const row = page.locator("tr", { hasText: "Producto E2E 2" }).first();
+
+    await row.getByRole("button", { name: "Ocultar", exact: true }).click();
+    await expect(page).toHaveURL(/\/panel-admin\/productos(\?|$)/, { timeout: 30_000 });
+    expect(page.url()).not.toContain(".data");
+    expect(page.url()).not.toContain("_routes");
+    await expect(page.getByText("Visibilidad del producto actualizada.")).toBeVisible();
+    await expect(row.getByText("Oculto")).toBeVisible();
+
+    await row.getByRole("button", { name: "Mostrar", exact: true }).click();
+    await expect(page).toHaveURL(/\/panel-admin\/productos(\?|$)/, { timeout: 30_000 });
+    expect(page.url()).not.toContain(".data");
+    await expect(page.getByText("Visibilidad del producto actualizada.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Subir Producto E2E 2" }).first().click();
+    await expect(page).toHaveURL(/\/panel-admin\/productos(\?|$)/, { timeout: 30_000 });
+    expect(page.url()).not.toContain(".data");
+    await expect(page.getByText("Orden de productos actualizado.")).toBeVisible();
+  });
+
+  await test.step("editar y cambiar visibilidad en la ficha no dejan .data en la URL", async () => {
+    const first = readState().disposable;
+    const editPath = `/panel-admin/productos/${first.productId}`;
+    await page.goto(panelUrl(store.slug, `productos/${first.productId}`));
+
+    await page
+      .locator('textarea[name="description"]')
+      .fill("Descripción actualizada en el E2E del MVP.");
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page).toHaveURL(new RegExp(`${editPath}(\\?|$)`), { timeout: 30_000 });
+    expect(page.url()).not.toContain(".data");
+    expect(page.url()).not.toContain("_routes");
+    await expect(page.getByText("Producto actualizado.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Ocultar en la tienda" }).click();
+    await expect(page).toHaveURL(new RegExp(`${editPath}(\\?|$)`), { timeout: 30_000 });
+    expect(page.url()).not.toContain(".data");
+    await expect(page.getByText("Visibilidad del producto actualizada.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Mostrar en la tienda" }).click();
+    await expect(page).toHaveURL(new RegExp(`${editPath}(\\?|$)`), { timeout: 30_000 });
+    expect(page.url()).not.toContain(".data");
+    await expect(page.getByText("Visibilidad del producto actualizada.")).toBeVisible();
+  });
+
   await test.step("crea 2 slides de hero (escritorio + móvil)", async () => {
     await page.goto(panelUrl(store.slug, "hero"));
     await expect(page.getByRole("heading", { name: "Hero" })).toBeVisible();
@@ -269,6 +316,26 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await page.getByRole("button", { name: "Reactivar tienda" }).click();
     await expect(page.getByText(/La tienda volvió a estar activa/)).toBeVisible();
     expect((await page.goto(base))?.status()).toBe(200);
+  });
+
+  await test.step("sesión caducada → login → vuelve a la página original sin .data", async () => {
+    await page.goto(panelUrl(store.slug));
+    await page.context().clearCookies();
+
+    await page.getByRole("link", { name: "Productos", exact: true }).click();
+    await expect(page).toHaveURL(/\/panel-admin\/login(\?|$)/, { timeout: 30_000 });
+    expect(page.url()).not.toContain(".data");
+    expect(decodeURIComponent(page.url())).not.toContain("_routes");
+    const loginUrl = new URL(page.url());
+    expect(loginUrl.searchParams.get("redirectTo")).toBe("/panel-admin/productos");
+
+    await page.locator("#login-email").fill(store.email);
+    await page.locator("#login-password").fill(store.password);
+    await page.getByRole("button", { name: "Iniciar sesión" }).click();
+    await expect(page).toHaveURL(/\/panel-admin\/productos(\?|$)/, { timeout: 30_000 });
+    expect(page.url()).not.toContain(".data");
+    expect(decodeURIComponent(page.url())).not.toContain("_routes");
+    await savePanelSession(page);
   });
 });
 
