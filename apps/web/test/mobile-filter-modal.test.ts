@@ -29,8 +29,9 @@ describe("modal responsive de filtros en móvil (#18)", () => {
     expect(modalSource).toContain("Limpiar");
     expect(modalSource).toContain("Cancelar");
     expect(modalSource).toContain("Aplicar");
-    expect(modalSource).toContain('role="alert"');
-    expect(modalSource).toContain("aria-invalid={maxPriceError ? true : undefined}");
-    expect(modalSource).toContain("aria-describedby={maxPriceError ?");
+    expect(modalSource).toContain("error={maxPriceError}");
+    expect(modalSource).toContain("invalid={Boolean(maxPriceError)}");
+    expect(modalSource).toContain('subtitle="Categoría, precio máximo y orden"');
+    expect(modalSource).toContain("draftSort");
   });
 });

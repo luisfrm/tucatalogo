@@ -8,6 +8,8 @@ import { toggleColorMode } from "~/lib/color-mode";
  * Selector claro/oscuro (PLAN §10.7): formulario POST a una resource route
  * same-origin que persiste la cookie host-only y redirige. El servidor ya
  * renderizó el modo actual, así que no hay parpadeo ni `useEffect`.
+ * Solo icono (sol/luna) sin texto visible; el nombre accesible va en
+ * `aria-label`.
  */
 export interface ColorModeToggleProps {
   mode: ColorMode;
@@ -43,11 +45,10 @@ export function ColorModeToggle({ mode }: ColorModeToggleProps) {
       <Button
         type="submit"
         variant="secondary"
-        size="md"
+        size="icon"
         aria-label={`Activar ${label.toLowerCase()}`}
       >
         {nextMode === "dark" ? <MoonIcon /> : <SunIcon />}
-        <span>{label}</span>
       </Button>
     </Form>
   );

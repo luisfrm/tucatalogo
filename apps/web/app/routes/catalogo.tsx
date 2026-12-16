@@ -131,7 +131,6 @@ export function meta({ matches }: Route.MetaArgs) {
 export default function Catalogo({ loaderData }: Route.ComponentProps) {
   const root = useRouteLoaderData<RootData>("root");
   const { query, products, categories, categoryMissing, siteId } = loaderData;
-  const storeName = root?.store?.name ?? "la tienda";
   const currency = root?.store?.currency ?? null;
   const activeCategory = categories.find((category) => category.slug === query.category);
   const hasFilters = Boolean(
@@ -143,29 +142,30 @@ export default function Catalogo({ loaderData }: Route.ComponentProps) {
   const chipOptions = categoryFilterOptions(categories);
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
-      <section
-        aria-labelledby="catalogo-titulo"
-        className="flex flex-col gap-4 border-b-[length:var(--border-width)] border-border pb-5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between"
-      >
-        <div className="flex flex-col gap-1">
-          <h1
-            id="catalogo-titulo"
-            className="font-heading text-2xl font-semibold leading-tight tracking-[var(--tracking-heading,normal)] sm:text-3xl"
-          >
-            {activeCategory ? activeCategory.label : `Catálogo de ${storeName}`}
-          </h1>
-          <p className="font-mono text-xs text-text-muted tabular-nums">{countLabel}</p>
-        </div>
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6 sm:px-6 sm:py-8">
+      <section aria-labelledby="catalogo-titulo" className="flex flex-col gap-4">
+        <div className="flex items-end justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <h1
+              id="catalogo-titulo"
+              className="font-heading text-[24px] leading-[30px] font-semibold tracking-[var(--tracking-heading,normal)] sm:text-[34px] sm:leading-[42px]"
+            >
+              Catálogo
+            </h1>
+            <p className="font-mono text-xs text-text-muted tabular-nums">{countLabel}</p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <CatalogSort query={query} siteId={siteId} />
-          <MobileFilterModal
-            categories={categories}
-            query={query}
-            siteId={siteId}
-            currency={currency}
-          />
+          <div className="flex items-center gap-3">
+            <div className="hidden lg:block">
+              <CatalogSort query={query} siteId={siteId} />
+            </div>
+            <MobileFilterModal
+              categories={categories}
+              query={query}
+              siteId={siteId}
+              currency={currency}
+            />
+          </div>
         </div>
       </section>
 
@@ -179,11 +179,11 @@ export default function Catalogo({ loaderData }: Route.ComponentProps) {
 
         <div className="flex min-w-0 flex-col gap-5">
           <nav aria-label="Categorías" className="lg:hidden">
-            <ul className="flex gap-2 overflow-x-auto pb-1">
+            <ul className="flex gap-1 overflow-x-auto pb-1">
               {chipOptions.map((option) => {
                 const active = option.value === query.category;
                 return (
-                  <li key={option.value ?? "todas"} className="shrink-0">
+                  <li key={option.value ?? "todos"} className="shrink-0">
                     <CategoryChip
                       to={catalogHref({
                         category: option.value,
@@ -204,7 +204,7 @@ export default function Catalogo({ loaderData }: Route.ComponentProps) {
 
           <section aria-label="Productos del catálogo">
             {products.items.length > 0 ? (
-              <ul className="grid grid-cols-2 items-stretch gap-4 lg:grid-cols-3 lg:gap-6">
+              <ul className="grid grid-cols-2 items-stretch gap-2 lg:grid-cols-3 lg:gap-6">
                 {products.items.map((product) => (
                   <li key={product.id} className="min-w-0">
                     <ProductCard product={product} siteId={siteId} />
@@ -216,7 +216,7 @@ export default function Catalogo({ loaderData }: Route.ComponentProps) {
                 title="Esa categoría no existe"
                 description="Puede que haya cambiado de nombre. Mira todas las categorías disponibles."
                 action={
-                  <Button asChild variant="secondary" size="md">
+                  <Button asChild variant="primary" size="md">
                     <Link to={catalogHref({ siteId })} preventScrollReset>
                       Ver todos los productos
                     </Link>
@@ -228,7 +228,7 @@ export default function Catalogo({ loaderData }: Route.ComponentProps) {
                 title="Esta página del catálogo está vacía"
                 description="Te has pasado de la última página de resultados."
                 action={
-                  <Button asChild variant="secondary" size="md">
+                  <Button asChild variant="primary" size="md">
                     <Link
                       to={pageHref(1, {
                         category: query.category,
@@ -248,7 +248,7 @@ export default function Catalogo({ loaderData }: Route.ComponentProps) {
                 title="No encontramos productos"
                 description={`No hay resultados para “${query.q ?? activeCategory?.label ?? query.category ?? (query.maxPrice !== null ? "el precio máximo" : "tu búsqueda")}”. Prueba con otras palabras o quita los filtros.`}
                 action={
-                  <Button asChild variant="secondary" size="md">
+                  <Button asChild variant="primary" size="md">
                     <Link to={catalogHref({ siteId })} preventScrollReset>
                       Quitar filtros
                     </Link>
