@@ -4,9 +4,9 @@ import {
   DEFAULT_NAVIGATION_DELAY_MS,
   resolveNavigationFlags,
   scheduleNavigationPending,
-} from "../app/lib/navigation-pending";
-import navigationPendingSource from "../app/lib/navigation-pending.ts?raw";
-import { resolveSkeletonKind } from "../app/components/route-loading-skeleton";
+} from "@tucatalogo/shared";
+import navigationPendingSource from "../../../packages/ui/src/navigation-pending.tsx?raw";
+import { resolveSkeletonKind } from "../app/lib/skeleton-routes";
 
 describe("resolveNavigationFlags: lógica pura de navegación (#32)", () => {
   it("idle y submitting no muestran pending ni skeleton", () => {

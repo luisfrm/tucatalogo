@@ -7,14 +7,15 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  NavigationPendingContent,
   cn,
+  useNavigationPendingView,
 } from "@tucatalogo/ui";
 import { useState, type ReactNode } from "react";
 import { Form, Link, NavLink } from "react-router";
 
 import { ColorModeToggle } from "~/components/color-mode-toggle";
-import { RouteLoadingSkeleton } from "~/components/route-loading-skeleton";
-import { useNavigationPendingState } from "~/components/navigation-pending-context";
+import { resolveSkeletonKind } from "~/lib/skeleton-routes";
 import { homeHref, panelHref } from "~/lib/urls";
 import type { ColorMode } from "@tucatalogo/types";
 
@@ -122,10 +123,7 @@ export function PanelShell({ store, user, mode, siteId, children }: PanelShellPr
   const suspended = store.status === "suspended";
   const suspendedByAdmin = suspended && store.suspendedBy === "admin";
   const suspendedByOwner = suspended && store.suspendedBy === "owner";
-  const pending = useNavigationPendingState();
-  const showPending = pending?.showPending ?? false;
-  const targetPathname = pending?.targetPathname ?? null;
-  const showRouteSkeleton = showPending && Boolean(pending?.isRouteChange && targetPathname);
+  const { showPending } = useNavigationPendingView();
 
   return (
     <div className="min-h-screen bg-bg text-text">
@@ -281,20 +279,9 @@ export function PanelShell({ store, user, mode, siteId, children }: PanelShellPr
                 </PanelAlert>
               ) : null}
 
-              {showRouteSkeleton && targetPathname ? (
-                <RouteLoadingSkeleton pathname={targetPathname} />
-              ) : null}
-
-              <div
-                hidden={showRouteSkeleton || undefined}
-                aria-hidden={showRouteSkeleton || undefined}
-                className={cn(
-                  "transition-opacity duration-150 motion-reduce:transition-none",
-                  showPending && !showRouteSkeleton ? "opacity-60" : "opacity-100",
-                )}
-              >
+              <NavigationPendingContent resolveKind={resolveSkeletonKind}>
                 {children}
-              </div>
+              </NavigationPendingContent>
             </div>
           </main>
         </div>
