@@ -9,7 +9,7 @@ import {
 import { documentUrl } from "@tucatalogo/shared";
 import { ctaUrlSchema, heroUpdateSchema } from "@tucatalogo/types";
 import { Button, Checkbox } from "@tucatalogo/ui";
-import { Form, data, useActionData, useNavigation } from "react-router";
+import { data, useFetcher } from "react-router";
 
 import type { Route } from "./+types/hero";
 
@@ -17,11 +17,11 @@ import { HeroCreateForm, HeroImagesForm } from "~/components/panel/image-uploade
 import {
   ConfirmDeleteDialog,
   Field,
-  PanelAlert,
   PanelCard,
   PanelEmpty,
   PanelFlash,
   PanelPageHeader,
+  PanelToast,
   StatusBadge,
 } from "~/components/panel/panel-ui";
 import {
@@ -31,9 +31,9 @@ import {
   panelFlashMessage,
   type PanelActionData,
 } from "~/lib/panel";
-import { panelActionError, redirectTo, requirePanelContext } from "~/lib/panel.server";
+import { useMutationFeedback } from "~/lib/panel-feedback";
+import { panelActionFailure, requirePanelContext } from "~/lib/panel.server";
 import { throwApiFailure } from "~/lib/runtime.server";
-import { panelHref } from "~/lib/urls";
 
 function imageFromForm(form: FormData, field: string): File | null {
   const value = form.get(field);
@@ -97,29 +97,44 @@ export async function action({ request }: Route.ActionArgs) {
     cookie: context.cookie,
     clientIp: request.headers.get("cf-connecting-ip") ?? undefined,
   };
-  const flash = (code: string) =>
-    redirectTo(panelHref("hero", { siteId: context.siteId, query: { ok: code } }));
-  const failure = (error: unknown, message: string): PanelActionData => ({
-    ok: false,
-    intent,
-    ...panelActionError(error, message),
-  });
+  const failure = (
+    actionIntent: string,
+    error: unknown,
+    extra: Record<string, unknown> = {},
+  ): ReturnType<typeof data> => {
+    const mapped = panelActionFailure(context, "panel.hero_action_failed", error, actionIntent);
+    return data({ ...mapped, ...extra }, { status: mapped.status ?? 400 });
+  };
+  const validationFailure = (
+    actionIntent: string,
+    code: string,
+    fieldErrors: Record<string, string> = {},
+    extra: Record<string, unknown> = {},
+  ): ReturnType<typeof data> =>
+    data(
+      { ok: false as const, intent: actionIntent, code, status: 400, fieldErrors, ...extra },
+      { status: 400 },
+    );
+  const fileCode = (message: string): string =>
+    message.includes("WebP")
+      ? "IMAGE_TYPE_INVALID"
+      : message.includes("2 MB")
+        ? "IMAGE_TOO_LARGE"
+        : "IMAGE_MISSING";
 
   if (intent === "create-hero") {
     const desktop = imageFromForm(form, "desktop");
     const mobile = imageFromForm(form, "mobile");
     const fileError =
       validateHeroFile(desktop, "escritorio") ?? validateHeroFile(mobile, "móvil");
-    if (fileError) {
-      return data({ ok: false as const, intent, formError: fileError }, { status: 400 });
-    }
+    if (fileError) return validationFailure(intent, fileCode(fileError));
 
     const title = String(form.get("title") ?? "").trim();
     const subtitle = String(form.get("subtitle") ?? "").trim();
     const ctaLabel = String(form.get("ctaLabel") ?? "").trim();
     const ctaUrl = String(form.get("ctaUrl") ?? "").trim();
     const cta = ctaError(ctaLabel, ctaUrl);
-    if (cta) return data({ ok: false as const, intent, formError: cta }, { status: 400 });
+    if (cta) return validationFailure(intent, "HERO_CTA_INCOMPLETE", { ctaUrl: cta });
 
     const upload = new FormData();
     upload.set("desktop", desktop!, "desktop.webp");
@@ -132,9 +147,9 @@ export async function action({ request }: Route.ActionArgs) {
 
     try {
       await createPanelHero(context.runtime.api, apiContext, upload);
-      return data({ ok: true as const, intent, message: "Slide añadido al hero." });
+      return data({ ok: true as const, intent, code: "hero-created" });
     } catch (error) {
-      return data(failure(error, "No pudimos crear el slide."), { status: 400 });
+      return failure(intent, error);
     }
   }
 
@@ -143,7 +158,7 @@ export async function action({ request }: Route.ActionArgs) {
     const ctaLabel = String(form.get("ctaLabel") ?? "").trim();
     const ctaUrl = String(form.get("ctaUrl") ?? "").trim();
     const cta = ctaError(ctaLabel, ctaUrl);
-    if (cta) return data({ ok: false as const, intent, formError: cta }, { status: 400 });
+    if (cta) return validationFailure(intent, "HERO_CTA_INCOMPLETE", { ctaUrl: cta }, { slideId });
 
     const title = String(form.get("title") ?? "").trim();
     const subtitle = String(form.get("subtitle") ?? "").trim();
@@ -155,57 +170,55 @@ export async function action({ request }: Route.ActionArgs) {
       isActive: form.get("isActive") === "true",
     });
 
-    if (!slideId || !parsed.success) {
-      return data(
-        {
-          ok: false as const,
-          intent,
-          formError: parsed.success
-            ? "No encontramos el slide."
-            : (parsed.error.issues[0]?.message ?? "Revisa los datos del slide."),
-        },
-        { status: 400 },
+    if (!slideId) return validationFailure(intent, "MISSING_ID");
+    if (!parsed.success) {
+      return validationFailure(
+        intent,
+        "VALIDATION_ERROR",
+        { title: parsed.error.issues[0]?.message ?? "Revisa los datos del slide." },
+        { slideId },
       );
     }
 
     try {
       await updatePanelHero(context.runtime.api, apiContext, slideId, parsed.data);
-      return flash("hero-updated");
+      return data({ ok: true as const, intent, slideId, code: "hero-updated" });
     } catch (error) {
-      const mapped = panelActionError(error, "No pudimos actualizar el slide.");
-      return data({ ok: false as const, intent, ...mapped }, { status: mapped.status });
+      return failure(intent, error, { slideId });
     }
   }
 
   if (intent === "toggle-hero") {
     const slideId = String(form.get("slideId") ?? "");
-    if (!slideId) return data({ ok: false, intent, formError: "No encontramos el slide." }, { status: 400 });
+    if (!slideId) return validationFailure(intent, "MISSING_ID");
     try {
       await updatePanelHero(context.runtime.api, apiContext, slideId, {
         isActive: form.get("isActive") === "true",
       });
-      return flash("hero-updated");
+      return data({ ok: true as const, intent, slideId, code: "hero-updated" });
     } catch (error) {
-      return data(failure(error, "No pudimos cambiar la visibilidad del slide."), { status: 400 });
+      return failure(intent, error, { slideId });
     }
   }
 
   if (intent === "delete-hero") {
     const slideId = String(form.get("slideId") ?? "");
-    if (!slideId || form.get("confirm") !== "eliminar") {
-      return data({ ok: false, intent, formError: "Confirma la eliminación del slide." }, { status: 400 });
+    if (!slideId) return validationFailure(intent, "MISSING_ID");
+    if (form.get("confirm") !== "eliminar") {
+      return validationFailure(intent, "CONFIRM_REQUIRED", {}, { slideId });
     }
     try {
       await deletePanelHero(context.runtime.api, apiContext, slideId);
-      return flash("hero-deleted");
+      return data({ ok: true as const, intent, slideId, code: "hero-deleted" });
     } catch (error) {
-      return data(failure(error, "No pudimos eliminar el slide."), { status: 400 });
+      return failure(intent, error, { slideId });
     }
   }
 
   if (intent === "reorder-hero") {
     const slideId = String(form.get("slideId") ?? "");
     const direction = form.get("direction") === "up" ? "up" : "down";
+    if (!slideId) return validationFailure(intent, "MISSING_ID");
     try {
       const hero = await listPanelHero(context.runtime.api, apiContext);
       const next = moveItem(
@@ -213,13 +226,11 @@ export async function action({ request }: Route.ActionArgs) {
         slideId,
         direction,
       );
-      if (!next) {
-        return data({ ok: false, intent, formError: "El slide ya está en el extremo." }, { status: 400 });
-      }
+      if (!next) return validationFailure(intent, "REORDER_EXTREME");
       await reorderPanelHero(context.runtime.api, apiContext, { ids: next });
-      return flash("hero-reordered");
+      return data({ ok: true as const, intent, code: "hero-reordered" });
     } catch (error) {
-      return data(failure(error, "No pudimos reordenar el hero."), { status: 400 });
+      return failure(intent, error);
     }
   }
 
@@ -229,31 +240,26 @@ export async function action({ request }: Route.ActionArgs) {
     const mobile = imageFromForm(form, "mobile");
     const fileError =
       validateHeroFile(desktop, "escritorio") ?? validateHeroFile(mobile, "móvil");
-    if (!slideId || fileError) {
-      return data(
-        { ok: false as const, intent, formError: fileError ?? "No encontramos el slide." },
-        { status: 400 },
-      );
-    }
+    if (!slideId) return validationFailure(intent, "MISSING_ID");
+    if (fileError) return validationFailure(intent, fileCode(fileError), {}, { slideId });
     const upload = new FormData();
     upload.set("desktop", desktop!, "desktop.webp");
     upload.set("mobile", mobile!, "mobile.webp");
     try {
       await replacePanelHeroImages(context.runtime.api, apiContext, slideId, upload);
-      return data({ ok: true as const, intent, message: "Imágenes del slide reemplazadas." });
+      return data({ ok: true as const, intent, slideId, code: "hero-images-updated" });
     } catch (error) {
-      return data(failure(error, "No pudimos reemplazar las imágenes."), { status: 400 });
+      return failure(intent, error, { slideId });
     }
   }
 
-  return data({ ok: false, intent, formError: "Acción no reconocida." }, { status: 400 });
+  return validationFailure(intent, "UNKNOWN_INTENT");
 }
 
 export default function PanelHero({ loaderData }: Route.ComponentProps) {
-  const actionData = useActionData<typeof action>();
-  const navigation = useNavigation();
-  const pending = navigation.state === "submitting";
-  const error = actionData && "formError" in actionData ? actionData.formError : null;
+  const fetcher = useFetcher<PanelActionData>();
+  const feedback = useMutationFeedback(fetcher.data);
+  const pending = fetcher.state !== "idle";
   const canCreate = loaderData.items.length < loaderData.limit;
 
   return (
@@ -270,7 +276,7 @@ export default function PanelHero({ loaderData }: Route.ComponentProps) {
       />
 
       <PanelFlash message={loaderData.flash} />
-      {error ? <PanelAlert tone="danger" title="La acción no se completó">{error}</PanelAlert> : null}
+      <PanelToast tone={feedback.tone} message={feedback.message} />
 
       <PanelCard>
         <h2 className="font-heading text-base font-semibold">Añadir slide</h2>
@@ -319,7 +325,7 @@ export default function PanelHero({ loaderData }: Route.ComponentProps) {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <Form method="post">
+                    <fetcher.Form method="post">
                       <input type="hidden" name="intent" value="reorder-hero" />
                       <input type="hidden" name="slideId" value={slide.id} />
                       <input type="hidden" name="direction" value="up" />
@@ -332,8 +338,8 @@ export default function PanelHero({ loaderData }: Route.ComponentProps) {
                       >
                         ↑
                       </Button>
-                    </Form>
-                    <Form method="post">
+                    </fetcher.Form>
+                    <fetcher.Form method="post">
                       <input type="hidden" name="intent" value="reorder-hero" />
                       <input type="hidden" name="slideId" value={slide.id} />
                       <input type="hidden" name="direction" value="down" />
@@ -346,15 +352,15 @@ export default function PanelHero({ loaderData }: Route.ComponentProps) {
                       >
                         ↓
                       </Button>
-                    </Form>
-                    <Form method="post">
+                    </fetcher.Form>
+                    <fetcher.Form method="post">
                       <input type="hidden" name="intent" value="toggle-hero" />
                       <input type="hidden" name="slideId" value={slide.id} />
                       <input type="hidden" name="isActive" value={slide.isActive ? "false" : "true"} />
                       <Button type="submit" variant="secondary" size="sm" disabled={pending}>
                         {slide.isActive ? "Ocultar" : "Mostrar"}
                       </Button>
-                    </Form>
+                    </fetcher.Form>
                     <ConfirmDeleteDialog
                       triggerLabel="Eliminar"
                       title="Eliminar slide del hero"
@@ -363,6 +369,7 @@ export default function PanelHero({ loaderData }: Route.ComponentProps) {
                       intent="delete-hero"
                       fields={{ slideId: slide.id }}
                       disabled={pending}
+                      fetcher={fetcher}
                     />
                   </div>
                 </div>
@@ -390,11 +397,19 @@ export default function PanelHero({ loaderData }: Route.ComponentProps) {
                   <summary className="cursor-pointer text-sm font-medium text-primary">
                     Editar textos, botón y visibilidad
                   </summary>
-                  <Form method="post" className="mt-2 flex flex-col gap-3" noValidate>
+                  <fetcher.Form method="post" className="mt-2 flex flex-col gap-3" noValidate>
                     <input type="hidden" name="intent" value="update-hero" />
                     <input type="hidden" name="slideId" value={slide.id} />
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <Field id={`hero-title-${slide.id}`} label="Título">
+                      <Field
+                        id={`hero-title-${slide.id}`}
+                        label="Título"
+                        error={
+                          fetcher.data && !fetcher.data.ok && fetcher.data.slideId === slide.id
+                            ? fetcher.data.fieldErrors?.title
+                            : undefined
+                        }
+                      >
                         <input
                           id={`hero-title-${slide.id}`}
                           name="title"
@@ -425,6 +440,11 @@ export default function PanelHero({ loaderData }: Route.ComponentProps) {
                         id={`hero-cta-url-${slide.id}`}
                         label="Enlace del botón"
                         hint="https://… o ruta interna /…"
+                        error={
+                          fetcher.data && !fetcher.data.ok && fetcher.data.slideId === slide.id
+                            ? fetcher.data.fieldErrors?.ctaUrl
+                            : undefined
+                        }
                       >
                         <input
                           id={`hero-cta-url-${slide.id}`}
@@ -452,7 +472,7 @@ export default function PanelHero({ loaderData }: Route.ComponentProps) {
                         Guardar slide
                       </Button>
                     </div>
-                  </Form>
+                  </fetcher.Form>
                 </details>
 
                 <details>

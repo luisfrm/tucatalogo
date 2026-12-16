@@ -1,13 +1,15 @@
 import { resetStorePassword } from "@tucatalogo/api-client";
 import { documentUrl } from "@tucatalogo/shared";
 import { resetPasswordSchema } from "@tucatalogo/types";
+import type { PanelActionData } from "~/lib/panel-feedback";
 import { Button, PasswordInput } from "@tucatalogo/ui";
 import { Form, Link, data, useActionData, useNavigation } from "react-router";
 
 import type { Route } from "./+types/reset-password";
 
 import { Field, FormError, PanelAlert, PanelCard } from "~/components/panel/panel-ui";
-import { panelActionError, redirectTo } from "~/lib/panel.server";
+import { panelErrorCopy } from "~/lib/panel-feedback";
+import { panelActionFailure, redirectTo } from "~/lib/panel.server";
 import { readResetToken } from "~/lib/panel";
 import { resolveStoreQuery } from "~/lib/runtime.server";
 import { panelHref } from "~/lib/urls";
@@ -45,7 +47,14 @@ export async function action({ request }: Route.ActionArgs) {
       if (!fieldErrors[key]) fieldErrors[key] = issue.message;
     }
     return data(
-      { ok: false as const, intent: "reset", formError: "Revisa los datos.", fieldErrors, values: {} },
+      {
+        ok: false as const,
+        intent: "reset",
+        code: "VALIDATION_ERROR",
+        status: 400,
+        fieldErrors,
+        values: {},
+      },
       { status: 400 },
     );
   }
@@ -55,7 +64,8 @@ export async function action({ request }: Route.ActionArgs) {
       {
         ok: false as const,
         intent: "reset",
-        formError: "Las contraseñas no coinciden.",
+        code: "VALIDATION_ERROR",
+        status: 400,
         fieldErrors: { passwordConfirmation: "Repite la misma contraseña." },
         values: {},
       },
@@ -69,19 +79,14 @@ export async function action({ request }: Route.ActionArgs) {
       clientIp: request.headers.get("cf-connecting-ip") ?? undefined,
     });
   } catch (error) {
-    const mapped = panelActionError(error, "No pudimos cambiar la contraseña. Inténtalo de nuevo.");
+    const mapped = panelActionFailure({ runtime }, "panel.reset_password_failed", error, "reset");
+    const failure =
+      mapped.status === 400
+        ? { ...mapped, code: "RESET_LINK_INVALID", fieldErrors: mapped.fieldErrors ?? {} }
+        : mapped;
     return data(
-      {
-        ok: false as const,
-        intent: "reset",
-        formError:
-          mapped.status === 400
-            ? "El enlace no es válido o caducó. Pide uno nuevo."
-            : mapped.formError,
-        fieldErrors: mapped.fieldErrors,
-        values: {},
-      },
-      { status: mapped.status },
+      { ...failure, intent: "reset", values: {} },
+      { status: failure.status ?? 400 },
     );
   }
 
@@ -89,11 +94,13 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export default function PanelResetPassword({ loaderData }: Route.ComponentProps) {
-  const actionData = useActionData<typeof action>();
+  const actionData = useActionData<typeof action>() as PanelActionData | undefined;
   const navigation = useNavigation();
   const pending = navigation.state === "submitting";
   const fieldErrors: Record<string, string> =
     actionData?.ok === false ? actionData.fieldErrors ?? {} : {};
+  const errorCopy =
+    actionData?.ok === false ? panelErrorCopy(actionData.code, actionData.reason) : null;
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 px-4 py-10">
@@ -126,9 +133,7 @@ export default function PanelResetPassword({ loaderData }: Route.ComponentProps)
           <Form method="post" className="flex flex-col gap-4" noValidate>
             <input type="hidden" name="token" value={loaderData.token ?? ""} />
 
-            {actionData?.ok === false && actionData.formError ? (
-              <FormError message={actionData.formError} />
-            ) : null}
+            {errorCopy ? <FormError message={errorCopy} /> : null}
 
             <Field
               id="reset-password"

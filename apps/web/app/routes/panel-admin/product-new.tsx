@@ -16,9 +16,10 @@ import {
   PRODUCT_IMAGE_LIMIT,
   parsePriceToMinor,
   slugifyCatalogName,
+  type PanelActionData,
 } from "~/lib/panel";
 import {
-  panelActionError,
+  panelActionFailure,
   redirectTo,
   requirePanelContext,
 } from "~/lib/panel.server";
@@ -54,7 +55,7 @@ export function meta() {
 
 type ParsedProductImages =
   | { ok: true; uploads: FormData[] }
-  | { ok: false; formError: string };
+  | { ok: false; code: string; fieldErrors?: Record<string, string> };
 
 /**
  * Valida todas las imágenes del alta antes de crear el producto: si una falla
@@ -68,7 +69,7 @@ function parseProductImages(form: FormData): ParsedProductImages {
   }
   const ordered = [...indexes].sort((a, b) => a - b);
   if (ordered.length > PRODUCT_IMAGE_LIMIT) {
-    return { ok: false, formError: `Máximo ${PRODUCT_IMAGE_LIMIT} imágenes por producto.` };
+    return { ok: false, code: "IMAGE_LIMIT_REACHED" };
   }
 
   const uploads: FormData[] = [];
@@ -82,16 +83,13 @@ function parseProductImages(form: FormData): ParsedProductImages {
       full.size === 0 ||
       thumb.size === 0
     ) {
-      return { ok: false, formError: `Falta la imagen ${position} o su miniatura.` };
+      return { ok: false, code: "IMAGE_MISSING" };
     }
     if (full.type !== "image/webp" || thumb.type !== "image/webp") {
-      return {
-        ok: false,
-        formError: `La imagen ${position} debe llegar convertida a WebP por el navegador.`,
-      };
+      return { ok: false, code: "IMAGE_TYPE_INVALID" };
     }
     if (full.size > IMAGE_INPUT_MAX_BYTES || thumb.size > IMAGE_INPUT_MAX_BYTES) {
-      return { ok: false, formError: `La imagen ${position} supera el máximo de 2 MB.` };
+      return { ok: false, code: "IMAGE_TOO_LARGE" };
     }
     const parsedFields = productImageFormSchema.safeParse({
       alt: String(form.get(`image-${index}-alt`) ?? ""),
@@ -101,9 +99,12 @@ function parseProductImages(form: FormData): ParsedProductImages {
     if (!parsedFields.success) {
       return {
         ok: false,
-        formError:
-          parsedFields.error.issues[0]?.message ??
-          `Revisa el texto alternativo de la imagen ${position}.`,
+        code: "VALIDATION_ERROR",
+        fieldErrors: {
+          alt:
+            parsedFields.error.issues[0]?.message ??
+            `Revisa el texto alternativo de la imagen ${position}.`,
+        },
       };
     }
     const upload = new FormData();
@@ -132,18 +133,21 @@ export async function action({ request }: Route.ActionArgs) {
   const categoryId = String(form.get("categoryId") ?? "").trim();
   const description = String(form.get("description") ?? "").trim();
 
-  const price = parsePriceToMinor(priceText, context.store.currency);
-  if (!price.ok) {
-    return data(
-      {
-        ok: false as const,
-        intent: "product-create",
-        formError: "Revisa los datos del producto.",
-        fieldErrors: { priceMinor: price.error },
-      },
+  const validationFailure = (
+    code: string,
+    fieldErrors: Record<string, string> = {},
+  ): ReturnType<typeof data> =>
+    data(
+      { ok: false as const, intent: "product-create", code, status: 400, fieldErrors },
       { status: 400 },
     );
-  }
+  const mappedFailure = (error: unknown, event: string): ReturnType<typeof data> => {
+    const mapped = panelActionFailure(context, event, error, "product-create");
+    return data(mapped, { status: mapped.status ?? 400 });
+  };
+
+  const price = parsePriceToMinor(priceText, context.store.currency);
+  if (!price.ok) return validationFailure("VALIDATION_ERROR", { priceMinor: price.error });
 
   const parsed = productCreateSchema.safeParse({
     name,
@@ -160,34 +164,17 @@ export async function action({ request }: Route.ActionArgs) {
       const key = issue.path.map(String).join(".") || "name";
       if (!fieldErrors[key]) fieldErrors[key] = issue.message;
     }
-    return data(
-      {
-        ok: false as const,
-        intent: "product-create",
-        formError: "Revisa los datos del producto.",
-        fieldErrors,
-      },
-      { status: 400 },
-    );
+    return validationFailure("VALIDATION_ERROR", fieldErrors);
   }
 
   const images = parseProductImages(form);
-  if (!images.ok) {
-    return data(
-      { ok: false as const, intent: "product-create", formError: images.formError },
-      { status: 400 },
-    );
-  }
+  if (!images.ok) return validationFailure(images.code, images.fieldErrors ?? {});
 
   let product;
   try {
     product = await createPanelProduct(context.runtime.api, apiContext, parsed.data);
   } catch (error) {
-    const mapped = panelActionError(error, "No pudimos crear el producto.");
-    return data(
-      { ok: false as const, intent: "product-create", ...mapped },
-      { status: mapped.status },
-    );
+    return mappedFailure(error, "panel.product_create_failed");
   }
 
   for (let i = 0; i < images.uploads.length; i += 1) {
@@ -199,16 +186,18 @@ export async function action({ request }: Route.ActionArgs) {
         images.uploads[i]!,
       );
     } catch (error) {
-      const mapped = panelActionError(error, "No pudimos subir la imagen.");
+      const mapped = panelActionFailure(
+        context,
+        "panel.product_image_upload_failed",
+        error,
+        "product-create",
+      );
       return data(
         {
-          ok: false as const,
-          intent: "product-create",
-          formError: `El producto se creó, pero falló la imagen ${i + 1}: ${mapped.formError}`,
-          fieldErrors: mapped.fieldErrors,
+          ...mapped,
           createdProductHref: panelHref(`productos/${product.id}`, { siteId: context.siteId }),
         },
-        { status: mapped.status },
+        { status: mapped.status ?? 400 },
       );
     }
   }
@@ -221,7 +210,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export default function PanelProductNew({ loaderData }: Route.ComponentProps) {
-  const actionData = useActionData<typeof action>();
+  const actionData = useActionData<typeof action>() as PanelActionData | undefined;
 
   return (
     <div className="flex flex-col gap-5">

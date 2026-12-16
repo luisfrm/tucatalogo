@@ -9,30 +9,27 @@ import { documentUrl } from "@tucatalogo/shared";
 import { categoryCreateSchema, categoryUpdateSchema } from "@tucatalogo/types";
 import { Button, Input } from "@tucatalogo/ui";
 import { useState } from "react";
-import { Form, data, useActionData, useNavigation } from "react-router";
+import { data, useFetcher } from "react-router";
 
 import type { Route } from "./+types/categories";
 
 import {
   ConfirmDeleteDialog,
   Field,
-  PanelAlert,
   PanelCard,
   PanelEmpty,
   PanelFlash,
   PanelPageHeader,
+  PanelToast,
 } from "~/components/panel/panel-ui";
 import {
   panelFlashMessage,
   slugifyCatalogName,
   type PanelActionData,
-} from "~/lib/panel";import {
-  panelActionError,
-  redirectTo,
-  requirePanelContext,
-} from "~/lib/panel.server";
+} from "~/lib/panel";
+import { useMutationFeedback } from "~/lib/panel-feedback";
+import { panelActionFailure, requirePanelContext } from "~/lib/panel.server";
 import { throwApiFailure } from "~/lib/runtime.server";
-import { panelHref } from "~/lib/urls";
 
 function errorsFromZod(error: { issues: { path: PropertyKey[]; message: string }[] }) {
   const fieldErrors: Record<string, string> = {};
@@ -77,8 +74,29 @@ export async function action({ request }: Route.ActionArgs) {
     cookie: context.cookie,
     clientIp: request.headers.get("cf-connecting-ip") ?? undefined,
   };
-  const flash = (code: string) =>
-    redirectTo(panelHref("categorias", { siteId: context.siteId, query: { ok: code } }));
+  const failure = (
+    actionIntent: string,
+    error: unknown,
+    extra: Record<string, unknown> = {},
+  ): ReturnType<typeof data> => {
+    const mapped = panelActionFailure(
+      context,
+      "panel.categories_action_failed",
+      error,
+      actionIntent,
+    );
+    return data({ ...mapped, ...extra }, { status: mapped.status ?? 400 });
+  };
+  const validationFailure = (
+    actionIntent: string,
+    code: string,
+    fieldErrors: Record<string, string> = {},
+    extra: Record<string, unknown> = {},
+  ): ReturnType<typeof data> =>
+    data(
+      { ok: false as const, intent: actionIntent, code, status: 400, fieldErrors, ...extra },
+      { status: 400 },
+    );
 
   if (intent === "create") {
     const parsed = categoryCreateSchema.safeParse({
@@ -86,22 +104,13 @@ export async function action({ request }: Route.ActionArgs) {
       slug: String(form.get("slug") ?? "").trim(),
     });
     if (!parsed.success) {
-      return data(
-        {
-          ok: false as const,
-          intent,
-          formError: "Revisa los datos de la categoría.",
-          fieldErrors: errorsFromZod(parsed.error),
-        },
-        { status: 400 },
-      );
+      return validationFailure(intent, "VALIDATION_ERROR", errorsFromZod(parsed.error));
     }
     try {
       await createPanelCategory(context.runtime.api, apiContext, parsed.data);
-      return flash("category-created");
+      return data({ ok: true as const, intent, code: "category-created" });
     } catch (error) {
-      const mapped = panelActionError(error, "No pudimos crear la categoría.");
-      return data({ ok: false as const, intent, ...mapped }, { status: mapped.status });
+      return failure(intent, error);
     }
   }
 
@@ -111,79 +120,65 @@ export async function action({ request }: Route.ActionArgs) {
       name: String(form.get("name") ?? "").trim(),
       slug: String(form.get("slug") ?? "").trim(),
     });
-    if (!categoryId || !parsed.success) {
-      return data(
-        {
-          ok: false as const,
-          intent,
-          formError: "Revisa los datos de la categoría.",
-          fieldErrors: parsed.success ? {} : errorsFromZod(parsed.error),
-        },
-        { status: 400 },
-      );
+    if (!categoryId) return validationFailure(intent, "MISSING_ID");
+    if (!parsed.success) {
+      return validationFailure(intent, "VALIDATION_ERROR", errorsFromZod(parsed.error), {
+        categoryId,
+      });
     }
     try {
       await updatePanelCategory(context.runtime.api, apiContext, categoryId, parsed.data);
-      return flash("category-updated");
+      return data({ ok: true as const, intent, categoryId, code: "category-updated" });
     } catch (error) {
-      const mapped = panelActionError(error, "No pudimos actualizar la categoría.");
-      return data({ ok: false as const, intent, ...mapped }, { status: mapped.status });
+      return failure(intent, error, { categoryId });
     }
   }
 
   if (intent === "delete") {
     const categoryId = String(form.get("categoryId") ?? "");
-    if (!categoryId || form.get("confirm") !== "eliminar") {
-      return data(
-        { ok: false, intent, formError: "Confirma la eliminación de la categoría." },
-        { status: 400 },
-      );
+    if (!categoryId) return validationFailure(intent, "MISSING_ID");
+    if (form.get("confirm") !== "eliminar") {
+      return validationFailure(intent, "CONFIRM_REQUIRED", {}, { categoryId });
     }
     try {
       await deletePanelCategory(context.runtime.api, apiContext, categoryId);
-      return flash("category-deleted");
+      return data({ ok: true as const, intent, categoryId, code: "category-deleted" });
     } catch (error) {
-      const mapped = panelActionError(error, "No pudimos eliminar la categoría.");
-      return data({ ok: false as const, intent, ...mapped }, { status: mapped.status });
+      return failure(intent, error, { categoryId });
     }
   }
 
   if (intent === "reorder") {
     const categoryId = String(form.get("categoryId") ?? "");
     const direction = form.get("direction") === "up" ? "up" : "down";
-    if (!categoryId) {
-      return data({ ok: false as const, intent, formError: "Falta la categoría." }, { status: 400 });
-    }
+    if (!categoryId) return validationFailure(intent, "MISSING_ID");
     try {
       const current = await listPanelCategories(context.runtime.api, apiContext);
       const ids = current.items.map((item) => item.id);
       const index = ids.indexOf(categoryId);
       const swapWith = direction === "up" ? index - 1 : index + 1;
       if (index === -1 || swapWith < 0 || swapWith >= ids.length) {
-        return data(
-          { ok: false as const, intent, formError: "La categoría ya está en el extremo." },
-          { status: 400 },
-        );
+        return validationFailure(intent, "REORDER_EXTREME");
       }
       const next = [...ids];
       [next[index], next[swapWith]] = [next[swapWith], next[index]];
       await reorderPanelCategories(context.runtime.api, apiContext, { ids: next });
-      return flash("category-reordered");
+      return data({ ok: true as const, intent, code: "category-reordered" });
     } catch (error) {
-      const mapped = panelActionError(error, "No pudimos reordenar las categorías.");
-      return data({ ok: false as const, intent, ...mapped }, { status: mapped.status });
+      return failure(intent, error);
     }
   }
 
-  return data({ ok: false, intent, formError: "Acción no reconocida." }, { status: 400 });
+  return validationFailure(intent, "UNKNOWN_INTENT");
 }
 
 export default function PanelCategories({ loaderData }: Route.ComponentProps) {
-  const actionData = useActionData<PanelActionData>();
-  const navigation = useNavigation();
-  const pending = navigation.state === "submitting";
-  const error = actionData?.formError;
-  const fieldErrors = actionData?.fieldErrors ?? {};
+  const fetcher = useFetcher<PanelActionData>();
+  const feedback = useMutationFeedback(fetcher.data);
+  const pending = fetcher.state !== "idle";
+  const actionData = fetcher.data && !fetcher.data.ok ? fetcher.data : undefined;
+  const fieldErrors =
+    actionData?.intent === "create" ? actionData.fieldErrors ?? {} : {};
   const totalProducts = loaderData.items.reduce((sum, category) => sum + category.productCount, 0);
   const [newName, setNewName] = useState("");
   const [newSlug, setNewSlug] = useState("");
@@ -204,12 +199,12 @@ export default function PanelCategories({ loaderData }: Route.ComponentProps) {
       />
 
       <PanelFlash message={loaderData.flash} />
-      {error ? <PanelAlert tone="danger" title="La acción no se completó">{error}</PanelAlert> : null}
+      <PanelToast tone={feedback.tone} message={feedback.message} />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <PanelCard>
           <h2 className="font-heading text-base font-semibold">Nueva categoría</h2>
-          <Form method="post" className="mt-3 flex flex-col gap-3" noValidate>
+          <fetcher.Form method="post" className="mt-3 flex flex-col gap-3" noValidate>
             <input type="hidden" name="intent" value="create" />
             <Field id="category-name" label="Nombre" error={fieldErrors.name} required>
               <Input
@@ -250,7 +245,7 @@ export default function PanelCategories({ loaderData }: Route.ComponentProps) {
                 Crear categoría
               </Button>
             </div>
-          </Form>
+          </fetcher.Form>
         </PanelCard>
 
         <div className="flex flex-col gap-3">
@@ -264,6 +259,10 @@ export default function PanelCategories({ loaderData }: Route.ComponentProps) {
               {loaderData.items.map((category, index) => {
                 const isFirst = index === 0;
                 const isLast = index === loaderData.items.length - 1;
+                const editingErrors =
+                  actionData?.intent === "update" && actionData.categoryId === category.id
+                    ? actionData.fieldErrors ?? {}
+                    : {};
                 return (
                 <li key={category.id}>
                   <PanelCard as="article">
@@ -277,7 +276,7 @@ export default function PanelCategories({ loaderData }: Route.ComponentProps) {
                         </p>
                       </div>
                       <div className="flex items-center gap-1">
-                        <Form method="post">
+                        <fetcher.Form method="post">
                           <input type="hidden" name="intent" value="reorder" />
                           <input type="hidden" name="categoryId" value={category.id} />
                           <input type="hidden" name="direction" value="up" />
@@ -290,8 +289,8 @@ export default function PanelCategories({ loaderData }: Route.ComponentProps) {
                           >
                             ↑
                           </Button>
-                        </Form>
-                        <Form method="post">
+                        </fetcher.Form>
+                        <fetcher.Form method="post">
                           <input type="hidden" name="intent" value="reorder" />
                           <input type="hidden" name="categoryId" value={category.id} />
                           <input type="hidden" name="direction" value="down" />
@@ -304,7 +303,7 @@ export default function PanelCategories({ loaderData }: Route.ComponentProps) {
                           >
                             ↓
                           </Button>
-                        </Form>
+                        </fetcher.Form>
                         <ConfirmDeleteDialog
                           triggerLabel="Eliminar"
                           title={`Eliminar “${category.name}”`}
@@ -313,6 +312,7 @@ export default function PanelCategories({ loaderData }: Route.ComponentProps) {
                           intent="delete"
                           fields={{ categoryId: category.id }}
                           disabled={pending}
+                          fetcher={fetcher}
                         />
                       </div>
                     </div>
@@ -321,25 +321,43 @@ export default function PanelCategories({ loaderData }: Route.ComponentProps) {
                       <summary className="cursor-pointer text-sm font-medium text-primary">
                         Editar nombre o identificador
                       </summary>
-                      <Form method="post" className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-end">
+                      <fetcher.Form method="post" className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-end">
                         <input type="hidden" name="intent" value="update" />
                         <input type="hidden" name="categoryId" value={category.id} />
-                        <Field id={`category-name-${category.id}`} label="Nombre" className="flex-1">
+                        <Field
+                          id={`category-name-${category.id}`}
+                          label="Nombre"
+                          className="flex-1"
+                          error={editingErrors.name}
+                        >
                           <Input
                             id={`category-name-${category.id}`}
                             name="name"
                             defaultValue={category.name}
                             maxLength={80}
                             required
+                            invalid={Boolean(editingErrors.name)}
+                            aria-describedby={
+                              editingErrors.name ? `category-name-${category.id}-error` : undefined
+                            }
                           />
                         </Field>
-                        <Field id={`category-slug-${category.id}`} label="Identificador" className="flex-1">
+                        <Field
+                          id={`category-slug-${category.id}`}
+                          label="Identificador"
+                          className="flex-1"
+                          error={editingErrors.slug}
+                        >
                           <Input
                             id={`category-slug-${category.id}`}
                             name="slug"
                             defaultValue={category.slug}
                             maxLength={63}
                             required
+                            invalid={Boolean(editingErrors.slug)}
+                            aria-describedby={
+                              editingErrors.slug ? `category-slug-${category.id}-error` : undefined
+                            }
                             className="font-mono"
                           />
                         </Field>
@@ -348,7 +366,7 @@ export default function PanelCategories({ loaderData }: Route.ComponentProps) {
                             Guardar
                           </Button>
                         </div>
-                      </Form>
+                      </fetcher.Form>
                     </details>
                   </PanelCard>
                 </li>

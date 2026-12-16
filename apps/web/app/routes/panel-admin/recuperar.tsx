@@ -6,11 +6,11 @@ import { Form, Link, data, useActionData, useNavigation } from "react-router";
 import type { Route } from "./+types/recuperar";
 
 import { Field, FormError, PanelAlert, PanelCard } from "~/components/panel/panel-ui";
+import { panelErrorCopy, panelSuccessCopy } from "~/lib/panel-feedback";
 import { resolveStoreQuery } from "~/lib/runtime.server";
 import { panelHref } from "~/lib/urls";
 
-const GENERIC_MESSAGE =
-  "Si ese correo tiene una cuenta en esta tienda, recibirás un enlace para restablecer la contraseña. El enlace caduca en 30 minutos.";
+const GENERIC_MESSAGE = panelSuccessCopy("forgot-sent") ?? "";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const { slug, siteId } = resolveStoreQuery(request);
@@ -35,7 +35,8 @@ export async function action({ request }: Route.ActionArgs) {
       {
         ok: false as const,
         intent: "forgot",
-        formError: undefined,
+        code: "VALIDATION_ERROR",
+        status: 400,
         fieldErrors: { email: parsed.error.issues[0]?.message ?? "Introduce un email válido." },
         values: { email: rawEmail },
       },
@@ -56,7 +57,8 @@ export async function action({ request }: Route.ActionArgs) {
         {
           ok: false as const,
           intent: "forgot",
-          formError: "No pudimos enviar el correo ahora mismo. Inténtalo más tarde.",
+          code: "SERVICE_UNAVAILABLE",
+          status: 503,
           fieldErrors: {},
           values: { email: rawEmail },
         },
@@ -68,16 +70,17 @@ export async function action({ request }: Route.ActionArgs) {
   return data({
     ok: true as const,
     intent: "forgot",
+    code: "forgot-sent",
     message: GENERIC_MESSAGE,
-    fieldErrors: {},
     values: { email: rawEmail },
   });
 }
 
 interface ForgotActionData {
   ok?: boolean;
+  code?: string;
+  reason?: string;
   message?: string;
-  formError?: string;
   fieldErrors?: Record<string, string>;
   values?: { email?: string };
 }
@@ -87,7 +90,15 @@ export default function PanelForgotPassword({ loaderData }: Route.ComponentProps
   const navigation = useNavigation();
   const pending = navigation.state === "submitting";
   const fieldErrors = actionData?.ok === false ? actionData.fieldErrors ?? {} : {};
+  const errorCopy =
+    actionData?.ok === false
+      ? panelErrorCopy(actionData.code, actionData.reason)
+      : null;
   const sent = actionData?.ok === true;
+  const sentMessage =
+    actionData?.ok === true
+      ? panelSuccessCopy(actionData.code) ?? actionData.message ?? GENERIC_MESSAGE
+      : null;
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 px-4 py-10">
@@ -105,7 +116,7 @@ export default function PanelForgotPassword({ loaderData }: Route.ComponentProps
         {sent ? (
           <div className="flex flex-col gap-3">
             <PanelAlert tone="success" title="Revisa tu correo">
-              <p>{actionData.message}</p>
+              <p>{sentMessage}</p>
             </PanelAlert>
             <Button asChild variant="secondary" fullWidth>
               <Link to={panelHref("login", { siteId: loaderData.siteId })}>
@@ -115,9 +126,7 @@ export default function PanelForgotPassword({ loaderData }: Route.ComponentProps
           </div>
         ) : (
           <Form method="post" className="flex flex-col gap-4" noValidate>
-            {actionData?.ok === false && actionData.formError ? (
-              <FormError message={actionData.formError} />
-            ) : null}
+            {errorCopy ? <FormError message={errorCopy} /> : null}
 
             <Field id="forgot-email" label="Correo del dueño" error={fieldErrors.email} required>
               <Input

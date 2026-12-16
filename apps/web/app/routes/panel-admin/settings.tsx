@@ -6,7 +6,6 @@ import {
   updatePanelStore,
   uploadStoreLogo,
 } from "@tucatalogo/api-client";
-import { documentUrl } from "@tucatalogo/shared";
 import {
   panelDeleteStoreSchema,
   panelStoreUpdateSchema,
@@ -14,7 +13,7 @@ import {
 } from "@tucatalogo/types";
 import { listThemeMetadata } from "@tucatalogo/themes";
 import { Button, Checkbox, Input, PasswordInput } from "@tucatalogo/ui";
-import { Form, data, useActionData, useNavigation } from "react-router";
+import { Form, data, useActionData, useFetcher, useNavigation } from "react-router";
 
 import type { Route } from "./+types/settings";
 
@@ -26,17 +25,20 @@ import {
   FormError,
   PanelAlert,
   PanelCard,
-  PanelFlash,
   PanelPageHeader,
+  PanelToast,
   StatusBadge,
 } from "~/components/panel/panel-ui";
 import {
   IMAGE_INPUT_MAX_BYTES,
-  panelFlashMessage,
   type PanelActionData,
 } from "~/lib/panel";
 import {
-  panelActionError,
+  panelErrorCopy,
+  useMutationFeedback,
+} from "~/lib/panel-feedback";
+import {
+  panelActionFailure,
   redirectTo,
   requirePanelContext,
 } from "~/lib/panel.server";
@@ -56,7 +58,6 @@ export async function loader({ request }: Route.LoaderArgs) {
     siteId: context.siteId,
     store: context.store,
     themes,
-    flash: panelFlashMessage(documentUrl(request).searchParams.get("ok")),
   };
 }
 
@@ -86,13 +87,29 @@ export async function action({ request }: Route.ActionArgs) {
     cookie: context.cookie,
     clientIp: request.headers.get("cf-connecting-ip") ?? undefined,
   };
-  const flash = (code: string) =>
-    redirectTo(panelHref("settings", { siteId: context.siteId, query: { ok: code } }));
-  const failure = (error: unknown, message: string): PanelActionData => ({
-    ok: false,
-    intent,
-    ...panelActionError(error, message),
-  });
+  const failure = (
+    actionIntent: string,
+    error: unknown,
+    extra: Record<string, unknown> = {},
+  ): ReturnType<typeof data> => {
+    const mapped = panelActionFailure(
+      context,
+      "panel.settings_action_failed",
+      error,
+      actionIntent,
+    );
+    return data({ ...mapped, ...extra }, { status: mapped.status ?? 400 });
+  };
+  const validationFailure = (
+    actionIntent: string,
+    code: string,
+    fieldErrors: Record<string, string> = {},
+    extra: Record<string, unknown> = {},
+  ): ReturnType<typeof data> =>
+    data(
+      { ok: false as const, intent: actionIntent, code, status: 400, fieldErrors, ...extra },
+      { status: 400 },
+    );
 
   if (intent === "save-store") {
     const whatsappNumber = String(form.get("whatsappNumber") ?? "").trim();
@@ -114,43 +131,27 @@ export async function action({ request }: Route.ActionArgs) {
     });
 
     if (!parsed.success) {
-      return data(
-        {
-          ok: false as const,
-          intent,
-          formError: "Revisa los datos de la tienda.",
-          fieldErrors: fieldErrorsFromZod(parsed.error),
-        },
-        { status: 400 },
-      );
+      return validationFailure(intent, "VALIDATION_ERROR", fieldErrorsFromZod(parsed.error));
     }
 
     try {
       await updatePanelStore(context.runtime.api, apiContext, parsed.data);
-      return flash("store-saved");
+      return data({ ok: true as const, intent, code: "store-saved" });
     } catch (error) {
-      const mapped = panelActionError(error, "No pudimos guardar los datos de la tienda.");
-      return data({ ok: false as const, intent, ...mapped }, { status: mapped.status });
+      return failure(intent, error);
     }
   }
 
   if (intent === "upload-logo") {
     const logo = form.get("logo");
     if (!(logo instanceof File) || logo.size === 0) {
-      return data({ ok: false, intent, formError: "Elige un archivo para el logo." }, { status: 400 });
+      return validationFailure(intent, "IMAGE_MISSING");
     }
     if (logo.type !== "image/webp") {
-      return data(
-        {
-          ok: false,
-          intent,
-          formError: "El logo debe llegar ya convertido a WebP por el navegador.",
-        },
-        { status: 400 },
-      );
+      return validationFailure(intent, "IMAGE_TYPE_INVALID");
     }
     if (logo.size > IMAGE_INPUT_MAX_BYTES) {
-      return data({ ok: false, intent, formError: "El logo supera el máximo de 2 MB." }, { status: 400 });
+      return validationFailure(intent, "IMAGE_TOO_LARGE");
     }
 
     const upload = new FormData();
@@ -160,63 +161,46 @@ export async function action({ request }: Route.ActionArgs) {
       return data({
         ok: true as const,
         intent,
-        message: "Logo actualizado.",
+        code: "logo-updated",
         logoUrl: result.logoUrl,
       });
     } catch (error) {
-      return data(failure(error, "No pudimos guardar el logo."), { status: 400 });
+      return failure(intent, error);
     }
   }
 
   if (intent === "delete-logo") {
-    if (form.get("confirm") !== "eliminar") {
-      return data({ ok: false, intent, formError: "Confirma para quitar el logo." }, { status: 400 });
-    }
+    if (form.get("confirm") !== "eliminar") return validationFailure(intent, "CONFIRM_REQUIRED");
     try {
       await deleteStoreLogo(context.runtime.api, apiContext);
-      return flash("store-saved");
+      return data({ ok: true as const, intent, code: "logo-deleted" });
     } catch (error) {
-      return data(failure(error, "No pudimos quitar el logo."), { status: 400 });
+      return failure(intent, error);
     }
   }
 
   if (intent === "suspend") {
-    if (form.get("confirm") !== "suspender") {
-      return data(
-        { ok: false, intent, formError: "Marca la confirmación para suspender la tienda." },
-        { status: 400 },
-      );
-    }
+    if (form.get("confirm") !== "suspender") return validationFailure(intent, "CONFIRM_REQUIRED");
     const parsed = panelSuspendStoreSchema.safeParse({
       reason: String(form.get("reason") ?? ""),
     });
     if (!parsed.success) {
-      return data(
-        {
-          ok: false as const,
-          intent,
-          formError: "Revisa el motivo.",
-          fieldErrors: fieldErrorsFromZod(parsed.error),
-        },
-        { status: 400 },
-      );
+      return validationFailure(intent, "VALIDATION_ERROR", fieldErrorsFromZod(parsed.error));
     }
     try {
       await suspendPanelStore(context.runtime.api, apiContext, parsed.data);
-      return flash("store-suspended");
+      return data({ ok: true as const, intent, code: "store-suspended" });
     } catch (error) {
-      const mapped = panelActionError(error, "No pudimos suspender la tienda.");
-      return data({ ok: false as const, intent, ...mapped }, { status: mapped.status });
+      return failure(intent, error);
     }
   }
 
   if (intent === "reactivate") {
     try {
       await reactivatePanelStore(context.runtime.api, apiContext);
-      return flash("store-reactivated");
+      return data({ ok: true as const, intent, code: "store-reactivated" });
     } catch (error) {
-      const mapped = panelActionError(error, "No pudimos reactivar la tienda.");
-      return data({ ok: false as const, intent, ...mapped }, { status: mapped.status });
+      return failure(intent, error);
     }
   }
 
@@ -226,52 +210,57 @@ export async function action({ request }: Route.ActionArgs) {
       confirmSlug: String(form.get("confirmSlug") ?? "").trim(),
     });
     if (!parsed.success) {
-      return data(
-        {
-          ok: false as const,
-          intent,
-          formError: "Revisa la confirmación.",
-          fieldErrors: fieldErrorsFromZod(parsed.error),
-        },
-        { status: 400 },
-      );
+      return validationFailure(intent, "VALIDATION_ERROR", fieldErrorsFromZod(parsed.error));
     }
-    if (form.get("confirm") !== "eliminar") {
-      return data(
-        { ok: false, intent, formError: "Marca la confirmación final para eliminar la tienda." },
-        { status: 400 },
-      );
-    }
+    if (form.get("confirm") !== "eliminar") return validationFailure(intent, "CONFIRM_REQUIRED");
 
     try {
       await deletePanelStore(context.runtime.api, apiContext, parsed.data);
       // La tienda ya no existe: la página de confirmación no depende de sesión.
       return redirectTo(panelHref("eliminada", { siteId: context.siteId }));
     } catch (error) {
-      const mapped = panelActionError(error, "No pudimos eliminar la tienda.");
-      if (error instanceof Error && "reason" in error) {
-        const reason = (error as { reason?: string }).reason;
-        if (reason === "INVALID_PASSWORD") {
-          mapped.fieldErrors.password = "La contraseña no es correcta.";
-        }
-        if (reason === "CONFIRM_SLUG_MISMATCH") {
-          mapped.fieldErrors.confirmSlug = "El identificador no coincide con el de la tienda.";
-        }
+      const mapped = panelActionFailure(
+        context,
+        "panel.settings_delete_failed",
+        error,
+        intent,
+      );
+      if (mapped.reason === "INVALID_PASSWORD") {
+        mapped.fieldErrors = {
+          ...mapped.fieldErrors,
+          password: panelErrorCopy(mapped.code, "INVALID_PASSWORD"),
+        };
       }
-      return data({ ok: false as const, intent, ...mapped }, { status: mapped.status });
+      if (mapped.reason === "CONFIRM_SLUG_MISMATCH") {
+        mapped.fieldErrors = {
+          ...mapped.fieldErrors,
+          confirmSlug: panelErrorCopy(mapped.code, "CONFIRM_SLUG_MISMATCH"),
+        };
+      }
+      return data(mapped, { status: mapped.status ?? 400 });
     }
   }
 
-  return data({ ok: false, intent, formError: "Acción no reconocida." }, { status: 400 });
+  return validationFailure(intent, "UNKNOWN_INTENT");
 }
 
 export default function PanelSettings({ loaderData }: Route.ComponentProps) {
-  const actionData = useActionData<typeof action>();
+  const actionData = useActionData<typeof action>() as PanelActionData | undefined;
   const navigation = useNavigation();
-  const pending = navigation.state === "submitting";
+  const fetcher = useFetcher<PanelActionData>();
+  const actionFeedback = useMutationFeedback(actionData);
+  const fetcherFeedback = useMutationFeedback(fetcher.data);
+  const feedback = fetcher.data ? fetcherFeedback : actionFeedback;
+  const pending = navigation.state === "submitting" || fetcher.state !== "idle";
   const { store } = loaderData;
-  const error = actionData && "formError" in actionData ? actionData.formError : null;
-  const fieldErrors = actionData && "fieldErrors" in actionData ? actionData.fieldErrors ?? {} : {};
+  const fieldErrors = {
+    ...(fetcher.data && !fetcher.data.ok && fetcher.data.intent === "suspend"
+      ? fetcher.data.fieldErrors ?? {}
+      : {}),
+    ...(actionData && !actionData.ok && actionData.intent === "delete-store"
+      ? actionData.fieldErrors ?? {}
+      : {}),
+  };
   const suspended = store.status === "suspended";
   const suspendedByAdmin = suspended && store.suspendedBy === "admin";
 
@@ -293,8 +282,7 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
         }
       />
 
-      <PanelFlash message={loaderData.flash} />
-      {error ? <PanelAlert tone="danger" title="La acción no se completó">{error}</PanelAlert> : null}
+      <PanelToast tone={feedback.tone} message={feedback.message} />
 
       <PanelCard>
         <h2 className="font-heading text-base font-semibold">Datos y apariencia</h2>
@@ -303,11 +291,7 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
           propia paleta, tipografía y radios.
         </p>
         <div className="mt-4">
-          <SettingsForm
-            store={store}
-            themes={loaderData.themes}
-            actionData={actionData}
-          />
+          <SettingsForm store={store} themes={loaderData.themes} />
         </div>
       </PanelCard>
 
@@ -327,6 +311,7 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
               confirmLabel="Quitar logo"
               intent="delete-logo"
               disabled={pending}
+              fetcher={fetcher}
             />
           ) : null}
         </div>
@@ -360,19 +345,19 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
                 imágenes se conservan.
               </p>
             </PanelAlert>
-            <Form method="post">
+            <fetcher.Form method="post">
               <input type="hidden" name="intent" value="reactivate" />
               <Button type="submit" disabled={pending}>
                 Reactivar tienda
               </Button>
-            </Form>
+            </fetcher.Form>
           </div>
         ) : (
           <details className="mt-3">
             <summary className="inline-flex h-11 cursor-pointer list-none items-center rounded-[var(--radius-md)] border-[length:var(--border-width)] border-warning/60 bg-surface px-4 text-sm font-medium hover:bg-surface-2 sm:h-9">
               Suspender la tienda
             </summary>
-            <Form method="post" className="mt-3 flex flex-col gap-3" noValidate>
+            <fetcher.Form method="post" className="mt-3 flex flex-col gap-3" noValidate>
               <input type="hidden" name="intent" value="suspend" />
               <Field
                 id="suspend-reason"
@@ -406,7 +391,7 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
                   Suspender tienda
                 </Button>
               </div>
-            </Form>
+            </fetcher.Form>
           </details>
         )}
       </PanelCard>
@@ -477,9 +462,9 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
         </details>
       </PanelCard>
 
-      {actionData && "fieldErrors" in actionData && actionData.fieldErrors ? (
+      {Object.keys(actionFeedback.fieldErrors).length > 0 ? (
         <div className="sr-only">
-          {Object.entries(actionData.fieldErrors).map(([field, message]) => (
+          {Object.entries(actionFeedback.fieldErrors).map(([field, message]) => (
             <FormError key={field} message={message} />
           ))}
         </div>
