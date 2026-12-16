@@ -51,8 +51,8 @@ Workers). El bucket de R2 se sirve en `bucket.tucatalogo.live`.
 | --- | --- |
 | `packages/db` | Esquema Drizzle, migraciones versionadas y seeds locales |
 | `packages/types` | Schemas Zod y tipos derivados (contratos) |
-| `packages/shared` | Constantes y utilidades usadas por 2+ apps (slugs reservados, hosts, monedas) |
-| `packages/api-client` | Cliente Hono RPC + adapter (service binding / localhost) + funciones de dominio |
+| `packages/shared` | Constantes y utilidades usadas por 2+ apps (slugs reservados, hosts, monedas, normalización `.data`/`_routes` con `documentPath` y helper de tests `@tucatalogo/shared/testing`) |
+| `packages/api-client` | Motor `createServerApi`/`sendMutation` + dominio Zod sobre service binding / localhost (cliente Hono RPC conservado por compatibilidad) |
 | `packages/themes` | Tokens de los 5 temas, fuentes self-hosted, motor OKLCH e injector SSR |
 | `packages/ui` | Componentes globales Radix + CVA |
 | `packages/config` | `tsconfig`, ESLint y preset de Tailwind v4 |
@@ -68,6 +68,15 @@ console ────┘                                  └─ R2 (`MEDIA_BUCKE
 En local no hay binding: `packages/api-client` usa
 `API_INTERNAL_URL=http://127.0.0.1:9797`. Si no hay binding ni URL, la app
 responde 503 con log; nunca se crea un cliente vacío.
+
+### Peticiones, navegación y feedback
+
+El contrato único vive en [`docs/adr/0004-request-navigation-contract.md`](./docs/adr/0004-request-navigation-contract.md) (incluye checklist de revisión). En resumen:
+
+- Todas las peticiones al API pasan por `createServerApi(runtime)` / `sendMutation` de `packages/api-client` (bindings o `API_INTERNAL_URL`; nunca `fetch` público) con cabeceras por allowlist (sin `host`), salida validada con Zod de `packages/types` y errores tipados por `code`/`fieldErrors`.
+- Los destinos de navegación se construyen con rutas fijas (`panelHref`/`storeHref`/`catalogHref`) o con `documentPath`/`documentUrl` de `packages/shared` (sin `.data` ni `_routes`), nunca desde `request.url`.
+- Las actions del panel devuelven `{ok:true,...}`/`{ok:false,code,fieldErrors?}` o `redirect` canónico; las mutaciones que no navegan usan fetcher + feedback único por `code` (sin `?ok=` en la URL). El `ErrorBoundary` común pinta copy fijo 404/503/genérico y loguea diagnóstico solo en logs.
+- Guard de higiene: `apps/web/test/navigation-hygiene.test.ts` (prohíbe `new URL(request.url)`, `new Response` con `location`, `.data` literal y `fetch(`/`window.location` en componentes/rutas). Los tests de actions usan `actionRequest` de `@tucatalogo/shared/testing`.
 
 ### Rutas
 
@@ -362,6 +371,8 @@ Convenciones:
 | [`docs/runbook.md`](./docs/runbook.md) | Operaciones e incidentes |
 | [`docs/adr/0001-f0-stack-decisions.md`](./docs/adr/0001-f0-stack-decisions.md) | Decisiones de stack del spike F0 |
 | [`docs/adr/0002-init-without-token.md`](./docs/adr/0002-init-without-token.md) | Alta del console sin token, protegida por Cloudflare Access |
+| [`docs/adr/0004-request-navigation-contract.md`](./docs/adr/0004-request-navigation-contract.md) | Contrato único de peticiones, navegación y feedback (#20) + checklist de revisión |
+| [`apps/web/README.md`](./apps/web/README.md) | Web: storefront por subdominio, panel, tema y contrato de datos |
 
 ## Pendiente cloud
 

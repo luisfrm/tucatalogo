@@ -67,6 +67,18 @@ packages/config      tsconfig, eslint, tailwind
 - CI/CD prod-only: `ci.yml` (PR/push) y `deploy-prod.yml` (cada push a la rama de producción y `workflow_dispatch`, sin Environments ni aprobaciones). Migraciones antes del deploy; orden api → web/commercial/console; smoke en `/health` de cada frontend. La api se valida con `wrangler deployments status` + D1 remoto, nunca con `curl`.
 - Si falta un binding o una variable, la app responde 503 + log.
 
+## Peticiones, navegación y feedback
+
+Contrato completo y decisiones en [`docs/adr/0004-request-navigation-contract.md`](./docs/adr/0004-request-navigation-contract.md); `PLAN.md` sigue siendo la fuente de verdad de producto y arquitectura (server-first, el navegador nunca llama al API). Reglas operativas:
+
+- Peticiones al API solo en servidor vía `packages/api-client`: `createServerApi(runtime)` (`request()`/`json<T>()`, `forwardRequestHeaders` con allowlist sin `host`, `ApiResponseError(path, status, code)`) y mutaciones con `sendMutation<T>(runtime, request, path, method, input, parse)` / `MutationResult<T>`. Binding/transporte ausente → 503 + log sin `fetch`; salida validada con Zod de `packages/types` (una salida 2xx inválida lanza).
+- Envelope de error anidado `{error:{code,message,reason,details,requestId}}`; la UI resuelve copy en español por `code`/`reason` desde un mapa único, nunca pinta `error.message` crudo, y pinta `fieldErrors` por campo.
+- Destinos de navegación con `panelHref`/`storeHref`/`catalogHref` fijos o `documentPath`/`documentUrl` de `packages/shared` (quitan `.data` final y `_routes`); nunca desde `request.url`.
+- Actions del panel: `{ok:true,...}`/`{ok:false,code,fieldErrors?}` o `throw redirect(ruta canónica)`. Las mutaciones que no navegan usan `useFetcher`/`fetcher.Form` + revalidación + aviso único (`useMutationFeedback`/`PanelToast`) sin `?ok=`; las que navegan usan redirect canónico.
+- ErrorBoundary común (`RouteErrorView`) con copy fijo 404/503/genérico; diagnóstico (status/path/name/message/stack/requestId) solo en logs; 404 sin log.
+- Patrones prohibidos en `apps/*` (guard `apps/web/test/navigation-hygiene.test.ts`): `new URL(request.url)` fuera del helper normalizador; `new Response(` con `location` manual; `.data` literal en código de app (salvo `workers/app.ts` permitido; helpers en `packages/shared`); `fetch(` o `window.location` en componentes/rutas TSX. Excepción legítima: `fetch` externo de librerías servidor del API (Resend/Turnstile) no es componente.
+- Tests de actions de `apps/*`: usar `actionRequest(url, init)` de `@tucatalogo/shared/testing` (fabrica `Request` POST `.data?_routes=...`); ningún action test con URL limpia.
+
 ## Calidad
 
 - Antes de terminar una tarea: lint, typecheck y tests del área en verde (comandos en `.factory/profile.md`).

@@ -143,9 +143,27 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
 ## Datos y errores
 
 - Todo dato viene de `packages/api-client` en loaders/actions/resource routes.
-  El navegador nunca llama al API.
+  El navegador nunca llama al API. El contrato completo de motor, navegación y
+  feedback está en [`docs/adr/0004-request-navigation-contract.md`](../../docs/adr/0004-request-navigation-contract.md).
+- Peticiones de servidor con `createServerApi(runtime)`/`sendMutation` sobre el
+  binding o `API_INTERNAL_URL`; cabeceras por allowlist (nunca `host`), salida
+  validada con Zod, envelope `{error:{code,message,reason,details,requestId}}`
+  mapeado a `code`/`fieldErrors`. Binding ausente → 503 + log sin `fetch`.
 - Sin configuración (`ENVIRONMENT`, `APP_DOMAIN`, `API`/`API_INTERNAL_URL`) →
   503 + log; fallo del API → 502; validación propia → 400.
+- Destinos de navegación fijos con `panelHref`/`storeHref`/`catalogHref` o
+  `documentPath`/`documentUrl` de `@tucatalogo/shared` (sin `.data` ni
+  `_routes`). Prohibido `new URL(request.url)` para navegar, `new Response` con
+  `location`, `.data` literal y `fetch(`/`window.location` en componentes
+  (guard `test/navigation-hygiene.test.ts`).
+- Actions del panel: `{ok:true,...}`/`{ok:false,code,fieldErrors?}` o
+  `redirect` canónico; mutaciones no navegantes con `useFetcher`/`fetcher.Form`,
+  revalidación y aviso único (`PanelToast` + `useMutationFeedback` /
+  `useLatestPanelFeedback`) sin `?ok=` en la URL. Copy en español por `code` en
+  `app/lib/panel-feedback.ts` (nunca `error.message` crudo).
+- `ErrorBoundary` común `RouteErrorView`: copy fijo 404/503/genérico y
+  diagnóstico (con `requestId`) solo en logs; 404 sin log. Tests de actions con
+  `actionRequest` de `@tucatalogo/shared/testing`.
 - `packages/api-client` transporta HTML ya formateado (precios) para no cargar
   Zod en el cliente.
 - `?category=` inexistente devuelve `404 CATEGORY_NOT_FOUND` en el API; el
