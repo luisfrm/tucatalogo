@@ -5,7 +5,7 @@ import { readState } from "../lib/state";
 
 /**
  * Storefront público (PLAN §15.1, layout vitrina #7):
- * catálogo en `/catalogo` (sidebar en escritorio, popover en móvil), Ficha con
+ * catálogo en `/catalogo` (sidebar en escritorio, modal bottom sheet en móvil), Ficha con
  * precio/WhatsApp, modo oscuro por cookie, SEO y 404 idéntico para slug
  * inexistente, reservado o suspendido.
  */
@@ -364,7 +364,7 @@ test("catálogo: URL compartida, recarga directa y quitar filtros conservan scro
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 });
 
-test("catálogo: chips móviles y popover conservan el scroll", async ({ page }) => {
+test("catálogo: chips móviles y modal conservan el scroll", async ({ page }) => {
   const base = storefrontUrl(store.slug);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${base}/catalogo`);
@@ -372,12 +372,13 @@ test("catálogo: chips móviles y popover conservan el scroll", async ({ page })
 
   const trigger = page.getByRole("button", { name: "Filtros", exact: true });
   const dialog = page.getByRole("dialog", { name: "Filtros" });
-  await trigger.click();
-  await expect(dialog).toBeVisible();
 
-  // Desplazar con el popover abierto: al aplicar, la navegación no debe subir al inicio.
+  // El modal atrapa el foco y bloquea el scroll de fondo: se desplaza antes de
+  // abrirlo y se abre con clic programático para no forzar scroll del trigger.
   await page.evaluate(() => window.scrollTo(0, 400));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+  await trigger.evaluate((el) => (el as HTMLElement).click());
+  await expect(dialog).toBeVisible();
   await dialog.getByText("Sandalias (10)", { exact: true }).click();
   await dialog.getByRole("button", { name: "Aplicar" }).click();
   await expect(dialog).toHaveCount(0);
@@ -450,7 +451,7 @@ test("Precio máximo: el error se limpia al navegar por categoría o búsqueda",
   await expect(aside.getByRole("alert")).toHaveCount(0);
   await expect(price).not.toHaveAttribute("aria-invalid", "true");
 
-  // Popover móvil: un cambio de URL del catálogo con el error visible lo limpia.
+  // Modal móvil: un cambio de URL del catálogo con el error visible lo limpia.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${base}/catalogo`);
   const trigger = page.getByRole("button", { name: "Filtros", exact: true });
@@ -478,7 +479,7 @@ test("Precio máximo: el error se limpia al navegar por categoría o búsqueda",
   }
 });
 
-test("móvil 390: popover de filtros con borrador, Limpiar/Cancelar/Aplicar y badge", async ({
+test("móvil 390: modal de filtros (bottom sheet 90dvh) con borrador, Limpiar/Cancelar/Aplicar y badge", async ({
   page,
 }) => {
   const base = storefrontUrl(store.slug);
@@ -495,13 +496,28 @@ test("móvil 390: popover de filtros con borrador, Limpiar/Cancelar/Aplicar y ba
   await expect(page.getByRole("combobox", { name: /Ordenar/ })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Categorías" })).toBeVisible();
 
-  await test.step("abrir, foco dentro, aplicar categoría y badge", async () => {
+  await test.step("abrir, foco dentro, bottom sheet 90dvh, aplicar categoría y badge", async () => {
     await trigger.click();
-    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expect(
+      page.locator('button[aria-haspopup="dialog"]', { hasText: "Filtros" }),
+    ).toHaveAttribute("aria-expanded", "true");
     await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAttribute("aria-modal", "true");
+    await expect(dialog.getByRole("heading", { name: "Filtros" })).toBeVisible();
     await expect
       .poll(() => dialog.evaluate((el) => el.contains(document.activeElement)))
       .toBe(true);
+
+    const box = await dialog.boundingBox();
+    const viewport = page.viewportSize();
+    expect(box).not.toBeNull();
+    expect(viewport).not.toBeNull();
+    expect(Math.abs(box!.width - viewport!.width), "ancho completo").toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(box!.y + box!.height - viewport!.height),
+      "anclado abajo",
+    ).toBeLessThanOrEqual(1);
+    expect(Math.abs(box!.height - viewport!.height * 0.9), "altura 90dvh").toBeLessThanOrEqual(2);
 
     await dialog.getByText("Sandalias (10)", { exact: true }).click();
     await dialog.getByRole("button", { name: "Aplicar" }).click();
@@ -541,7 +557,7 @@ test("móvil 390: popover de filtros con borrador, Limpiar/Cancelar/Aplicar y ba
     await expect(trigger).toBeFocused();
   });
 
-  await test.step("Precio máximo en el popover: borrador, Aplicar, badge y Limpiar", async () => {
+  await test.step("Precio máximo en el modal: borrador, Aplicar, badge y Limpiar", async () => {
     await trigger.click();
     const price = dialog.getByRole("spinbutton", { name: /Precio máximo/ });
     await expect(price).toBeVisible();
@@ -596,6 +612,43 @@ test("móvil 390: popover de filtros con borrador, Limpiar/Cancelar/Aplicar y ba
       .poll(() => new URL(page.url()).searchParams.has("category"))
       .toBe(false);
     await expect(trigger.locator('span[aria-hidden="true"]')).toHaveCount(0);
+  });
+
+  await test.step("drag-to-close: snap-back por debajo del umbral (~120px) y cierre al superarlo", async () => {
+    await trigger.click();
+    await expect(dialog).toBeVisible();
+    const handle = dialog.locator("[data-responsive-modal-handle]");
+    const initial = await dialog.boundingBox();
+    expect(initial).not.toBeNull();
+    const initialY = initial!.y;
+
+    const startDrag = async (deltaY: number) => {
+      const handleBox = await handle.boundingBox();
+      expect(handleBox).not.toBeNull();
+      const cx = handleBox!.x + handleBox!.width / 2;
+      const cy = handleBox!.y + handleBox!.height / 2;
+      await page.mouse.move(cx, cy);
+      await page.mouse.down();
+      await page.mouse.move(cx, cy + deltaY, { steps: 5 });
+    };
+
+    await startDrag(40);
+    await expect
+      .poll(async () => (await dialog.boundingBox())?.y ?? -1)
+      .toBeGreaterThan(initialY + 20);
+    await page.mouse.up();
+    await expect
+      .poll(async () => Math.round((await dialog.boundingBox())?.y ?? -999))
+      .toBe(Math.round(initialY));
+    await expect(dialog).toBeVisible();
+
+    await startDrag(140);
+    await expect
+      .poll(async () => (await dialog.boundingBox())?.y ?? -1)
+      .toBeGreaterThan(initialY + 100);
+    await page.mouse.up();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/\/catalogo$/);
   });
 });
 

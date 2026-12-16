@@ -7,3 +7,4 @@ Componentes globales con Radix + CVA + Tailwind v4.
 - Contraste WCAG AA, mobile-first, accesibles por teclado.
 - Los componentes compuestos (como `Select`) se importan como **un único componente** desde `@tucatalogo/ui`, pasando `items` y props (`value`, `defaultValue`, `onValueChange`, `onClick`, `placeholder`, etc.) por parámetro. Las primitivas internas de Radix quedan encapsuladas aquí y no se importan desde las apps.
 - Cada componente contempla sus estados (deshabilitado, cargando, error) cuando aplica.
+- `ResponsiveModal` es el modal responsive sobre `@radix-ui/react-dialog`: bottom sheet con handle y drag-to-close (umbral ~120px, snap-back) en móvil y diálogo centrado en escritorio. La variante se resuelve con CSS (`lg:`, sin `window` en el render inicial ni detección de viewport en SSR) y declara `aria-modal="true"` con `DialogTitle`/`aria-label`.

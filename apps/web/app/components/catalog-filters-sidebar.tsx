@@ -21,7 +21,7 @@ export interface CatalogCategoryData {
 
 /**
  * Sidebar de filtros en escritorio (≥1024px). En móvil no se muestra: los
- * filtros viven en el popover de `MobileFilterPopover`.
+ * filtros viven en el modal responsive de `MobileFilterModal`.
  *
  * `Precio máximo` se escribe en unidades de la moneda de la tienda y viaja a
  * la URL en unidad mínima (`42` → `?maxPrice=4200`).

@@ -302,7 +302,7 @@ locales y la D1 con migraciones.
 | --- | --- |
 | `setup` | Registro real por UI de una tienda desechable `e2e-<timestamp>` y de `qa-store` si falta |
 | `panel` | Login, categoría, 10 productos, imágenes (WebP normalizado en el navegador), 2 slides de hero, tema/moneda/contacto/WhatsApp, suspensión del dueño y reset de contraseña |
-| `storefront` | `/catalogo` con layout vitrina (contacto, sidebar/popover de filtros, orden, búsqueda), ficha, modo oscuro por cookie, SEO y 404 (inexistente, reservado, producto inexistente) |
+| `storefront` | `/catalogo` con layout vitrina (contacto, sidebar/modal de filtros, orden, búsqueda), ficha, modo oscuro por cookie, SEO y 404 (inexistente, reservado, producto inexistente) |
 | `isolation` | La sesión de una tienda no lee ni escribe datos de otra (403/404) |
 | `axe` | Sin violaciones critical/serious en storefront, ficha, panel autenticado, logins de panel/console y las dos superficies de commercial |
 | `console` | `/init` one-time (410 después), 2FA TOTP, backup code, reset de contraseña por email, listado/detalle, suspender con motivo, owner bloqueado, reactivar, aislamiento de reinos y auditoría |
