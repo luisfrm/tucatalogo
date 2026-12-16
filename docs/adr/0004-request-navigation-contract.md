@@ -107,7 +107,12 @@ pantalla y tests de action con URLs limpias que no veían esas requests.
      reexports). La UI nunca pinta `error.message` crudo del API ni
      `data.message` de éxito. El éxito sale solo del mapa o de un
      `successMessage` explícito de la pantalla. Los `fieldErrors` se muestran
-     junto al campo correspondiente.
+     junto al campo correspondiente. En console, los fallos `INTERNAL` y
+     `VALIDATION_ERROR` que la API envía con mensaje específico por ruta se
+     resuelven con el copy canónico del `code` (`Error interno. Inténtalo de
+     nuevo.` / `Revisa los datos del formulario.`): la UI ignora
+     `error.message`; para un texto distinto hace falta un `code`/`reason`
+     estable y su entrada en el mapa compartido.
    - Los fallos 4xx de validación/negocio se devuelven tipados para la UI; los
      5xx/transporte se registran con `requestId` y se muestran como fallo de
      infraestructura distinguible de la validación.

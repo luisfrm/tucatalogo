@@ -259,6 +259,23 @@ describe("errores del API", () => {
     expect(copy).not.toContain("D1_ERROR");
   });
 
+  it("INTERNAL y VALIDATION_ERROR con mensaje de ruta usan el copy canónico del code", () => {
+    expect(
+      consoleErrorCopy({
+        status: 500,
+        code: "INTERNAL",
+        message: "No pudimos eliminar la tienda.",
+      }),
+    ).toBe("Error interno. Inténtalo de nuevo.");
+    expect(
+      consoleErrorCopy({
+        status: 400,
+        code: "VALIDATION_ERROR",
+        message: "El identificador no coincide con el de la tienda.",
+      }),
+    ).toBe("Revisa los datos del formulario.");
+  });
+
   it("extrae errores por campo de details", () => {
     const errors = fieldErrorsFrom({
       status: 400,
