@@ -9,6 +9,8 @@ import { panelStatePath, readState } from "../lib/state";
  * seguros (internas conservan ruta, externas con noopener), 404 y sitemap.
  * Desde #17 la home ocupa el viewport sin header/footer/barra del shell.
  * Desde #26 el contenido arranca arriba (tipo Linktree), sin centrado vertical.
+ * Desde #28 la home es una pantalla fija sin scroll vertical ni horizontal;
+ * el contenido que excede la pantalla queda recortado.
  */
 test.use({ storageState: panelStatePath() });
 
@@ -21,11 +23,27 @@ async function measureHome(page: Page) {
     const content = main?.firstElementChild as HTMLElement | null;
     const mainRect = main?.getBoundingClientRect();
     const contentRect = content?.getBoundingClientRect();
+    const mainStyle = main ? getComputedStyle(main) : null;
+    // Intento de desplazamiento en ambos ejes (#28): debe quedar en 0.
+    window.scrollTo(0, 0);
+    window.scrollTo(400, 400);
+    const scrollX = window.scrollX;
+    const scrollY = window.scrollY;
+    window.scrollTo(0, 0);
     return {
       innerHeight: window.innerHeight,
+      innerWidth: window.innerWidth,
       documentScrollHeight: document.documentElement.scrollHeight,
+      documentScrollWidth: document.documentElement.scrollWidth,
+      bodyScrollHeight: document.body.scrollHeight,
+      bodyScrollWidth: document.body.scrollWidth,
+      scrollX,
+      scrollY,
       mainHeight: mainRect?.height ?? 0,
+      mainWidth: mainRect?.width ?? 0,
       mainTop: mainRect?.top ?? 0,
+      mainOverflowX: mainStyle?.overflowX ?? "",
+      mainOverflowY: mainStyle?.overflowY ?? "",
       mainBackgroundImage: main ? getComputedStyle(main).backgroundImage : "",
       contentTop: contentRect?.top ?? null,
       contentPaddingTop: content ? parseFloat(getComputedStyle(content).paddingTop) : 0,
@@ -102,8 +120,17 @@ test("edita bio y enlaces en el panel y los publica en la home linktree", async 
     const assertFullscreenHome = async (label: string, expectedPaddingTop: number) => {
       const metrics = await measureHome(page);
       expect(metrics.mainHeight, label).toBeGreaterThanOrEqual(metrics.innerHeight);
+      expect(metrics.mainHeight, label).toBeLessThanOrEqual(metrics.innerHeight);
       expect(metrics.mainTop, label).toBeLessThanOrEqual(0);
+      expect(metrics.mainOverflowY, label).toBe("hidden");
+      expect(metrics.mainOverflowX, label).toBe("hidden");
+      // #28: sin scroll vertical ni horizontal en el documento.
       expect(metrics.documentScrollHeight, label).toBeLessThanOrEqual(metrics.innerHeight);
+      expect(metrics.bodyScrollHeight, label).toBeLessThanOrEqual(metrics.innerHeight);
+      expect(metrics.documentScrollWidth, label).toBeLessThanOrEqual(metrics.innerWidth);
+      expect(metrics.bodyScrollWidth, label).toBeLessThanOrEqual(metrics.innerWidth);
+      expect(metrics.scrollX, label).toBe(0);
+      expect(metrics.scrollY, label).toBe(0);
       expect(metrics.mainBackgroundImage, label).toContain("linear-gradient");
       expect(metrics.contentClass, label).toContain("max-w-md");
       expect(metrics.contentWidth, label).toBeLessThanOrEqual(448);
@@ -113,34 +140,53 @@ test("edita bio y enlaces en el panel y los publica en la home linktree", async 
       expect(metrics.contentPaddingTop, label).toBeCloseTo(expectedPaddingTop, 0);
     };
 
+    // #28: con contenido largo la home sigue sin scroll; el exceso se recorta.
+    const assertLongContentIsClipped = async (label: string) => {
+      const overflow = await page.evaluate(() => {
+        const main = document.querySelector("main");
+        const content = main?.firstElementChild as HTMLElement | null;
+        if (!main || !content) return null;
+        const filler = document.createElement("div");
+        filler.style.height = `${window.innerHeight * 2}px`;
+        content.appendChild(filler);
+        window.scrollTo(0, 0);
+        window.scrollTo(300, 600);
+        const result = {
+          innerHeight: window.innerHeight,
+          innerWidth: window.innerWidth,
+          documentScrollHeight: document.documentElement.scrollHeight,
+          bodyScrollHeight: document.body.scrollHeight,
+          mainClientHeight: main.clientHeight,
+          mainScrollHeight: main.scrollHeight,
+          mainHeight: main.getBoundingClientRect().height,
+          mainTop: main.getBoundingClientRect().top,
+          contentTop: content.getBoundingClientRect().top,
+          scrollX: window.scrollX,
+          scrollY: window.scrollY,
+        };
+        window.scrollTo(0, 0);
+        filler.remove();
+        return result;
+      });
+      expect(overflow, label).not.toBeNull();
+      expect(overflow!.documentScrollHeight, label).toBeLessThanOrEqual(overflow!.innerHeight);
+      expect(overflow!.bodyScrollHeight, label).toBeLessThanOrEqual(overflow!.innerHeight);
+      // El contenido interno sí desborda y queda recortado por `overflow-hidden`.
+      expect(overflow!.mainScrollHeight, label).toBeGreaterThan(overflow!.mainClientHeight);
+      expect(overflow!.mainHeight, label).toBeLessThanOrEqual(overflow!.innerHeight);
+      expect(overflow!.mainTop, label).toBeLessThanOrEqual(0);
+      expect(overflow!.contentTop, label).toBeGreaterThanOrEqual(0);
+      expect(overflow!.scrollX, label).toBe(0);
+      expect(overflow!.scrollY, label).toBe(0);
+    };
+
     // Móvil 390×844 (viewport fijado arriba) y escritorio 1280×900.
     await assertFullscreenHome("home móvil", 40);
+    await assertLongContentIsClipped("home móvil contenido largo");
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(base);
     await assertFullscreenHome("home escritorio", 56);
-
-    // Contenido largo: la página hace scroll vertical normal sin recortar arriba.
-    const overflow = await page.evaluate(() => {
-      const main = document.querySelector("main");
-      const content = main?.firstElementChild as HTMLElement | null;
-      if (!main || !content) return null;
-      const filler = document.createElement("div");
-      filler.style.height = `${window.innerHeight * 2}px`;
-      content.appendChild(filler);
-      window.scrollTo(0, 0);
-      const result = {
-        innerHeight: window.innerHeight,
-        scrollHeight: document.documentElement.scrollHeight,
-        mainTop: main.getBoundingClientRect().top,
-        contentTop: content.getBoundingClientRect().top,
-      };
-      filler.remove();
-      return result;
-    });
-    expect(overflow).not.toBeNull();
-    expect(overflow!.scrollHeight).toBeGreaterThan(overflow!.innerHeight);
-    expect(overflow!.mainTop).toBeLessThanOrEqual(0);
-    expect(overflow!.contentTop).toBeGreaterThanOrEqual(0);
+    await assertLongContentIsClipped("home escritorio contenido largo");
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(base);
@@ -161,6 +207,27 @@ test("edita bio y enlaces en el panel y los publica en la home linktree", async 
     expect(box?.width).toBeGreaterThan(300);
     await catalog.click();
     await expect(page).toHaveURL(/\/catalogo$/);
+
+    // #28 caso negativo: `/catalogo` conserva su scroll normal.
+    const catalogScroll = await page.evaluate(() => {
+      const filler = document.createElement("div");
+      filler.style.height = `${window.innerHeight * 2}px`;
+      filler.dataset.e2eScroll = "true";
+      document.body.appendChild(filler);
+      window.scrollTo(0, 300);
+      const result = {
+        innerHeight: window.innerHeight,
+        scrollHeight: document.documentElement.scrollHeight,
+        bodyOverflowY: getComputedStyle(document.body).overflowY,
+        scrollY: window.scrollY,
+      };
+      filler.remove();
+      window.scrollTo(0, 0);
+      return result;
+    });
+    expect(catalogScroll.scrollHeight).toBeGreaterThan(catalogScroll.innerHeight);
+    expect(catalogScroll.bodyOverflowY).not.toBe("hidden");
+    expect(catalogScroll.scrollY).toBeGreaterThan(0);
 
     // SEO de la home: canonical, título por tienda y sitemap con `/`.
     await page.goto(base);

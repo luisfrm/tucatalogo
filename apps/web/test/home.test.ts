@@ -139,17 +139,21 @@ describe("componente Linktree", () => {
     expect(html).not.toMatch(/sin bio|añade una bio|sin descripción/i);
   });
 
-  it("ocupa al menos el viewport como landmark main, con fondo --bg-home y el contenido arriba en un bloque max-w-md", () => {
+  it("ocupa el viewport con altura fija y sin scroll como landmark main, con fondo --bg-home y el contenido arriba en un bloque max-w-md", () => {
     const html = renderToStaticMarkup(
       createElement(Linktree, { store: baseStore, siteId: null, links: [] }),
     );
 
     const mainTag = html.match(/<main[^>]*>/)?.[0] ?? "";
-    expect(mainTag).toContain("min-h-screen");
+    // #28: pantalla fija sin scroll vertical ni horizontal; el contenido que
+    // excede la pantalla queda recortado.
+    expect(mainTag).toContain("h-dvh");
+    expect(mainTag).toContain("overflow-hidden");
+    expect(mainTag).not.toContain("min-h-screen");
     expect(mainTag).toContain("justify-start");
     expect(mainTag).not.toContain("justify-center");
     expect(mainTag).toContain("var(--bg-home)");
-    expect(mainTag).not.toContain("overflow-hidden");
+    expect(mainTag).toContain("items-center");
     expect(html).toContain("max-w-md");
     expect(html).not.toContain("<header");
     expect(html).not.toContain("<footer");
