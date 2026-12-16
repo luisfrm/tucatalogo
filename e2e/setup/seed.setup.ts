@@ -88,8 +88,13 @@ test("prepara la tienda desechable y la tienda de referencia", async ({ page }) 
     await page.locator('form input[name="slug"]').first().fill("producto-qa");
     await page.locator('form input[name="price"]').first().fill("19,90");
     await page.getByRole("button", { name: "Crear producto" }).click();
-    await expect(page).toHaveURL(/\/panel-admin\/productos\/(?!nuevo$)[^/]+$/, { timeout: 30_000 });
-    const productId = new URL(page.url()).pathname.split("/").pop();
+    await expect(page).toHaveURL(/\/panel-admin\/productos\/nuevo(\?|$)/, { timeout: 30_000 });
+    await expect(page.getByText("Producto creado.")).toBeVisible();
+    await page.goto(panelUrl(qaStore.slug, "productos"));
+    const row = page.locator("tr", { hasText: "Producto QA" }).first();
+    const editHref = await row.getByRole("link", { name: "Editar" }).getAttribute("href");
+    expect(editHref, "id del producto de qa-store").toMatch(/^\/panel-admin\/productos\/[^/?]+/);
+    const productId = editHref!.split("/").pop()!.split("?")[0]!;
     qaStore.productId = productId;
     qaStore.productSlug = "producto-qa";
   }

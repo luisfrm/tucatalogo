@@ -51,8 +51,6 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
   });
 
   await test.step(`crea ${PRODUCT_COUNT} productos con el formulario`, async () => {
-    const productIds: string[] = [];
-
     for (let index = 1; index <= PRODUCT_COUNT; index += 1) {
       const name = `Producto E2E ${index}`;
       const slug = `producto-e2e-${index}`;
@@ -90,35 +88,54 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
 
       await page.getByRole("button", { name: "Crear producto" }).click();
 
-      await expect(page).toHaveURL(/\/panel-admin\/productos\/(?!nuevo$)[^/?]+(\?|$)/, {
+      // El alta no navega: se queda en «Nuevo producto», avisa y limpia todo.
+      await expect(page).toHaveURL(/\/panel-admin\/productos\/nuevo(\?|$)/, {
         timeout: 30_000,
       });
-      await expect(page.getByText("Producto creado. Ahora puedes añadir imágenes.")).toBeVisible();
+      await expect(page.getByText("Producto creado.")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Crear producto" })).toBeVisible();
+      await expect(page.locator('form input[name="name"]').first()).toHaveValue("");
+      await expect(page.locator('form input[name="slug"]').first()).toHaveValue("");
+      await expect(page.locator('form input[name="price"]').first()).toHaveValue("");
+      await expect(page.locator('form input[name="categoryId"]')).toHaveValue("");
+      await expect(page.locator('form input[name="isActive"]')).toHaveValue("true");
+      await expect(page.locator('form textarea[name="description"]').first()).toHaveValue("");
+      await expect(page.getByText(/Elegir imágenes \(0\/8\)/)).toBeVisible();
+      await expect(page.locator('form img[alt^="Vista previa"]')).toHaveCount(0);
+      await expect(page.locator('form input[type="file"]').first()).toHaveJSProperty(
+        "value",
+        "",
+      );
       if (index === 1) {
         await expect(page.getByText(/No pudimos crear el producto/)).toHaveCount(0);
-        await expect(page.getByText(/1 de 8 imágenes/).first()).toBeVisible({ timeout: 60_000 });
-      }
-      const id = new URL(page.url()).pathname.split("/").pop()!;
-      productIds.push(id);
-
-      if (index === 1) {
-        patchState({
-          disposable: { ...readState().disposable, productId: id, productSlug: slug, productIds },
-        });
       }
     }
 
-    patchState({ disposable: { ...readState().disposable, productIds } });
-
     await page.goto(panelUrl(store.slug, "productos"));
     await expect(page.getByText(`${PRODUCT_COUNT} productos`, { exact: false }).first()).toBeVisible();
+    const productIds: string[] = [];
+    for (let index = 1; index <= PRODUCT_COUNT; index += 1) {
+      const row = page.locator("tr", { hasText: `Producto E2E ${index}` }).first();
+      const editHref = await row.getByRole("link", { name: "Editar" }).getAttribute("href");
+      expect(editHref, `ficha de Producto E2E ${index}`).toMatch(/^\/panel-admin\/productos\/[^/?]+/);
+      productIds.push(editHref!.split("/").pop()!.split("?")[0]!);
+    }
     expect(productIds).toHaveLength(PRODUCT_COUNT);
+    patchState({
+      disposable: {
+        ...readState().disposable,
+        productId: productIds[0],
+        productSlug: "producto-e2e-1",
+        productIds,
+      },
+    });
   });
 
   await test.step("sube imágenes reales (normalizadas a WebP en el navegador)", async () => {
     const first = readState().disposable;
     await page.goto(panelUrl(store.slug, `productos/${first.productId}`));
     await expect(page.getByRole("heading", { name: "Producto E2E 1", level: 1, exact: true })).toBeVisible();
+    await expect(page.getByText(/1 de 8 imágenes/).first()).toBeVisible();
 
     for (let index = 1; index <= 2; index += 1) {
       const fixture = await productFixture(page, `sandalias-${index}`);
@@ -213,6 +230,18 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await page.locator('form input[name="slug"]').first().fill("producto-e2e-borrar");
     await page.locator('form input[name="price"]').first().fill("10,00");
     await page.getByRole("button", { name: "Crear producto" }).click();
+    await expect(page).toHaveURL(/\/panel-admin\/productos\/nuevo(\?|$)/, {
+      timeout: 30_000,
+    });
+    await expect(page.getByText("Producto creado.")).toBeVisible();
+    expect(page.url()).not.toContain(".data");
+
+    await page.goto(panelUrl(store.slug, "productos"));
+    await page
+      .locator("tr", { hasText: "Producto E2E Borrar" })
+      .first()
+      .getByRole("link", { name: "Editar" })
+      .click();
     await expect(page).toHaveURL(/\/panel-admin\/productos\/(?!nuevo$)[^/?]+(\?|$)/, {
       timeout: 30_000,
     });

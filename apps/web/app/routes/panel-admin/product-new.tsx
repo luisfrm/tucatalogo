@@ -20,7 +20,6 @@ import {
 } from "~/lib/panel";
 import {
   panelActionFailure,
-  redirectTo,
   requirePanelContext,
 } from "~/lib/panel.server";
 import { throwApiFailure } from "~/lib/runtime.server";
@@ -202,11 +201,13 @@ export async function action({ request }: Route.ActionArgs) {
     }
   }
 
-  const nextUrl = panelHref(`productos/${product.id}`, {
-    siteId: context.siteId,
-    query: { ok: "product-created" },
+  // El alta se queda en «Nuevo producto»: el formulario muestra el toast de
+  // éxito y se limpia para cargar otro producto seguido.
+  return data({
+    ok: true as const,
+    intent: "product-create",
+    code: "product-created",
   });
-  return redirectTo(nextUrl);
 }
 
 export default function PanelProductNew({ loaderData }: Route.ComponentProps) {
