@@ -26,6 +26,8 @@ export interface ProductCreateFormResetSetters<T extends { previewUrl: string }>
   setSlugTouched: (value: boolean) => void;
   setDescription: (value: string) => void;
   setPrice: (value: string) => void;
+  setPriceTouched: (value: boolean) => void;
+  setPriceSubmitAttempted: (value: boolean) => void;
   setCategoryId: (value: string) => void;
   setIsActive: (value: boolean) => void;
   setStagedImages: (value: T[]) => void;
@@ -61,6 +63,8 @@ export function resetProductCreateForm<T extends { previewUrl: string }>(
   setters.setSlugTouched(false);
   setters.setDescription("");
   setters.setPrice("");
+  setters.setPriceTouched(false);
+  setters.setPriceSubmitAttempted(false);
   setters.setCategoryId("");
   setters.setIsActive(true);
   setters.setStagedImages([]);
@@ -68,6 +72,23 @@ export function resetProductCreateForm<T extends { previewUrl: string }>(
   setters.setClientError(null);
   setters.setNormalizing(false);
   if (fileInput) fileInput.value = "";
+}
+
+/**
+ * El error cliente de precio solo se muestra tras interactuar con el campo
+ * (blur o submit) o cuando ya hay texto inválido escrito. Así el alta no nace
+ * en rojo con el precio vacío.
+ */
+export function shouldShowPriceClientError({
+  touched,
+  submitAttempted,
+  price,
+}: {
+  touched: boolean;
+  submitAttempted: boolean;
+  price: string;
+}): boolean {
+  return touched || submitAttempted || price.length > 0;
 }
 
 /**
@@ -102,6 +123,8 @@ export function ProductForm({
   const [price, setPrice] = useState(
     product ? formatMinorForInput(product.priceMinor, product.currency) : "",
   );
+  const [priceTouched, setPriceTouched] = useState(false);
+  const [priceSubmitAttempted, setPriceSubmitAttempted] = useState(false);
   const [categoryId, setCategoryId] = useState(product?.categoryId ?? "");
   const [isActive, setIsActive] = useState(product?.isActive ?? true);
   const [stagedImages, setStagedImages] = useState<Array<{ file: File; previewUrl: string }>>([]);
@@ -133,6 +156,8 @@ export function ProductForm({
           setSlugTouched,
           setDescription,
           setPrice,
+          setPriceTouched,
+          setPriceSubmitAttempted,
           setCategoryId,
           setIsActive,
           setStagedImages,
@@ -190,6 +215,7 @@ export function ProductForm({
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    setPriceSubmitAttempted(true);
     if (mode !== "create" || stagedImages.length === 0) return;
     event.preventDefault();
     setClientError(null);
@@ -241,6 +267,16 @@ export function ProductForm({
     ? panelErrorCopy(activeActionData.code, activeActionData.reason)
     : null;
   const showInlineError = Boolean(showError && actionError);
+  const clientPriceError =
+    !parsedPrice.ok &&
+    shouldShowPriceClientError({
+      touched: priceTouched,
+      submitAttempted: priceSubmitAttempted,
+      price,
+    })
+      ? parsedPrice.error
+      : undefined;
+  const priceError = fieldErrors.priceMinor ?? clientPriceError;
   const formProps = {
     method: "post" as const,
     encType: "multipart/form-data" as const,
@@ -335,7 +371,7 @@ export function ProductForm({
         <Field
           id={`${id}-price`}
           label={`Precio (${currencyOrDefault})`}
-          error={fieldErrors.priceMinor ?? (parsedPrice.ok ? undefined : parsedPrice.error)}
+          error={priceError}
           hint={
             parsedPrice.ok
               ? `Se mostrará como ${formatStorePrice(parsedPrice.value, currencyOrDefault)}.`
@@ -348,9 +384,10 @@ export function ProductForm({
             name="price"
             inputMode="decimal"
             value={price}
-            invalid={!parsedPrice.ok}
-            aria-describedby={fieldErrors.priceMinor ? `${id}-price-error` : `${id}-price-hint`}
+            invalid={Boolean(priceError)}
+            aria-describedby={priceError ? `${id}-price-error` : `${id}-price-hint`}
             onChange={(event) => setPrice(event.currentTarget.value)}
+            onBlur={() => setPriceTouched(true)}
             placeholder="49,90"
             required
           />

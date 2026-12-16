@@ -50,6 +50,7 @@ vi.mock("~/lib/runtime.server", () => ({
 import { ApiClientError } from "@tucatalogo/api-client";
 import { actionRequest } from "@tucatalogo/shared/testing";
 
+import { shouldResetNewCategoryForm } from "../app/lib/panel-feedback";
 import { action } from "../app/routes/panel-admin/categories";
 
 const DATA_URL = "https://luna.localhost/panel-admin/categorias?siteId=luna";
@@ -213,6 +214,37 @@ describe("action de /panel-admin/categorias con Request .data", () => {
       status: 409,
     });
     expect(JSON.stringify(actionData(result))).not.toContain("raw API text");
+  });
+
+  it("solo el create exitoso activa el reset del formulario; update y fallos no", async () => {
+    const created = await action({
+      request: formRequest({ intent: "create", name: "Sandalias", slug: "sandalias" }),
+      params: {},
+      context: {},
+    } as never);
+    expect(shouldResetNewCategoryForm(actionData(created) as never)).toBe(true);
+
+    const updated = await action({
+      request: formRequest({
+        intent: "update",
+        categoryId: "cat-a",
+        name: "Nueva",
+        slug: "nueva",
+      }),
+      params: {},
+      context: {},
+    } as never);
+    expect(shouldResetNewCategoryForm(actionData(updated) as never)).toBe(false);
+
+    mocks.createPanelCategory.mockRejectedValueOnce(
+      new ApiClientError(409, "CONFLICT", "raw API text", "CATEGORY_SLUG_TAKEN"),
+    );
+    const failed = await action({
+      request: formRequest({ intent: "create", name: "Sandalias", slug: "sandalias" }),
+      params: {},
+      context: {},
+    } as never);
+    expect(shouldResetNewCategoryForm(actionData(failed) as never)).toBe(false);
   });
 
   it("intent desconocido devuelve UNKNOWN_INTENT", async () => {
