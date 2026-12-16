@@ -217,7 +217,9 @@ export default function Catalogo({ loaderData }: Route.ComponentProps) {
                 description="Puede que haya cambiado de nombre. Mira todas las categorías disponibles."
                 action={
                   <Button asChild variant="secondary" size="md">
-                    <Link to={catalogHref({ siteId })}>Ver todos los productos</Link>
+                    <Link to={catalogHref({ siteId })} preventScrollReset>
+                      Ver todos los productos
+                    </Link>
                   </Button>
                 }
               />
@@ -247,7 +249,9 @@ export default function Catalogo({ loaderData }: Route.ComponentProps) {
                 description={`No hay resultados para “${query.q ?? activeCategory?.label ?? query.category ?? (query.maxPrice !== null ? "el precio máximo" : "tu búsqueda")}”. Prueba con otras palabras o quita los filtros.`}
                 action={
                   <Button asChild variant="secondary" size="md">
-                    <Link to={catalogHref({ siteId })}>Quitar filtros</Link>
+                    <Link to={catalogHref({ siteId })} preventScrollReset>
+                      Quitar filtros
+                    </Link>
                   </Button>
                 }
               />

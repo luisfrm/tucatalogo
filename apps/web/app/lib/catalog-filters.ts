@@ -54,19 +54,19 @@ export function activeFilterCount(filters: AppliedCatalogFilters): number {
   return count;
 }
 
-/**
- * Convierte lo que se escribe en el input (`42`, `38.5`, `38,5`) a unidad
- * mínima entera con `CURRENCY_MINOR_EXPONENT`, sin aritmética flotante.
- * Vacío, inválido o fuera de rango → `null` (nunca se reenvía al API).
- */
-export function majorToMinor(input: string, currency: Currency): number | null {
+type MaxPriceDraftCheck =
+  | { ok: true; value: number | null }
+  | { ok: false; reason: "format" | "range" | "decimals" };
+
+function checkMaxPriceDraft(input: string, currency: Currency): MaxPriceDraftCheck {
   const exponent = CURRENCY_MINOR_EXPONENT[currency];
   const raw = input.replace(/[\s\u00a0]/g, "");
-  if (raw.length === 0) return null;
-  if (!/^\d+(?:[.,]\d+)?$/.test(raw)) return null;
+  if (raw.length === 0) return { ok: true, value: null };
+  if (!/^-?\d+(?:[.,]\d+)?$/.test(raw)) return { ok: false, reason: "format" };
+  if (raw.startsWith("-")) return { ok: false, reason: "range" };
 
   const [integerPart = "0", fractionPart = ""] = raw.split(/[.,]/);
-  if (fractionPart.length > exponent) return null;
+  if (fractionPart.length > exponent) return { ok: false, reason: "decimals" };
 
   const factor = 10 ** exponent;
   const paddedFraction = fractionPart.padEnd(exponent, "0");
@@ -74,8 +74,20 @@ export function majorToMinor(input: string, currency: Currency): number | null {
     Number.parseInt(integerPart, 10) * factor +
     (paddedFraction.length > 0 ? Number.parseInt(paddedFraction, 10) : 0);
 
-  if (!Number.isSafeInteger(value) || value < 0 || value > MAX_PRICE_MINOR) return null;
-  return value;
+  if (!Number.isSafeInteger(value) || value < 0 || value > MAX_PRICE_MINOR) {
+    return { ok: false, reason: "range" };
+  }
+  return { ok: true, value };
+}
+
+/**
+ * Convierte lo que se escribe en el input (`42`, `38.5`, `38,5`) a unidad
+ * mínima entera con `CURRENCY_MINOR_EXPONENT`, sin aritmética flotante.
+ * Vacío, inválido o fuera de rango → `null` (nunca se reenvía al API).
+ */
+export function majorToMinor(input: string, currency: Currency): number | null {
+  const result = checkMaxPriceDraft(input, currency);
+  return result.ok ? result.value : null;
 }
 
 /** Valor del input en unidad mayor a partir de `maxPrice` en unidad mínima. */
@@ -95,23 +107,47 @@ export function maxPriceMajorLimit(currency: Currency): number {
   return MAX_PRICE_MINOR / 10 ** CURRENCY_MINOR_EXPONENT[currency];
 }
 
+/** Tope legible con separador de miles (`1 000 000`) y decimales mínimos. */
+export function formatMaxPriceLimit(currency: Currency): string {
+  const limit = maxPriceMajorLimit(currency);
+  const [integerPart = "0", fractionPart = ""] = limit.toFixed(8).split(".");
+  const grouped = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  const trimmedFraction = fractionPart.replace(/0+$/, "");
+  return trimmedFraction.length > 0 ? `${grouped},${trimmedFraction}` : grouped;
+}
+
 export type MaxPriceInputResult =
   | { ok: true; value: number | null }
   | { ok: false; error: string };
 
 /**
  * Valida el borrador del input antes de navegar: vacío = quitar filtro,
- * válido = unidad mínima, inválido = error accesible (nunca descarta en
- * silencio ni navega).
+ * válido = unidad mínima, inválido = error accesible que distingue rango de
+ * decimales/formato (nunca descarta en silencio ni navega).
  */
 export function validateMaxPriceInput(input: string, currency: Currency): MaxPriceInputResult {
-  if (input.replace(/[\s\u00a0]/g, "").length === 0) return { ok: true, value: null };
-  const value = majorToMinor(input, currency);
-  if (value === null) {
+  const result = checkMaxPriceDraft(input, currency);
+  if (result.ok) return result;
+
+  const limit = formatMaxPriceLimit(currency);
+  const exponent = CURRENCY_MINOR_EXPONENT[currency];
+  const decimals = exponent === 1 ? "1 decimal" : `${exponent} decimales`;
+  const range = `entre 0 y ${limit}`;
+
+  if (result.reason === "range") {
     return {
       ok: false,
-      error: `Escribe un precio máximo válido (máximo ${CURRENCY_MINOR_EXPONENT[currency]} decimales).`,
+      error: `El precio máximo debe estar ${range}, máximo ${decimals}.`,
     };
   }
-  return { ok: true, value };
+  if (result.reason === "decimals") {
+    return {
+      ok: false,
+      error: `El precio máximo admite como máximo ${decimals} (${range}).`,
+    };
+  }
+  return {
+    ok: false,
+    error: `Escribe un precio máximo válido: ${range}, máximo ${decimals}.`,
+  };
 }
