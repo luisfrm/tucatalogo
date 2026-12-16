@@ -8,7 +8,7 @@ import type { Route } from "./+types/catalogo";
 import { CatalogFiltersSidebar } from "~/components/catalog-filters-sidebar";
 import { CatalogSort } from "~/components/catalog-sort";
 import { CategoryChip, EmptyState } from "~/components/empty-state";
-import { MobileFilterPopover } from "~/components/mobile-filter-popover";
+import { MobileFilterModal } from "~/components/mobile-filter-modal";
 import { Pagination } from "~/components/pagination";
 import { ProductCard } from "~/components/product-card";
 import { categoryFilterOptions } from "~/lib/catalog-filters";
@@ -160,7 +160,7 @@ export default function Catalogo({ loaderData }: Route.ComponentProps) {
 
         <div className="flex flex-wrap items-center gap-3">
           <CatalogSort query={query} siteId={siteId} />
-          <MobileFilterPopover
+          <MobileFilterModal
             categories={categories}
             query={query}
             siteId={siteId}
