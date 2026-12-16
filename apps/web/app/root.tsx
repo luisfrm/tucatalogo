@@ -17,9 +17,11 @@ import type { PublicCategory } from "@tucatalogo/types";
 import type { Route } from "./+types/root";
 import "./app.css";
 
+import { NavigationPendingProvider } from "~/components/navigation-pending-context";
 import { NavigationProgress } from "~/components/navigation-progress";
 import { RouteErrorView } from "~/components/route-error";
 import { StorefrontShell } from "~/components/storefront-shell";
+import { useNavigationPending } from "~/lib/navigation-pending";
 import { shouldRevalidateRoot } from "~/lib/catalog-navigation";
 import { resolveColorMode, resolvePanelColorMode } from "~/lib/color-mode";
 import {
@@ -199,6 +201,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const surface = data?.surface ?? "storefront";
   const mode = data?.mode ?? "light";
   const theme = data?.theme ?? null;
+  // Un solo timer anti-flicker compartido por barra, storefront y panel (#32).
+  const navigationPending = useNavigationPending();
 
   return (
     <html
@@ -241,8 +245,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* #28: `min-h-dvh` (no `min-h-screen`/`100vh`), que en móvil real con
           barra de URL visible es mayor que `innerHeight` y reintroduciría scroll en la home. */}
       <body className="min-h-dvh bg-bg font-body text-text antialiased">
-        <NavigationProgress />
-        {children}
+        <NavigationPendingProvider value={navigationPending}>
+          <NavigationProgress showPending={navigationPending.showPending} />
+          {children}
+        </NavigationPendingProvider>
         <ScrollRestoration />
         <Scripts />
       </body>

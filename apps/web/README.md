@@ -140,6 +140,32 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   `/producto` conservan su scroll normal.
 - Fuentes: copia de `packages/themes/fonts` en `public/fonts` (ver su README).
 
+## Loading de navegación
+
+- La barra superior (`NavigationProgress`) y el skeleton de ruta
+  (`RouteLoadingSkeleton`) se montan desde el Layout de `root` y los shells
+  (`StorefrontShell` y `PanelShell`) consumen el mismo estado de navegación vía
+  `NavigationPendingProvider`/`useNavigationPendingState`. Un solo timer
+  anti-flicker de 120 ms (`DEFAULT_NAVIGATION_DELAY_MS`), SSR-safe y sin
+  duración mínima; no se reinicia si cambia el destino a mitad de la
+  navegación.
+- `resolveNavigationFlags` excluye `submitting`, el POST same-route con
+  revalidación y `useFetcher` (esos flujos mantienen el `Button loading`/
+  `PanelToast`). Incluye GET cross-route y same-route y el POST que redirige a
+  otra ruta.
+- Cross-route: se muestra el skeleton del pathname destino (catálogo, producto,
+  listado/formulario/dashboard del panel o genérico según
+  `resolveSkeletonKind`) y el `Outlet` saliente queda `hidden` +
+  `aria-hidden`, con header/sidebar/footer intactos. Same-route (filtros,
+  búsqueda, orden o paginación de `/catalogo`): sin skeleton; el contenido se
+  atenúa (`opacity-60`) y `<main>` lleva `aria-busy="true"`. La home `/` no se
+  envuelve y conserva su `h-dvh max-h-dvh overflow-hidden`.
+- La barra usa `z-[60]` (por encima de los overlays `z-50`), `role="progressbar"`
+  sin `aria-live`; el único anuncio accesible es el wrapper
+  `role="status" aria-live="polite"` del skeleton con `Cargando pantalla…`.
+- Reduced motion: barra estática/rellena y `Skeleton`/spinner de `Button` sin
+  animación (`motion-reduce:animate-none`); tokens semánticos, sin hex.
+
 ## Datos y errores
 
 - Todo dato viene de `packages/api-client` en loaders/actions/resource routes.

@@ -16,6 +16,7 @@ vi.mock("react-router", () => ({
     ),
   Outlet: () => createElement("div", { "data-outlet": "true" }),
   useLocation: () => ({ pathname: mocks.pathname, search: "" }),
+  useNavigation: () => ({ state: "idle", location: null, formMethod: undefined }),
   useRouteLoaderData: () => mocks.data,
   isRouteErrorResponse: () => false,
   Links: () => null,
@@ -25,7 +26,10 @@ vi.mock("react-router", () => ({
   redirect: vi.fn(),
 }));
 
-vi.mock("~/components/navigation-progress", () => ({ NavigationProgress: () => null }));
+vi.mock("~/components/navigation-progress", () => ({
+  NavigationProgress: ({ showPending }: { showPending?: boolean }) =>
+    createElement("div", { "data-nav-progress": String(showPending) }),
+}));
 
 vi.mock("~/components/storefront-shell", () => ({
   StorefrontShell: ({ children }: { children: React.ReactNode }) =>
@@ -97,6 +101,25 @@ describe("shell del storefront en root (#17)", () => {
 
     expect(html).toContain('data-outlet="true"');
     expect(html).not.toContain('data-shell="storefront"');
+  });
+
+  it("el Layout monta la barra compartida y no inyecta wrapper extra en la home (#32)", () => {
+    mocks.pathname = "/";
+    const html = renderToStaticMarkup(
+      createElement(Layout, {
+        children: createElement(
+          "main",
+          { "data-home": "true", className: "h-dvh max-h-dvh overflow-hidden" },
+          "Home",
+        ),
+      }),
+    );
+
+    expect(html).toContain('data-nav-progress="false"');
+    expect(html).toContain('<main data-home="true" class="h-dvh max-h-dvh overflow-hidden">');
+    // La home queda como hijo directo del body, sin wrapper de skeleton/atenuación.
+    expect(html).toMatch(/<\/div><main data-home="true"/);
+    expect(html).not.toContain("Cargando pantalla");
   });
 });
 
