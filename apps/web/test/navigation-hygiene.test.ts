@@ -1,14 +1,20 @@
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard de higiene de navegación (issue #20, Fase 0).
+ * Guard de higiene de navegación y peticiones (issue #20, Fases 0 y 3).
  *
- * En `apps/*` el código de aplicación no puede construir URLs con
- * `new URL(request.url)` (los destinos de navegación salen de `documentPath`,
- * `documentUrl` o rutas fijas) ni crear redirects a mano con `new Response`
- * y cabecera `location`. Los tests quedan fuera del glob.
+ * En `apps/*` el código de aplicación no puede:
+ * - construir URLs con `new URL(request.url)` (usar `documentPath`/`documentUrl`
+ *   de `@tucatalogo/shared` o rutas fijas `panelHref`/`storeHref`/`catalogHref`),
+ * - crear redirects a mano con `new Response` y cabecera `location` (usar
+ *   `redirect` de React Router o `redirectTo`/`redirectWithCookies`),
+ * - escribir el sufijo `.data` como literal salvo el entry del worker que
+ *   normaliza la request (los helpers normalizadores viven en `packages/shared`),
+ * - llamar `fetch(` o `window.location` en componentes/rutas TSX (el navegador
+ *   nunca llama al API; navegar es cosa de React Router).
  *
- * Fase 3 amplía este guard (`.data` literal, `fetch(` y `window.location`).
+ * Los tests quedan fuera del glob. Los helpers normalizadores permitidos viven
+ * fuera de `apps/*` (`packages/shared/src/libs/document-path.ts`).
  */
 const appSources = import.meta.glob<string>(
   [
@@ -18,9 +24,12 @@ const appSources = import.meta.glob<string>(
     "../../commercial/workers/**/*.ts",
     "../../console/app/**/*.{ts,tsx}",
     "../../console/workers/**/*.ts",
+    "../../api/src/**/*.ts",
   ],
   { query: "?raw", import: "default", eager: true },
 );
+
+const ALLOWED_DATA_LITERAL_FILES = [/(?:^|\/)workers\/app\.ts$/];
 
 function lineNumber(source: string, index: number): number {
   return source.slice(0, index).split("\n").length;
@@ -39,12 +48,29 @@ function responseCall(source: string, start: number): string {
   return source.slice(start);
 }
 
-describe("higiene de navegación en apps/*", () => {
+function isCommentLine(line: string): boolean {
+  const trimmed = line.trim();
+  return trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*");
+}
+
+function withoutCommentLines(source: string): string {
+  return source
+    .split("\n")
+    .map((line) => (isCommentLine(line) ? "" : line))
+    .join("\n");
+}
+
+function isComponentOrRoute(file: string): boolean {
+  return /\.tsx$/.test(file) || /(?:^|\/)components\//.test(file);
+}
+
+describe("higiene de navegación y peticiones en apps/*", () => {
   it("encuentra fuentes de app de todas las apps", () => {
     const files = Object.keys(appSources);
     expect(files.some((file) => file.startsWith("../app/"))).toBe(true);
     expect(files.some((file) => file.includes("commercial"))).toBe(true);
     expect(files.some((file) => file.includes("console"))).toBe(true);
+    expect(files.some((file) => file.includes("api/src/"))).toBe(true);
   });
 
   it("no usa new URL(request.url) fuera del helper normalizador", () => {
@@ -70,6 +96,38 @@ describe("higiene de navegación en apps/*", () => {
         if (/\blocation\b/i.test(call)) {
           violations.push(`${file}:${lineNumber(source, start)} → new Response(... location ...)`);
         }
+      }
+    }
+
+    expect(violations, violations.join("\n")).toEqual([]);
+  });
+
+  it("no escribe .data literal en código de app (salvo workers/app.ts permitido)", () => {
+    const violations: string[] = [];
+    const pattern = /(?<![\w"'`])(["'`])(?:\\.|(?!\1)[^\\\n])*\.data\b(?:\\.|(?!\1)[^\\\n])*\1/g;
+
+    for (const [file, source] of Object.entries(appSources)) {
+      if (ALLOWED_DATA_LITERAL_FILES.some((allowed) => allowed.test(file))) continue;
+      const code = withoutCommentLines(source);
+      for (const match of code.matchAll(pattern)) {
+        violations.push(`${file}:${lineNumber(code, match.index ?? 0)} → ${match[0]}`);
+      }
+    }
+
+    expect(violations, violations.join("\n")).toEqual([]);
+  });
+
+  it("no llama fetch() ni usa window.location en componentes/rutas", () => {
+    const violations: string[] = [];
+
+    for (const [file, source] of Object.entries(appSources)) {
+      if (isComponentOrRoute(file)) {
+        for (const match of source.matchAll(/\bfetch\s*\(/g)) {
+          violations.push(`${file}:${lineNumber(source, match.index ?? 0)} → fetch(`);
+        }
+      }
+      for (const match of source.matchAll(/\bwindow\.location\b/g)) {
+        violations.push(`${file}:${lineNumber(source, match.index ?? 0)} → window.location`);
       }
     }
 
