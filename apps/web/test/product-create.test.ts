@@ -96,10 +96,13 @@ function productRequest(
   form.set("description", "Hechas a mano");
   form.set("isActive", "true");
   for (const [key, value] of Object.entries(extra)) form.set(key, value);
-  return new Request("https://luna.localhost/panel-admin/productos/nuevo", {
-    method: "POST",
-    body: form,
-  });
+  return new Request(
+    "https://luna.localhost/panel-admin/productos/nuevo.data?siteId=luna&_routes=panel-admin%2Fproductos%2Fnuevo",
+    {
+      method: "POST",
+      body: form,
+    },
+  );
 }
 
 function withImage(index: number): Record<string, string | File> {
@@ -178,6 +181,8 @@ describe("action de /panel-admin/productos/nuevo", () => {
     expect(result.status).toBe(303);
     expect(result.location).toContain("/panel-admin/productos/prod-1");
     expect(result.location).toContain("ok=product-created");
+    expect(result.location).not.toContain(".data");
+    expect(result.location).not.toContain("_routes");
   });
 
   it("sin imágenes crea y redirige igual, sin subir nada", async () => {

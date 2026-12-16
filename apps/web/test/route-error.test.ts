@@ -15,9 +15,11 @@ vi.mock("react-router", () => ({
 
 import { RouteErrorView } from "../app/components/route-error";
 import {
+  logRouteError,
   resolveRouteErrorCopy,
   routeErrorDiagnostics,
   routeErrorStatus,
+  shouldLogRouteError,
 } from "../app/lib/route-error";
 
 const originalWindow = globalThis.window;
@@ -52,7 +54,25 @@ describe("ErrorBoundary común", () => {
     expect(routeErrorStatus(error)).toBe(500);
   });
 
-  it("la UI no pinta detalles internos y solo registra diagnóstico en logs", () => {
+  it("el 404 no se registra y el resto de errores se loguean una sola vez", () => {
+    expect(shouldLogRouteError(404)).toBe(false);
+    expect(shouldLogRouteError(503)).toBe(true);
+    expect(shouldLogRouteError(500)).toBe(true);
+
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    logRouteError(new Error("no encontrado"), "/panel-admin/productos", 404);
+    expect(consoleSpy).not.toHaveBeenCalled();
+
+    const error = new Error("detalle interno secreto");
+    logRouteError(error, "/panel-admin/productos", 503);
+    logRouteError(error, "/panel-admin/productos", 503);
+    expect(consoleSpy).toHaveBeenCalledTimes(1);
+    const logged = String(consoleSpy.mock.calls[0]?.[0]);
+    expect(logged).toContain("detalle interno secreto");
+    expect(logged).toContain("/panel-admin/productos");
+  });
+
+  it("la UI no pinta detalles internos ni registra en SSR para evitar duplicados", () => {
     vi.stubGlobal("window", undefined);
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
@@ -68,9 +88,6 @@ describe("ErrorBoundary común", () => {
     expect(html).not.toContain("detalle interno secreto");
     expect(html).toContain("Reintentar");
     expect(html).toContain("Volver a Inicio");
-    expect(consoleSpy).toHaveBeenCalledTimes(1);
-    const logged = String(consoleSpy.mock.calls[0]?.[0]);
-    expect(logged).toContain("detalle interno secreto");
-    expect(logged).toContain("/panel-admin/productos");
+    expect(consoleSpy).not.toHaveBeenCalled();
   });
 });

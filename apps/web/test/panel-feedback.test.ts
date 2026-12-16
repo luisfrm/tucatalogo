@@ -4,8 +4,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   isInfrastructureFailure,
+  mutationFeedbackFor,
   panelErrorCopy,
   panelSuccessCopy,
+  selectLatestFeedbackSource,
   useMutationFeedback,
   type PanelActionData,
 } from "../app/lib/panel-feedback";
@@ -38,6 +40,98 @@ describe("copy de feedback del panel por code", () => {
     expect(isInfrastructureFailure({ ok: false, code: "VALIDATION_ERROR", status: 400 })).toBe(false);
     expect(isInfrastructureFailure({ ok: false, code: "FORBIDDEN", status: 403 })).toBe(false);
     expect(isInfrastructureFailure({ ok: true, code: "product-status" })).toBe(false);
+  });
+
+  it("el éxito se resuelve solo por code/mapa o successMessage explícito, nunca por data.message", () => {
+    const raw = mutationFeedbackFor({
+      ok: true,
+      message: "mensaje crudo del servidor",
+    });
+    expect(raw.message).toBeNull();
+
+    const mapped = mutationFeedbackFor({ ok: true, code: "product-status" });
+    expect(mapped.message).toBe("Visibilidad del producto actualizada.");
+
+    const explicit = mutationFeedbackFor(
+      { ok: true, message: "mensaje crudo del servidor" },
+      { successMessage: "Guardado correctamente." },
+    );
+    expect(explicit.message).toBe("Guardado correctamente.");
+  });
+
+  it("elige el feedback de la respuesta más reciente: fetcher éxito → Form error y viceversa", () => {
+    const fetcherSuccess: PanelActionData = { ok: true, code: "product-status" };
+    const formError: PanelActionData = {
+      ok: false,
+      intent: "delete",
+      code: "VALIDATION_ERROR",
+      status: 400,
+      fieldErrors: { confirm: "Falta confirmar." },
+    };
+    const fetcherReorder: PanelActionData = { ok: true, code: "product-reordered" };
+
+    let selected = selectLatestFeedbackSource(
+      { action: undefined, fetcher: undefined, active: undefined },
+      undefined,
+      fetcherSuccess,
+    );
+    expect(selected.data).toBe(fetcherSuccess);
+    expect(mutationFeedbackFor(selected.data)).toMatchObject({
+      tone: "success",
+      message: "Visibilidad del producto actualizada.",
+    });
+
+    // Llega una acción de <Form> (error) después del éxito del fetcher.
+    selected = selectLatestFeedbackSource(selected, formError, fetcherSuccess);
+    expect(selected.data).toBe(formError);
+    expect(mutationFeedbackFor(selected.data)).toMatchObject({
+      tone: "danger",
+      message: "Revisa los datos del formulario.",
+      fieldErrors: { confirm: "Falta confirmar." },
+    });
+
+    // Vuelve una respuesta del fetcher después del error de <Form>.
+    selected = selectLatestFeedbackSource(selected, formError, fetcherReorder);
+    expect(selected.data).toBe(fetcherReorder);
+    expect(mutationFeedbackFor(selected.data)).toMatchObject({
+      tone: "success",
+      message: "Orden de productos actualizado.",
+    });
+
+    // Y al revés: error de <Form> primero, luego éxito del fetcher, luego error de <Form>.
+    const actionError: PanelActionData = {
+      ok: false,
+      intent: "delete-store",
+      code: "FORBIDDEN",
+      reason: "INVALID_PASSWORD",
+      status: 403,
+      fieldErrors: { password: "La contraseña no es correcta." },
+    };
+    let reverse = selectLatestFeedbackSource(
+      { action: undefined, fetcher: undefined, active: undefined },
+      actionError,
+      undefined,
+    );
+    expect(reverse.data).toBe(actionError);
+    expect(mutationFeedbackFor(reverse.data)).toMatchObject({
+      tone: "danger",
+      message: "La contraseña no es correcta.",
+    });
+
+    reverse = selectLatestFeedbackSource(reverse, actionError, fetcherSuccess);
+    expect(reverse.data).toBe(fetcherSuccess);
+    expect(mutationFeedbackFor(reverse.data).tone).toBe("success");
+
+    const secondActionError: PanelActionData = {
+      ok: false,
+      intent: "delete-store",
+      code: "CONFLICT",
+      status: 409,
+      fieldErrors: {},
+    };
+    reverse = selectLatestFeedbackSource(reverse, secondActionError, fetcherSuccess);
+    expect(reverse.data).toBe(secondActionError);
+    expect(mutationFeedbackFor(reverse.data).tone).toBe("danger");
   });
 });
 
