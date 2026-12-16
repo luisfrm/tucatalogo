@@ -9,11 +9,11 @@ import { InputGroup, inputGroupVariants } from "../src/input-group";
 describe("Button components API", () => {
   it("renders type=button by default and forwards native props", () => {
     const html = renderToStaticMarkup(
-      createElement(Button, { name: "accion", "data-test": "x" }, "Guardar"),
+      createElement(Button, { name: "accion", title: "x" }, "Guardar"),
     );
     expect(html).toContain('type="button"');
     expect(html).toContain('name="accion"');
-    expect(html).toContain('data-test="x"');
+    expect(html).toContain('title="x"');
     expect(html).toContain("Guardar");
   });
 
@@ -117,6 +117,14 @@ describe("Input components API", () => {
     expect(html).toContain("var(--radius-input");
     expect(html).toContain("h-11");
     expect(html).toContain("sm:h-10");
+  });
+
+  it("supports a subtle border variant using the border token", () => {
+    const html = renderToStaticMarkup(
+      createElement(Input, { id: "precio", variant: "subtle", label: "Precio" }),
+    );
+    expect(html).toContain("border-[var(--color-border)]");
+    expect(html).not.toContain("border-[var(--color-border-strong)]");
   });
 
   it("uses forwardRef and sets displayName", () => {

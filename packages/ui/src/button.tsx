@@ -1,6 +1,11 @@
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
-import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import {
+  forwardRef,
+  type ButtonHTMLAttributes,
+  type ComponentPropsWithoutRef,
+  type ReactNode,
+} from "react";
 
 import { cn } from "./cn";
 
@@ -123,14 +128,14 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   const isDisabled = disabled || loading;
 
   if (asChild) {
+    const slotProps: ComponentPropsWithoutRef<typeof Slot> & { disabled?: boolean } = {
+      ...(props as ComponentPropsWithoutRef<typeof Slot>),
+      className: classes,
+      "aria-busy": loading || undefined,
+      ...(isDisabled ? { disabled: true } : {}),
+    };
     return (
-      <Slot
-        ref={ref}
-        className={classes}
-        disabled={isDisabled || undefined}
-        aria-busy={loading || undefined}
-        {...props}
-      >
+      <Slot ref={ref} {...slotProps}>
         {children}
       </Slot>
     );

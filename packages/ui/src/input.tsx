@@ -37,6 +37,7 @@ export const inputVariants = cva(
       variant: {
         default: "",
         search: "rounded-[var(--radius-search,var(--radius-md))]",
+        subtle: "border-[var(--color-border)]",
       },
       size: {
         // 16px en móvil: iOS hace zoom al enfocar un control con `font-size`
@@ -117,8 +118,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   const input = (
     <input
       ref={ref}
-      id={inputId}
       aria-invalid={isInvalid || undefined}
+      id={inputId}
       aria-describedby={describedBy || undefined}
       className={cn(
         inputVariants({ variant, size, state: isInvalid ? "invalid" : state }),
