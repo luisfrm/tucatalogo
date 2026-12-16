@@ -35,13 +35,10 @@ export function categoryFilterOptions(
   categories: ReadonlyArray<{ slug: string; label: string; productCount?: number }>,
 ): CategoryFilterOption[] {
   return [
-    { value: null, label: "Todas" },
+    { value: null, label: "Todos" },
     ...categories.map((category) => ({
       value: category.slug,
-      label:
-        category.productCount === undefined
-          ? category.label
-          : `${category.label} (${category.productCount})`,
+      label: category.label,
     })),
   ];
 }
@@ -114,6 +111,20 @@ export function formatMaxPriceLimit(currency: Currency): string {
   const grouped = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
   const trimmedFraction = fractionPart.replace(/0+$/, "");
   return trimmedFraction.length > 0 ? `${grouped},${trimmedFraction}` : grouped;
+}
+
+/**
+ * `true` si el valor escrito representa el mismo filtro ya aplicado en la URL
+ * (incluido vacío ↔ sin filtro). Un valor inválido nunca coincide: debe
+ * mostrar error en Enter/blur en vez de navegar.
+ */
+export function maxPriceInputMatchesApplied(
+  input: string,
+  appliedMaxPrice: number | null,
+  currency: Currency,
+): boolean {
+  const result = validateMaxPriceInput(input, currency);
+  return result.ok && result.value === appliedMaxPrice;
 }
 
 export type MaxPriceInputResult =

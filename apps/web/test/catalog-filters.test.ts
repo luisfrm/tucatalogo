@@ -4,6 +4,7 @@ import {
   activeFilterCount,
   categoryFilterOptions,
   majorToMinor,
+  maxPriceInputMatchesApplied,
   maxPriceMajorLimit,
   minorToMajorInput,
   sortFilterOptions,
@@ -16,12 +17,24 @@ const categories = [
 ];
 
 describe("filtros del catálogo", () => {
-  it("arma las opciones de categoría con contador y la opción Todas", () => {
+  it("arma las opciones de categoría sin contadores y con la opción Todos", () => {
     expect(categoryFilterOptions(categories)).toEqual([
-      { value: null, label: "Todas" },
-      { value: "labios", label: "Labios (1)" },
-      { value: "ojos", label: "Ojos (2)" },
+      { value: null, label: "Todos" },
+      { value: "labios", label: "Labios" },
+      { value: "ojos", label: "Ojos" },
     ]);
+  });
+
+  it("decide si el precio escrito difiere del aplicado para Enter/blur", () => {
+    expect(maxPriceInputMatchesApplied("42", 4200, "USD")).toBe(true);
+    expect(maxPriceInputMatchesApplied(" 42 ", 4200, "USD")).toBe(true);
+    expect(maxPriceInputMatchesApplied("", null, "USD")).toBe(true);
+    expect(maxPriceInputMatchesApplied("  ", null, "USD")).toBe(true);
+    expect(maxPriceInputMatchesApplied("42", 5000, "USD")).toBe(false);
+    expect(maxPriceInputMatchesApplied("", 4200, "USD")).toBe(false);
+    expect(maxPriceInputMatchesApplied("abc", 4200, "USD")).toBe(false);
+    expect(maxPriceInputMatchesApplied("abc", null, "USD")).toBe(false);
+    expect(maxPriceInputMatchesApplied("38,5", 3850, "EUR")).toBe(true);
   });
 
   it("cuenta solo los filtros aplicados (no el borrador ni la búsqueda)", () => {
