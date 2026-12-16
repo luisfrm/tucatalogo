@@ -4,7 +4,7 @@ import {
   activeFilterCount,
   categoryFilterOptions,
   effectiveMaxPrice,
-  isInteractiveFilterTarget,
+  isMaxPricePreservingTarget,
   majorToMinor,
   maxPriceInputMatchesApplied,
   maxPriceMajorLimit,
@@ -39,21 +39,31 @@ describe("filtros del catálogo", () => {
     expect(maxPriceInputMatchesApplied("38,5", 3850, "EUR")).toBe(true);
   });
 
-  it("evita navegar en blur cuando el foco se mueve a otro control interactivo", () => {
-    expect(isInteractiveFilterTarget(null)).toBe(false);
-    expect(isInteractiveFilterTarget(undefined)).toBe(false);
-    expect(isInteractiveFilterTarget({})).toBe(false);
-    expect(isInteractiveFilterTarget({ closest: () => null })).toBe(false);
+  it("solo difiere el blur hacia los chips del sidebar que transportan el pendiente", () => {
+    expect(isMaxPricePreservingTarget(null)).toBe(false);
+    expect(isMaxPricePreservingTarget(undefined)).toBe(false);
+    expect(isMaxPricePreservingTarget({})).toBe(false);
+    expect(isMaxPricePreservingTarget({ closest: () => null })).toBe(false);
     expect(
-      isInteractiveFilterTarget({
-        closest: (selector: string) => (selector.includes("a[href]") ? {} : null),
+      isMaxPricePreservingTarget({
+        closest: (selector: string) =>
+          selector.includes("data-preserves-pending-max-price") ? {} : null,
       }),
     ).toBe(true);
-    expect(
-      isInteractiveFilterTarget({
-        closest: (selector: string) => (selector.includes("button") ? {} : null),
-      }),
-    ).toBe(true);
+
+    // Un enlace/botón/input normal NO difiere: el blur debe navegar.
+    expect(isMaxPricePreservingTarget({ closest: () => null })).toBe(false);
+
+    // El selector que se consulta es el atributo de chip, no cualquier interactivo.
+    const seen: string[] = [];
+    isMaxPricePreservingTarget({
+      closest: (selector: string) => {
+        seen.push(selector);
+        return null;
+      },
+    });
+    expect(seen[0]).toContain("data-preserves-pending-max-price");
+    expect(seen[0]).not.toContain("a[href]");
   });
 
   it("conserva el precio pendiente validado en los enlaces del sidebar", () => {

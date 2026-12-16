@@ -502,6 +502,84 @@ test("Precio máximo: el error se limpia al navegar por categoría o búsqueda",
   }
 });
 
+test("Precio máximo: blur válido navega y conserva maxPrice al buscar, ordenar y cambiar de página", async ({
+  page,
+}) => {
+  const base = storefrontUrl(store.slug);
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  const maxPriceParam = () => new URL(page.url()).searchParams.get("maxPrice");
+  const searchInput = () =>
+    page.locator('form[role="search"][action="/catalogo"] input[name="q"]');
+
+  await test.step("teclear 50 y clicar el buscador aplica maxPrice; Enter conserva ambos", async () => {
+    await page.goto(`${base}/catalogo`);
+    const aside = page.locator('aside[aria-label="Filtros de producto"]');
+    await aside.getByRole("textbox", { name: /Precio máximo/ }).fill("50");
+    await searchInput().click();
+    await expect.poll(maxPriceParam).toBe("5000");
+
+    const search = searchInput();
+    await search.fill("Producto E2E");
+    await search.press("Enter");
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("q"))
+      .toBe("Producto E2E");
+    const url = new URL(page.url());
+    expect(url.searchParams.get("maxPrice")).toBe("5000");
+    expect(url.searchParams.get("q")).toBe("Producto E2E");
+  });
+
+  await test.step("teclear 50 y clicar un chip conserva el maxPrice pendiente", async () => {
+    await page.goto(`${base}/catalogo`);
+    const aside = page.locator('aside[aria-label="Filtros de producto"]');
+    await aside.getByRole("textbox", { name: /Precio máximo/ }).fill("50");
+    await aside.getByRole("link", { name: "Sandalias", exact: true }).click();
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("category"))
+      .toBe(CATEGORY_SLUG);
+    const url = new URL(page.url());
+    expect(url.searchParams.get("category")).toBe(CATEGORY_SLUG);
+    expect(url.searchParams.get("maxPrice")).toBe("5000");
+  });
+
+  await test.step("teclear 50 y Tab aplica en blur; cambiar Ordenar conserva maxPrice", async () => {
+    await page.goto(`${base}/catalogo`);
+    const aside = page.locator('aside[aria-label="Filtros de producto"]');
+    await aside.getByRole("textbox", { name: /Precio máximo/ }).fill("50");
+    await page.keyboard.press("Tab");
+    await expect.poll(maxPriceParam).toBe("5000");
+
+    const sort = page.getByRole("combobox", { name: /Ordenar/ });
+    await sort.click();
+    await expect.poll(maxPriceParam).toBe("5000");
+    const option = page.getByRole("option", { name: "Mayor precio" });
+    if (!(await option.isVisible())) {
+      await sort.click();
+    }
+    await expect(option).toBeVisible();
+    await option.click();
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("sort"))
+      .toBe("price-desc");
+    const url = new URL(page.url());
+    expect(url.searchParams.get("maxPrice")).toBe("5000");
+    expect(url.searchParams.get("sort")).toBe("price-desc");
+  });
+
+  await test.step("cambiar de página conserva maxPrice", async () => {
+    // El fixture tiene 10 productos (<24 por página): se usa la página fuera de
+    // rango y su enlace a la primera página, que conserva la query del catálogo.
+    await page.goto(`${base}/catalogo?maxPrice=5000&page=2`);
+    await expect(
+      page.getByText("Esta página del catálogo está vacía", { exact: true }),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Ir a la primera página" }).click();
+    await expect.poll(() => new URL(page.url()).searchParams.has("page")).toBe(false);
+    expect(maxPriceParam()).toBe("5000");
+  });
+});
+
 test("móvil 390: modal de filtros (bottom sheet 90dvh) con borrador, Limpiar/Cancelar/Aplicar y badge", async ({
   page,
 }) => {

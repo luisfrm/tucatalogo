@@ -28,12 +28,14 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   `border` y radio `--radius-input`, 8px) y dentro del modal móvil (borrador +
   footer Limpiar/Cancelar/Aplicar, `Limpiar` vacía el borrador sin tocar la
   URL). En escritorio no hay botón Aplicar: se aplica con Enter y al perder el
-  foco (blur) solo si el valor difiere del ya aplicado; si el foco pasa a otro
-  control interactivo (chip, enlace, botón…), el blur no navega y los enlaces
-  de categoría conservan el valor validado pendiente (`effectiveMaxPrice`).
-  Acepta "abc" y lo rechaza con error accesible sin navegar. La variante de
-  chip compartida está en `app/lib/category-chips.ts` (chips móviles, sidebar
-  y radios del modal).
+  foco (blur) solo si el valor difiere del ya aplicado. El blur navega con el
+  valor validado para cualquier objetivo (buscador, Ordenar, paginación,
+  footer, body, Tab); solo si el foco pasa a un chip de categoría del sidebar
+  (`data-preserves-pending-max-price`) difiere la navegación y los enlaces de
+  categoría conservan el valor validado pendiente (`effectiveMaxPrice`).
+  Acepta "abc" y lo rechaza con error accesible sin navegar (limpiando el
+  pendiente). La variante de chip compartida está en `app/lib/category-chips.ts`
+  (chips móviles, sidebar y radios del modal).
 - El usuario escribe en unidades de la moneda de la tienda y la URL lleva
   `?maxPrice=` en **unidad mínima** (`42` → `4200`, `38.5` → `3850`), calculado
   con `CURRENCY_MINOR_EXPONENT` sin errores de coma flotante

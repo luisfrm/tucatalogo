@@ -8,7 +8,7 @@ import { categoryChipVariants } from "~/lib/category-chips";
 import {
   categoryFilterOptions,
   effectiveMaxPrice,
-  isInteractiveFilterTarget,
+  isMaxPricePreservingTarget,
   maxPriceInputMatchesApplied,
   minorToMajorInput,
   validateMaxPriceInput,
@@ -71,12 +71,13 @@ export function CatalogFiltersSidebar({
     const result = validateMaxPriceInput(raw, currency);
     if (!result.ok) {
       setMaxPriceError(result.error);
+      setPendingMaxPrice(undefined);
       return;
     }
     setMaxPriceError(null);
     if (deferNavigation) {
-      // El foco se mueve a otro control (chip, enlace…): conservamos el valor
-      // validado en los enlaces en vez de competir con su navegación.
+      // Solo los chips del sidebar conservan el pendiente en su href; para el
+      // resto de objetivos el blur navega con el valor validado.
       setPendingMaxPrice(result.value);
       return;
     }
@@ -134,6 +135,7 @@ export function CatalogFiltersSidebar({
                   })}
                   preventScrollReset
                   aria-current={selected ? "page" : undefined}
+                  data-preserves-pending-max-price=""
                   className={categoryChipVariants(selected)}
                 >
                   {option.label}
@@ -179,11 +181,12 @@ export function CatalogFiltersSidebar({
               className="tabular-nums"
               onInput={() => {
                 if (maxPriceError) setMaxPriceError(null);
+                setPendingMaxPrice(undefined);
               }}
               onBlur={(event) => {
                 applyMaxPrice(
                   event.currentTarget.value,
-                  isInteractiveFilterTarget(event.relatedTarget),
+                  isMaxPricePreservingTarget(event.relatedTarget),
                 );
               }}
             />

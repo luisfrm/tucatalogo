@@ -19,6 +19,7 @@ import { CatalogFiltersSidebar } from "../app/components/catalog-filters-sidebar
 import { ColorModeToggle } from "../app/components/color-mode-toggle";
 import { CategoryChip, EmptyState } from "../app/components/empty-state";
 import { MobileFilterModal } from "../app/components/mobile-filter-modal";
+import { Pagination } from "../app/components/pagination";
 import { ProductCard } from "../app/components/product-card";
 import { StorefrontShell } from "../app/components/storefront-shell";
 import type { StoreSummary } from "../app/lib/store-context";
@@ -295,12 +296,37 @@ describe("filtros, precio máximo y cards (#24)", () => {
     expect(html).not.toContain("Aplicar");
     expect(html).toContain("var(--radius-input");
     expect(html).toContain("border-[var(--color-border)]");
+    expect(html).toContain("data-preserves-pending-max-price");
     expect(sidebarSource).toContain("onBlur");
     expect(sidebarSource).toContain("maxPriceInputMatchesApplied");
     expect(sidebarSource).toContain("preventScrollReset: true");
     expect(sidebarSource).toContain("relatedTarget");
-    expect(sidebarSource).toContain("isInteractiveFilterTarget");
+    expect(sidebarSource).toContain("isMaxPricePreservingTarget");
+    expect(sidebarSource).not.toContain("isInteractiveFilterTarget");
     expect(sidebarSource).toContain("effectiveMaxPrice");
+  });
+
+  it("el sidebar limpia el pendiente si el valor escrito es inválido (N2)", () => {
+    expect(sidebarSource).toMatch(
+      /if \(!result\.ok\) \{\s*setMaxPriceError\(result\.error\);\s*setPendingMaxPrice\(undefined\);\s*return;/,
+    );
+  });
+
+  it("la paginación conserva maxPrice, categoría, búsqueda y orden en sus enlaces", () => {
+    const html = renderRoute(
+      "/catalogo",
+      createElement(Pagination, {
+        page: 1,
+        pageSize: 24,
+        total: 50,
+        query: { category: "ojos", q: "labial", maxPrice: 5000, sort: "price-desc" },
+        siteId: null,
+      }),
+    );
+    const decoded = html.replaceAll("&amp;", "&");
+    expect(decoded).toContain(
+      'href="/catalogo?category=ojos&q=labial&maxPrice=5000&sort=price-desc&page=2"',
+    );
   });
 
   it("Precio máximo: Enter/blur aplican solo si cambió; inválido muestra error accesible", () => {

@@ -127,19 +127,21 @@ export function maxPriceInputMatchesApplied(
   return result.ok && result.value === appliedMaxPrice;
 }
 
-const FILTER_CONTROL_SELECTOR =
-  'a[href], button, input, select, textarea, summary, [role="button"], [role="link"], [role="radio"], [role="combobox"]';
+const MAX_PRICE_PRESERVING_SELECTOR = "[data-preserves-pending-max-price]";
 
 /**
- * `true` cuando el foco del blur se mueve a otro control interactivo (chip,
- * enlace, botón, input…): el blur no debe navegar porque ese control hará su
- * propia navegación y chocaría con un `to` calculado con la query anterior.
+ * `true` solo cuando el foco del blur se mueve a un chip del sidebar que
+ * transporta el precio pendiente en su `href`. Para cualquier otro objetivo
+ * (buscador, Ordenar, paginación, footer, body…) el blur debe navegar con el
+ * valor validado.
  */
-export function isInteractiveFilterTarget(target: unknown): boolean {
+export function isMaxPricePreservingTarget(target: unknown): boolean {
   if (!target || typeof target !== "object") return false;
   const candidate = target as { closest?: unknown };
   if (typeof candidate.closest !== "function") return false;
-  return Boolean((candidate.closest as (selector: string) => unknown)(FILTER_CONTROL_SELECTOR));
+  return Boolean(
+    (candidate.closest as (selector: string) => unknown)(MAX_PRICE_PRESERVING_SELECTOR),
+  );
 }
 
 /**
