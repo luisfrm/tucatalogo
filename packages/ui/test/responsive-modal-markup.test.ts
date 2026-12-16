@@ -68,6 +68,8 @@ describe("ResponsiveModal (SSR y encapisulado de Radix)", () => {
     expect(source).toContain('aria-modal="true"');
     expect(source).toContain("DialogPrimitive.Title");
     expect(source).toContain("DialogPrimitive.Description");
+    expect(source).toContain("font-body");
+    expect(source).not.toContain("font-heading");
     expect(source).toContain("var(--color-surface)");
     expect(source).toContain("var(--color-surface-2)");
     expect(source).toContain("var(--color-text)");
