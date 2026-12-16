@@ -8,7 +8,7 @@ import {
 import { documentUrl } from "@tucatalogo/shared";
 import { categoryCreateSchema, categoryUpdateSchema } from "@tucatalogo/types";
 import { Button, Input } from "@tucatalogo/ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { data, useFetcher } from "react-router";
 
 import type { Route } from "./+types/categories";
@@ -27,7 +27,7 @@ import {
   slugifyCatalogName,
   type PanelActionData,
 } from "~/lib/panel";
-import { useMutationFeedback } from "~/lib/panel-feedback";
+import { shouldResetNewCategoryForm, useMutationFeedback } from "~/lib/panel-feedback";
 import { panelActionFailure, requirePanelContext } from "~/lib/panel.server";
 import { throwApiFailure } from "~/lib/runtime.server";
 
@@ -184,6 +184,14 @@ export default function PanelCategories({ loaderData }: Route.ComponentProps) {
   const [newSlug, setNewSlug] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
   const effectiveNewSlug = slugTouched ? newSlug : slugifyCatalogName(newName);
+
+  useEffect(() => {
+    if (shouldResetNewCategoryForm(fetcher.data)) {
+      setNewName("");
+      setNewSlug("");
+      setSlugTouched(false);
+    }
+  }, [fetcher.data]);
 
   return (
     <div className="flex flex-col gap-5">

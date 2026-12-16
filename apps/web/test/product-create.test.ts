@@ -74,7 +74,10 @@ vi.mock("~/lib/runtime.server", () => ({
 import { ApiClientError, ApiTransportError } from "@tucatalogo/api-client";
 import { actionRequest } from "@tucatalogo/shared/testing";
 
-import { ProductForm } from "../app/components/panel/product-form";
+import {
+  ProductForm,
+  shouldShowPriceClientError,
+} from "../app/components/panel/product-form";
 import { action } from "../app/routes/panel-admin/product-new";
 import formSource from "../app/components/panel/product-form.tsx?raw";
 import routeSource from "../app/routes/panel-admin/product-new.tsx?raw";
@@ -267,6 +270,22 @@ describe("action de /panel-admin/productos/nuevo", () => {
     expect(mocks.createPanelProduct).not.toHaveBeenCalled();
     expect(result.data?.code).toBe("IMAGE_TYPE_INVALID");
   });
+
+  it("un submit sin precio bloquea el alta y devuelve el error de validación", async () => {
+    const result = actionResult(
+      await action({
+        request: productRequest({ price: "" }),
+        params: {},
+        context: {},
+      } as never),
+    );
+
+    expect(result.status).toBe(400);
+    expect(mocks.createPanelProduct).not.toHaveBeenCalled();
+    expect(result.data?.ok).toBe(false);
+    expect(result.data?.code).toBe("VALIDATION_ERROR");
+    expect(result.data?.fieldErrors?.priceMinor).toBe("Escribe el precio.");
+  });
 });
 
 describe("ProductForm — alta con imágenes por el mecanismo de datos del router", () => {
@@ -323,5 +342,108 @@ describe("ProductForm — alta con imágenes por el mecanismo de datos del route
 
     expect(html).toContain("El producto se creó, pero falló una imagen");
     expect(html).toContain('href="/panel-admin/productos/prod-1"');
+  });
+});
+
+function priceInput(html: string): string {
+  const match = html.match(/<input[^>]*name="price"[^>]*>/);
+  if (!match) throw new Error("No se encontró el input de precio en el HTML renderizado.");
+  return match[0];
+}
+
+function inputId(tag: string): string {
+  const match = tag.match(/\bid="([^"]+)"/);
+  if (!match) throw new Error("El input de precio no tiene id.");
+  return match[1]!;
+}
+
+describe("ProductForm — error de precio solo tras interacción", () => {
+  it("en alta, el render inicial no pinta error ni aria-invalid en precio", () => {
+    const html = renderToStaticMarkup(
+      createElement(ProductForm as never, {
+        mode: "create",
+        categories: [],
+        currency: "USD",
+      } as never),
+    );
+    const tag = priceInput(html);
+    const id = inputId(tag);
+
+    expect(html).not.toContain("Escribe el precio.");
+    expect(tag).not.toContain('aria-invalid="true"');
+    expect(tag).toContain(`aria-describedby="${id}-hint"`);
+    expect(html).toContain(`id="${id}-hint"`);
+    expect(html).not.toContain(`id="${id}-error"`);
+  });
+
+  it("en edición con precio cargado válido no pinta error ni aria-invalid", () => {
+    const html = renderToStaticMarkup(
+      createElement(ProductForm as never, {
+        mode: "edit",
+        categories: [],
+        currency: "USD",
+        product: {
+          id: "prod-1",
+          name: "Sandalias rojas",
+          slug: "sandalias-rojas",
+          priceMinor: 4990,
+          currency: "USD",
+          description: null,
+          categoryId: null,
+          isActive: true,
+        },
+      } as never),
+    );
+    const tag = priceInput(html);
+    const id = inputId(tag);
+
+    expect(html).not.toContain("Escribe el precio.");
+    expect(tag).not.toContain('aria-invalid="true"');
+    expect(tag).toContain(`aria-describedby="${id}-hint"`);
+  });
+
+  it("muestra el error del servidor de precio siempre y apunta al id del error", () => {
+    const html = renderToStaticMarkup(
+      createElement(ProductForm as never, {
+        mode: "create",
+        categories: [],
+        currency: "USD",
+        actionData: {
+          ok: false,
+          intent: "product-create",
+          code: "VALIDATION_ERROR",
+          fieldErrors: { priceMinor: "Escribe el precio." },
+        },
+      } as never),
+    );
+    const tag = priceInput(html);
+    const id = inputId(tag);
+
+    expect(html).toContain("Escribe el precio.");
+    expect(tag).toContain('aria-invalid="true"');
+    expect(tag).toContain(`aria-describedby="${id}-error"`);
+    expect(html).toContain(`id="${id}-error"`);
+    expect(html).not.toContain(`id="${id}-hint"`);
+  });
+
+  it("el error cliente solo se activa con blur/submit o con texto inválido escrito", () => {
+    expect(shouldShowPriceClientError({ touched: false, submitAttempted: false, price: "" })).toBe(
+      false,
+    );
+    expect(shouldShowPriceClientError({ touched: true, submitAttempted: false, price: "" })).toBe(
+      true,
+    );
+    expect(shouldShowPriceClientError({ touched: false, submitAttempted: true, price: "" })).toBe(
+      true,
+    );
+    expect(shouldShowPriceClientError({ touched: false, submitAttempted: false, price: "abc" })).toBe(
+      true,
+    );
+  });
+
+  it("conecta blur y submit del formulario al estado de touched del precio", () => {
+    expect(formSource).toContain("onBlur={() => setPriceTouched(true)}");
+    expect(formSource).toContain("setPriceSubmitAttempted(true)");
+    expect(formSource).toContain("shouldShowPriceClientError");
   });
 });

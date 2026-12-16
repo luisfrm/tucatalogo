@@ -192,8 +192,18 @@ export default function Product({ loaderData }: Route.ComponentProps) {
           </div>
           <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 lg:gap-6">
             {related.map((item) => (
-              <li key={item.id}>
-                <ProductCard product={item} siteId={siteId} headingTag="h3" />
+              <li key={item.id} className="min-w-0">
+                <ProductCard
+                  product={item}
+                  siteId={siteId}
+                  headingTag="h3"
+                  categoryLabel={
+                    product.category?.slug && product.category.slug === item.categorySlug
+                      ? product.category.name
+                      : null
+                  }
+                  sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
+                />
               </li>
             ))}
           </ul>
