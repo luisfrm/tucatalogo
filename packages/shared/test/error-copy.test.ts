@@ -131,24 +131,34 @@ const COMMERCIAL_CODES: Record<string, string> = {
   SERVICE_UNAVAILABLE: "El registro no está disponible ahora mismo. Inténtalo más tarde.",
 };
 
-/** Textos que la consola mostraba desde `AUTH_MESSAGES`/`CATALOG_MESSAGES` del API. */
+/** Textos que la consola mostraba desde `AUTH_MESSAGES`/`CATALOG_MESSAGES`/`error-handler` del API. */
 const CONSOLE_ERRORS: Record<string, string> = {
+  UNAUTHORIZED: "Inicia sesión para continuar.",
   INVALID_CREDENTIALS: "Email o contraseña incorrectos.",
+  STORE_MISMATCH: "No tienes acceso a esta tienda.",
+  NOT_FOUND: "Recurso no encontrado.",
+  GONE: "El alta inicial ya se completó.",
   RATE_LIMITED: "Demasiados intentos. Inténtalo más tarde.",
-  SERVICE_UNAVAILABLE: "Configuración incompleta en el servidor.",
   INTERNAL: "Error interno. Inténtalo de nuevo.",
+  STORAGE_ERROR: "No pudimos guardar los archivos. Inténtalo de nuevo.",
+  SERVICE_UNAVAILABLE: "Configuración incompleta en el servidor.",
+  CATEGORY_NOT_FOUND: "La categoría no existe.",
   VALIDATION_ERROR: "Revisa los datos del formulario.",
   INVALID_PASSWORD: "La contraseña no es correcta.",
-  CONFIRM_SLUG_MISMATCH: "El identificador no coincide con el de tu tienda.",
-  STORE_MISMATCH: "No tienes acceso a esta tienda.",
+  CONFIRM_SLUG_MISMATCH: "El identificador no coincide con el de la tienda.",
+  STORE_SLUG_MISSING: "Falta el identificador de la tienda.",
+  STORE_SLUG_INVALID: "El identificador de la tienda no es válido.",
+  STORE_NOT_FOUND: "La tienda no existe.",
+  CONSOLE_STORE_NOT_FOUND: "La tienda no existe.",
+  CONFIG_MISSING: "Configuración incompleta en el servidor.",
+  RESET_TOKEN_INVALID: "El enlace no es válido o caducó. Pide uno nuevo.",
+  INIT_CONSUMED: "El alta inicial ya se completó.",
   TWO_FACTOR_REQUIRED: "Falta el segundo factor.",
   TWO_FACTOR_INVALID: "El código de verificación no es válido.",
   TWO_FACTOR_ALREADY_ENABLED: "El 2FA ya está activo.",
   TWO_FACTOR_NOT_ENABLED: "La autenticación en dos pasos no está activa.",
   TWO_FACTOR_SETUP_REQUIRED: "Primero inicia la configuración del autenticador.",
-  INIT_CONSUMED: "El alta inicial ya se completó.",
-  CONSOLE_STORE_NOT_FOUND: "La tienda no existe.",
-  RESET_TOKEN_INVALID: "El enlace no es válido o caducó. Pide uno nuevo.",
+  ENROLLMENT_TOKEN_INVALID: "El proceso de alta del 2FA caducó. Vuelve a empezar.",
 };
 
 describe("mapa único de copy de errores por code/reason", () => {
@@ -229,6 +239,18 @@ describe("mapa único de copy de errores por code/reason", () => {
     });
     expect(cooldown.retryAfterSeconds).toBe(60);
     expect(cooldown.message).toBe("Espera unos segundos antes de pedir otro código.");
+  });
+
+  it("console: FORBIDDEN sin motivo usa el fallback de la ruta y no el copy de web", () => {
+    expect(resolveErrorCopy({ app: "console", code: "FORBIDDEN" })).toBe(
+      "No pudimos completar la solicitud. Inténtalo de nuevo.",
+    );
+    expect(
+      resolveConsoleApiError(
+        { status: 403, code: "FORBIDDEN" },
+        "No pudimos iniciar la configuración del autenticador.",
+      ),
+    ).toBe("No pudimos iniciar la configuración del autenticador.");
   });
 
   it("console: añade la espera del Retry-After en 429 sobre el copy mapeado", () => {

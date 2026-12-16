@@ -40,7 +40,6 @@ export const ERROR_COPY: Readonly<Record<string, ErrorCopyEntry>> = {
   },
   FORBIDDEN: {
     web: "No tienes permiso para esta acción.",
-    console: "No tienes permiso para esta acción.",
   },
   STORE_MISMATCH: {
     web: "Ese email no es el dueño de esta tienda.",
@@ -110,7 +109,7 @@ export const ERROR_COPY: Readonly<Record<string, ErrorCopyEntry>> = {
   },
   CONFIRM_SLUG_MISMATCH: {
     web: "El identificador no coincide con el de tu tienda.",
-    console: "El identificador no coincide con el de tu tienda.",
+    console: "El identificador no coincide con el de la tienda.",
   },
   LINK_LIMIT_REACHED: {
     web: "No puedes tener más de 10 enlaces.",
@@ -145,7 +144,6 @@ export const ERROR_COPY: Readonly<Record<string, ErrorCopyEntry>> = {
   },
   RESET_LINK_INVALID: {
     web: "El enlace no es válido o caducó. Pide uno nuevo.",
-    console: "El enlace no es válido o caducó. Pide uno nuevo.",
   },
   MISSING_ID: {
     web: "No encontramos el elemento.",
@@ -226,9 +224,6 @@ export const ERROR_COPY: Readonly<Record<string, ErrorCopyEntry>> = {
   },
   TWO_FACTOR_REQUIRED: {
     console: "Falta el segundo factor.",
-  },
-  TWO_FACTOR_ENROLLMENT_REQUIRED: {
-    console: "Falta completar el alta del segundo factor.",
   },
   TWO_FACTOR_INVALID: {
     console: "El código de verificación no es válido.",
