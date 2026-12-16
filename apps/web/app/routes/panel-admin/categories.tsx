@@ -5,6 +5,7 @@ import {
   reorderPanelCategories,
   updatePanelCategory,
 } from "@tucatalogo/api-client";
+import { documentUrl } from "@tucatalogo/shared";
 import { categoryCreateSchema, categoryUpdateSchema } from "@tucatalogo/types";
 import { Button, Input } from "@tucatalogo/ui";
 import { useState } from "react";
@@ -53,7 +54,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     return {
       siteId: context.siteId,
       items: categories.items,
-      flash: panelFlashMessage(new URL(request.url).searchParams.get("ok")),
+      flash: panelFlashMessage(documentUrl(request).searchParams.get("ok")),
     };
   } catch (error) {
     throwApiFailure(context.runtime, error, "panel.categories_failed");

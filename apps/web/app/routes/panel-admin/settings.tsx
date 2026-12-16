@@ -6,6 +6,7 @@ import {
   updatePanelStore,
   uploadStoreLogo,
 } from "@tucatalogo/api-client";
+import { documentUrl } from "@tucatalogo/shared";
 import {
   panelDeleteStoreSchema,
   panelStoreUpdateSchema,
@@ -55,7 +56,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     siteId: context.siteId,
     store: context.store,
     themes,
-    flash: panelFlashMessage(new URL(request.url).searchParams.get("ok")),
+    flash: panelFlashMessage(documentUrl(request).searchParams.get("ok")),
   };
 }
 

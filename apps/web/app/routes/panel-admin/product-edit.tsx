@@ -9,6 +9,7 @@ import {
   updatePanelProductImage,
   uploadPanelProductImage,
 } from "@tucatalogo/api-client";
+import { documentUrl } from "@tucatalogo/shared";
 import {
   productImageFormSchema,
   productUpdateSchema,
@@ -37,6 +38,7 @@ import {
   moveItem,
   panelFlashMessage,
   parsePriceToMinor,
+  withFlash,
   type PanelActionData,
 } from "~/lib/panel";
 import { panelActionError, redirectTo, requirePanelContext } from "~/lib/panel.server";
@@ -75,7 +77,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     currency: context.store.currency,
     product: product.value,
     categories: categories.value.items,
-    flash: panelFlashMessage(new URL(request.url).searchParams.get("ok")),
+    flash: panelFlashMessage(documentUrl(request).searchParams.get("ok")),
   };
 }
 
@@ -101,12 +103,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const apiContext = apiContextFor(context, request);
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
-  const baseUrl = new URL(request.url);
-  const flash = (code: string) => {
-    const next = new URL(baseUrl.toString());
-    next.searchParams.set("ok", code);
-    return `${next.pathname}${next.search}`;
-  };
+  const flash = (code: string) => withFlash(request, code);
 
   if (intent === "update") {
     const price = parsePriceToMinor(String(form.get("price") ?? ""), context.store.currency);

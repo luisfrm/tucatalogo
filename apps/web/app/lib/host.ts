@@ -1,6 +1,7 @@
 import {
   getSlugRejectionReason,
   isReservedSlug,
+  normalizeDocumentPathname,
   normalizeSlugInput,
 } from "@tucatalogo/shared";
 
@@ -92,9 +93,10 @@ export function resolveStoreSlug(
   return { slug, reason: "ok", siteId: null };
 }
 
-/** `true` cuando la superficie es el panel del dueño (`/panel-admin` y submás rutas). */
+/** `true` cuando la superficie es el panel del dueño (`/panel-admin` y subrutas, también `.data`). */
 export function isPanelAdminPath(pathname: string): boolean {
-  return pathname === "/panel-admin" || pathname.startsWith("/panel-admin/");
+  const path = normalizeDocumentPathname(pathname);
+  return path === "/panel-admin" || path.startsWith("/panel-admin/");
 }
 
 /** `true` cuando el entorno permite `?siteId` como resolución de host. */

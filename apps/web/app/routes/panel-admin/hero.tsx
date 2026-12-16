@@ -6,6 +6,7 @@ import {
   replacePanelHeroImages,
   updatePanelHero,
 } from "@tucatalogo/api-client";
+import { documentUrl } from "@tucatalogo/shared";
 import { ctaUrlSchema, heroUpdateSchema } from "@tucatalogo/types";
 import { Button, Checkbox } from "@tucatalogo/ui";
 import { Form, data, useActionData, useNavigation } from "react-router";
@@ -73,7 +74,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       siteId: context.siteId,
       items: hero.items,
       limit: hero.limit || HERO_SLIDE_LIMIT,
-      flash: panelFlashMessage(new URL(request.url).searchParams.get("ok")),
+      flash: panelFlashMessage(documentUrl(request).searchParams.get("ok")),
     };
   } catch (error) {
     throwApiFailure(context.runtime, error, "panel.hero_failed");

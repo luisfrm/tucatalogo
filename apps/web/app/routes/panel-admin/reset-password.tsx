@@ -1,4 +1,5 @@
 import { resetStorePassword } from "@tucatalogo/api-client";
+import { documentUrl } from "@tucatalogo/shared";
 import { resetPasswordSchema } from "@tucatalogo/types";
 import { Button, PasswordInput } from "@tucatalogo/ui";
 import { Form, Link, data, useActionData, useNavigation } from "react-router";
@@ -18,7 +19,7 @@ import { panelHref } from "~/lib/urls";
  */
 export async function loader({ request }: Route.LoaderArgs) {
   const { slug, siteId } = resolveStoreQuery(request);
-  const token = readResetToken(new URL(request.url));
+  const token = readResetToken(documentUrl(request));
   return { slug, siteId, token, hasToken: token !== null };
 }
 

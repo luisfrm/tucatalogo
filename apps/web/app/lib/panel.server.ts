@@ -4,6 +4,7 @@ import {
   getPanelStore,
   readStoreSession,
 } from "@tucatalogo/api-client";
+import { documentPath } from "@tucatalogo/shared";
 import type { PanelStore, StoreSessionResponse } from "@tucatalogo/types";
 import { data, redirect } from "react-router";
 
@@ -60,8 +61,7 @@ export function panelApiContext(
 
 /** URL de login con `redirectTo` interno y `?siteId` de dev/local. */
 export function loginRedirect(request: Request, siteId: string | null): never {
-  const url = new URL(request.url);
-  const target = `${url.pathname}${url.search}`;
+  const target = documentPath(request);
   throw redirect(
     panelHref("login", { siteId, query: { redirectTo: target } }),
   );
@@ -190,14 +190,14 @@ export function panelActionError(
 
 /** Respuesta 303 que conserva cookies del API (login/logout). */
 export function redirectWithCookies(target: string, setCookies: string[] = []): Response {
-  const headers = new Headers({ location: target });
+  const headers = new Headers();
   for (const cookie of setCookies) headers.append("set-cookie", cookie);
-  return new Response(null, { status: 303, headers });
+  return redirect(target, { status: 303, headers });
 }
 
 /** Redirección 303 a una URL interna ya construida. */
 export function redirectTo(target: string): Response {
-  return new Response(null, { status: 303, headers: { location: target } });
+  return redirect(target, 303);
 }
 
 /** Destino del login tras autenticar: solo rutas internas de `/panel-admin`. */

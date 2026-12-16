@@ -1,3 +1,6 @@
+import { documentUrl } from "@tucatalogo/shared";
+
+import { parseInternalPath } from "./internal-path";
 import type { AppEnvironment } from "./store-context";
 
 /**
@@ -120,7 +123,8 @@ export interface RedirectTarget {
 }
 
 /** `/productos` deja de existir: 301 permanente a `/catalogo` conservando la query. */
-export function legacyProductsRedirect(url: URL): RedirectTarget {
+export function legacyProductsRedirect(input: Request | URL): RedirectTarget {
+  const url = documentUrl(input);
   return { location: `/catalogo${url.search}`, status: 301 };
 }
 
@@ -198,17 +202,13 @@ export function storefrontOrigin(input: {
   if (input.environment === "production") {
     return `https://${input.slug}.${input.appDomain}`;
   }
-  return new URL(input.request.url).origin;
+  return documentUrl(input.request).origin;
 }
 
 /**
  * Destino de un redirect POST: solo rutas relativas del mismo origen.
- * Evita `//evil.com`, URLs absolutas y saltos de línea en la cabecera.
+ * Evita `//evil.com`, URLs absolutas, saltos de línea y `.data`/`_routes`.
  */
 export function sanitizeRedirectTarget(value: unknown): string {
-  if (typeof value !== "string") return "/";
-  const target = value.trim();
-  if (!target.startsWith("/") || target.startsWith("//")) return "/";
-  if (target.includes("\\") || target.includes("\n") || target.includes("\r")) return "/";
-  return target;
+  return parseInternalPath(value) ?? "/";
 }

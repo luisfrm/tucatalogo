@@ -5,6 +5,7 @@ import {
   reorderPanelProducts,
   setPanelProductStatus,
 } from "@tucatalogo/api-client";
+import { documentUrl } from "@tucatalogo/shared";
 import type { PanelProductList, ProductStatusInput, ReorderInput } from "@tucatalogo/types";
 import { Button, Select } from "@tucatalogo/ui";
 import { Form, Link, data, useActionData, useNavigation } from "react-router";
@@ -32,7 +33,7 @@ import {
   withFlash,
   type PanelActionData,
 } from "~/lib/panel";
-import { panelActionError, requirePanelContext } from "~/lib/panel.server";
+import { panelActionError, redirectTo, requirePanelContext } from "~/lib/panel.server";
 import { formatStorePrice } from "~/lib/price";
 import { throwApiFailure } from "~/lib/runtime.server";
 import { panelHref } from "~/lib/urls";
@@ -67,7 +68,8 @@ async function allProductIds(
 
 export async function loader({ request }: Route.LoaderArgs) {
   const context = await requirePanelContext(request);
-  const query = readPanelProductsQuery(new URL(request.url));
+  const url = documentUrl(request);
+  const query = readPanelProductsQuery(url);
   const apiContext = {
     storeSlug: context.slug,
     cookie: context.cookie,
@@ -115,7 +117,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       name: category.name,
       productCount: category.productCount,
     })),
-    flash: panelFlashMessage(new URL(request.url).searchParams.get("ok")),
+    flash: panelFlashMessage(url.searchParams.get("ok")),
   };
 }
 
@@ -138,7 +140,7 @@ export async function action({ request }: Route.ActionArgs) {
     cookie: context.cookie,
     clientIp: request.headers.get("cf-connecting-ip") ?? undefined,
   };
-  const flashUrl = (code: string) => withFlash(new URL(request.url), code);
+  const flashUrl = (code: string) => withFlash(request, code);
   const failure = (error: unknown, message: string): PanelActionData => ({
     ok: false,
     intent,
@@ -150,7 +152,7 @@ export async function action({ request }: Route.ActionArgs) {
     const input: ProductStatusInput = { isActive: form.get("isActive") === "true" };
     try {
       await setPanelProductStatus(context.runtime.api, apiContext, productId, input);
-      return new Response(null, { status: 303, headers: { location: flashUrl("product-status") } });
+      return redirectTo(flashUrl("product-status"));
     } catch (error) {
       return data(failure(error, "No pudimos cambiar la visibilidad del producto."), { status: 400 });
     }
@@ -166,7 +168,7 @@ export async function action({ request }: Route.ActionArgs) {
     }
     try {
       await deletePanelProduct(context.runtime.api, apiContext, productId);
-      return new Response(null, { status: 303, headers: { location: flashUrl("product-deleted") } });
+      return redirectTo(flashUrl("product-deleted"));
     } catch (error) {
       return data(failure(error, "No pudimos eliminar el producto."), { status: 400 });
     }
@@ -186,7 +188,7 @@ export async function action({ request }: Route.ActionArgs) {
       }
       const input: ReorderInput = { ids: next };
       await reorderPanelProducts(context.runtime.api, apiContext, input);
-      return new Response(null, { status: 303, headers: { location: flashUrl("product-reordered") } });
+      return redirectTo(flashUrl("product-reordered"));
     } catch (error) {
       return data(failure(error, "No pudimos reordenar los productos."), { status: 400 });
     }

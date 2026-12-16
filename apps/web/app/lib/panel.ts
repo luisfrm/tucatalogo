@@ -1,5 +1,7 @@
-import { CURRENCY_MINOR_EXPONENT } from "@tucatalogo/shared";
+import { CURRENCY_MINOR_EXPONENT, documentUrl } from "@tucatalogo/shared";
 import type { Currency } from "@tucatalogo/types";
+
+import { parseInternalPath } from "./internal-path";
 
 /**
  * Helpers puros del panel del dueño (F5).
@@ -248,22 +250,23 @@ export function readResetToken(url: URL): string | null {
   return token;
 }
 
-/** Solo rutas internas del panel: nunca `//host`, esquemas ni saltos de línea. */
+/**
+ * Solo rutas internas del panel: nunca `//host`, esquemas externos, saltos de
+ * línea ni rutas fuera de `/panel-admin`. Limpia `.data` y `_routes`.
+ */
 export function safePanelRedirect(value: unknown, fallback = "/panel-admin"): string {
-  if (typeof value !== "string") return fallback;
-  const target = value.trim();
-  if (!target.startsWith("/panel-admin")) return fallback;
-  if (target.startsWith("//")) return fallback;
-  if (target.includes("\\") || target.includes("\n") || target.includes("\r")) return fallback;
-  if (target.split("/").includes("..")) return fallback;
+  const target = parseInternalPath(value);
+  if (!target) return fallback;
+  const pathname = target.split(/[?#]/, 1)[0] ?? "";
+  if (pathname !== "/panel-admin" && !pathname.startsWith("/panel-admin/")) return fallback;
   return target;
 }
 
-/** Suma `?ok=` conservando todos los filtros de la URL actual. */
-export function withFlash(url: URL, code: string): string {
-  const next = new URL(url.toString());
+/** Suma `?ok=` conservando la query del documento actual, sin `.data` ni `_routes`. */
+export function withFlash(url: URL | Request, code: string): string {
+  const next = documentUrl(url);
   next.searchParams.set("ok", code);
-  return `${next.pathname}${next.search}`;
+  return `${next.pathname}${next.search}${next.hash}`;
 }
 
 /** Etiqueta de estado del producto/categoría/slide para la UI. */

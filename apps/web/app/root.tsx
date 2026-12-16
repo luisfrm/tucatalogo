@@ -12,6 +12,7 @@ import {
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 
 import { listPublicCategories } from "@tucatalogo/api-client";
+import { documentUrl } from "@tucatalogo/shared";
 import type { PublicCategory } from "@tucatalogo/types";
 
 import type { Route } from "./+types/root";
@@ -44,7 +45,7 @@ import { homeHref, legacyProductsRedirect, storefrontOrigin } from "~/lib/urls";
  * `/health` no resuelve tienda (smoke del worker, §13.6).
  */
 export async function loader({ request }: Route.LoaderArgs): Promise<RootData> {
-  const url = new URL(request.url);
+  const url = documentUrl(request);
   if (url.pathname === "/health") {
     return healthRootData(request);
   }

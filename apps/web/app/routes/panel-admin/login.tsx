@@ -1,4 +1,5 @@
 import { loginStore } from "@tucatalogo/api-client";
+import { documentUrl } from "@tucatalogo/shared";
 import { storeLoginSchema } from "@tucatalogo/types";
 import { Button, Input, PasswordInput } from "@tucatalogo/ui";
 import { Form, Link, data, useActionData, useNavigation, useSearchParams } from "react-router";
@@ -19,7 +20,7 @@ import { panelHref } from "~/lib/urls";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const { slug, siteId, runtime } = resolveStoreQuery(request);
-  const url = new URL(request.url);
+  const url = documentUrl(request);
 
   if (await hasPanelSession(request)) {
     return redirectWithCookies(
@@ -77,7 +78,7 @@ export async function action({ request }: Route.ActionArgs) {
     });
 
     const target = panelLoginTarget(
-      new URL(request.url).searchParams.get("redirectTo"),
+      documentUrl(request).searchParams.get("redirectTo"),
       siteId,
     );
     return redirectWithCookies(target, result.setCookies);
