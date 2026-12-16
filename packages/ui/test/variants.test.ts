@@ -68,6 +68,7 @@ describe("Input", () => {
   it("usa tokens y estados hover, foco, inválido y disabled", () => {
     const classes = inputVariants();
     expect(classes).not.toMatch(HEX_PATTERN);
+    expect(classes).toContain("var(--radius-input");
     expect(classes).toContain("var(--color-border-strong)");
     expect(classes).toContain("hover:border-");
     expect(classes).toContain("focus-visible:ring-2");
