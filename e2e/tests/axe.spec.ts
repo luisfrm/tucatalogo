@@ -49,6 +49,15 @@ test("axe: storefront (home y ficha)", async ({ page }) => {
   await page.getByRole("button", { name: "Activar modo oscuro" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-color-mode", "dark");
   await expectNoSeriousA11yViolations(page, "storefront/producto-dark");
+
+  // Catálogo (cards rediseñadas) en escritorio y móvil.
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    const response = await page.goto(`${storefrontUrl(store.slug)}/catalogo`);
+    expect(response?.status(), `storefront/catalogo-${viewport.width}`).toBe(200);
+    await expect(page.getByRole("heading", { level: 1, name: "Catálogo" })).toBeVisible();
+    await expectNoSeriousA11yViolations(page, `storefront/catalogo-${viewport.width}`);
+  }
 });
 
 test("axe: tienda de referencia qa-store", async ({ page }) => {

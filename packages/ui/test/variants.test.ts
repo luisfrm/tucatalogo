@@ -144,13 +144,14 @@ describe("SelectTrigger", () => {
     expect(classes).toContain("var(--radius-md)");
   });
 
-  it("declares hover, focus, invalid, and disabled states", () => {
+  it("declares hover, focus, invalid, disabled, and open-hit-test states", () => {
     const classes = selectTriggerVariants();
     expect(classes).toContain("hover:border-");
     expect(classes).toContain("focus-visible:ring-2");
     expect(classes).toContain("var(--color-ring)");
     expect(classes).toContain("aria-[invalid=true]:border-[var(--color-danger)]");
     expect(classes).toContain("disabled:opacity-60");
+    expect(classes).toContain("data-[state=open]:pointer-events-auto");
   });
 
   it("enforces 44px minimum height on mobile", () => {
