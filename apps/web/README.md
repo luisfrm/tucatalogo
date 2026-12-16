@@ -8,7 +8,7 @@ hacia `apps/api`.
 
 | Ruta | Contenido |
 | --- | --- |
-| `/` | Home tipo linktree: logo (si hay), nombre, bio (`store.bio`, si hay) y botones-enlace apilados en orden de `sortOrder`; fondo con gradiente `--bg-home` del tema; externas con `noopener noreferrer`, internas conservan `?siteId` en dev/local |
+| `/` | Home tipo linktree sin chrome del storefront: logo (si hay), nombre, bio (`store.bio`, si hay) y botones-enlace apilados en orden de `sortOrder`; landmark `<main>` que ocupa al menos el viewport con el gradiente `--bg-home` a pantalla completa y el bloque `max-w-md` centrado verticalmente (sin header, footer, barra de contacto ni toggle de modo; con contenido largo hace scroll normal); externas con `noopener noreferrer`, internas conservan `?siteId` en dev/local |
 | `/catalogo` | Única página de catálogo (layout vitrina): barra de contacto si hay dirección/teléfono, sidebar sticky de filtros ≥1024px, popover de filtros en móvil, búsqueda, orden y paginación de 24; filtrar/ordenar/buscar/limpiar conserva la posición de scroll (la paginación sí sube al inicio) |
 | `/catalogo?category=&q=&maxPrice=&sort=&page=` | Catálogo con filtros por query GET (compartible, conserva `?siteId` en dev/local); `maxPrice` en unidad mínima; `sort` = `default`, `price-asc`, `price-desc` |
 | `/productos` | Redirección permanente 301 a `/catalogo` conservando la query |
@@ -19,7 +19,7 @@ hacia `apps/api`.
 | `/panel-admin` | Panel del dueño (login/CRUD/settings); `/panel-admin/enlaces` gestiona los enlaces de la home y settings incluye la bio y Dirección/Teléfono opcionales del contacto |
 | `/health` | Smoke del worker (no resuelve tienda) |
 
-El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), combinable con cualquier tema; los HTML solo documentan estructura y no se sirven.
+El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), combinable con cualquier tema; los HTML solo documentan estructura y no se sirven. El shell vitrina (barra de contacto, header y footer) envuelve `/catalogo` y `/producto`; la home `/` es la excepción sin shell (#17).
 
 ### Filtro `Precio máximo` (`/catalogo`)
 
@@ -107,7 +107,12 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   con `Linktree` (`app/components/linktree.tsx`): logo/nombre/bio sin
   placeholders cuando faltan datos y botones `w-full`; `app/lib/home.ts`
   descarta esquemas peligrosos (`javascript:`, `data:`, `mailto:`, `//`, `/\`)
-  y conserva `?siteId` en rutas internas durante dev/local.
+  y conserva `?siteId` en rutas internas durante dev/local. El `<main>` de la
+  home ocupa al menos el viewport (`min-h-screen`) con el gradiente `--bg-home`
+  y el bloque `max-w-md` centrado; `root.tsx` no la envuelve en
+  `StorefrontShell`, así que no lleva header, footer, barra de contacto ni
+  toggle de modo (el modo oscuro sigue entrando por cookie/`colorModeDefault`
+  en SSR). Con contenido largo la página hace scroll vertical normal.
 - Fuentes: copia de `packages/themes/fonts` en `public/fonts` (ver su README).
 
 ## Datos y errores

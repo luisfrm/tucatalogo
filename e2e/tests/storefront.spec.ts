@@ -623,11 +623,20 @@ test("slug inexistente, reservado o producto inexistente devuelven 404 controlad
 });
 
 test("la tienda de referencia qa-store sigue intacta y accesible", async ({ page }) => {
-  const response = await page.goto(storefrontUrl(QA_STORE.slug));
+  const base = storefrontUrl(QA_STORE.slug);
+  const response = await page.goto(base);
   expect(response?.status()).toBe(200);
   await expect(page).toHaveURL(/\/$/);
   await expect(
     page.getByRole("heading", { name: QA_STORE.storeName, level: 1 }),
   ).toBeVisible();
+  // `/` es la home linktree sin chrome del storefront (#17); el enlace al
+  // catálogo del shell vive en `/catalogo`.
+  await expect(page.locator("header")).toHaveCount(0);
+  await expect(page.locator("footer")).toHaveCount(0);
+  await expect(page.getByRole("main")).toHaveCount(1);
+
+  const catalog = await page.goto(`${base}/catalogo`);
+  expect(catalog?.status()).toBe(200);
   await expect(page.getByRole("link", { name: "Catálogo" }).first()).toBeVisible();
 });

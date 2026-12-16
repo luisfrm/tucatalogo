@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
 import { panelUrl, storefrontUrl } from "../lib/config";
 import { panelStatePath, readState } from "../lib/state";
@@ -7,11 +7,31 @@ import { panelStatePath, readState } from "../lib/state";
  * Home linktree (#10): bio en settings, CRUD/orden de enlaces en
  * `/panel-admin/enlaces`, render público con gradiente del tema y botones
  * seguros (internas conservan ruta, externas con noopener), 404 y sitemap.
+ * Desde #17 la home ocupa el viewport sin header/footer/barra del shell.
  */
 test.use({ storageState: panelStatePath() });
 
 const store = readState().disposable;
 const base = storefrontUrl(store.slug);
+
+async function measureHome(page: Page) {
+  return page.evaluate(() => {
+    const main = document.querySelector("main");
+    const content = main?.firstElementChild as HTMLElement | null;
+    const mainRect = main?.getBoundingClientRect();
+    const contentRect = content?.getBoundingClientRect();
+    return {
+      innerHeight: window.innerHeight,
+      documentScrollHeight: document.documentElement.scrollHeight,
+      mainHeight: mainRect?.height ?? 0,
+      mainTop: mainRect?.top ?? 0,
+      mainBackgroundImage: main ? getComputedStyle(main).backgroundImage : "",
+      contentCenter: contentRect ? contentRect.top + contentRect.height / 2 : null,
+      contentClass: content?.className ?? "",
+      contentWidth: contentRect?.width ?? 0,
+    };
+  });
+}
 
 test("edita bio y enlaces en el panel y los publica en la home linktree", async ({ page }) => {
   test.setTimeout(180_000);
@@ -70,8 +90,60 @@ test("edita bio y enlaces en el panel y los publica en la home linktree", async 
     const tokens = await page.locator("style[data-theme-tokens]").innerHTML();
     expect(tokens).toContain("--bg-home:");
 
+    // #17: home sin chrome del storefront y con landmark `main`.
+    await expect(page.locator("header")).toHaveCount(0);
+    await expect(page.locator("footer")).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Contacto de la tienda" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Saltar al contenido" })).toHaveCount(0);
+    await expect(page.getByRole("main")).toHaveCount(1);
+
+    const assertFullscreenHome = async (label: string) => {
+      const metrics = await measureHome(page);
+      expect(metrics.mainHeight, label).toBeGreaterThanOrEqual(metrics.innerHeight);
+      expect(metrics.mainTop, label).toBeLessThanOrEqual(0);
+      expect(metrics.documentScrollHeight, label).toBeLessThanOrEqual(metrics.innerHeight);
+      expect(metrics.mainBackgroundImage, label).toContain("linear-gradient");
+      expect(metrics.contentClass, label).toContain("max-w-md");
+      expect(metrics.contentWidth, label).toBeLessThanOrEqual(448);
+      expect(
+        Math.abs((metrics.contentCenter ?? -1) - metrics.innerHeight / 2),
+        label,
+      ).toBeLessThanOrEqual(2);
+    };
+
+    // Móvil 390×844 (viewport fijado arriba) y escritorio 1280×900.
+    await assertFullscreenHome("home móvil");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(base);
+    await assertFullscreenHome("home escritorio");
+
+    // Contenido largo: la página hace scroll vertical normal sin recortar arriba.
+    const overflow = await page.evaluate(() => {
+      const main = document.querySelector("main");
+      const content = main?.firstElementChild as HTMLElement | null;
+      if (!main || !content) return null;
+      const filler = document.createElement("div");
+      filler.style.height = `${window.innerHeight * 2}px`;
+      content.appendChild(filler);
+      window.scrollTo(0, 0);
+      const result = {
+        innerHeight: window.innerHeight,
+        scrollHeight: document.documentElement.scrollHeight,
+        mainTop: main.getBoundingClientRect().top,
+        contentTop: content.getBoundingClientRect().top,
+      };
+      filler.remove();
+      return result;
+    });
+    expect(overflow).not.toBeNull();
+    expect(overflow!.scrollHeight).toBeGreaterThan(overflow!.innerHeight);
+    expect(overflow!.mainTop).toBeLessThanOrEqual(0);
+    expect(overflow!.contentTop).toBeGreaterThanOrEqual(0);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(base);
+
     // El reorden los dejó: Tienda en Instagram (externo) antes que Catálogo (interno).
-    // Acotado a la región del linktree: `Catálogo` también existe en header y footer.
     const linktreeLinks = page.locator("nav[aria-label='Enlaces de la tienda']");
     const external = linktreeLinks.getByRole("link", { name: "Tienda en Instagram" });
     await expect(external).toHaveAttribute("href", "https://example.com/instagram");

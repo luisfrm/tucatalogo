@@ -35,6 +35,10 @@ const VIEWPORTS = [
 test("axe: storefront (home y ficha)", async ({ page }) => {
   await page.goto(storefrontUrl(store.slug));
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // La home linktree (#17) no lleva el chrome del shell, pero conserva su landmark.
+  await expect(page.getByRole("main")).toHaveCount(1);
+  await expect(page.locator("header")).toHaveCount(0);
+  await expect(page.locator("footer")).toHaveCount(0);
   await expectNoSeriousA11yViolations(page, "storefront/home");
 
   await page.goto(`${storefrontUrl(store.slug)}/producto/producto-e2e-1`);
@@ -50,6 +54,7 @@ test("axe: storefront (home y ficha)", async ({ page }) => {
 test("axe: tienda de referencia qa-store", async ({ page }) => {
   await page.goto(storefrontUrl(QA_STORE.slug));
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("main")).toHaveCount(1);
   await expectNoSeriousA11yViolations(page, "storefront/qa-store");
 });
 

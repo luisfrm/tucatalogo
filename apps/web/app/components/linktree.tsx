@@ -7,6 +7,10 @@ import { orderStoreLinks, resolveLinktreeHref } from "~/lib/home";
  * apilados de ancho completo en el orden recibido. El fondo es el gradiente
  * `--bg-home` del tema activo (ExtraVar del emisor de `packages/themes`), que
  * llega en el `<style data-theme-tokens>` del `<head>` antes del primer pintado.
+ *
+ * Desde #17 la home no usa el shell del storefront: el `<main>` es el landmark
+ * y ocupa al menos el viewport (`min-h-screen`) con el bloque centrado
+ * verticalmente. Con contenido largo crece y la página hace scroll normal.
  */
 export interface LinktreeStore {
   name: string;
@@ -32,7 +36,10 @@ export function Linktree({ store, links, siteId }: LinktreeProps) {
     );
 
   return (
-    <div className="bg-bg" style={{ backgroundImage: "var(--bg-home)" }}>
+    <main
+      className="flex min-h-screen w-full flex-col items-center justify-center bg-bg"
+      style={{ backgroundImage: "var(--bg-home)" }}
+    >
       <div className="mx-auto flex w-full max-w-md flex-col items-center gap-6 px-4 py-10 sm:px-6 sm:py-14">
         {store.logoUrl ? (
           <img
@@ -82,6 +89,6 @@ export function Linktree({ store, links, siteId }: LinktreeProps) {
           </nav>
         ) : null}
       </div>
-    </div>
+    </main>
   );
 }
