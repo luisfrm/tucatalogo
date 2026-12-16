@@ -85,6 +85,26 @@ export const signupOtpSchema = z.object({
 });
 export type SignupOtpInput = z.infer<typeof signupOtpSchema>;
 
+/** `POST /auth/store/signup/otp` response (202). */
+export const signupOtpResponseSchema = z.object({
+  ok: z.boolean(),
+  resendAfterSeconds: z.number().int(),
+  expiresInMinutes: z.number().int(),
+});
+export type SignupOtpResponse = z.infer<typeof signupOtpResponseSchema>;
+
+/** `GET /auth/console/init-status` response. */
+export const consoleInitStatusSchema = z.object({
+  available: z.boolean(),
+});
+export type ConsoleInitStatus = z.infer<typeof consoleInitStatusSchema>;
+
+/** Respuesta genérica `{ ok: true }` (p. ej. forgot password). */
+export const okResponseSchema = z.object({
+  ok: z.boolean(),
+});
+export type OkResponse = z.infer<typeof okResponseSchema>;
+
 /** `POST /auth/store/signup`: el payload completo del paso 1 + el código. */
 export const signupSchema = z.strictObject({
   name: z.string().trim().min(2, "Escribe tu nombre").max(80),
