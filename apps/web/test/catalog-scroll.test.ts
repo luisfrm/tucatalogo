@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import catalogoSource from "../app/routes/catalogo.tsx?raw";
 import sidebarSource from "../app/components/catalog-filters-sidebar.tsx?raw";
-import popoverSource from "../app/components/mobile-filter-popover.tsx?raw";
+import popoverSource from "../app/components/mobile-filter-modal.tsx?raw";
 import sortSource from "../app/components/catalog-sort.tsx?raw";
 import shellSource from "../app/components/storefront-shell.tsx?raw";
 import emptyStateSource from "../app/components/empty-state.tsx?raw";

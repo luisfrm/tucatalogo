@@ -60,3 +60,14 @@ export { Switch } from "./switch";
 export { Skeleton } from "./skeleton";
 export { Popover } from "./popover";
 export type { PopoverProps } from "./popover";
+export {
+  ResponsiveModal,
+  ResponsiveModalClose,
+  ResponsiveModalContent,
+  ResponsiveModalTrigger,
+} from "./responsive-modal";
+export type {
+  ResponsiveModalContentProps,
+  ResponsiveModalDesktopMaxWidth,
+  ResponsiveModalProps,
+} from "./responsive-modal";

@@ -17,6 +17,7 @@
     "./input": "./src/input.tsx",
     "./password-input": "./src/password-input.tsx",
     "./popover": "./src/popover.tsx",
+    "./responsive-modal": "./src/responsive-modal.tsx",
     "./select": "./src/select.tsx",
     "./skeleton": "./src/skeleton.tsx",
     "./switch": "./src/switch.tsx",

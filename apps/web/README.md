@@ -9,7 +9,7 @@ hacia `apps/api`.
 | Ruta | Contenido |
 | --- | --- |
 | `/` | Home tipo linktree sin chrome del storefront: logo (si hay), nombre, bio (`store.bio`, si hay) y botones-enlace apilados en orden de `sortOrder`; landmark `<main>` que ocupa al menos el viewport con el gradiente `--bg-home` a pantalla completa y el bloque `max-w-md` centrado verticalmente (sin header, footer, barra de contacto ni toggle de modo; con contenido largo hace scroll normal); externas con `noopener noreferrer`, internas conservan `?siteId` en dev/local |
-| `/catalogo` | Única página de catálogo (layout vitrina): barra de contacto si hay dirección/teléfono, sidebar sticky de filtros ≥1024px, popover de filtros en móvil, búsqueda, orden y paginación de 24; filtrar/ordenar/buscar/limpiar conserva la posición de scroll (la paginación sí sube al inicio) |
+| `/catalogo` | Única página de catálogo (layout vitrina): barra de contacto si hay dirección/teléfono, sidebar sticky de filtros ≥1024px, modal de filtros en móvil (`ResponsiveModal` de `@tucatalogo/ui`: bottom sheet de 90dvh con drag-to-close), búsqueda, orden y paginación de 24; filtrar/ordenar/buscar/limpiar conserva la posición de scroll (la paginación sí sube al inicio) |
 | `/catalogo?category=&q=&maxPrice=&sort=&page=` | Catálogo con filtros por query GET (compartible, conserva `?siteId` en dev/local); `maxPrice` en unidad mínima; `sort` = `default`, `price-asc`, `price-desc` |
 | `/productos` | Redirección permanente 301 a `/catalogo` conservando la query |
 | `/producto/:slug` | Ficha: galería, precio con la moneda de la tienda, descripción, WhatsApp |
@@ -24,7 +24,7 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
 ### Filtro `Precio máximo` (`/catalogo`)
 
 - Campo numérico (`min=0`, `step=0.01`, `inputMode="decimal"`) en el sidebar de
-  escritorio y dentro del popover móvil (borrador + `Aplicar`, `Limpiar` vacía
+  escritorio y dentro del modal móvil (borrador + `Aplicar`, `Limpiar` vacía
   el borrador sin tocar la URL), con la etiqueta `Precio máximo (<MONEDA>)`.
 - El usuario escribe en unidades de la moneda de la tienda y la URL lleva
   `?maxPrice=` en **unidad mínima** (`42` → `4200`, `38.5` → `3850`), calculado
@@ -43,7 +43,7 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   (`entre 0 y 1 000 000, máximo 2 decimales` según la moneda), y **no** navega
   ni borra en silencio el filtro; vaciar el campo y aplicar sí lo quita. El
   error se limpia en cuanto cambia la URL del catálogo (categoría, búsqueda,
-  precio…), tanto en el sidebar de escritorio como en el popover móvil.
+  precio…), tanto en el sidebar de escritorio como en el modal móvil.
 - **Scroll:** cambiar filtros, orden, búsqueda o limpiar en `/catalogo` es una
   navegación SPA con `preventScrollReset` (el scroll no vuelve al inicio) y el
   root no revalida su loader (`shouldRevalidate` en `root.tsx`) cuando solo
@@ -54,7 +54,7 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
 - **Requiere JavaScript**: la conversión a unidad mínima se hace en el cliente.
   Sin JS el campo `Precio máximo` no aplica filtro (el formulario del sidebar
   conserva el resto de la query y muestra un aviso `<noscript>`).
-- El badge de filtros activos del popover cuenta `maxPrice` como 1 filtro
+- El badge de filtros activos del botón `Filtros` en móvil cuenta `maxPrice` como 1 filtro
   (2 si además hay categoría). Paginación, orden, enlaces de categoría, chips,
   buscador global, canonical y `Limpiar` conservan o quitan `maxPrice` según
   corresponda; `/productos` y `/` lo conservan en el redirect.
