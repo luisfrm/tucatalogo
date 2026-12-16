@@ -1,8 +1,22 @@
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { cva, type VariantProps } from "class-variance-authority";
-import { useEffect, useState, type ComponentPropsWithoutRef } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentPropsWithoutRef,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
 
 import { cn } from "./cn";
+import {
+  resolveSelectTriggerClick,
+  resolveSelectTriggerPointerCancel,
+  resolveSelectTriggerPointerDown,
+  type SelectTriggerGesture,
+} from "./select-toggle";
 
 const EMPTY_VALUE_SENTINEL = "__empty__";
 
@@ -18,6 +32,7 @@ export const selectTriggerVariants = cva(
     "data-[placeholder]:text-[var(--color-text-muted)]",
     "transition-[border-color,box-shadow] duration-150 ease-out",
     "hover:border-[var(--color-text-muted)]",
+    "data-[state=open]:pointer-events-auto",
     "focus-visible:border-[var(--color-ring)] focus-visible:outline-none",
     "focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]",
     "disabled:cursor-not-allowed disabled:bg-[var(--color-surface-2)] disabled:opacity-60",
@@ -90,10 +105,16 @@ export function Select({
   className,
   contentClassName,
   onValueChange,
+  onClick,
+  onKeyDown,
+  onPointerCancel,
+  onPointerDown,
   ...triggerProps
 }: SelectProps) {
   const isControlled = controlledValue !== undefined;
   const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue ?? "");
+  const [open, setOpen] = useState(false);
+  const gestureRef = useRef<SelectTriggerGesture>("idle");
 
   useEffect(() => {
     if (!isControlled && defaultValue !== undefined) {
@@ -121,10 +142,47 @@ export function Select({
     onValueChange?.(next);
   }
 
+  function handlePointerDown(event: PointerEvent<HTMLButtonElement>) {
+    onPointerDown?.(event);
+    if (disabled || event.defaultPrevented) return;
+
+    const resolution = resolveSelectTriggerPointerDown(gestureRef.current, {
+      open,
+      primary: event.button === 0 && !event.ctrlKey,
+    });
+    gestureRef.current = resolution.gesture;
+    if (resolution.preventDefault) event.preventDefault();
+    if (resolution.close) setOpen(false);
+  }
+
+  function handleClick(event: MouseEvent<HTMLButtonElement>) {
+    onClick?.(event);
+    if (disabled || event.defaultPrevented) return;
+
+    const resolution = resolveSelectTriggerClick(gestureRef.current);
+    gestureRef.current = resolution.gesture;
+    if (resolution.preventDefault) event.preventDefault();
+  }
+
+  function handlePointerCancel(event: PointerEvent<HTMLButtonElement>) {
+    onPointerCancel?.(event);
+    gestureRef.current = resolveSelectTriggerPointerCancel();
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    // Any keyboard interaction is a fresh gesture: clear a pointer gesture left
+    // pending by a touch/pen close that never produced a trailing click. Radix's
+    // keyboard handler still runs unchanged afterwards.
+    gestureRef.current = resolveSelectTriggerPointerCancel();
+    onKeyDown?.(event);
+  }
+
   return (
     <>
       {name ? <input type="hidden" name={name} value={currentValue} /> : null}
       <SelectPrimitive.Root
+        open={open}
+        onOpenChange={setOpen}
         value={radixValue}
         onValueChange={handleValueChange}
         disabled={disabled}
@@ -133,6 +191,10 @@ export function Select({
         <SelectPrimitive.Trigger
           aria-invalid={invalid || undefined}
           className={cn(selectTriggerVariants({ size }), className)}
+          onClick={handleClick}
+          onKeyDown={handleKeyDown}
+          onPointerCancel={handlePointerCancel}
+          onPointerDown={handlePointerDown}
           {...triggerProps}
         >
           <SelectPrimitive.Value placeholder={placeholder} />

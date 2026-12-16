@@ -63,6 +63,11 @@ describe("Select (single parameterized component)", () => {
     expect(disabled).toContain("disabled");
     expect(disabled).toContain("disabled:opacity-60");
   });
+
+  it("keeps the open trigger hit-testable so it can toggle the dropdown closed", () => {
+    const html = renderSelect();
+    expect(html).toContain("data-[state=open]:pointer-events-auto");
+  });
 });
 
 describe("PasswordInput (markup)", () => {
