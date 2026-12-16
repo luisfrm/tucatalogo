@@ -85,6 +85,14 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
 
     expect(await page.locator('a[href^="/producto/"]').count()).toBe(10);
 
+    // Card del catálogo rediseñada: heading de card, precio y categoría real debajo.
+    const catalogCard = page.locator('a[href="/producto/producto-e2e-1"]').first();
+    await expect(
+      catalogCard.getByRole("heading", { level: 2, name: "Producto E2E 1" }),
+    ).toBeVisible();
+    await expect(catalogCard).toContainText("Sandalias");
+    await expect(catalogCard).toContainText(/49,90/);
+
     // El orden conserva categoría y búsqueda.
     await page.goto(`${base}/catalogo?category=${CATEGORY_SLUG}&q=producto`);
     await page.getByRole("combobox", { name: /Ordenar/ }).click();

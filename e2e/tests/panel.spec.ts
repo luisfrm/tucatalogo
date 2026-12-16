@@ -236,6 +236,9 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await expect(page.getByText(`${PRODUCT_COUNT} productos`, { exact: true })).toBeVisible();
     const card = page.locator('a[href="/producto/producto-e2e-1"]').first();
     await expect(card.locator("img")).toBeVisible();
+    await expect(card.getByRole("heading", { level: 2, name: "Producto E2E 1" })).toBeVisible();
+    await expect(card).toContainText("Sandalias");
+    await expect(card).toContainText(/49,90/);
 
     // Ficha de producto con precio formateado y sin WhatsApp todavía.
     await card.click();

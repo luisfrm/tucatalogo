@@ -141,6 +141,7 @@ export default function Catalogo({ loaderData }: Route.ComponentProps) {
   const pages = totalPages(products.total, products.pageSize);
   const countLabel = products.total === 1 ? "1 producto" : `${products.total} productos`;
   const chipOptions = categoryFilterOptions(categories);
+  const categoryLabels = new Map(categories.map((category) => [category.slug, category.label]));
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6 sm:px-6 sm:py-8">
@@ -208,7 +209,13 @@ export default function Catalogo({ loaderData }: Route.ComponentProps) {
               <ul className="grid grid-cols-2 items-stretch gap-2 lg:grid-cols-3 lg:gap-6">
                 {products.items.map((product) => (
                   <li key={product.id} className="min-w-0">
-                    <ProductCard product={product} siteId={siteId} />
+                    <ProductCard
+                      product={product}
+                      siteId={siteId}
+                      categoryLabel={
+                        product.categorySlug ? categoryLabels.get(product.categorySlug) ?? null : null
+                      }
+                    />
                   </li>
                 ))}
               </ul>
