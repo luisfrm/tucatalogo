@@ -38,7 +38,8 @@ pantalla y tests de action con URLs limpias que no veían esas requests.
      `_routes`, y fuera de `/panel-admin` según el caso).
    - `redirectTo`/`redirectWithCookies` usan `redirect()` de React Router y
      conservan `Set-Cookie`; no se construye `new Response` con `location` a
-     mano. `redirectWithCookies` sigue siendo el camino de login/logout/mode.
+     mano. `redirectWithCookies` se usa en login/logout; `mode.ts` usa
+     `redirect(target, { status: 303, headers: { "set-cookie": ... } })`.
    - El storefront conserva `shouldRevalidate` del catálogo; los fetchers del
      panel no lo alteran.
 
@@ -119,11 +120,11 @@ pantalla y tests de action con URLs limpias que no veían esas requests.
    - `apps/web/test/navigation-hygiene.test.ts` escanea el código fuente de
      `apps/web`, `apps/commercial`, `apps/console` y `apps/api/src` y falla si
      aparece: `new URL(request.url)`, `new Response(` con `location`, `.data`
-     literal en código de app (salvo `workers/app.ts` permitido; los helpers
-     normalizadores viven en `packages/shared`), `fetch(` en componentes/rutas
-     TSX o `window.location`. Los tests quedan fuera del glob. `fetch(` externo
-     de librerías servidor del API (Resend/Turnstile) no es componente y no está
-     en el scope del guard.
+     literal en código de app (los helpers normalizadores viven en
+     `packages/shared`), `fetch(` en módulos de `apps/web/app` o
+     componentes/rutas TSX, o `window.location`. Los tests quedan fuera del
+     glob. `fetch(` externo de librerías servidor del API (Resend/Turnstile) no
+     es componente y no está en el scope del guard.
    - El helper de tests `actionRequest(url, init)` vive en
      `@tucatalogo/shared/testing` (`packages/shared/src/testing/action-request.ts`):
      es un helper **solo de tests** (no lo importa código de producción) para
