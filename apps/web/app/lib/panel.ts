@@ -280,4 +280,6 @@ export interface PanelActionData {
   message?: string;
   formError?: string;
   fieldErrors?: Record<string, string>;
+  /** Alta con imágenes: el producto ya existe aunque falle una subida. */
+  createdProductHref?: string;
 }

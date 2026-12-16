@@ -1,7 +1,7 @@
 import type { Currency, PanelCategory, PanelProduct } from "@tucatalogo/types";
 import { Button, Checkbox, Input, Select, Textarea } from "@tucatalogo/ui";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Form, useNavigate } from "react-router";
+import { Form, Link, useNavigation, useSubmit } from "react-router";
 
 import { normalizeProductImage, validateSourceImage } from "~/lib/image-normalize";
 import {
@@ -34,7 +34,8 @@ export function ProductForm({
   actionData?: PanelActionData;
 }) {
   const id = useId();
-  const navigate = useNavigate();
+  const submit = useSubmit();
+  const navigation = useNavigation();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(product?.name ?? "");
   const [slug, setSlug] = useState(product?.slug ?? "");
@@ -48,7 +49,8 @@ export function ProductForm({
   const [stagedImages, setStagedImages] = useState<Array<{ file: File; previewUrl: string }>>([]);
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
   const [clientError, setClientError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [normalizing, setNormalizing] = useState(false);
+  const submitting = normalizing || navigation.state !== "idle";
 
   useEffect(() => {
     return () => {
@@ -57,6 +59,13 @@ export function ProductForm({
       }
     };
   }, [stagedImages]);
+
+  useEffect(() => {
+    if (mode === "create" && actionData && actionData.ok === false) {
+      setNormalizing(false);
+      setUploadStatus(null);
+    }
+  }, [actionData, mode]);
 
   function handleSelectImages(event: React.ChangeEvent<HTMLInputElement>) {
     setClientError(null);
@@ -92,71 +101,40 @@ export function ProductForm({
     });
   }
 
-  async function handleCreateWithImages(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     if (mode !== "create" || stagedImages.length === 0) return;
     event.preventDefault();
     setClientError(null);
-    setSubmitting(true);
-    setUploadStatus("Creando producto...");
+    setNormalizing(true);
 
     try {
       const formData = new FormData(event.currentTarget);
-      formData.set("responseMode", "json");
-
-      const createRes = await fetch(window.location.href, {
-        method: "POST",
-        body: formData,
-      });
-      const createPayload = (await createRes.json().catch(() => null)) as {
-        ok?: boolean;
-        productId?: string;
-        nextUrl?: string;
-        formError?: string;
-      } | null;
-
-      if (!createRes.ok || !createPayload?.ok || !createPayload.productId) {
-        setClientError(createPayload?.formError ?? "No pudimos crear el producto. Revisa los campos.");
-        setUploadStatus(null);
-        setSubmitting(false);
-        return;
-      }
-
-      const productId = createPayload.productId;
       for (let i = 0; i < stagedImages.length; i += 1) {
-        setUploadStatus(`Optimizando y subiendo imagen ${i + 1} de ${stagedImages.length}...`);
+        setUploadStatus(`Optimizando imagen ${i + 1} de ${stagedImages.length}...`);
         const normalized = await normalizeProductImage(stagedImages[i].file);
-        const imgForm = new FormData();
-        imgForm.set("intent", "upload-image");
-        imgForm.set("productId", productId);
-        imgForm.set("full", normalized.full.blob, "full.webp");
-        imgForm.set("thumb", normalized.thumb.blob, "thumb.webp");
-        imgForm.set("alt", name.trim() || "Imagen del producto");
-        imgForm.set("width", String(normalized.full.width));
-        imgForm.set("height", String(normalized.full.height));
-
-        const imgRes = await fetch(window.location.href, {
-          method: "POST",
-          body: imgForm,
-        });
-        if (!imgRes.ok) {
-          const imgPayload = (await imgRes.json().catch(() => null)) as { formError?: string } | null;
-          setClientError(
-            imgPayload?.formError ?? `El producto se creó, pero falló la imagen ${i + 1}. Puedes subirla desde su ficha.`,
-          );
-          setUploadStatus(null);
-          setSubmitting(false);
-          navigate(createPayload.nextUrl ?? `${window.location.pathname.replace(/\/nuevo$/, "")}/${productId}`);
-          return;
-        }
+        formData.set(
+          `image-${i}-full`,
+          new File([normalized.full.blob], "full.webp", { type: "image/webp" }),
+        );
+        formData.set(
+          `image-${i}-thumb`,
+          new File([normalized.thumb.blob], "thumb.webp", { type: "image/webp" }),
+        );
+        formData.set(`image-${i}-alt`, name.trim() || "Imagen del producto");
+        formData.set(`image-${i}-width`, String(normalized.full.width));
+        formData.set(`image-${i}-height`, String(normalized.full.height));
       }
 
-      setUploadStatus(null);
-      setSubmitting(false);
-      navigate(createPayload.nextUrl ?? `${window.location.pathname.replace(/\/nuevo$/, "")}/${productId}`);
+      setUploadStatus("Creando producto y subiendo imágenes...");
+      // Un solo POST por `.data` con los campos y las imágenes ya normalizadas:
+      // el action crea el producto una vez y sube cada imagen al API.
+      submit(formData, { method: "post", encType: "multipart/form-data" });
     } catch (error) {
-      setClientError(error instanceof Error ? error.message : "No pudimos completar la creación.");
+      setClientError(
+        error instanceof Error ? error.message : "No pudimos procesar las imágenes.",
+      );
       setUploadStatus(null);
-      setSubmitting(false);
+      setNormalizing(false);
     }
   }
 
@@ -170,11 +148,31 @@ export function ProductForm({
   const fieldErrors = showError ? actionData.fieldErrors ?? {} : {};
 
   return (
-    <Form method="post" onSubmit={handleCreateWithImages} className="flex flex-col gap-4" noValidate>
+    <Form
+      method="post"
+      encType="multipart/form-data"
+      onSubmit={handleSubmit}
+      className="flex flex-col gap-4"
+      noValidate
+    >
       <input type="hidden" name="intent" value={mode === "create" ? "create" : "update"} />
 
       {showError && actionData.formError ? (
-        <PanelAlert tone="danger" title="No se guardó el producto">
+        <PanelAlert
+          tone="danger"
+          title={
+            actionData.createdProductHref
+              ? "El producto se creó, pero falló una imagen"
+              : "No se guardó el producto"
+          }
+          action={
+            actionData.createdProductHref ? (
+              <Button asChild variant="secondary" size="sm">
+                <Link to={actionData.createdProductHref}>Ir al producto</Link>
+              </Button>
+            ) : undefined
+          }
+        >
           <p>{actionData.formError}</p>
         </PanelAlert>
       ) : null}
