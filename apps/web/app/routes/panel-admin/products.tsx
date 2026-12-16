@@ -366,7 +366,8 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
                               type="submit"
                               variant="ghost"
                               size="icon"
-                              disabled={pending || isFirst}
+                              disabled={isFirst}
+                              loading={pending && !isFirst}
                               aria-label={`Subir ${product.name}`}
                             >
                               ↑
@@ -380,7 +381,8 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
                               type="submit"
                               variant="ghost"
                               size="icon"
-                              disabled={pending || isLast}
+                              disabled={isLast}
+                              loading={pending && !isLast}
                               aria-label={`Bajar ${product.name}`}
                             >
                               ↓
@@ -397,7 +399,7 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
                             <input type="hidden" name="intent" value="toggle" />
                             <input type="hidden" name="productId" value={product.id} />
                             <input type="hidden" name="isActive" value={product.isActive ? "false" : "true"} />
-                            <Button type="submit" variant="ghost" size="sm" disabled={pending}>
+                            <Button type="submit" variant="ghost" size="sm" loading={pending}>
                               {product.isActive ? "Ocultar" : "Mostrar"}
                             </Button>
                           </fetcher.Form>
@@ -409,6 +411,7 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
                             intent="delete"
                             fields={{ productId: product.id }}
                             disabled={pending}
+                            loading={pending}
                           />
                         </div>
                       </td>
@@ -462,7 +465,7 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
                         <input type="hidden" name="intent" value="toggle" />
                         <input type="hidden" name="productId" value={product.id} />
                         <input type="hidden" name="isActive" value={product.isActive ? "false" : "true"} />
-                        <Button type="submit" variant="ghost" size="sm" disabled={pending}>
+                        <Button type="submit" variant="ghost" size="sm" loading={pending}>
                           {product.isActive ? "Ocultar" : "Mostrar"}
                         </Button>
                       </fetcher.Form>
@@ -474,6 +477,7 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
                         intent="delete"
                         fields={{ productId: product.id }}
                         disabled={pending}
+                        loading={pending}
                       />
                     </div>
                     <div className="flex items-center gap-1">
@@ -485,7 +489,8 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
                           type="submit"
                           variant="ghost"
                           size="icon"
-                          disabled={pending || isFirst}
+                          disabled={isFirst}
+                          loading={pending && !isFirst}
                           aria-label={`Subir ${product.name}`}
                         >
                           ↑
@@ -499,7 +504,8 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
                           type="submit"
                           variant="ghost"
                           size="icon"
-                          disabled={pending || isLast}
+                          disabled={isLast}
+                          loading={pending && !isLast}
                           aria-label={`Bajar ${product.name}`}
                         >
                           ↓

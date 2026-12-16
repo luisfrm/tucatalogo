@@ -9,7 +9,7 @@ hacia `apps/api`.
 | Ruta | Contenido |
 | --- | --- |
 | `/` | Home tipo linktree sin chrome del storefront: logo (si hay), nombre, bio (`store.bio`, si hay) y botones-enlace apilados en orden de `sortOrder`; landmark `<main>` de pantalla fija (`h-dvh max-h-dvh overflow-hidden`, #28) con el gradiente `--bg-home` a pantalla completa y el bloque `max-w-md` centrado horizontalmente y alineado arriba (sin centrado vertical, tipo Linktree, #26) (sin header, footer, barra de contacto ni toggle de modo; sin scroll vertical ni horizontal y el contenido que excede la pantalla queda recortado); externas con `noopener noreferrer`, internas conservan `?siteId` en dev/local |
-| `/catalogo` | Única página de catálogo (layout vitrina): H1 siempre `Catálogo`; barra de contacto si hay dirección/teléfono, header sólido sin nav Inicio/Catálogo ni hamburguesa, buscador de un solo icono de lupa con botón X (`aria-label="Limpiar búsqueda"`) solo con texto, que limpia `q`/`page` conservando el resto de filtros y enfoca el input, toggle de modo solo icono, sidebar sticky de filtros ≥1024px, botón `Filtros` y modal de filtros en móvil (`ResponsiveModal` de `@tucatalogo/ui`: bottom sheet de 90dvh con drag-to-close; Ordenar vive dentro del modal), orden solo en desktop, chips pill sin contadores ("Todos"), paginación de 24 y cards planas (`ProductCard` con inset, imagen al radio `--radius-card` sobre `surface-container`, fila única título/precio con precio `shrink-0 whitespace-nowrap tabular-nums text-price`, y línea secundaria con el nombre real de la categoría de la tienda o `humanizeCategorySlug`, omitida sin categoría); filtrar/ordenar/buscar/limpiar conserva la posición de scroll (la paginación sí sube al inicio) |
+| `/catalogo` | Única página de catálogo (layout vitrina): H1 siempre `Catálogo`; barra de contacto si hay dirección/teléfono, header sólido sin nav Inicio/Catálogo ni hamburguesa, buscador de un solo icono de lupa con botón X (`aria-label="Limpiar búsqueda"`) solo con texto, que limpia `q`/`page` conservando el resto de filtros y enfoca el input, toggle de modo solo icono, sidebar sticky de filtros ≥1024px, botón `Filtros` y modal de filtros en móvil (`ResponsiveModal` de `@tucatalogo/ui`: bottom sheet de 90dvh con animación de apertura/cierre respetando reduced motion y drag-to-close desde handle o header con umbral ~120px; Ordenar vive dentro del modal), orden solo en desktop, chips pill sin contadores ("Todos"), paginación de 24 y cards planas (`ProductCard` con inset, imagen al radio `--radius-card` sobre `surface-container`, fila única título/precio con precio `shrink-0 whitespace-nowrap tabular-nums text-price`, y línea secundaria con el nombre real de la categoría de la tienda o `humanizeCategorySlug`, omitida sin categoría); filtrar/ordenar/buscar/limpiar conserva la posición de scroll (la paginación sí sube al inicio) |
 | `/catalogo?category=&q=&maxPrice=&sort=&page=` | Catálogo con filtros por query GET (compartible, conserva `?siteId` en dev/local); `maxPrice` en unidad mínima; `sort` = `default`, `price-asc`, `price-desc` |
 | `/productos` | Redirección permanente 301 a `/catalogo` conservando la query |
 | `/producto/:slug` | Ficha: galería, precio con la moneda de la tienda, descripción, WhatsApp |
@@ -123,6 +123,19 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   El POST de `/color-mode` responde 303 con `Set-Cookie`; el HTML siguiente ya
   sale en el modo correcto (sin FOUC ni `useEffect`), incluido el gradiente
   `--bg-home` de la home linktree (ExtraVar por tema y modo del emisor).
+- Control de modo unificado (#40): storefront y panel usan el mismo
+  `ColorModeToggle` (`app/components/color-mode-toggle.tsx`): icono luna/sol del
+  modo siguiente, sin texto visible, `aria-label` «Activar modo oscuro/claro» y
+  target ≥40px. Cada superficie pasa su `action` de POST: `/color-mode` con
+  cookie host-only `color_mode` (storefront) y `/panel-admin/mode` con cookie
+  host-only `panel_color_mode` (panel). `lib/color-mode.ts` mantiene ambos
+  lectores/emisores separados: cambiar el modo en una superficie no toca la
+  cookie de la otra.
+- `/panel-admin`: el header conserva estado de la tienda, correo y el toggle de
+  modo; «Cerrar sesión» vive en el sidebar (escritorio y diálogo móvil) junto a
+  «Ver tienda», como `<Form method="post">` a `/panel-admin/logout` con
+  `Button type="submit"` (`min-h-11`, activable con clic, Enter o Space); «Salir»
+  ya no aparece en el header.
 - La home linktree resuelve los enlaces con `listPublicStoreLinks` y los pinta
   con `Linktree` (`app/components/linktree.tsx`): logo/nombre/bio sin
   placeholders cuando faltan datos y botones `w-full`; `app/lib/home.ts`
@@ -165,6 +178,21 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   `role="status" aria-live="polite"` del skeleton con `Cargando pantalla…`.
 - Reduced motion: barra estática/rellena y `Skeleton`/spinner de `Button` sin
   animación (`motion-reduce:animate-none`); tokens semánticos, sin hex.
+
+## Botones con loading
+
+- `Button loading` (de `@tucatalogo/ui`) conserva children/texto, `leftIcon` y
+  dimensiones; añade `disabled` + `aria-busy` y un spinner `aria-hidden` como
+  right icon (`motion-reduce:animate-none`) sin padding extra (ver
+  `packages/ui/AGENTS.md`).
+- Las mutaciones del panel/auth pasan `loading={pending|submitting|busy}` con
+  label fijo (`Crear producto`, `Guardar cambios`, `Subir imagen`,
+  `Iniciar sesión`, `Enviar enlace`, `Cambiar contraseña`, etc.) y mueven los
+  textos de progreso (`Optimizando…`, `Subiendo…`, `Guardando…`, `Entrando…`,
+  `Enviando…`) a un `role="status"` separado. Los botones antes solo `disabled`
+  (categorías, enlaces, hero, ajustes, edición/lista de productos y confirmar
+  de `ConfirmDeleteDialog`) también muestran spinner. Tras un fallo `ok:false`
+  el botón vuelve habilitado con su label original (sin estado loading pegado).
 
 ## Datos y errores
 

@@ -91,6 +91,39 @@ describe("ResponsiveModal (SSR y encapisulado de Radix)", () => {
     expect(indexSource).toContain('from "./responsive-modal"');
     expect(indexSource).toContain("ResponsiveModalContent");
     expect(packageJson.exports["./responsive-modal"]).toBe("./src/responsive-modal.tsx");
+
+    // Animación sheet (móvil) y diálogo (escritorio) con data-state de Radix,
+    // solo translate/opacity/scale (sin transform) y reduced motion.
+    expect(source).toContain("data-[state=open]:animate-modal-overlay-in");
+    expect(source).toContain("data-[state=closed]:animate-modal-overlay-out");
+    expect(source).toContain("max-lg:data-[state=open]:animate-modal-sheet-in");
+    expect(source).toContain("max-lg:data-[state=closed]:animate-modal-sheet-out");
+    expect(source).toContain("lg:data-[state=open]:animate-modal-dialog-in");
+    expect(source).toContain("lg:data-[state=closed]:animate-modal-dialog-out");
+    expect(source).toContain("motion-reduce:animate-none");
+
+    // Drag-to-close: safezone ampliada, header arrastrable y controles excluidos.
+    expect(source).toContain("DRAG_CLOSE_THRESHOLD = 120");
+    expect(source).toContain("min-h-8");
+    expect(source).toContain("onLostPointerCapture");
+    expect(source).toContain("onPointerCancel");
+    expect(source).toContain("isActiveDragPointer");
+    // up/cancel/lostpointercapture ignoran punteros distintos al que inició el drag.
+    expect(source).toMatch(/handlePointerUp[\s\S]*isActiveDragPointer/);
+    expect(source).toMatch(/handlePointerCancel[\s\S]*isActiveDragPointer/);
+    expect(source).toMatch(/handleLostPointerCapture[\s\S]*isActiveDragPointer/);
+    expect(source).toContain(
+      'button, a, input, textarea, select, label, [role="button"], [role="link"], [contenteditable]:not([contenteditable="false"])',
+    );
+    expect(source).toContain("lg:pointer-events-none");
+    expect(source).toContain("lg:touch-auto");
+    expect(source).toContain("lg:select-auto");
+    expect(source).toContain("pointer-events-auto");
+    // Snap-back por clases (reduced motion respetado), sin transition inline.
+    expect(source).toContain(
+      "transition-transform duration-200 ease-out motion-reduce:transition-none",
+    );
+    expect(source).not.toMatch(/\btransition:/);
     expect(Object.keys(packageJson.dependencies).sort()).toEqual(
       [
         "@radix-ui/react-alert-dialog",

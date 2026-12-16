@@ -140,9 +140,14 @@ export default function PanelForgotPassword({ loaderData }: Route.ComponentProps
               />
             </Field>
 
-            <Button type="submit" fullWidth disabled={pending}>
-              {pending ? "Enviando…" : "Enviar enlace"}
+            <Button type="submit" fullWidth loading={pending}>
+              Enviar enlace
             </Button>
+            {pending ? (
+              <p role="status" className="text-center text-xs text-text-muted">
+                Enviando…
+              </p>
+            ) : null}
 
             <p className="text-xs text-text-muted">
               Por seguridad, la respuesta es la misma exista o no el correo.

@@ -10,9 +10,15 @@ import { toggleColorMode } from "~/lib/color-mode";
  * renderizó el modo actual, así que no hay parpadeo ni `useEffect`.
  * Solo icono (sol/luna) sin texto visible; el nombre accesible va en
  * `aria-label`.
+ *
+ * Lo comparten storefront (`/color-mode`, cookie `color_mode`) y panel
+ * (`/panel-admin/mode`, cookie `panel_color_mode`) con la misma pieza visual;
+ * cada superficie pasa su `action` y mantiene su cookie/endpoint separados.
  */
 export interface ColorModeToggleProps {
   mode: ColorMode;
+  /** Resource route POST del modo; por defecto la del storefront. */
+  action?: string;
 }
 
 function MoonIcon() {
@@ -32,14 +38,14 @@ function SunIcon() {
   );
 }
 
-export function ColorModeToggle({ mode }: ColorModeToggleProps) {
+export function ColorModeToggle({ mode, action = "/color-mode" }: ColorModeToggleProps) {
   const location = useLocation();
   const nextMode = toggleColorMode(mode);
   const label = nextMode === "dark" ? "Modo oscuro" : "Modo claro";
   const redirectTo = `${location.pathname}${location.search}`;
 
   return (
-    <Form method="post" action="/color-mode" replace>
+    <Form method="post" action={action} replace>
       <input type="hidden" name="color_mode" value={nextMode} />
       <input type="hidden" name="redirectTo" value={redirectTo} />
       <Button

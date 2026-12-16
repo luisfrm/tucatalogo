@@ -56,6 +56,7 @@ import { actionRequest } from "@tucatalogo/shared/testing";
 
 import { action as loginAction } from "../app/routes/panel-admin/login";
 import { action as logoutAction } from "../app/routes/panel-admin/logout";
+import { action as colorModeAction } from "../app/routes/color-mode";
 import { action as modeAction } from "../app/routes/panel-admin/mode";
 import { action as forgotAction } from "../app/routes/panel-admin/recuperar";
 import { action as resetAction } from "../app/routes/panel-admin/reset-password";
@@ -165,7 +166,27 @@ describe("actions de auth del panel con Request .data", () => {
 
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe("/panel-admin/productos?siteId=luna");
-    expect(response.headers.get("set-cookie")).toContain("panel_color_mode=dark");
+    const cookie = response.headers.get("set-cookie") ?? "";
+    expect(cookie).toContain("panel_color_mode=dark");
+    expect(cookie).not.toMatch(/(?:^|,\s*)color_mode=/);
+  });
+
+  it("color-mode del storefront escribe solo color_mode y no la cookie del panel", async () => {
+    const request = formRequest("https://luna.localhost/color-mode?siteId=luna", {
+      color_mode: "dark",
+      redirectTo: "/catalogo",
+    });
+    const response = (await colorModeAction({
+      request,
+      params: {},
+      context: {},
+    } as never)) as Response;
+
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("/catalogo");
+    const cookie = response.headers.get("set-cookie") ?? "";
+    expect(cookie).toContain("color_mode=dark");
+    expect(cookie).not.toContain("panel_color_mode");
   });
 
   it("reset-password devuelve fieldErrors y redirige canónico al login", async () => {

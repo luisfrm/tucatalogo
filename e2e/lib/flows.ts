@@ -115,9 +115,17 @@ export async function loginPanel(
   await expect(page.getByRole("link", { name: /Productos/ }).first()).toBeVisible();
 }
 
+/**
+ * Cierra la sesión desde el sidebar del panel (clic real) y comprueba que
+ * vuelve al login canónico sin `.data` ni `_routes`. Requiere sesión abierta.
+ */
 export async function logoutPanel(page: Page, slug: string): Promise<void> {
-  await page.goto(panelUrl(slug, "logout"));
+  const logout = page.getByRole("button", { name: "Cerrar sesión", exact: true });
+  await expect(logout).toBeVisible();
+  await logout.click();
   await expect(page).toHaveURL(new RegExp(`${slug}\\.localhost:5173/panel-admin/login`));
+  expect(page.url()).not.toContain(".data");
+  expect(page.url()).not.toContain("_routes");
 }
 
 /** Guarda la sesión del panel para reutilizarla sin volver a autenticarse. */
