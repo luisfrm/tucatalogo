@@ -13,9 +13,10 @@ export interface ApiClient extends ApiTransport {
 /**
  * Cliente del API para loaders/actions/resource routes (PLAN §9.2).
  *
- * Expone el cliente RPC (tipos de entrada/salida) y el `fetch` del transporte,
- * que es lo que usan las subidas multipart y las lecturas con query string.
- * El navegador nunca llama al API: esto solo corre en el servidor.
+ * Conserva el cliente RPC tipado y el `fetch` del transporte; las funciones de
+ * dominio y las mutaciones pasan por el motor único `createServerApi`
+ * (`server-api.ts`). El navegador nunca llama al API: esto solo corre en el
+ * servidor.
  */
 export function createApiClient(options: ApiTransportOptions): ApiClient {
   const transport = createApiTransport(options);
