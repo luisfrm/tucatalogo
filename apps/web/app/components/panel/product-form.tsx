@@ -20,6 +20,23 @@ import { formatStorePrice } from "~/lib/price";
 import { Field, PanelAlert, PanelToast } from "./panel-ui";
 
 /**
+ * El error cliente de precio solo se muestra tras interactuar con el campo
+ * (blur o submit) o cuando ya hay texto inválido escrito. Así el alta no nace
+ * en rojo con el precio vacío.
+ */
+export function shouldShowPriceClientError({
+  touched,
+  submitAttempted,
+  price,
+}: {
+  touched: boolean;
+  submitAttempted: boolean;
+  price: string;
+}): boolean {
+  return touched || submitAttempted || price.length > 0;
+}
+
+/**
  * Formulario compartido de alta/edición. El precio se escribe en decimal y el
  * action lo convierte a unidad mínima; el slug se autogenera del nombre y se
  * puede editar antes de guardar.
@@ -51,6 +68,8 @@ export function ProductForm({
   const [price, setPrice] = useState(
     product ? formatMinorForInput(product.priceMinor, product.currency) : "",
   );
+  const [priceTouched, setPriceTouched] = useState(false);
+  const [priceSubmitAttempted, setPriceSubmitAttempted] = useState(false);
   const [categoryId, setCategoryId] = useState(product?.categoryId ?? "");
   const [isActive, setIsActive] = useState(product?.isActive ?? true);
   const [stagedImages, setStagedImages] = useState<Array<{ file: File; previewUrl: string }>>([]);
@@ -115,6 +134,7 @@ export function ProductForm({
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    setPriceSubmitAttempted(true);
     if (mode !== "create" || stagedImages.length === 0) return;
     event.preventDefault();
     setClientError(null);
@@ -166,6 +186,16 @@ export function ProductForm({
     ? panelErrorCopy(activeActionData.code, activeActionData.reason)
     : null;
   const showInlineError = Boolean(showError && actionError);
+  const clientPriceError =
+    !parsedPrice.ok &&
+    shouldShowPriceClientError({
+      touched: priceTouched,
+      submitAttempted: priceSubmitAttempted,
+      price,
+    })
+      ? parsedPrice.error
+      : undefined;
+  const priceError = fieldErrors.priceMinor ?? clientPriceError;
   const formProps = {
     method: "post" as const,
     encType: "multipart/form-data" as const,
@@ -260,7 +290,7 @@ export function ProductForm({
         <Field
           id={`${id}-price`}
           label={`Precio (${currencyOrDefault})`}
-          error={fieldErrors.priceMinor ?? (parsedPrice.ok ? undefined : parsedPrice.error)}
+          error={priceError}
           hint={
             parsedPrice.ok
               ? `Se mostrará como ${formatStorePrice(parsedPrice.value, currencyOrDefault)}.`
@@ -273,9 +303,10 @@ export function ProductForm({
             name="price"
             inputMode="decimal"
             value={price}
-            invalid={!parsedPrice.ok}
-            aria-describedby={fieldErrors.priceMinor ? `${id}-price-error` : `${id}-price-hint`}
+            invalid={Boolean(priceError)}
+            aria-describedby={priceError ? `${id}-price-error` : `${id}-price-hint`}
             onChange={(event) => setPrice(event.currentTarget.value)}
+            onBlur={() => setPriceTouched(true)}
             placeholder="49,90"
             required
           />
