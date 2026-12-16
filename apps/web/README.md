@@ -114,8 +114,10 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   `StorefrontShell`, así que no lleva header, footer, barra de contacto ni
   toggle de modo (el modo oscuro sigue entrando por cookie/`colorModeDefault`
   en SSR). La home no hace scroll vertical ni horizontal: si el contenido
-  excede la pantalla queda recortado. `/catalogo` y `/producto` conservan su
-  scroll normal.
+  excede la pantalla queda recortado. El `body` global (root y `app.css`) usa
+  `min-h-dvh`/`100dvh` y nunca `100vh`, que en móvil real con barra de URL
+  visible es mayor que `innerHeight` y reintroduciría scroll. `/catalogo` y
+  `/producto` conservan su scroll normal.
 - Fuentes: copia de `packages/themes/fonts` en `public/fonts` (ver su README).
 
 ## Datos y errores

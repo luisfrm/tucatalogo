@@ -119,12 +119,15 @@ test("edita bio y enlaces en el panel y los publica en la home linktree", async 
 
     const assertFullscreenHome = async (label: string, expectedPaddingTop: number) => {
       const metrics = await measureHome(page);
-      expect(metrics.mainHeight, label).toBeGreaterThanOrEqual(metrics.innerHeight);
-      expect(metrics.mainHeight, label).toBeLessThanOrEqual(metrics.innerHeight);
+      // #28: pantalla fija (`h-dvh`): el `<main>` mide exactamente el viewport.
+      expect(metrics.mainHeight, label).toBeCloseTo(metrics.innerHeight, 0);
       expect(metrics.mainTop, label).toBeLessThanOrEqual(0);
       expect(metrics.mainOverflowY, label).toBe("hidden");
       expect(metrics.mainOverflowX, label).toBe("hidden");
-      // #28: sin scroll vertical ni horizontal en el documento.
+      // #28: sin scroll vertical ni horizontal en el documento. El `body` y
+      // `app.css` usan `dvh` (no `100vh`) para cubrir móvil real con barra de
+      // URL visible, donde `100vh > innerHeight`; aquí `vh == dvh` en headless,
+      // por eso el caso se cubre también en `root-shell.test.ts`.
       expect(metrics.documentScrollHeight, label).toBeLessThanOrEqual(metrics.innerHeight);
       expect(metrics.bodyScrollHeight, label).toBeLessThanOrEqual(metrics.innerHeight);
       expect(metrics.documentScrollWidth, label).toBeLessThanOrEqual(metrics.innerWidth);
@@ -228,6 +231,8 @@ test("edita bio y enlaces en el panel y los publica en la home linktree", async 
     expect(catalogScroll.scrollHeight).toBeGreaterThan(catalogScroll.innerHeight);
     expect(catalogScroll.bodyOverflowY).not.toBe("hidden");
     expect(catalogScroll.scrollY).toBeGreaterThan(0);
+    // `/producto` conserva su scroll normal; queda cubierto en
+    // `e2e/tests/storefront.spec.ts` (ficha de producto) para no duplicar datos.
 
     // SEO de la home: canonical, título por tienda y sitemap con `/`.
     await page.goto(base);

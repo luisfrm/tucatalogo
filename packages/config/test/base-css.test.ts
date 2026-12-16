@@ -49,4 +49,12 @@ describe("tailwind/base.css: 16px en móvil", () => {
       expect(baseAt, app).toBeGreaterThan(tailwindAt);
     }
   });
+
+  it("apps/web/app/app.css fija la altura mínima global en 100dvh y no en 100vh (#28)", () => {
+    // En móvil real con barra de URL visible `100vh > 100dvh = innerHeight`:
+    // reintroduciría scroll en la home de pantalla fija.
+    const appCss = readFileSync(join(repoRoot, "apps", "web", "app", "app.css"), "utf8");
+    expect(appCss).toContain("min-height: 100dvh;");
+    expect(appCss).not.toContain("min-height: 100vh;");
+  });
 });
