@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   activeFilterCount,
   categoryFilterOptions,
+  effectiveMaxPrice,
+  isInteractiveFilterTarget,
   majorToMinor,
   maxPriceInputMatchesApplied,
   maxPriceMajorLimit,
@@ -35,6 +37,31 @@ describe("filtros del catálogo", () => {
     expect(maxPriceInputMatchesApplied("abc", 4200, "USD")).toBe(false);
     expect(maxPriceInputMatchesApplied("abc", null, "USD")).toBe(false);
     expect(maxPriceInputMatchesApplied("38,5", 3850, "EUR")).toBe(true);
+  });
+
+  it("evita navegar en blur cuando el foco se mueve a otro control interactivo", () => {
+    expect(isInteractiveFilterTarget(null)).toBe(false);
+    expect(isInteractiveFilterTarget(undefined)).toBe(false);
+    expect(isInteractiveFilterTarget({})).toBe(false);
+    expect(isInteractiveFilterTarget({ closest: () => null })).toBe(false);
+    expect(
+      isInteractiveFilterTarget({
+        closest: (selector: string) => (selector.includes("a[href]") ? {} : null),
+      }),
+    ).toBe(true);
+    expect(
+      isInteractiveFilterTarget({
+        closest: (selector: string) => (selector.includes("button") ? {} : null),
+      }),
+    ).toBe(true);
+  });
+
+  it("conserva el precio pendiente validado en los enlaces del sidebar", () => {
+    expect(effectiveMaxPrice(undefined, 4200)).toBe(4200);
+    expect(effectiveMaxPrice(undefined, null)).toBeNull();
+    expect(effectiveMaxPrice(5000, 4200)).toBe(5000);
+    expect(effectiveMaxPrice(0, 4200)).toBe(0);
+    expect(effectiveMaxPrice(null, 4200)).toBeNull();
   });
 
   it("cuenta solo los filtros aplicados (no el borrador ni la búsqueda)", () => {

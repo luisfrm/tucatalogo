@@ -13,6 +13,7 @@ import shellSource from "../app/components/storefront-shell.tsx?raw";
 import mobileNavSource from "../app/components/mobile-nav-menu.tsx?raw";
 import emptyStateSource from "../app/components/empty-state.tsx?raw";
 import productCardSource from "../app/components/product-card.tsx?raw";
+import categoryChipsSource from "../app/lib/category-chips.ts?raw";
 
 import { CatalogFiltersSidebar } from "../app/components/catalog-filters-sidebar";
 import { ColorModeToggle } from "../app/components/color-mode-toggle";
@@ -118,9 +119,13 @@ describe("cabecera y chips del catálogo (#24)", () => {
   });
 
   it("sidebar, chips móviles y radios del modal comparten la variante de chip y gap de 4px", () => {
-    expect(emptyStateSource).toContain("categoryChipVariants");
-    expect(sidebarSource).toContain("categoryChipVariants");
-    expect(modalSource).toContain("categoryChipVariants");
+    expect(categoryChipsSource).toContain("categoryChipVariants");
+    expect(categoryChipsSource).toContain("min-h-8");
+    expect(categoryChipsSource).toContain("hover:bg-surface-container-high");
+    for (const source of [emptyStateSource, sidebarSource, modalSource]) {
+      expect(source).toContain("categoryChipVariants");
+      expect(source).toContain('from "~/lib/category-chips"');
+    }
     expect(catalogoSource).toContain('aria-label="Categorías"');
     expect(catalogoSource).toMatch(/<ul className="flex gap-1[^"]*overflow-x-auto/);
     expect(sidebarSource).toMatch(/<ul className="flex flex-wrap gap-1"/);
@@ -200,6 +205,10 @@ describe("orden, toggle y navegación del shell (#24)", () => {
     expect(mobileNavSource).toContain("Dialog");
     expect(mobileNavSource).toContain("Menú móvil");
     expect(mobileNavSource).toContain("Abrir menú de navegación");
+    expect(mobileNavSource).toContain('import { Link } from "react-router"');
+    expect(mobileNavSource).toContain("<Link");
+    expect(mobileNavSource).not.toContain("<a ");
+    expect(mobileNavSource).not.toContain("productCount");
   });
 
   it("nav superior sin Inicio/Catálogo y marca enlazando a la home", () => {
@@ -289,6 +298,9 @@ describe("filtros, precio máximo y cards (#24)", () => {
     expect(sidebarSource).toContain("onBlur");
     expect(sidebarSource).toContain("maxPriceInputMatchesApplied");
     expect(sidebarSource).toContain("preventScrollReset: true");
+    expect(sidebarSource).toContain("relatedTarget");
+    expect(sidebarSource).toContain("isInteractiveFilterTarget");
+    expect(sidebarSource).toContain("effectiveMaxPrice");
   });
 
   it("Precio máximo: Enter/blur aplican solo si cambió; inválido muestra error accesible", () => {

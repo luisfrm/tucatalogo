@@ -1,16 +1,6 @@
-import { cn } from "@tucatalogo/ui";
 import { Link } from "react-router";
 
-/** Variante compartida por chips de categoría (móvil, sidebar y modal). */
-export function categoryChipVariants(active: boolean): string {
-  return cn(
-    "inline-flex min-h-8 items-center rounded-full px-4 py-1 text-xs leading-4 font-semibold tracking-[0.3px] transition-colors",
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)]",
-    active
-      ? "bg-primary text-on-primary"
-      : "border-[length:var(--border-width)] border-border bg-surface text-text hover:bg-surface-container-high",
-  );
-}
+import { categoryChipVariants } from "~/lib/category-chips";
 
 /** Estado vacío/neutral reutilizable en catálogo y búsqueda. */
 export function EmptyState({

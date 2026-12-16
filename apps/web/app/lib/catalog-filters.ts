@@ -127,6 +127,33 @@ export function maxPriceInputMatchesApplied(
   return result.ok && result.value === appliedMaxPrice;
 }
 
+const FILTER_CONTROL_SELECTOR =
+  'a[href], button, input, select, textarea, summary, [role="button"], [role="link"], [role="radio"], [role="combobox"]';
+
+/**
+ * `true` cuando el foco del blur se mueve a otro control interactivo (chip,
+ * enlace, botón, input…): el blur no debe navegar porque ese control hará su
+ * propia navegación y chocaría con un `to` calculado con la query anterior.
+ */
+export function isInteractiveFilterTarget(target: unknown): boolean {
+  if (!target || typeof target !== "object") return false;
+  const candidate = target as { closest?: unknown };
+  if (typeof candidate.closest !== "function") return false;
+  return Boolean((candidate.closest as (selector: string) => unknown)(FILTER_CONTROL_SELECTOR));
+}
+
+/**
+ * Precio máximo que deben llevar los enlaces del sidebar: si un blur dejó un
+ * valor validado pendiente (foco movido a otro control), se conserva en los
+ * enlaces para que el clic no lo pierda.
+ */
+export function effectiveMaxPrice(
+  pendingMaxPrice: number | null | undefined,
+  appliedMaxPrice: number | null,
+): number | null {
+  return pendingMaxPrice === undefined ? appliedMaxPrice : pendingMaxPrice;
+}
+
 export type MaxPriceInputResult =
   | { ok: true; value: number | null }
   | { ok: false; error: string };

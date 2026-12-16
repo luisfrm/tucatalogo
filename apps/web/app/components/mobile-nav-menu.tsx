@@ -7,6 +7,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@tucatalogo/ui";
+import { Link } from "react-router";
 
 import { catalogHref, homeHref } from "~/lib/urls";
 
@@ -15,7 +16,8 @@ import { catalogHref, homeHref } from "~/lib/urls";
  *
  * No está montado en el shell: la decisión #24 elimina la hamburguesa del
  * storefront. Se conserva como patrón aislado para uso futuro (p. ej. si se
- * recupera navegación móvil en otra superficie).
+ * recupera navegación móvil en otra superficie). Usa `Link` de react-router y
+ * no muestra contadores de producto (como los chips de #24).
  */
 export interface MobileNavMenuProps {
   storeName: string;
@@ -57,35 +59,34 @@ export function MobileNavMenu({
         </DialogHeader>
 
         <nav aria-label="Menú móvil" className="mt-4 flex flex-col gap-1">
-          <a
-            href={home}
+          <Link
+            to={home}
             onClick={() => onOpenChange(false)}
             className="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-text hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
           >
             Inicio
-          </a>
-          <a
-            href={catalog}
+          </Link>
+          <Link
+            to={catalog}
             onClick={() => onOpenChange(false)}
             className="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-text hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
           >
             Catálogo
-          </a>
+          </Link>
           {categories.length > 0 ? (
             <div className="mt-2 border-t border-border pt-2">
               <p className="px-3 py-1 text-xs font-semibold tracking-wider text-text-muted uppercase">
                 Categorías
               </p>
               {categories.map((cat) => (
-                <a
+                <Link
                   key={cat.id}
-                  href={catalogHref({ category: cat.slug, siteId })}
+                  to={catalogHref({ category: cat.slug, siteId })}
                   onClick={() => onOpenChange(false)}
-                  className="flex min-h-11 items-center justify-between rounded-md px-3 text-sm text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+                  className="flex min-h-11 items-center rounded-md px-3 text-sm text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
                 >
-                  <span>{cat.name}</span>
-                  <span className="text-xs tabular-nums">{cat.productCount}</span>
-                </a>
+                  {cat.name}
+                </Link>
               ))}
             </div>
           ) : null}

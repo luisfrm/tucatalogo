@@ -19,7 +19,7 @@ hacia `apps/api`.
 | `/panel-admin` | Panel del dueño (login/CRUD/settings); `/panel-admin/enlaces` gestiona los enlaces de la home y settings incluye la bio y Dirección/Teléfono opcionales del contacto |
 | `/health` | Smoke del worker (no resuelve tienda) |
 
-El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), combinable con cualquier tema; los HTML solo documentan estructura y no se sirven. El shell vitrina (barra de contacto, header sólido con marca, buscador y toggle de modo solo icono, footer con marca/contacto/categorías/copyright/moneda) envuelve `/catalogo` y `/producto`; la home `/` es la excepción sin shell (#17). No monta nav Inicio/Catálogo ni hamburguesa/menú móvil (#24: el patrón queda aislado en `app/components/mobile-nav-menu.tsx` sin usos).
+El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), combinable con cualquier tema; los HTML solo documentan estructura y no se sirven. El shell vitrina (barra de contacto, header sólido con marca, buscador y toggle de modo solo icono, footer con marca/contacto/categorías/copyright/moneda) envuelve `/catalogo` y `/producto`; la home `/` es la excepción sin shell (#17). No monta nav Inicio/Catálogo ni hamburguesa/menú móvil (#24: el patrón queda aislado en `app/components/mobile-nav-menu.tsx` sin usos, con `Link` de react-router y sin contadores).
 
 ### Filtro `Precio máximo` (`/catalogo`)
 
@@ -28,8 +28,12 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   `border` y radio `--radius-input`, 8px) y dentro del modal móvil (borrador +
   footer Limpiar/Cancelar/Aplicar, `Limpiar` vacía el borrador sin tocar la
   URL). En escritorio no hay botón Aplicar: se aplica con Enter y al perder el
-  foco (blur) solo si el valor difiere del ya aplicado; acepta "abc" y lo
-  rechaza con error accesible sin navegar.
+  foco (blur) solo si el valor difiere del ya aplicado; si el foco pasa a otro
+  control interactivo (chip, enlace, botón…), el blur no navega y los enlaces
+  de categoría conservan el valor validado pendiente (`effectiveMaxPrice`).
+  Acepta "abc" y lo rechaza con error accesible sin navegar. La variante de
+  chip compartida está en `app/lib/category-chips.ts` (chips móviles, sidebar
+  y radios del modal).
 - El usuario escribe en unidades de la moneda de la tienda y la URL lleva
   `?maxPrice=` en **unidad mínima** (`42` → `4200`, `38.5` → `3850`), calculado
   con `CURRENCY_MINOR_EXPONENT` sin errores de coma flotante

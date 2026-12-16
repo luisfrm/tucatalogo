@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
 import type { CatalogCategoryData } from "./catalog-filters-sidebar";
-import { categoryChipVariants } from "~/components/empty-state";
+import { categoryChipVariants } from "~/lib/category-chips";
 import {
   activeFilterCount,
   categoryFilterOptions,

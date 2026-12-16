@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 
-import { categoryChipVariants } from "~/components/empty-state";
+import { categoryChipVariants } from "~/lib/category-chips";
 import {
   categoryFilterOptions,
+  effectiveMaxPrice,
+  isInteractiveFilterTarget,
   maxPriceInputMatchesApplied,
   minorToMajorInput,
   validateMaxPriceInput,
@@ -43,19 +45,27 @@ export function CatalogFiltersSidebar({
   const navigate = useNavigate();
   const location = useLocation();
   const [maxPriceError, setMaxPriceError] = useState<string | null>(null);
+  const [pendingMaxPrice, setPendingMaxPrice] = useState<number | null | undefined>(
+    undefined,
+  );
   const options = categoryFilterOptions(categories);
   const maxPriceInput =
     currency && query.maxPrice !== null ? minorToMajorInput(query.maxPrice, currency) : "";
+  const linkMaxPrice = effectiveMaxPrice(pendingMaxPrice, query.maxPrice);
 
   // Cualquier cambio de URL del catálogo (categoría, búsqueda, precio…) limpia el error.
   useEffect(() => {
     setMaxPriceError(null);
   }, [location.key]);
+  useEffect(() => {
+    setPendingMaxPrice(undefined);
+  }, [location.key]);
 
-  function applyMaxPrice(raw: string) {
+  function applyMaxPrice(raw: string, deferNavigation = false) {
     if (!currency) return;
     if (maxPriceInputMatchesApplied(raw, query.maxPrice, currency)) {
       setMaxPriceError(null);
+      setPendingMaxPrice(undefined);
       return;
     }
     const result = validateMaxPriceInput(raw, currency);
@@ -64,6 +74,13 @@ export function CatalogFiltersSidebar({
       return;
     }
     setMaxPriceError(null);
+    if (deferNavigation) {
+      // El foco se mueve a otro control (chip, enlace…): conservamos el valor
+      // validado en los enlaces en vez de competir con su navegación.
+      setPendingMaxPrice(result.value);
+      return;
+    }
+    setPendingMaxPrice(undefined);
     navigate(
       catalogHref({
         category: query.category,
@@ -111,7 +128,7 @@ export function CatalogFiltersSidebar({
                   to={catalogHref({
                     category: option.value,
                     q: query.q,
-                    maxPrice: query.maxPrice,
+                    maxPrice: linkMaxPrice,
                     sort: query.sort,
                     siteId,
                   })}
@@ -164,7 +181,10 @@ export function CatalogFiltersSidebar({
                 if (maxPriceError) setMaxPriceError(null);
               }}
               onBlur={(event) => {
-                applyMaxPrice(event.currentTarget.value);
+                applyMaxPrice(
+                  event.currentTarget.value,
+                  isInteractiveFilterTarget(event.relatedTarget),
+                );
               }}
             />
             <noscript>
