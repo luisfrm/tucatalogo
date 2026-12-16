@@ -8,6 +8,7 @@ import {
   redirect,
   useRouteLoaderData,
 } from "react-router";
+import type { ShouldRevalidateFunctionArgs } from "react-router";
 
 import { listPublicCategories } from "@tucatalogo/api-client";
 import type { PublicCategory } from "@tucatalogo/types";
@@ -17,6 +18,7 @@ import "./app.css";
 
 import { NavigationProgress } from "~/components/navigation-progress";
 import { StorefrontShell } from "~/components/storefront-shell";
+import { shouldRevalidateRoot } from "~/lib/catalog-navigation";
 import { resolveColorMode, resolvePanelColorMode } from "~/lib/color-mode";
 import {
   createRequestRuntime,
@@ -163,6 +165,16 @@ export async function loader({ request }: Route.LoaderArgs): Promise<RootData> {
       appDomain: runtime.appDomain,
     }),
   };
+}
+
+/** No revalida tienda/categorías del root al filtrar dentro de `/catalogo` (#16). */
+export function shouldRevalidate({
+  currentUrl,
+  nextUrl,
+  formMethod,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) {
+  return shouldRevalidateRoot({ current: currentUrl, next: nextUrl, formMethod, defaultShouldRevalidate });
 }
 
 export function meta(_: Route.MetaArgs) {

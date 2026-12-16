@@ -9,7 +9,7 @@ hacia `apps/api`.
 | Ruta | Contenido |
 | --- | --- |
 | `/` | Home tipo linktree: logo (si hay), nombre, bio (`store.bio`, si hay) y botones-enlace apilados en orden de `sortOrder`; fondo con gradiente `--bg-home` del tema; externas con `noopener noreferrer`, internas conservan `?siteId` en dev/local |
-| `/catalogo` | Única página de catálogo (layout vitrina): barra de contacto si hay dirección/teléfono, sidebar sticky de filtros ≥1024px, popover de filtros en móvil, búsqueda, orden y paginación de 24 |
+| `/catalogo` | Única página de catálogo (layout vitrina): barra de contacto si hay dirección/teléfono, sidebar sticky de filtros ≥1024px, popover de filtros en móvil, búsqueda, orden y paginación de 24; filtrar/ordenar/buscar/limpiar conserva la posición de scroll (la paginación sí sube al inicio) |
 | `/catalogo?category=&q=&maxPrice=&sort=&page=` | Catálogo con filtros por query GET (compartible, conserva `?siteId` en dev/local); `maxPrice` en unidad mínima; `sort` = `default`, `price-asc`, `price-desc` |
 | `/productos` | Redirección permanente 301 a `/catalogo` conservando la query |
 | `/producto/:slug` | Ficha: galería, precio con la moneda de la tienda, descripción, WhatsApp |
@@ -38,8 +38,19 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
 - El input lleva `max` derivado del tope en la moneda de la tienda
   (`MAX_PRICE_MINOR / 10**CURRENCY_MINOR_EXPONENT[moneda]`). Al aplicar, un
   valor no vacío e inválido (negativo, más decimales de los permitidos o sobre
-  el tope) muestra un error accesible con `aria-invalid` junto al input y **no**
-  navega ni borra en silencio el filtro; vaciar el campo y aplicar sí lo quita.
+  el tope) muestra un error accesible con `aria-invalid`, `aria-describedby` y
+  `role="alert"` junto al input, con mensaje que distingue rango y decimales
+  (`entre 0 y 1 000 000, máximo 2 decimales` según la moneda), y **no** navega
+  ni borra en silencio el filtro; vaciar el campo y aplicar sí lo quita. El
+  error se limpia en cuanto cambia la URL del catálogo (categoría, búsqueda,
+  precio…), tanto en el sidebar de escritorio como en el popover móvil.
+- **Scroll:** cambiar filtros, orden, búsqueda o limpiar en `/catalogo` es una
+  navegación SPA con `preventScrollReset` (el scroll no vuelve al inicio) y el
+  root no revalida su loader (`shouldRevalidate` en `root.tsx`) cuando solo
+  cambia la query del catálogo; sí revalida si cambia tienda/`siteId`, modo,
+  sesión o ruta. La paginación NO usa `preventScrollReset`: cambiar de página
+  sube al inicio. Una URL compartida o recarga directa rehidrata el catálogo
+  con scroll normal.
 - **Requiere JavaScript**: la conversión a unidad mínima se hace en el cliente.
   Sin JS el campo `Precio máximo` no aplica filtro (el formulario del sidebar
   conserva el resto de la query y muestra un aviso `<noscript>`).

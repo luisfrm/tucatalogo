@@ -2,7 +2,7 @@ import type { Currency } from "@tucatalogo/types";
 import { Button, cn } from "@tucatalogo/ui";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 
 import {
   categoryFilterOptions,
@@ -38,14 +38,16 @@ export function CatalogFiltersSidebar({
   currency: Currency | null;
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [maxPriceError, setMaxPriceError] = useState<string | null>(null);
   const options = categoryFilterOptions(categories);
   const maxPriceInput =
     currency && query.maxPrice !== null ? minorToMajorInput(query.maxPrice, currency) : "";
 
+  // Cualquier cambio de URL del catálogo (categoría, búsqueda, precio…) limpia el error.
   useEffect(() => {
     setMaxPriceError(null);
-  }, [query.maxPrice]);
+  }, [location.key]);
 
   function handleMaxPriceSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -65,6 +67,7 @@ export function CatalogFiltersSidebar({
         sort: query.sort,
         siteId,
       }),
+      { preventScrollReset: true },
     );
   }
 
@@ -77,6 +80,7 @@ export function CatalogFiltersSidebar({
         <h2 className="font-body text-lg font-semibold text-text">Filtros</h2>
         <Link
           to={catalogHref({ siteId })}
+          preventScrollReset
           className="inline-flex min-h-10 items-center text-sm font-medium text-primary underline underline-offset-4 hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2"
         >
           Limpiar
@@ -100,6 +104,7 @@ export function CatalogFiltersSidebar({
                     sort: query.sort,
                     siteId,
                   })}
+                  preventScrollReset
                   aria-current={selected ? "page" : undefined}
                   className={cn(
                     "inline-flex min-h-10 items-center rounded-full border-[length:var(--border-width)] px-4 text-sm font-medium transition-colors",
