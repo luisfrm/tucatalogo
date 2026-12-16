@@ -19,6 +19,10 @@ export const velvetNoirTheme: ThemeDefinition = defineTheme({
     "--tracking-heading": "0.015em",
     "--radius-button": "0.25rem",
     "--radius-card": "0.375rem",
+    "--radius-input": "0.25rem",
+    "--radius-search": "0.375rem",
+    "--color-surface-container": { light: "#F6F0E8", dark: "#221D2A" },
+    "--color-surface-container-high": { light: "#EDE3D4", dark: "#2A2434" },
     "--font-mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
     "--hero-overlay": "linear-gradient(180deg, rgb(9 8 11 / 0.12) 0%, rgb(9 8 11 / 0.72) 100%)",
     "--bg-home": {

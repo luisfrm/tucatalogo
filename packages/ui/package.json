@@ -15,6 +15,7 @@
     "./cn": "./src/cn.ts",
     "./dialog": "./src/dialog.tsx",
     "./input": "./src/input.tsx",
+    "./input-group": "./src/input-group.tsx",
     "./password-input": "./src/password-input.tsx",
     "./popover": "./src/popover.tsx",
     "./responsive-modal": "./src/responsive-modal.tsx",

@@ -1,12 +1,15 @@
 import type { Currency } from "@tucatalogo/types";
-import { Button, cn } from "@tucatalogo/ui";
+import { Input } from "@tucatalogo/ui";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 
+import { categoryChipVariants } from "~/lib/category-chips";
 import {
   categoryFilterOptions,
-  maxPriceMajorLimit,
+  effectiveMaxPrice,
+  isMaxPricePreservingTarget,
+  maxPriceInputMatchesApplied,
   minorToMajorInput,
   validateMaxPriceInput,
 } from "~/lib/catalog-filters";
@@ -24,7 +27,9 @@ export interface CatalogCategoryData {
  * filtros viven en el modal responsive de `MobileFilterModal`.
  *
  * `Precio máximo` se escribe en unidades de la moneda de la tienda y viaja a
- * la URL en unidad mínima (`42` → `?maxPrice=4200`).
+ * la URL en unidad mínima (`42` → `?maxPrice=4200`). Se aplica con Enter y al
+ * perder el foco (blur) solo si el valor difiere del ya aplicado; un valor
+ * inválido muestra error accesible y no navega.
  */
 export function CatalogFiltersSidebar({
   categories,
@@ -40,25 +45,43 @@ export function CatalogFiltersSidebar({
   const navigate = useNavigate();
   const location = useLocation();
   const [maxPriceError, setMaxPriceError] = useState<string | null>(null);
+  const [pendingMaxPrice, setPendingMaxPrice] = useState<number | null | undefined>(
+    undefined,
+  );
   const options = categoryFilterOptions(categories);
   const maxPriceInput =
     currency && query.maxPrice !== null ? minorToMajorInput(query.maxPrice, currency) : "";
+  const linkMaxPrice = effectiveMaxPrice(pendingMaxPrice, query.maxPrice);
 
   // Cualquier cambio de URL del catálogo (categoría, búsqueda, precio…) limpia el error.
   useEffect(() => {
     setMaxPriceError(null);
   }, [location.key]);
+  useEffect(() => {
+    setPendingMaxPrice(undefined);
+  }, [location.key]);
 
-  function handleMaxPriceSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function applyMaxPrice(raw: string, deferNavigation = false) {
     if (!currency) return;
-    const data = new FormData(event.currentTarget);
-    const result = validateMaxPriceInput(String(data.get("maxPriceMajor") ?? ""), currency);
+    if (maxPriceInputMatchesApplied(raw, query.maxPrice, currency)) {
+      setMaxPriceError(null);
+      setPendingMaxPrice(undefined);
+      return;
+    }
+    const result = validateMaxPriceInput(raw, currency);
     if (!result.ok) {
       setMaxPriceError(result.error);
+      setPendingMaxPrice(undefined);
       return;
     }
     setMaxPriceError(null);
+    if (deferNavigation) {
+      // Solo los chips del sidebar conservan el pendiente en su href; para el
+      // resto de objetivos el blur navega con el valor validado.
+      setPendingMaxPrice(result.value);
+      return;
+    }
+    setPendingMaxPrice(undefined);
     navigate(
       catalogHref({
         category: query.category,
@@ -71,10 +94,16 @@ export function CatalogFiltersSidebar({
     );
   }
 
+  function handleMaxPriceSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    applyMaxPrice(String(data.get("maxPriceMajor") ?? ""));
+  }
+
   return (
     <aside
       aria-label="Filtros de producto"
-      className="sticky top-24 hidden self-start rounded-[var(--radius-card,var(--radius-md))] border-[length:var(--border-width)] border-border bg-surface-2 p-5 lg:flex lg:flex-col lg:gap-5"
+      className="sticky top-24 hidden self-start rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border bg-surface-2 p-6 lg:flex lg:flex-col lg:gap-6"
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-body text-lg font-semibold text-text">Filtros</h2>
@@ -91,28 +120,23 @@ export function CatalogFiltersSidebar({
         <h3 id="filtro-categoria-titulo" className="text-sm font-semibold text-text">
           Categoría
         </h3>
-        <ul className="flex flex-wrap gap-2">
+        <ul className="flex flex-wrap gap-1">
           {options.map((option) => {
             const selected = option.value === query.category;
             return (
-              <li key={option.value ?? "todas"}>
+              <li key={option.value ?? "todos"}>
                 <Link
                   to={catalogHref({
                     category: option.value,
                     q: query.q,
-                    maxPrice: query.maxPrice,
+                    maxPrice: linkMaxPrice,
                     sort: query.sort,
                     siteId,
                   })}
                   preventScrollReset
                   aria-current={selected ? "page" : undefined}
-                  className={cn(
-                    "inline-flex min-h-10 items-center rounded-full border-[length:var(--border-width)] px-4 text-sm font-medium transition-colors",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)]",
-                    selected
-                      ? "border-primary bg-primary text-on-primary"
-                      : "border-border bg-surface text-text hover:border-border-strong hover:bg-surface-2",
-                  )}
+                  data-preserves-pending-max-price=""
+                  className={categoryChipVariants(selected)}
                 >
                   {option.label}
                 </Link>
@@ -123,10 +147,10 @@ export function CatalogFiltersSidebar({
       </section>
 
       {currency ? (
-        <section aria-labelledby="filtro-precio-titulo" className="flex flex-col gap-3">
-          <h3 id="filtro-precio-titulo" className="text-sm font-semibold text-text">
-            Precio máximo
-          </h3>
+        <section
+          aria-label="Precio máximo"
+          className="flex flex-col gap-3 border-t-[length:var(--border-width)] border-border pt-6"
+        >
           <form
             method="get"
             action="/catalogo"
@@ -140,36 +164,32 @@ export function CatalogFiltersSidebar({
             {query.sort !== "default" ? (
               <input type="hidden" name="sort" value={query.sort} />
             ) : null}
-            <label htmlFor="filtro-precio-maximo" className="text-xs font-medium text-text-muted">
-              Precio máximo ({currency})
-            </label>
-            <div className="flex items-center gap-2">
-              <input
-                key={query.maxPrice ?? "sin-precio"}
-                id="filtro-precio-maximo"
-                name="maxPriceMajor"
-                type="number"
-                min={0}
-                max={maxPriceMajorLimit(currency)}
-                step="0.01"
-                inputMode="decimal"
-                defaultValue={maxPriceInput}
-                aria-invalid={maxPriceError ? true : undefined}
-                aria-describedby={maxPriceError ? "filtro-precio-maximo-error" : undefined}
-                onInput={() => {
-                  if (maxPriceError) setMaxPriceError(null);
-                }}
-                className="h-10 w-full min-w-0 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-sm tabular-nums text-text focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] aria-invalid:border-danger"
-              />
-              <Button type="submit" variant="secondary" size="md">
-                Aplicar
-              </Button>
-            </div>
-            {maxPriceError ? (
-              <p id="filtro-precio-maximo-error" role="alert" className="text-xs font-medium text-danger">
-                {maxPriceError}
-              </p>
-            ) : null}
+            <Input
+              key={query.maxPrice ?? "sin-precio"}
+              id="filtro-precio-maximo"
+              name="maxPriceMajor"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              defaultValue={maxPriceInput}
+              placeholder="Ej. 50"
+              label={`Precio máximo (${currency})`}
+              variant="subtle"
+              size="md"
+              invalid={Boolean(maxPriceError)}
+              error={maxPriceError}
+              className="tabular-nums"
+              onInput={() => {
+                if (maxPriceError) setMaxPriceError(null);
+                setPendingMaxPrice(undefined);
+              }}
+              onBlur={(event) => {
+                applyMaxPrice(
+                  event.currentTarget.value,
+                  isMaxPricePreservingTarget(event.relatedTarget),
+                );
+              }}
+            />
             <noscript>
               <p className="text-xs text-text-muted">
                 Precio máximo requiere JavaScript para aplicarse.

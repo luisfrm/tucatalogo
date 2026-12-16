@@ -1,6 +1,11 @@
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
-import type { ButtonHTMLAttributes } from "react";
+import {
+  forwardRef,
+  type ButtonHTMLAttributes,
+  type ComponentPropsWithoutRef,
+  type ReactNode,
+} from "react";
 
 import { cn } from "./cn";
 
@@ -13,11 +18,14 @@ import { cn } from "./cn";
  * - Foco visible con `--color-ring` (3:1 sobre el fondo en los 5 temas).
  * - Hover, active y disabled explícitos; `cursor-pointer` en lo clicable.
  * - `size="icon"` exige siempre un `aria-label` en el consumidor.
+ * - `loading` fuerza `disabled`, marca `aria-busy` y muestra un spinner.
+ * - `rounded` resuelve el radio por tokens (`--radius-button` por defecto,
+ *   `full` solo para pill); nunca hay radios literales.
  */
 export const buttonVariants = cva(
   [
     "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap",
-    "rounded-[var(--radius-button,var(--radius-md))] font-body font-medium select-none",
+    "font-body font-medium select-none",
     "border-[length:var(--border-width)] border-transparent",
     "transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.98]",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]",
@@ -47,6 +55,12 @@ export const buttonVariants = cva(
         lg: "h-12 px-6 text-base",
         icon: "size-11 p-0 sm:size-10",
       },
+      rounded: {
+        default: "rounded-[var(--radius-button,var(--radius-md))]",
+        full: "rounded-full",
+        md: "rounded-[var(--radius-md)]",
+        lg: "rounded-[var(--radius-lg)]",
+      },
       fullWidth: {
         true: "w-full",
         false: "",
@@ -55,6 +69,7 @@ export const buttonVariants = cva(
     defaultVariants: {
       variant: "primary",
       size: "md",
+      rounded: "default",
       fullWidth: false,
     },
   },
@@ -63,25 +78,88 @@ export const buttonVariants = cva(
 export interface ButtonProps
   extends ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
+  /**
+   * Renderiza el hijo (p. ej. un `<Link>`) como elemento interactivo. Con
+   * `asChild` se delega en el hijo: `leftIcon`/`rightIcon` y el spinner de
+   * `loading` no se renderizan y `loading`/`disabled` se comunican con
+   * `aria-busy`/`aria-disabled` (nunca con el atributo nativo `disabled`, que
+   * no aplica a enlaces).
+   */
   asChild?: boolean;
+  /** Icono a la izquierda del texto (SVG/ReactNode, sin dependencias de iconos). */
+  leftIcon?: ReactNode;
+  /** Icono a la derecha del texto. */
+  rightIcon?: ReactNode;
+  /** Estado de carga: deshabilita el botón, marca `aria-busy` y muestra spinner. */
+  loading?: boolean;
 }
 
-export function Button({
-  className,
-  variant,
-  size,
-  fullWidth,
-  asChild = false,
-  type,
-  ...props
-}: ButtonProps) {
-  const Component = asChild ? Slot : "button";
-
+function SpinnerIcon() {
   return (
-    <Component
-      className={cn(buttonVariants({ variant, size, fullWidth }), className)}
-      {...(asChild ? {} : { type: type ?? "button" })}
-      {...props}
-    />
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      viewBox="0 0 24 24"
+      className="size-4 shrink-0 animate-spin"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+    >
+      <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+    </svg>
   );
 }
+
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  {
+    className,
+    variant,
+    size,
+    rounded,
+    fullWidth,
+    asChild = false,
+    leftIcon,
+    rightIcon,
+    loading = false,
+    type,
+    disabled,
+    children,
+    ...props
+  },
+  ref,
+) {
+  const classes = cn(buttonVariants({ variant, size, rounded, fullWidth }), className);
+  const isDisabled = disabled || loading;
+
+  if (asChild) {
+    const slotProps: ComponentPropsWithoutRef<typeof Slot> = {
+      ...(props as ComponentPropsWithoutRef<typeof Slot>),
+      className: classes,
+      "aria-busy": loading || undefined,
+      "aria-disabled": isDisabled || undefined,
+    };
+    return (
+      <Slot ref={ref} {...slotProps}>
+        {children}
+      </Slot>
+    );
+  }
+
+  return (
+    <button
+      ref={ref}
+      className={classes}
+      type={type ?? "button"}
+      disabled={isDisabled}
+      aria-busy={loading || undefined}
+      {...props}
+    >
+      {loading ? <SpinnerIcon /> : leftIcon}
+      {children}
+      {rightIcon}
+    </button>
+  );
+});
+
+Button.displayName = "Button";

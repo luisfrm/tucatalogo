@@ -18,6 +18,10 @@ export const urbanSlateTheme: ThemeDefinition = defineTheme({
     "--tracking-heading": "-0.03em",
     "--radius-button": "0.125rem",
     "--radius-card": "0.25rem",
+    "--radius-input": "0.125rem",
+    "--radius-search": "0.25rem",
+    "--color-surface-container": { light: "#EEF2F6", dark: "#1F2836" },
+    "--color-surface-container-high": { light: "#E4EAF0", dark: "#253042" },
     "--font-mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
     "--hero-overlay": "linear-gradient(180deg, rgb(15 23 42 / 0.08) 0%, rgb(15 23 42 / 0.66) 100%)",
     "--bg-home": {

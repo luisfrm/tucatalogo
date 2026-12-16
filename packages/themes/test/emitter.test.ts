@@ -62,6 +62,10 @@ describe("emisor único por tema", () => {
     expect(rose).toContain("--font-mono:");
     expect(rose).toContain("--radius-card: 8px;");
     expect(rose).toContain("--radius-button: 9999px;");
+    expect(rose).toContain("--radius-input: 8px;");
+    expect(rose).toContain("--radius-search: 12px;");
+    expect(rose).toContain("--color-surface-container: #F4ECEB;");
+    expect(rose).toContain("--color-surface-container-high: #EEE7E5;");
     expect(rose).toContain("--font-heading-weight: 600;");
     expect(rose).toContain("--tracking-heading: -0.02em;");
     expect(rose).toContain("--hero-overlay:");

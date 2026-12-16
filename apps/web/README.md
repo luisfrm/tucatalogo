@@ -9,7 +9,7 @@ hacia `apps/api`.
 | Ruta | Contenido |
 | --- | --- |
 | `/` | Home tipo linktree sin chrome del storefront: logo (si hay), nombre, bio (`store.bio`, si hay) y botones-enlace apilados en orden de `sortOrder`; landmark `<main>` que ocupa al menos el viewport con el gradiente `--bg-home` a pantalla completa y el bloque `max-w-md` centrado horizontalmente y alineado arriba (sin centrado vertical, tipo Linktree, #26) (sin header, footer, barra de contacto ni toggle de modo; con contenido largo hace scroll normal); externas con `noopener noreferrer`, internas conservan `?siteId` en dev/local |
-| `/catalogo` | Única página de catálogo (layout vitrina): barra de contacto si hay dirección/teléfono, sidebar sticky de filtros ≥1024px, modal de filtros en móvil (`ResponsiveModal` de `@tucatalogo/ui`: bottom sheet de 90dvh con drag-to-close), búsqueda, orden y paginación de 24; filtrar/ordenar/buscar/limpiar conserva la posición de scroll (la paginación sí sube al inicio) |
+| `/catalogo` | Única página de catálogo (layout vitrina): H1 siempre `Catálogo`; barra de contacto si hay dirección/teléfono, header sólido sin nav Inicio/Catálogo ni hamburguesa, buscador de un solo icono, toggle de modo solo icono, sidebar sticky de filtros ≥1024px, botón `Filtros` y modal de filtros en móvil (`ResponsiveModal` de `@tucatalogo/ui`: bottom sheet de 90dvh con drag-to-close; Ordenar vive dentro del modal), orden solo en desktop, chips pill sin contadores ("Todos"), paginación de 24 y cards planas; filtrar/ordenar/buscar/limpiar conserva la posición de scroll (la paginación sí sube al inicio) |
 | `/catalogo?category=&q=&maxPrice=&sort=&page=` | Catálogo con filtros por query GET (compartible, conserva `?siteId` en dev/local); `maxPrice` en unidad mínima; `sort` = `default`, `price-asc`, `price-desc` |
 | `/productos` | Redirección permanente 301 a `/catalogo` conservando la query |
 | `/producto/:slug` | Ficha: galería, precio con la moneda de la tienda, descripción, WhatsApp |
@@ -19,13 +19,23 @@ hacia `apps/api`.
 | `/panel-admin` | Panel del dueño (login/CRUD/settings); `/panel-admin/enlaces` gestiona los enlaces de la home y settings incluye la bio y Dirección/Teléfono opcionales del contacto |
 | `/health` | Smoke del worker (no resuelve tienda) |
 
-El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), combinable con cualquier tema; los HTML solo documentan estructura y no se sirven. El shell vitrina (barra de contacto, header y footer) envuelve `/catalogo` y `/producto`; la home `/` es la excepción sin shell (#17).
+El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), combinable con cualquier tema; los HTML solo documentan estructura y no se sirven. El shell vitrina (barra de contacto, header sólido con marca, buscador y toggle de modo solo icono, footer con marca/contacto/categorías/copyright/moneda) envuelve `/catalogo` y `/producto`; la home `/` es la excepción sin shell (#17). No monta nav Inicio/Catálogo ni hamburguesa/menú móvil (#24: el patrón queda aislado en `app/components/mobile-nav-menu.tsx` sin usos, con `Link` de react-router y sin contadores).
 
 ### Filtro `Precio máximo` (`/catalogo`)
 
-- Campo numérico (`min=0`, `step=0.01`, `inputMode="decimal"`) en el sidebar de
-  escritorio y dentro del modal móvil (borrador + `Aplicar`, `Limpiar` vacía
-  el borrador sin tocar la URL), con la etiqueta `Precio máximo (<MONEDA>)`.
+- Campo de texto con `inputMode="decimal"`, placeholder de ejemplo y una sola
+  etiqueta `Precio máximo (<MONEDA>)` en el sidebar de escritorio (borde
+  `border` y radio `--radius-input`, 8px) y dentro del modal móvil (borrador +
+  footer Limpiar/Cancelar/Aplicar, `Limpiar` vacía el borrador sin tocar la
+  URL). En escritorio no hay botón Aplicar: se aplica con Enter y al perder el
+  foco (blur) solo si el valor difiere del ya aplicado. El blur navega con el
+  valor validado para cualquier objetivo (buscador, Ordenar, paginación,
+  footer, body, Tab); solo si el foco pasa a un chip de categoría del sidebar
+  (`data-preserves-pending-max-price`) difiere la navegación y los enlaces de
+  categoría conservan el valor validado pendiente (`effectiveMaxPrice`).
+  Acepta "abc" y lo rechaza con error accesible sin navegar (limpiando el
+  pendiente). La variante de chip compartida está en `app/lib/category-chips.ts`
+  (chips móviles, sidebar y radios del modal).
 - El usuario escribe en unidades de la moneda de la tienda y la URL lleva
   `?maxPrice=` en **unidad mínima** (`42` → `4200`, `38.5` → `3850`), calculado
   con `CURRENCY_MINOR_EXPONENT` sin errores de coma flotante
@@ -35,15 +45,17 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   negativo, decimal, no numérico o > `100_000_000` se descarta y no se reenvía
   al API; el catálogo responde 200 sin filtro de precio (nunca 500). El valor
   aplicado se refleja en el campo al cargar.
-- El input lleva `max` derivado del tope en la moneda de la tienda
-  (`MAX_PRICE_MINOR / 10**CURRENCY_MINOR_EXPONENT[moneda]`). Al aplicar, un
-  valor no vacío e inválido (negativo, más decimales de los permitidos o sobre
-  el tope) muestra un error accesible con `aria-invalid`, `aria-describedby` y
-  `role="alert"` junto al input, con mensaje que distingue rango y decimales
-  (`entre 0 y 1 000 000, máximo 2 decimales` según la moneda), y **no** navega
-  ni borra en silencio el filtro; vaciar el campo y aplicar sí lo quita. El
-  error se limpia en cuanto cambia la URL del catálogo (categoría, búsqueda,
-  precio…), tanto en el sidebar de escritorio como en el modal móvil.
+- El tope de la moneda de la tienda (`MAX_PRICE_MINOR /
+  10**CURRENCY_MINOR_EXPONENT[moneda]`) se valida en cliente. Al aplicar (Enter
+  o blur en escritorio; `Aplicar` en el modal), un valor no vacío e inválido
+  (texto, negativo, más decimales de los permitidos o sobre el tope) muestra un
+  error accesible con `aria-invalid`, `aria-describedby` y `role="alert"` junto
+  al input (componente `Input` de `@tucatalogo/ui`), con mensaje que distingue
+  rango y decimales (`entre 0 y 1 000 000, máximo 2 decimales` según la
+  moneda), y **no** navega ni borra en silencio el filtro; vaciar el campo y
+  aplicar sí lo quita. El error se limpia en cuanto cambia la URL del catálogo
+  (categoría, búsqueda, precio…), tanto en el sidebar de escritorio como en el
+  modal móvil.
 - **Scroll:** cambiar filtros, orden, búsqueda o limpiar en `/catalogo` es una
   navegación SPA con `preventScrollReset` (el scroll no vuelve al inicio) y el
   root no revalida su loader (`shouldRevalidate` en `root.tsx`) cuando solo
@@ -55,9 +67,17 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   Sin JS el campo `Precio máximo` no aplica filtro (el formulario del sidebar
   conserva el resto de la query y muestra un aviso `<noscript>`).
 - El badge de filtros activos del botón `Filtros` en móvil cuenta `maxPrice` como 1 filtro
-  (2 si además hay categoría). Paginación, orden, enlaces de categoría, chips,
-  buscador global, canonical y `Limpiar` conservan o quitan `maxPrice` según
-  corresponda; `/productos` y `/` lo conservan en el redirect.
+  (2 si además hay categoría) y es `aria-hidden` (no altera el nombre accesible).
+  Paginación, orden, enlaces de categoría, chips, buscador global, canonical y
+  `Limpiar` conservan o quitan `maxPrice` según corresponda; `/productos` y `/`
+  lo conservan en el redirect.
+- Chips de categoría unificados (pill `min-h-8`, "Todos", sin contadores),
+  hover con `--color-surface-container-high`, y columna `Catálogo` del footer.
+  Radios por ExtraVars: `--radius-input` (8px) para inputs y grupos
+  `[input][button]`, `--radius-search` (12px) para buscador y botón `Filtros`;
+  `--color-surface-container` es el fondo de imagen de las cards. `/panel-admin`
+  conserva su radio actual (`--radius-input` cae a `--radius-md` en la base
+  neutra de `packages/config/tailwind/theme.css`).
 
 ## Resolución de host
 

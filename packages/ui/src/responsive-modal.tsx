@@ -226,7 +226,7 @@ export function ResponsiveModalContent({
           ) : null}
           <div className="min-w-0 flex-1">
             {title ? (
-              <DialogPrimitive.Title className="font-heading text-lg leading-snug font-semibold text-[var(--color-text)]">
+              <DialogPrimitive.Title className="font-body text-lg leading-snug font-semibold text-[var(--color-text)]">
                 {title}
               </DialogPrimitive.Title>
             ) : null}

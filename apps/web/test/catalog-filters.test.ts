@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   activeFilterCount,
   categoryFilterOptions,
+  effectiveMaxPrice,
+  isMaxPricePreservingTarget,
   majorToMinor,
+  maxPriceInputMatchesApplied,
   maxPriceMajorLimit,
   minorToMajorInput,
   sortFilterOptions,
@@ -16,12 +19,59 @@ const categories = [
 ];
 
 describe("filtros del catálogo", () => {
-  it("arma las opciones de categoría con contador y la opción Todas", () => {
+  it("arma las opciones de categoría sin contadores y con la opción Todos", () => {
     expect(categoryFilterOptions(categories)).toEqual([
-      { value: null, label: "Todas" },
-      { value: "labios", label: "Labios (1)" },
-      { value: "ojos", label: "Ojos (2)" },
+      { value: null, label: "Todos" },
+      { value: "labios", label: "Labios" },
+      { value: "ojos", label: "Ojos" },
     ]);
+  });
+
+  it("decide si el precio escrito difiere del aplicado para Enter/blur", () => {
+    expect(maxPriceInputMatchesApplied("42", 4200, "USD")).toBe(true);
+    expect(maxPriceInputMatchesApplied(" 42 ", 4200, "USD")).toBe(true);
+    expect(maxPriceInputMatchesApplied("", null, "USD")).toBe(true);
+    expect(maxPriceInputMatchesApplied("  ", null, "USD")).toBe(true);
+    expect(maxPriceInputMatchesApplied("42", 5000, "USD")).toBe(false);
+    expect(maxPriceInputMatchesApplied("", 4200, "USD")).toBe(false);
+    expect(maxPriceInputMatchesApplied("abc", 4200, "USD")).toBe(false);
+    expect(maxPriceInputMatchesApplied("abc", null, "USD")).toBe(false);
+    expect(maxPriceInputMatchesApplied("38,5", 3850, "EUR")).toBe(true);
+  });
+
+  it("solo difiere el blur hacia los chips del sidebar que transportan el pendiente", () => {
+    expect(isMaxPricePreservingTarget(null)).toBe(false);
+    expect(isMaxPricePreservingTarget(undefined)).toBe(false);
+    expect(isMaxPricePreservingTarget({})).toBe(false);
+    expect(isMaxPricePreservingTarget({ closest: () => null })).toBe(false);
+    expect(
+      isMaxPricePreservingTarget({
+        closest: (selector: string) =>
+          selector.includes("data-preserves-pending-max-price") ? {} : null,
+      }),
+    ).toBe(true);
+
+    // Un enlace/botón/input normal NO difiere: el blur debe navegar.
+    expect(isMaxPricePreservingTarget({ closest: () => null })).toBe(false);
+
+    // El selector que se consulta es el atributo de chip, no cualquier interactivo.
+    const seen: string[] = [];
+    isMaxPricePreservingTarget({
+      closest: (selector: string) => {
+        seen.push(selector);
+        return null;
+      },
+    });
+    expect(seen[0]).toContain("data-preserves-pending-max-price");
+    expect(seen[0]).not.toContain("a[href]");
+  });
+
+  it("conserva el precio pendiente validado en los enlaces del sidebar", () => {
+    expect(effectiveMaxPrice(undefined, 4200)).toBe(4200);
+    expect(effectiveMaxPrice(undefined, null)).toBeNull();
+    expect(effectiveMaxPrice(5000, 4200)).toBe(5000);
+    expect(effectiveMaxPrice(0, 4200)).toBe(0);
+    expect(effectiveMaxPrice(null, 4200)).toBeNull();
   });
 
   it("cuenta solo los filtros aplicados (no el borrador ni la búsqueda)", () => {

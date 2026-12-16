@@ -18,6 +18,10 @@ export const nudeStudioTheme: ThemeDefinition = defineTheme({
     "--tracking-heading": "0.01em",
     "--radius-button": "0.1875rem",
     "--radius-card": "0.375rem",
+    "--radius-input": "0.25rem",
+    "--radius-search": "0.375rem",
+    "--color-surface-container": { light: "#F4EFE7", dark: "#2A241E" },
+    "--color-surface-container-high": { light: "#EDE5D9", dark: "#322B24" },
     "--font-mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
     "--hero-overlay": "linear-gradient(180deg, rgb(32 25 20 / 0.04) 0%, rgb(32 25 20 / 0.52) 100%)",
     "--bg-home": {
