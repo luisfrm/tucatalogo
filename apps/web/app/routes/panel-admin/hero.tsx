@@ -333,7 +333,8 @@ export default function PanelHero({ loaderData }: Route.ComponentProps) {
                         type="submit"
                         variant="ghost"
                         size="icon"
-                        disabled={pending || index === 0}
+                        disabled={index === 0}
+                        loading={pending && index !== 0}
                         aria-label="Subir slide"
                       >
                         ↑
@@ -347,7 +348,8 @@ export default function PanelHero({ loaderData }: Route.ComponentProps) {
                         type="submit"
                         variant="ghost"
                         size="icon"
-                        disabled={pending || index === loaderData.items.length - 1}
+                        disabled={index === loaderData.items.length - 1}
+                        loading={pending && index !== loaderData.items.length - 1}
                         aria-label="Bajar slide"
                       >
                         ↓
@@ -357,7 +359,7 @@ export default function PanelHero({ loaderData }: Route.ComponentProps) {
                       <input type="hidden" name="intent" value="toggle-hero" />
                       <input type="hidden" name="slideId" value={slide.id} />
                       <input type="hidden" name="isActive" value={slide.isActive ? "false" : "true"} />
-                      <Button type="submit" variant="secondary" size="sm" disabled={pending}>
+                      <Button type="submit" variant="secondary" size="sm" loading={pending}>
                         {slide.isActive ? "Ocultar" : "Mostrar"}
                       </Button>
                     </fetcher.Form>
@@ -369,6 +371,7 @@ export default function PanelHero({ loaderData }: Route.ComponentProps) {
                       intent="delete-hero"
                       fields={{ slideId: slide.id }}
                       disabled={pending}
+                      loading={pending}
                       fetcher={fetcher}
                     />
                   </div>
@@ -468,7 +471,7 @@ export default function PanelHero({ loaderData }: Route.ComponentProps) {
                       Visible en la tienda
                     </label>
                     <div>
-                      <Button type="submit" variant="secondary" size="sm" disabled={pending}>
+                      <Button type="submit" variant="secondary" size="sm" loading={pending}>
                         Guardar slide
                       </Button>
                     </div>

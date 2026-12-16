@@ -282,7 +282,7 @@ export function SettingsForm({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" disabled={pending}>Guardar cambios</Button>
+        <Button type="submit" loading={pending}>Guardar cambios</Button>
         <span className="text-xs text-text-muted">
           Los cambios de tema se ven en la tienda al guardar.
         </span>

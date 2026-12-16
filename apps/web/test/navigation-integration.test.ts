@@ -184,7 +184,8 @@ describe("PanelShell con loading de navegación (#32)", () => {
     );
     // Sidebar y header del panel siguen presentes.
     expect(html).toContain("Productos");
-    expect(html).toContain("Salir");
+    expect(html).toContain("Cerrar sesión");
+    expect(html).not.toContain("Salir");
     expect(html).toContain("<aside");
   });
 
@@ -225,10 +226,17 @@ describe("PanelShell brand y menú móvil (#39)", () => {
   it("el diálogo móvil conserva su título y «Ver tienda» sin pintar el slug", () => {
     expect(panelShellSource).not.toContain("store.slug");
     expect(panelShellSource).toContain("<DialogTitle>{store.name}</DialogTitle>");
-    expect(panelShellSource.match(/Ver tienda/g)).toHaveLength(2);
+
+    // «Ver tienda» vive en SidebarSessionActions, compartido por escritorio y diálogo móvil.
+    const actions = panelShellSource.slice(
+      panelShellSource.indexOf("function SidebarSessionActions"),
+      panelShellSource.indexOf("export function PanelShell"),
+    );
+    expect(actions).toContain("Ver tienda");
+    expect(panelShellSource.match(/<SidebarSessionActions/g)).toHaveLength(2);
 
     const mobileDialog = panelShellSource.slice(panelShellSource.indexOf("<DialogContent"));
-    expect(mobileDialog).toContain("Ver tienda");
+    expect(mobileDialog).toContain("<SidebarSessionActions");
     expect(mobileDialog).toContain("NavList");
     expect(mobileDialog).not.toContain("store.slug");
   });

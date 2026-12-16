@@ -145,6 +145,9 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
       await expect(page.getByRole("status").filter({ hasText: "Imagen añadida" })).toBeVisible({
         timeout: 60_000,
       });
+      // Alta de imagen: se limpian archivo, preview y el alt vuelve al nombre del producto.
+      await expect(page.locator("#product-image-alt")).toHaveValue("Producto E2E 1");
+      await expect(page.locator("#product-image-file")).toHaveValue("");
     }
 
     // Producto E2E 1 ya traía 1 imagen del alta; suman 3 tras estas dos subidas.
@@ -267,6 +270,14 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
       await expect(page.getByRole("status").filter({ hasText: "Slide añadido" })).toBeVisible({
         timeout: 60_000,
       });
+      // Alta de slide: textos vacíos, inputs file nativos limpios y sin previews.
+      await expect(page.locator("#hero-title")).toHaveValue("");
+      await expect(page.locator("#hero-subtitle")).toHaveValue("");
+      await expect(page.locator("#hero-cta-label")).toHaveValue("");
+      await expect(page.locator("#hero-cta-url")).toHaveValue("");
+      await expect(page.locator("#hero-desktop")).toHaveValue("");
+      await expect(page.locator("#hero-mobile")).toHaveValue("");
+      await expect(page.getByAltText("Vista previa de recorte")).toHaveCount(0);
     }
 
     await expect(page.getByText(/2 de 10 slides|2 slides/).first()).toBeVisible();
@@ -423,12 +434,75 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
 
     await page.locator("#login-email").fill(store.email);
     await page.locator("#login-password").fill(store.password);
+
+    // Durante el envío el botón conserva su nombre accesible (el spinner es
+    // aria-hidden) y marca aria-busy sin cambiar el label por "Entrando…".
+    const loginDataPattern = /\/panel-admin\/login\.data/;
+    let loginIntercepted = false;
+    await page.route(loginDataPattern, async (route) => {
+      loginIntercepted = true;
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      await route.continue();
+    });
     await page.getByRole("button", { name: "Iniciar sesión" }).click();
+    const submitButton = page.getByRole("button", { name: "Iniciar sesión", exact: true });
+    await expect(submitButton).toHaveAttribute("aria-busy", "true");
+    await expect(submitButton).toContainText("Iniciar sesión");
+    expect(loginIntercepted).toBe(true);
     await expect(page).toHaveURL(/\/panel-admin\/productos(\?|$)/, { timeout: 30_000 });
+    await page.unroute(loginDataPattern);
     expect(page.url()).not.toContain(".data");
     expect(decodeURIComponent(page.url())).not.toContain("_routes");
     expect(new URL(page.url()).search).toBe("");
-    await savePanelSession(page);
+  });
+
+  await test.step("modo del panel unificado y logout desde el sidebar (móvil y teclado)", async () => {
+    await page.goto(panelUrl(store.slug, "productos"));
+
+    const panelToggle = page.getByRole("button", { name: "Activar modo oscuro" });
+    await expect(panelToggle).toBeVisible();
+    await expect(panelToggle).toHaveText("");
+    const toggleBox = await panelToggle.boundingBox();
+    expect(toggleBox?.width).toBeGreaterThanOrEqual(40);
+    expect(toggleBox?.height).toBeGreaterThanOrEqual(40);
+    await panelToggle.click();
+    await expect(page.locator("html")).toHaveAttribute("data-color-mode", "dark");
+
+    const panelCookies = await page.context().cookies();
+    expect(
+      panelCookies.find((cookie) => cookie.name === "panel_color_mode")?.value,
+    ).toBe("dark");
+    expect(panelCookies.find((cookie) => cookie.name === "color_mode")).toBeUndefined();
+
+    // El modo del panel no toca la cookie ni el modo del storefront del mismo host.
+    await page.goto(`${base}/catalogo`);
+    await expect(page.locator("html")).toHaveAttribute("data-color-mode", "light");
+    await expect(page.getByRole("button", { name: "Activar modo oscuro" })).toBeVisible();
+
+    await page.goto(panelUrl(store.slug, "productos"));
+    await page.getByRole("button", { name: "Activar modo claro" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-color-mode", "light");
+
+    // En móvil el logout también vive en el diálogo del menú, junto a Ver tienda.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Abrir menú del panel" }).click();
+    const menu = page.getByRole("dialog");
+    await expect(menu.getByRole("link", { name: "Ver tienda", exact: true })).toBeVisible();
+    await expect(menu.getByRole("button", { name: "Cerrar sesión", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+
+    // Escritorio: «Cerrar sesión» está en el sidebar (no en el header) y
+    // responde a Enter igual que al clic; la sesión termina en el login.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const logout = page.getByRole("button", { name: "Cerrar sesión", exact: true });
+    await expect(logout).toBeVisible();
+    await expect(page.getByRole("button", { name: "Salir", exact: true })).toHaveCount(0);
+    await logout.focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/panel-admin\/login(\?|$)/, { timeout: 30_000 });
+    expect(page.url()).not.toContain(".data");
+    expect(page.url()).not.toContain("_routes");
   });
 });
 
@@ -438,6 +512,7 @@ test("recupera la contraseña de extremo a extremo", async ({ page }) => {
   const store = state.disposable;
   const newPassword = store.passwordAfterReset!;
 
+  await loginPanel(page, store.slug, store.email, store.password);
   await logoutPanel(page, store.slug);
 
   await page.goto(panelUrl(store.slug, "login"));

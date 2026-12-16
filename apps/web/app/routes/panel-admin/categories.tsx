@@ -249,7 +249,7 @@ export default function PanelCategories({ loaderData }: Route.ComponentProps) {
               />
             </Field>
             <div>
-              <Button type="submit" disabled={pending}>
+              <Button type="submit" loading={pending}>
                 Crear categoría
               </Button>
             </div>
@@ -292,7 +292,8 @@ export default function PanelCategories({ loaderData }: Route.ComponentProps) {
                             type="submit"
                             variant="ghost"
                             size="icon"
-                            disabled={pending || isFirst}
+                            disabled={isFirst}
+                            loading={pending && !isFirst}
                             aria-label={`Subir ${category.name}`}
                           >
                             ↑
@@ -306,7 +307,8 @@ export default function PanelCategories({ loaderData }: Route.ComponentProps) {
                             type="submit"
                             variant="ghost"
                             size="icon"
-                            disabled={pending || isLast}
+                            disabled={isLast}
+                            loading={pending && !isLast}
                             aria-label={`Bajar ${category.name}`}
                           >
                             ↓
@@ -320,6 +322,7 @@ export default function PanelCategories({ loaderData }: Route.ComponentProps) {
                           intent="delete"
                           fields={{ categoryId: category.id }}
                           disabled={pending}
+                          loading={pending}
                           fetcher={fetcher}
                         />
                       </div>
@@ -370,7 +373,7 @@ export default function PanelCategories({ loaderData }: Route.ComponentProps) {
                           />
                         </Field>
                         <div>
-                          <Button type="submit" variant="secondary" size="sm" disabled={pending}>
+                          <Button type="submit" variant="secondary" size="sm" loading={pending}>
                             Guardar
                           </Button>
                         </div>

@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 
+import { isCreateSuccess } from "./panel-form-reset";
+
 /**
  * Contrato único de respuesta de las actions del panel y copy en español por
  * `code`. Ninguna UI pinta el `message` crudo del API: los errores se traducen
@@ -137,7 +139,7 @@ export function panelErrorCopy(code: string | null | undefined, reason?: string 
  * formulario, nunca con otros intents del fetcher ni con errores.
  */
 export function shouldResetNewCategoryForm(data: PanelActionData | undefined): boolean {
-  return Boolean(data?.ok && data.intent === "create");
+  return isCreateSuccess(data, "create");
 }
 
 const INFRASTRUCTURE_CODES = new Set(["INTERNAL", "STORAGE_ERROR", "SERVICE_UNAVAILABLE"]);

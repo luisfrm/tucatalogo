@@ -63,7 +63,7 @@ describe("Button components API", () => {
     expect(invalid).toBeTruthy();
   });
 
-  it("renders leftIcon, rightIcon and a loading spinner that disables and marks aria-busy", () => {
+  it("renders leftIcon and rightIcon", () => {
     const icons = renderToStaticMarkup(
       createElement(
         Button,
@@ -76,14 +76,65 @@ describe("Button components API", () => {
     );
     expect(icons).toContain('data-icon="left"');
     expect(icons).toContain('data-icon="right"');
+    expect(icons).not.toContain("animate-spin");
+  });
 
+  it("loading conserva el texto y el leftIcon, deshabilita, marca aria-busy y pone el spinner a la derecha", () => {
     const loading = renderToStaticMarkup(
-      createElement(Button, { loading: true }, "Enviando"),
+      createElement(
+        Button,
+        { loading: true, leftIcon: createElement("span", { "data-icon": "left" }) },
+        "Enviando",
+      ),
     );
     expect(loading).toContain("disabled");
     expect(loading).toContain('aria-busy="true"');
-    expect(loading).toContain("animate-spin");
+    expect(loading).toContain("motion-reduce:animate-none");
+    expect(loading).toContain('aria-hidden="true"');
     expect(loading).toContain("Enviando");
+    expect(loading).toContain('data-icon="left"');
+    // El spinner va después del texto y fuera del flujo: no desplaza el label ni
+    // cambia el padding/ancho del botón (sigue con px-4, sin gap extra).
+    expect(loading.indexOf("Enviando")).toBeLessThan(loading.indexOf("animate-spin"));
+    expect(loading).toContain("relative");
+    expect(loading).toContain("absolute");
+    expect(loading).toContain("right-1");
+    expect(loading).toContain("px-4");
+    expect(loading).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
+
+  it("loading sustituye a rightIcon en su slot sin duplicar iconos", () => {
+    const loading = renderToStaticMarkup(
+      createElement(
+        Button,
+        {
+          loading: true,
+          rightIcon: createElement("span", { "data-icon": "right" }),
+        },
+        "Enviar",
+      ),
+    );
+    expect(loading).toContain("Enviar");
+    expect(loading).toContain("animate-spin");
+    expect(loading).not.toContain('data-icon="right"');
+  });
+
+  it("loading en size=icon conserva dimensiones y centra el spinner sobre el contenido", () => {
+    const iconOnly = renderToStaticMarkup(
+      createElement(
+        Button,
+        { size: "icon", loading: true, "aria-label": "Guardar" },
+        createElement("span", { "data-icon": "save" }),
+      ),
+    );
+    expect(iconOnly).toContain('aria-label="Guardar"');
+    expect(iconOnly).toContain("disabled");
+    expect(iconOnly).toContain('aria-busy="true"');
+    expect(iconOnly).toContain("animate-spin");
+    expect(iconOnly).toContain("inset-0");
+    expect(iconOnly).toContain('data-icon="save"');
+    expect(iconOnly).toContain("size-11");
+    expect(iconOnly).toContain("p-0");
   });
 
   it("exposes rounded variants resolved by tokens", () => {
