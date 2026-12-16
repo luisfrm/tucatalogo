@@ -1,0 +1,173 @@
+# ADR 0004 — Contrato único de peticiones, navegación y feedback (#20)
+
+- **Fecha:** 2026-12-16
+- **Estado:** aceptado
+- **Contexto:** hotfix del bug de redirects `.data` en `/panel-admin` y contrato
+  reusable para loaders/actions/feedback. Respeta `PLAN.md` (server-first: el
+  navegador nunca llama al API) y `AGENTS.md`.
+
+## Contexto
+
+En React Router v8 framework mode (single fetch), los submit de `<Form>` y
+`useFetcher` van a `<ruta>.data?_routes=...`. Construir un `Location` o un
+enlace de navegación desde `new URL(request.url).pathname` arrastra `.data` (y
+`_routes`), rompiendo el panel. Además había varios patrones duplicados:
+normalizadores de `.data` en el worker, `new Response` manual con `Location`,
+errores de action con `error.message` crudo del API, feedback distinto por
+pantalla y tests de action con URLs limpias que no veían esas requests.
+
+## Decisión
+
+1. **Normalización de documento (`packages/shared`)**
+   - `documentPath`/`documentUrl`/`documentPathname`/`normalizeDocumentPathname`
+     en `packages/shared/src/libs/document-path.ts`: quitan el sufijo `.data` del
+     final del pathname y el parámetro `_routes` de la query, conservando el
+     resto de query/hash. Son client-safe (sin imports de servidor).
+   - `apps/web/workers/app.ts` y `isPanelAdminPath` usan el helper compartido; no
+     hay normalizador duplicado.
+   - `apps/web/app/lib/urls.ts` (`legacyProductsRedirect`, `storefrontOrigin`),
+     `root.tsx`, `runtime.server.ts`, `panel.server.ts` (`loginRedirect`) y las
+     rutas usan `documentUrl`/`documentPath`; `withFlash` también es seguro
+     frente a `.data`/`_routes`.
+
+2. **Navegación y redirects (`apps/web`)**
+   - Los destinos se construyen con `panelHref`/`storeHref`/`catalogHref` fijos,
+     nunca desde `request.url` ni `new URL(request.url)`.
+   - `safePanelRedirect` y `sanitizeRedirectTarget` validan rutas internas
+     (rechazan `//`, esquemas externos, backslashes, controles, `..`, `.data`,
+     `_routes`, y fuera de `/panel-admin` según el caso).
+   - `redirectTo`/`redirectWithCookies` usan `redirect()` de React Router y
+     conservan `Set-Cookie`; no se construye `new Response` con `location` a
+     mano. `redirectWithCookies` se usa en login/logout; `mode.ts` usa
+     `redirect(target, { status: 303, headers: { "set-cookie": ... } })`.
+   - El storefront conserva `shouldRevalidate` del catálogo; los fetchers del
+     panel no lo alteran.
+
+3. **Motor de transporte (`packages/api-client`)**
+   - `createServerApi(runtime)` devuelve `request(path, init)` (Response cruda) y
+     `json<T>(path, init?, parse?)` (parsea JSON y lanza `ApiResponseError` en
+     non-2xx). El runtime admite service binding `API`, `API_INTERNAL_URL` local,
+     o un transporte/cliente existente para envolver dominio.
+   - Base interna `http://api.internal`; binding ausente o transporte no
+     configurado → 503 + log (`api.missing_transport`), sin intentar `fetch` ni
+     fallback a URL pública.
+   - `forwardRequestHeaders(request)` copia solo `accept`, `authorization`,
+     `content-type`, `cookie`, `origin`, `referer`, `x-requested-with`; **nunca
+     `host`**. Con body JSON se fuerza `content-type: application/json` (aunque
+     el formulario mande `application/x-www-form-urlencoded`); GET/HEAD sin body
+     no mandan `content-type` ni body; `FormData` sigue por multipart sin forzar
+     JSON.
+   - `ApiResponseError(path, status, code, options?)` extiende `ApiClientError`
+     para conservar `instanceof`, `status`, `code`, `reason`, `details`,
+     `requestId`; `parseApiErrorBody` lee el envelope anidado
+     `{error:{code,message,reason,details,requestId}}` sin leer el body dos veces
+     y mapea `details` a `fieldErrors` (`Record<string,string>`, primer mensaje
+     por campo). `code` en el envelope es el contrato estable del API.
+   - `json<T>()` sin `parse` conserva la firma genérica por compatibilidad; el
+     dominio siempre pasa un schema Zod de `packages/types` (`parse`) para
+     validar la salida en runtime. Una salida 2xx inválida lanza, nunca devuelve
+     `undefined` ni un valor degradado.
+
+4. **Mutaciones y dominio (`packages/api-client`)**
+   - `MutationResult<T>` = `{ok:true,data:T} | {ok:false,status,code,body,fieldErrors?,reason?,requestId?}`.
+   - `sendMutation<T>(runtime, request, path, method, input, parse)` serializa el
+     input JSON, reenvía las cabeceras allowlist (más contexto `storeSlug`/
+     `clientIp` del runtime si aplica), ejecuta `parse` Zod solo en éxito (lanza
+     si la salida es inválida) y en cualquier non-2xx devuelve fallo tipado con
+     `code` leído del envelope y `fieldErrors` mapeado; JSON inválido en error →
+     `code:null`, `body:null`. Un 5xx sin `code` no se convierte en éxito ni se
+     silencia; un fallo de transporte (sin binding/fetch) lanza 503 tras
+     registrar log.
+   - Todas las funciones de dominio actuales se migraron/envolvieron al motor y
+     validan su salida con schemas Zod; las subidas multipart (`FormData`)
+     siguen usando el mismo transporte sin JSON. El cliente Hono RPC y los
+     helpers legacy `readApiJson`/`readApiVoid` se conservan por compatibilidad.
+
+5. **Contrato de actions y feedback del panel (`apps/web`)**
+   - Actions que no navegan devuelven `data({ok:true, intent?, code?, ...})` o
+     `data({ok:false, intent?, code, reason?, status?, fieldErrors?}, {status})`.
+     Actions que navegan lanzan/retornan `redirect` a una ruta canónica
+     (`panelHref`), por ejemplo crear producto → ficha, borrar producto/tienda →
+     lista/eliminada, reset → login. El `?ok=` queda reservado a redirects
+     navegantes; las mutaciones con fetcher no ensucian la URL.
+   - Mutaciones que no navegan usan `useFetcher`/`fetcher.Form` (o
+     `fetcher.submit` para multipart) y revalidación automática. El aviso único
+     por respuesta usa `useMutationFeedback` + `PanelToast` accesible (`role="status"`/`"alert"`).
+     `useLatestPanelFeedback(actionData, fetcherData)` elige la respuesta más
+     reciente entre `<Form>` y fetcher para que un error no quede tapado por un
+     éxito previo ni al revés. En remontajes con ambos datos presentes gana
+     `actionData` si ambos cambiaron en el mismo render.
+   - El copy de éxito/error se resuelve en un mapa único por `code`/`reason`
+     (`app/lib/panel-feedback.ts`); la UI nunca pinta `error.message` crudo del
+     API ni `data.message` de éxito. El éxito sale solo del mapa o de un
+     `successMessage` explícito de la pantalla. Los `fieldErrors` se muestran
+     junto al campo correspondiente.
+   - Los fallos 4xx de validación/negocio se devuelven tipados para la UI; los
+     5xx/transporte se registran con `requestId` y se muestran como fallo de
+     infraestructura distinguible de la validación.
+
+6. **ErrorBoundary común (`apps/web`)**
+   - `RouteErrorView` + `resolveRouteErrorCopy`/`routeErrorStatus`/`logRouteError`
+     (`app/lib/route-error.ts`) pintan copy fijo por status: 404, 503 y genérico.
+   - La UI no renderiza `error.message`, `statusText`, `data.message`, stack ni
+     detalles internos. El diagnóstico (status/path/name/message/stack/data/
+     requestId) va solo a logs estructurados; el 404 no se registra y
+     `logRouteError` deduplica el mismo error. El único camino de log es
+     `useEffect` cliente (sin duplicar en SSR + hidratación). El root y el layout
+     del panel usan la misma vista.
+
+7. **Guardias y testing**
+   - `apps/web/test/navigation-hygiene.test.ts` escanea el código fuente de
+     `apps/web`, `apps/commercial`, `apps/console` y `apps/api/src` y falla si
+     aparece: `new URL(request.url)`, `new Response(` con `location`, `.data`
+     literal en código de app (los helpers normalizadores viven en
+     `packages/shared`), `fetch(` en módulos de `apps/web/app` o
+     componentes/rutas TSX, o `window.location`. Los tests quedan fuera del
+     glob. `fetch(` externo de librerías servidor del API (Resend/Turnstile) no
+     es componente y no está en el scope del guard.
+   - El helper de tests `actionRequest(url, init)` vive en
+     `@tucatalogo/shared/testing` (`packages/shared/src/testing/action-request.ts`):
+     es un helper **solo de tests** (no lo importa código de producción) para
+     fabricar `Request` POST con `.data` y `_routes`; todos los tests de actions
+     de `apps/*` lo usan.
+
+## Consecuencias
+
+- Sin migraciones ni cambios en el contrato público del API; el envelope
+  `{error:{code,message,reason,details,requestId}}` ya incluía `code` en
+  `errorHandler`/`notFoundHandler`.
+- Los tests de action dejan de usar URLs limpias y reproducen el `.data`
+  real del navegador; los helpers de normalización quedan fuera de `apps/*`.
+- Cualquier código nuevo con un `code` de error/éxito debe añadirlo al mapa de
+  `panel-feedback.ts`; si un componente nuevo necesita feedback no navegante,
+  debe usar `useMutationFeedback`/`PanelToast` y fetcher, no `fetch` ni
+  `window.location`.
+- `RouteErrorView` registra en cliente (el servidor ya registra 5xx/transporte
+  con `requestId` en `fail`/logs del worker); 404 no genera log.
+- El guard es un test de higiene; cualquier excepción legítima futura debe
+  documentarse aquí y acotarse en el test, no relajarse de forma global.
+
+## Checklist de revisión
+
+- [ ] ¿La URL final tras cualquier acción del panel es canónica (sin `.data` ni
+      `_routes`)? ¿Los redirects usan `panelHref`/`storeHref`/`catalogHref` y no
+      `request.url`?
+- [ ] ¿Las actions devuelven `{ok:true,...}`/`{ok:false,code,fieldErrors?}` o
+      `throw redirect(canónica)`? ¿Las mutaciones no navegantes usan
+      `useFetcher`/`fetcher.Form` + revalidación + aviso único sin `?ok=`?
+- [ ] ¿El copy de error/éxito sale del mapa por `code`/`reason` (o
+      `successMessage` explícito) y nunca de `error.message`/`data.message`?
+- [ ] ¿Los `fieldErrors` se pintan por campo y los 5xx/transporte se distinguen
+      de la validación, con `requestId` solo en logs?
+- [ ] ¿El `ErrorBoundary` usa copy fijo 404/503/genérico, no pinta detalles
+      internos y no registra 404?
+- [ ] ¿Alguna petición sale por `createServerApi`/`sendMutation` (binding o
+      `API_INTERNAL_URL`; sin binding → 503 + log; sin `host` reenviado;
+      `content-type: application/json` con body JSON; Zod en salida)?
+- [ ] ¿Los tests de action de `apps/*` usan `actionRequest` de
+      `@tucatalogo/shared/testing` (Request `.data?_routes=...`)?
+- [ ] ¿El guard `navigation-hygiene.test.ts` pasa sin excepciones nuevas no
+      documentadas?
+- [ ] ¿Los cambios de API/DB son compatibles hacia atrás y sin migraciones
+      innecesarias? ¿Se ejecutaron `pnpm test:all`, `pnpm typecheck` y
+      `pnpm exec eslint apps packages e2e --max-warnings 0`?

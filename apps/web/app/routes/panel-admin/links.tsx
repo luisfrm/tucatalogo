@@ -5,9 +5,10 @@ import {
   reorderPanelStoreLinks,
   updatePanelStoreLink,
 } from "@tucatalogo/api-client";
+import { documentUrl } from "@tucatalogo/shared";
 import { storeLinkCreateSchema, storeLinkUpdateSchema } from "@tucatalogo/types";
 import { Button, Input } from "@tucatalogo/ui";
-import { Form, data, useActionData, useNavigation } from "react-router";
+import { data, useFetcher } from "react-router";
 
 import type { Route } from "./+types/links";
 
@@ -19,19 +20,16 @@ import {
   PanelEmpty,
   PanelFlash,
   PanelPageHeader,
+  PanelToast,
 } from "~/components/panel/panel-ui";
 import {
   moveItem,
   panelFlashMessage,
   type PanelActionData,
 } from "~/lib/panel";
-import {
-  panelActionError,
-  redirectTo,
-  requirePanelContext,
-} from "~/lib/panel.server";
+import { useMutationFeedback } from "~/lib/panel-feedback";
+import { panelActionFailure, requirePanelContext } from "~/lib/panel.server";
 import { throwApiFailure } from "~/lib/runtime.server";
-import { panelHref } from "~/lib/urls";
 
 function errorsFromZod(error: { issues: { path: PropertyKey[]; message: string }[] }) {
   const fieldErrors: Record<string, string> = {};
@@ -54,7 +52,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       siteId: context.siteId,
       items: links.items,
       limit: links.limit,
-      flash: panelFlashMessage(new URL(request.url).searchParams.get("ok")),
+      flash: panelFlashMessage(documentUrl(request).searchParams.get("ok")),
     };
   } catch (error) {
     throwApiFailure(context.runtime, error, "panel.links_failed");
@@ -77,8 +75,29 @@ export async function action({ request }: Route.ActionArgs) {
     cookie: context.cookie,
     clientIp: request.headers.get("cf-connecting-ip") ?? undefined,
   };
-  const flash = (code: string) =>
-    redirectTo(panelHref("enlaces", { siteId: context.siteId, query: { ok: code } }));
+  const failure = (
+    actionIntent: string,
+    error: unknown,
+    extra: Record<string, unknown> = {},
+  ): ReturnType<typeof data> => {
+    const mapped = panelActionFailure(
+      context,
+      "panel.links_action_failed",
+      error,
+      actionIntent,
+    );
+    return data({ ...mapped, ...extra }, { status: mapped.status ?? 400 });
+  };
+  const validationFailure = (
+    actionIntent: string,
+    code: string,
+    fieldErrors: Record<string, string> = {},
+    extra: Record<string, unknown> = {},
+  ): ReturnType<typeof data> =>
+    data(
+      { ok: false as const, intent: actionIntent, code, status: 400, fieldErrors, ...extra },
+      { status: 400 },
+    );
 
   if (intent === "create") {
     const parsed = storeLinkCreateSchema.safeParse({
@@ -86,22 +105,13 @@ export async function action({ request }: Route.ActionArgs) {
       url: String(form.get("url") ?? "").trim(),
     });
     if (!parsed.success) {
-      return data(
-        {
-          ok: false as const,
-          intent,
-          formError: "Revisa los datos del enlace.",
-          fieldErrors: errorsFromZod(parsed.error),
-        },
-        { status: 400 },
-      );
+      return validationFailure(intent, "VALIDATION_ERROR", errorsFromZod(parsed.error));
     }
     try {
       await createPanelStoreLink(context.runtime.api, apiContext, parsed.data);
-      return flash("link-created");
+      return data({ ok: true as const, intent, code: "link-created" });
     } catch (error) {
-      const mapped = panelActionError(error, "No pudimos crear el enlace.");
-      return data({ ok: false as const, intent, ...mapped }, { status: mapped.status });
+      return failure(intent, error);
     }
   }
 
@@ -111,50 +121,38 @@ export async function action({ request }: Route.ActionArgs) {
       label: String(form.get("label") ?? "").trim(),
       url: String(form.get("url") ?? "").trim(),
     });
-    if (!linkId || !parsed.success) {
-      return data(
-        {
-          ok: false as const,
-          intent,
-          linkId,
-          formError: "Revisa los datos del enlace.",
-          fieldErrors: parsed.success ? {} : errorsFromZod(parsed.error),
-        },
-        { status: 400 },
-      );
+    if (!linkId) return validationFailure(intent, "MISSING_ID", {}, { linkId });
+    if (!parsed.success) {
+      return validationFailure(intent, "VALIDATION_ERROR", errorsFromZod(parsed.error), {
+        linkId,
+      });
     }
     try {
       await updatePanelStoreLink(context.runtime.api, apiContext, linkId, parsed.data);
-      return flash("link-updated");
+      return data({ ok: true as const, intent, linkId, code: "link-updated" });
     } catch (error) {
-      const mapped = panelActionError(error, "No pudimos actualizar el enlace.");
-      return data({ ok: false as const, intent, linkId, ...mapped }, { status: mapped.status });
+      return failure(intent, error, { linkId });
     }
   }
 
   if (intent === "delete") {
     const linkId = String(form.get("linkId") ?? "").trim();
-    if (!linkId || form.get("confirm") !== "eliminar") {
-      return data(
-        { ok: false as const, intent, formError: "Confirma la eliminación del enlace." },
-        { status: 400 },
-      );
+    if (!linkId) return validationFailure(intent, "MISSING_ID");
+    if (form.get("confirm") !== "eliminar") {
+      return validationFailure(intent, "CONFIRM_REQUIRED", {}, { linkId });
     }
     try {
       await deletePanelStoreLink(context.runtime.api, apiContext, linkId);
-      return flash("link-deleted");
+      return data({ ok: true as const, intent, linkId, code: "link-deleted" });
     } catch (error) {
-      const mapped = panelActionError(error, "No pudimos eliminar el enlace.");
-      return data({ ok: false as const, intent, ...mapped }, { status: mapped.status });
+      return failure(intent, error, { linkId });
     }
   }
 
   if (intent === "reorder") {
     const linkId = String(form.get("linkId") ?? "").trim();
     const direction = form.get("direction") === "up" ? "up" : "down";
-    if (!linkId) {
-      return data({ ok: false as const, intent, formError: "Falta el enlace." }, { status: 400 });
-    }
+    if (!linkId) return validationFailure(intent, "MISSING_ID");
     try {
       const current = await listPanelStoreLinks(context.runtime.api, apiContext);
       const next = moveItem(
@@ -162,30 +160,24 @@ export async function action({ request }: Route.ActionArgs) {
         linkId,
         direction,
       );
-      if (!next) {
-        return data(
-          { ok: false as const, intent, formError: "El enlace ya está en el extremo." },
-          { status: 400 },
-        );
-      }
+      if (!next) return validationFailure(intent, "REORDER_EXTREME");
       await reorderPanelStoreLinks(context.runtime.api, apiContext, { ids: next });
-      return flash("link-reordered");
+      return data({ ok: true as const, intent, code: "link-reordered" });
     } catch (error) {
-      const mapped = panelActionError(error, "No pudimos reordenar los enlaces.");
-      return data({ ok: false as const, intent, ...mapped }, { status: mapped.status });
+      return failure(intent, error);
     }
   }
 
-  return data({ ok: false as const, intent, formError: "Acción no reconocida." }, { status: 400 });
+  return validationFailure(intent, "UNKNOWN_INTENT");
 }
 
 const BUTTON_INPUT_CLASS = "font-mono";
 
 export default function PanelLinks({ loaderData }: Route.ComponentProps) {
-  const actionData = useActionData<PanelActionData>();
-  const navigation = useNavigation();
-  const pending = navigation.state === "submitting";
-  const error = actionData?.formError;
+  const fetcher = useFetcher<PanelActionData>();
+  const feedback = useMutationFeedback(fetcher.data);
+  const pending = fetcher.state !== "idle";
+  const actionData = fetcher.data && !fetcher.data.ok ? fetcher.data : undefined;
   const actionIntent = actionData?.intent;
   const createFieldErrors =
     actionIntent === "create" ? (actionData?.fieldErrors ?? {}) : {};
@@ -206,7 +198,7 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
       />
 
       <PanelFlash message={loaderData.flash} />
-      {error ? <PanelAlert tone="danger" title="La acción no se completó">{error}</PanelAlert> : null}
+      <PanelToast tone={feedback.tone} message={feedback.message} />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <PanelCard>
@@ -224,7 +216,7 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
               </PanelAlert>
             </div>
           ) : null}
-          <Form method="post" className="mt-3 flex flex-col gap-3" noValidate>
+          <fetcher.Form method="post" className="mt-3 flex flex-col gap-3" noValidate>
             <input type="hidden" name="intent" value="create" />
             <Field
               id="link-label"
@@ -267,7 +259,7 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
                 Añadir enlace
               </Button>
             </div>
-          </Form>
+          </fetcher.Form>
         </PanelCard>
 
         <div className="flex flex-col gap-3">
@@ -295,7 +287,7 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
                           <p className="truncate font-mono text-xs text-text-muted">{link.url}</p>
                         </div>
                         <div className="flex items-center gap-1">
-                          <Form method="post">
+                          <fetcher.Form method="post">
                             <input type="hidden" name="intent" value="reorder" />
                             <input type="hidden" name="linkId" value={link.id} />
                             <input type="hidden" name="direction" value="up" />
@@ -308,8 +300,8 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
                             >
                               ↑
                             </Button>
-                          </Form>
-                          <Form method="post">
+                          </fetcher.Form>
+                          <fetcher.Form method="post">
                             <input type="hidden" name="intent" value="reorder" />
                             <input type="hidden" name="linkId" value={link.id} />
                             <input type="hidden" name="direction" value="down" />
@@ -322,7 +314,7 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
                             >
                               ↓
                             </Button>
-                          </Form>
+                          </fetcher.Form>
                           <ConfirmDeleteDialog
                             triggerLabel="Eliminar"
                             title={`Eliminar “${link.label}”`}
@@ -331,6 +323,7 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
                             intent="delete"
                             fields={{ linkId: link.id }}
                             disabled={pending}
+                            fetcher={fetcher}
                           />
                         </div>
                       </div>
@@ -339,7 +332,7 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
                         <summary className="cursor-pointer text-sm font-medium text-primary">
                           Editar texto o URL
                         </summary>
-                        <Form method="post" className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-end">
+                        <fetcher.Form method="post" className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-end">
                           <input type="hidden" name="intent" value="update" />
                           <input type="hidden" name="linkId" value={link.id} />
                           <Field
@@ -386,7 +379,7 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
                               Guardar
                             </Button>
                           </div>
-                        </Form>
+                        </fetcher.Form>
                       </details>
                     </PanelCard>
                   </li>

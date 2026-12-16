@@ -2,11 +2,16 @@ import type { Currency, PanelStore } from "@tucatalogo/types";
 import type { ThemeMetadata } from "@tucatalogo/themes";
 import { Button, Input, Select, ThemeSelector } from "@tucatalogo/ui";
 import { useId, useMemo, useState } from "react";
-import { Form } from "react-router";
+import { useFetcher } from "react-router";
 
-import { buildWhatsappPreview, whatsappTemplateUsesPlaceholders, type PanelActionData } from "~/lib/panel";
+import { buildWhatsappPreview, whatsappTemplateUsesPlaceholders } from "~/lib/panel";
+import {
+  panelErrorCopy,
+  useMutationFeedback,
+  type PanelActionData,
+} from "~/lib/panel-feedback";
 
-import { Field, PanelAlert } from "./panel-ui";
+import { Field, PanelAlert, PanelToast } from "./panel-ui";
 
 /**
  * Formulario de datos de la tienda. Es cliente solo por los controles
@@ -26,12 +31,18 @@ const CURRENCY_NOTES: Record<Currency, string> = {
 export function SettingsForm({
   store,
   themes,
-  actionData,
 }: {
   store: PanelStore;
   themes: ThemeMetadata[];
-  actionData?: PanelActionData;
 }) {
+  const fetcher = useFetcher<PanelActionData>();
+  const feedback = useMutationFeedback(fetcher.data);
+  const data = fetcher.data;
+  const showFormError = data?.ok === false && data.intent === "save-store";
+  const fieldErrors = showFormError ? data.fieldErrors ?? {} : {};
+  const errorCopy = showFormError ? panelErrorCopy(data.code, data.reason) : null;
+  const showInlineError = Boolean(showFormError && errorCopy);
+  const pending = fetcher.state !== "idle";
   const [name, setName] = useState(store.name);
   const [themeId, setThemeId] = useState(store.themeId);
   const [colorModeDefault, setColorModeDefault] = useState(store.colorModeDefault);
@@ -60,16 +71,16 @@ export function SettingsForm({
     [whatsappNumber, whatsappTemplate, name, store.name],
   );
 
-  const showFormError = actionData?.intent === "save-store" && !actionData.ok;
-  const fieldErrors = showFormError ? (actionData.fieldErrors ?? {}) : {};
-
   return (
-    <Form method="post" className="flex flex-col gap-5" noValidate>
+    <fetcher.Form method="post" className="flex flex-col gap-5" noValidate>
       <input type="hidden" name="intent" value="save-store" />
 
-      {showFormError && actionData.formError ? (
+      {feedback.message && !showInlineError ? (
+        <PanelToast tone={feedback.tone} message={feedback.message} />
+      ) : null}
+      {showFormError && errorCopy ? (
         <PanelAlert tone="danger" title="No se guardaron los cambios">
-          <p>{actionData.formError}</p>
+          <p>{errorCopy}</p>
         </PanelAlert>
       ) : null}
 
@@ -271,11 +282,11 @@ export function SettingsForm({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit">Guardar cambios</Button>
+        <Button type="submit" disabled={pending}>Guardar cambios</Button>
         <span className="text-xs text-text-muted">
           Los cambios de tema se ven en la tienda al guardar.
         </span>
       </div>
-    </Form>
+    </fetcher.Form>
   );
 }

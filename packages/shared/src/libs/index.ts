@@ -21,6 +21,13 @@ export type {
   SecurityHeadersSurface,
 } from "./security-headers";
 
+export {
+  documentPath,
+  documentPathname,
+  documentUrl,
+  normalizeDocumentPathname,
+} from "./document-path";
+
 export { absoluteUrl, socialMetaDescriptors } from "./social-meta";
 export type {
   SocialImage,

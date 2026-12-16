@@ -9,6 +9,7 @@ import {
   updatePanelProductImage,
   uploadPanelProductImage,
 } from "@tucatalogo/api-client";
+import { documentUrl } from "@tucatalogo/shared";
 import {
   productImageFormSchema,
   productUpdateSchema,
@@ -16,7 +17,7 @@ import {
   type PanelProduct,
 } from "@tucatalogo/types";
 import { Button, Checkbox } from "@tucatalogo/ui";
-import { Form, Link, data, useActionData, useNavigation } from "react-router";
+import { Form, Link, data, useActionData, useFetcher, useNavigation } from "react-router";
 
 import type { Route } from "./+types/product-edit";
 
@@ -24,11 +25,11 @@ import { ProductImageUploader } from "~/components/panel/image-uploaders";
 import { ProductForm } from "~/components/panel/product-form";
 import {
   FormError,
-  PanelAlert,
   PanelCard,
   PanelEmpty,
   PanelFlash,
   PanelPageHeader,
+  PanelToast,
   StatusBadge,
 } from "~/components/panel/panel-ui";
 import {
@@ -39,7 +40,8 @@ import {
   parsePriceToMinor,
   type PanelActionData,
 } from "~/lib/panel";
-import { panelActionError, redirectTo, requirePanelContext } from "~/lib/panel.server";
+import { useLatestPanelFeedback, useMutationFeedback } from "~/lib/panel-feedback";
+import { panelActionFailure, redirectTo, requirePanelContext } from "~/lib/panel.server";
 import { productHref, panelHref } from "~/lib/urls";
 import { throwApiFailure } from "~/lib/runtime.server";
 
@@ -75,7 +77,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     currency: context.store.currency,
     product: product.value,
     categories: categories.value.items,
-    flash: panelFlashMessage(new URL(request.url).searchParams.get("ok")),
+    flash: panelFlashMessage(documentUrl(request).searchParams.get("ok")),
   };
 }
 
@@ -85,10 +87,6 @@ export function meta({ matches }: Route.MetaArgs) {
     { title: `${data?.product?.name ?? "Producto"} · Panel` },
     { name: "robots", content: "noindex, nofollow" },
   ];
-}
-
-function failure(intent: string, error: unknown, message: string): PanelActionData {
-  return { ok: false, intent, ...panelActionError(error, message) };
 }
 
 function imageFromForm(form: FormData, field: string): File | null {
@@ -101,25 +99,29 @@ export async function action({ request, params }: Route.ActionArgs) {
   const apiContext = apiContextFor(context, request);
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
-  const baseUrl = new URL(request.url);
-  const flash = (code: string) => {
-    const next = new URL(baseUrl.toString());
-    next.searchParams.set("ok", code);
-    return `${next.pathname}${next.search}`;
+  const failure = (actionIntent: string, error: unknown): ReturnType<typeof data> => {
+    const mapped = panelActionFailure(
+      context,
+      "panel.product_edit_failed",
+      error,
+      actionIntent,
+    );
+    return data(mapped, { status: mapped.status ?? 400 });
   };
+  const validationFailure = (
+    actionIntent: string,
+    code: string,
+    fieldErrors: Record<string, string> = {},
+  ): ReturnType<typeof data> =>
+    data(
+      { ok: false as const, intent: actionIntent, code, status: 400, fieldErrors },
+      { status: 400 },
+    );
 
   if (intent === "update") {
     const price = parsePriceToMinor(String(form.get("price") ?? ""), context.store.currency);
     if (!price.ok) {
-      return data(
-        {
-          ok: false as const,
-          intent: "product-edit",
-          formError: "Revisa los datos del producto.",
-          fieldErrors: { priceMinor: price.error },
-        },
-        { status: 400 },
-      );
+      return validationFailure("product-edit", "VALIDATION_ERROR", { priceMinor: price.error });
     }
 
     const categoryId = String(form.get("categoryId") ?? "").trim();
@@ -138,15 +140,7 @@ export async function action({ request, params }: Route.ActionArgs) {
         const key = issue.path.map(String).join(".") || "name";
         if (!fieldErrors[key]) fieldErrors[key] = issue.message;
       }
-      return data(
-        {
-          ok: false as const,
-          intent: "product-edit",
-          formError: "Revisa los datos del producto.",
-          fieldErrors,
-        },
-        { status: 400 },
-      );
+      return validationFailure("product-edit", "VALIDATION_ERROR", fieldErrors);
     }
 
     try {
@@ -160,10 +154,9 @@ export async function action({ request, params }: Route.ActionArgs) {
           });
         }
       }
-      return redirectTo(flash("product-updated"));
+      return data({ ok: true as const, intent: "product-edit", code: "product-updated" });
     } catch (error) {
-      const mapped = panelActionError(error, "No pudimos actualizar el producto.");
-      return data({ ok: false as const, intent: "product-edit", ...mapped }, { status: mapped.status });
+      return failure("product-edit", error);
     }
   }
 
@@ -172,52 +165,31 @@ export async function action({ request, params }: Route.ActionArgs) {
       await setPanelProductStatus(context.runtime.api, apiContext, params.id, {
         isActive: form.get("isActive") === "true",
       });
-      return redirectTo(flash("product-status"));
+      return data({ ok: true as const, intent, code: "product-status" });
     } catch (error) {
-      return data(failure(intent, error, "No pudimos cambiar la visibilidad."), { status: 400 });
+      return failure(intent, error);
     }
   }
 
   if (intent === "delete-product") {
-    if (form.get("confirm") !== "eliminar") {
-      return data(
-        { ok: false, intent, formError: "Marca la confirmación para eliminar el producto." },
-        { status: 400 },
-      );
-    }
+    if (form.get("confirm") !== "eliminar") return validationFailure(intent, "CONFIRM_REQUIRED");
     try {
       await deletePanelProduct(context.runtime.api, apiContext, params.id);
       return redirectTo(panelHref("productos", { siteId: context.siteId, query: { ok: "product-deleted" } }));
     } catch (error) {
-      return data(failure(intent, error, "No pudimos eliminar el producto."), { status: 400 });
+      return failure(intent, error);
     }
   }
 
   if (intent === "upload-image") {
     const full = imageFromForm(form, "full");
     const thumb = imageFromForm(form, "thumb");
-    if (!full || !thumb) {
-      return data(
-        { ok: false, intent, formError: "Falta la imagen o su miniatura. Vuelve a elegir el archivo." },
-        { status: 400 },
-      );
-    }
+    if (!full || !thumb) return validationFailure(intent, "IMAGE_MISSING");
     if (full.type !== "image/webp" || thumb.type !== "image/webp") {
-      return data(
-        {
-          ok: false,
-          intent,
-          formError:
-            "La imagen debe llegar ya convertida a WebP por el navegador. No aceptamos JPG/PNG directos.",
-        },
-        { status: 400 },
-      );
+      return validationFailure(intent, "IMAGE_TYPE_INVALID");
     }
     if (full.size > IMAGE_INPUT_MAX_BYTES || thumb.size > IMAGE_INPUT_MAX_BYTES) {
-      return data(
-        { ok: false, intent, formError: "La imagen supera el máximo de 2 MB." },
-        { status: 400 },
-      );
+      return validationFailure(intent, "IMAGE_TOO_LARGE");
     }
 
     const parsedFields = productImageFormSchema.safeParse({
@@ -226,14 +198,9 @@ export async function action({ request, params }: Route.ActionArgs) {
       height: form.get("height") ?? undefined,
     });
     if (!parsedFields.success) {
-      return data(
-        {
-          ok: false,
-          intent,
-          formError: parsedFields.error.issues[0]?.message ?? "Revisa el texto alternativo.",
-        },
-        { status: 400 },
-      );
+      return validationFailure(intent, "VALIDATION_ERROR", {
+        alt: parsedFields.error.issues[0]?.message ?? "Revisa el texto alternativo.",
+      });
     }
 
     const upload = new FormData();
@@ -245,25 +212,22 @@ export async function action({ request, params }: Route.ActionArgs) {
 
     try {
       await uploadPanelProductImage(context.runtime.api, apiContext, params.id, upload);
-      return data({ ok: true as const, intent, message: "Imagen añadida." });
+      return data({ ok: true as const, intent, code: "image-uploaded" });
     } catch (error) {
-      return data(failure(intent, error, "No pudimos subir la imagen."), { status: 400 });
+      return failure(intent, error);
     }
   }
 
   if (intent === "delete-image") {
     const imageId = String(form.get("imageId") ?? "");
     if (!imageId || form.get("confirm") !== "eliminar") {
-      return data(
-        { ok: false, intent, formError: "Confirma la eliminación de la imagen." },
-        { status: 400 },
-      );
+      return validationFailure(intent, "CONFIRM_REQUIRED");
     }
     try {
       await deletePanelProductImage(context.runtime.api, apiContext, params.id, imageId);
-      return data({ ok: true as const, intent, message: "Imagen eliminada." });
+      return data({ ok: true as const, intent, code: "image-deleted" });
     } catch (error) {
-      return data(failure(intent, error, "No pudimos eliminar la imagen."), { status: 400 });
+      return failure(intent, error);
     }
   }
 
@@ -271,16 +235,15 @@ export async function action({ request, params }: Route.ActionArgs) {
     const imageId = String(form.get("imageId") ?? "");
     const alt = String(form.get("alt") ?? "").trim();
     if (!imageId || alt.length === 0) {
-      return data(
-        { ok: false, intent, formError: "Describe la imagen antes de guardar." },
-        { status: 400 },
-      );
+      return validationFailure(intent, "VALIDATION_ERROR", {
+        alt: "Describe la imagen antes de guardar.",
+      });
     }
     try {
       await updatePanelProductImage(context.runtime.api, apiContext, params.id, imageId, { alt });
-      return data({ ok: true as const, intent, message: "Texto alternativo actualizado." });
+      return data({ ok: true as const, intent, code: "image-updated" });
     } catch (error) {
-      return data(failure(intent, error, "No pudimos actualizar la imagen."), { status: 400 });
+      return failure(intent, error);
     }
   }
 
@@ -294,20 +257,15 @@ export async function action({ request, params }: Route.ActionArgs) {
         imageId,
         direction,
       );
-      if (!next) {
-        return data(
-          { ok: false, intent, formError: "La imagen ya está en el extremo." },
-          { status: 400 },
-        );
-      }
+      if (!next) return validationFailure(intent, "REORDER_EXTREME");
       await reorderPanelProductImages(context.runtime.api, apiContext, params.id, { ids: next });
-      return data({ ok: true as const, intent, message: "Orden de imágenes actualizado." });
+      return data({ ok: true as const, intent, code: "images-reordered" });
     } catch (error) {
-      return data(failure(intent, error, "No pudimos reordenar las imágenes."), { status: 400 });
+      return failure(intent, error);
     }
   }
 
-  return data({ ok: false, intent, formError: "Acción no reconocida." }, { status: 400 });
+  return validationFailure(intent, "UNKNOWN_INTENT");
 }
 
 function ImageRow({
@@ -321,6 +279,9 @@ function ImageRow({
   total: number;
   pending: boolean;
 }) {
+  const fetcher = useFetcher<PanelActionData>();
+  const feedback = useMutationFeedback(fetcher.data);
+  const pendingAction = pending || fetcher.state !== "idle";
   return (
     <li className="flex flex-col gap-2 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border bg-surface p-2">
       <a href={image.fullUrl} target="_blank" rel="noreferrer" className="block">
@@ -336,7 +297,7 @@ function ImageRow({
         {image.width}×{image.height} px · orden {image.sortOrder}
       </p>
 
-      <Form method="post" className="flex items-end gap-1.5">
+      <fetcher.Form method="post" className="flex items-end gap-1.5">
         <input type="hidden" name="intent" value="update-image" />
         <input type="hidden" name="imageId" value={image.id} />
         <label className="min-w-0 flex-1 text-xs">
@@ -349,14 +310,15 @@ function ImageRow({
             className="block h-9 w-full rounded-[var(--radius-sm)] border-[length:var(--border-width)] border-border-strong bg-surface px-2 text-base sm:text-xs focus-visible:border-[var(--color-ring)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
           />
         </label>
-        <Button type="submit" variant="ghost" size="sm" disabled={pending}>
+        <Button type="submit" variant="ghost" size="sm" disabled={pendingAction}>
           Guardar
         </Button>
-      </Form>
+      </fetcher.Form>
+      {feedback.fieldErrors.alt ? <FormError message={feedback.fieldErrors.alt} /> : null}
 
       <div className="flex items-center justify-between gap-1">
         <div className="flex gap-1">
-          <Form method="post">
+          <fetcher.Form method="post">
             <input type="hidden" name="intent" value="reorder-images" />
             <input type="hidden" name="imageId" value={image.id} />
             <input type="hidden" name="direction" value="up" />
@@ -364,13 +326,13 @@ function ImageRow({
               type="submit"
               variant="ghost"
               size="icon"
-              disabled={pending || index === 0}
+              disabled={pendingAction || index === 0}
               aria-label={`Subir imagen ${index + 1}`}
             >
               ↑
             </Button>
-          </Form>
-          <Form method="post">
+          </fetcher.Form>
+          <fetcher.Form method="post">
             <input type="hidden" name="intent" value="reorder-images" />
             <input type="hidden" name="imageId" value={image.id} />
             <input type="hidden" name="direction" value="down" />
@@ -378,12 +340,12 @@ function ImageRow({
               type="submit"
               variant="ghost"
               size="icon"
-              disabled={pending || index === total - 1}
+              disabled={pendingAction || index === total - 1}
               aria-label={`Bajar imagen ${index + 1}`}
             >
               ↓
             </Button>
-          </Form>
+          </fetcher.Form>
         </div>
 
         <details className="relative">
@@ -391,7 +353,7 @@ function ImageRow({
             Eliminar
           </summary>
           <div className="absolute right-0 z-20 mt-1 w-64 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border bg-surface p-3 shadow-[var(--shadow-lg)]">
-            <Form method="post" className="flex flex-col gap-2">
+            <fetcher.Form method="post" className="flex flex-col gap-2">
               <input type="hidden" name="intent" value="delete-image" />
               <input type="hidden" name="imageId" value={image.id} />
               <p className="text-xs">Se borrarán el archivo y su miniatura.</p>
@@ -408,25 +370,26 @@ function ImageRow({
                 />
                 Confirmo que quiero eliminar esta imagen.
               </label>
-              <Button type="submit" variant="danger" size="sm" disabled={pending}>
+              <Button type="submit" variant="danger" size="sm" disabled={pendingAction}>
                 Eliminar imagen
               </Button>
-            </Form>
+            </fetcher.Form>
           </div>
         </details>
       </div>
+      {feedback.message ? <PanelToast tone={feedback.tone} message={feedback.message} /> : null}
     </li>
   );
 }
 
 export default function PanelProductEdit({ loaderData }: Route.ComponentProps) {
-  const actionData = useActionData<typeof action>();
+  const actionData = useActionData<typeof action>() as PanelActionData | undefined;
   const navigation = useNavigation();
+  const fetcher = useFetcher<PanelActionData>();
+  const feedback = useLatestPanelFeedback(actionData, fetcher.data);
   const product = loaderData.product;
   const images = product.images;
-  const pending = navigation.state === "submitting";
-  const error = actionData && "formError" in actionData ? actionData.formError : null;
-  const success = actionData && "message" in actionData ? actionData.message : null;
+  const pending = navigation.state === "submitting" || fetcher.state !== "idle";
 
   return (
     <div className="flex flex-col gap-5">
@@ -455,8 +418,7 @@ export default function PanelProductEdit({ loaderData }: Route.ComponentProps) {
       />
 
       <PanelFlash message={loaderData.flash} />
-      {error ? <PanelAlert tone="danger" title="La acción no se completó">{error}</PanelAlert> : null}
-      {!error && success ? <PanelAlert tone="success" title={success} /> : null}
+      <PanelToast tone={feedback.tone} message={feedback.message} />
 
       <PanelCard>
         <h2 className="font-heading text-base font-semibold">Datos del producto</h2>
@@ -466,7 +428,6 @@ export default function PanelProductEdit({ loaderData }: Route.ComponentProps) {
             product={product}
             categories={loaderData.categories}
             currency={loaderData.currency}
-            actionData={actionData}
           />
         </div>
       </PanelCard>
@@ -479,13 +440,13 @@ export default function PanelProductEdit({ loaderData }: Route.ComponentProps) {
               La primera imagen es la portada del producto en el catálogo.
             </p>
           </div>
-          <Form method="post">
+          <fetcher.Form method="post">
             <input type="hidden" name="intent" value="toggle-status" />
             <input type="hidden" name="isActive" value={product.isActive ? "false" : "true"} />
             <Button type="submit" variant="secondary" size="sm" disabled={pending}>
               {product.isActive ? "Ocultar en la tienda" : "Mostrar en la tienda"}
             </Button>
-          </Form>
+          </fetcher.Form>
         </div>
 
         {images.length === 0 ? (
@@ -562,9 +523,9 @@ export default function PanelProductEdit({ loaderData }: Route.ComponentProps) {
         </details>
       </PanelCard>
 
-      {actionData && "fieldErrors" in actionData && actionData.fieldErrors ? (
+      {Object.keys(feedback.fieldErrors).length > 0 ? (
         <div className="sr-only">
-          {Object.entries(actionData.fieldErrors).map(([field, message]) => (
+          {Object.entries(feedback.fieldErrors).map(([field, message]) => (
             <FormError key={field} message={message} />
           ))}
         </div>

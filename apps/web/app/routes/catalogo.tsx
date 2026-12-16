@@ -1,4 +1,5 @@
 import { listPublicCategories, listPublicProducts } from "@tucatalogo/api-client";
+import { documentUrl } from "@tucatalogo/shared";
 import type { PublicProductList } from "@tucatalogo/types";
 import { Button } from "@tucatalogo/ui";
 import { Link, useRouteLoaderData } from "react-router";
@@ -35,7 +36,7 @@ const EMPTY_PRODUCTS: PublicProductList = {
 
 export async function loader({ request }: Route.LoaderArgs) {
   const { slug, siteId, runtime } = resolveStoreQuery(request);
-  const query = readCatalogQuery(new URL(request.url));
+  const query = readCatalogQuery(documentUrl(request));
 
   const [productsResult, categoriesResult] = await Promise.allSettled([
     listPublicProducts(runtime.api, slug, {

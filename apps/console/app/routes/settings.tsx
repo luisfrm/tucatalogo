@@ -9,6 +9,7 @@ import {
   twoFactorEnableSchema,
   type TwoFactorEnableResponse,
 } from "@tucatalogo/types";
+import { documentUrl } from "@tucatalogo/shared";
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@tucatalogo/ui";
 import { useEffect, useState } from "react";
 import { data, Form, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
@@ -41,7 +42,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const api = getApi();
   const context = apiContext(request);
   const session = await requireConsoleSession(api, context);
-  const url = new URL(request.url);
+  const url = documentUrl(request);
   const status = url.searchParams.get("estado");
 
   return data(

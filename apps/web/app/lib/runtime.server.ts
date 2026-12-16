@@ -8,6 +8,7 @@ import {
   readStoreSession,
   type ApiClient,
 } from "@tucatalogo/api-client";
+import { documentUrl } from "@tucatalogo/shared";
 import type { PanelStore, PublicStore } from "@tucatalogo/types";
 import { data } from "react-router";
 
@@ -48,7 +49,7 @@ export interface RequestRuntime {
 
 export function createRequestRuntime(request: Request): RequestRuntime {
   const requestId = crypto.randomUUID();
-  const url = new URL(request.url);
+  const url = documentUrl(request);
 
   const rawEnvironment = env.ENVIRONMENT;
   if (!isAppEnvironment(rawEnvironment)) {
@@ -97,7 +98,7 @@ export interface StoreRequest {
 
 /** Resuelve slug + superficie y traduce los rechazos a 400/404. */
 export function resolveStoreRequest(request: Request, runtime: RequestRuntime): StoreRequest {
-  const url = new URL(request.url);
+  const url = documentUrl(request);
   const siteId = url.searchParams.get("siteId");
   const resolution = resolveStoreSlug(url.hostname, runtime.appDomain, {
     siteId,
@@ -286,7 +287,7 @@ export function healthRootData(request: Request): RootData {
     mode: "light",
     theme: null,
     adminCss: null,
-    canonicalBase: new URL(request.url).origin,
+    canonicalBase: documentUrl(request).origin,
   };
 }
 

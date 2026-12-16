@@ -1,4 +1,5 @@
 import { checkStoreSlug } from "@tucatalogo/api-client";
+import { documentUrl } from "@tucatalogo/shared";
 import { slugCheckInputSchema } from "@tucatalogo/types";
 
 import type { Route } from "./+types/registro.slug-check";
@@ -14,7 +15,7 @@ import { getApi } from "~/lib/api";
  * transporte se responde como 503 explícito (nunca un "disponible" falso).
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const url = new URL(request.url);
+  const url = documentUrl(request);
   const parsed = slugCheckInputSchema.safeParse({
     slug: url.searchParams.get("slug") ?? "",
   });

@@ -3,8 +3,10 @@ import { Outlet, useRouteLoaderData } from "react-router";
 import type { Route } from "./+types/app-layout";
 
 import { PanelShell } from "~/components/panel/panel-shell";
+import { RouteErrorView } from "~/components/route-error";
 import { requirePanelContext } from "~/lib/panel.server";
 import type { RootData } from "~/lib/store-context";
+import { panelHref } from "~/lib/urls";
 
 /**
  * Layout protegido: valida sesión en el loader (nunca en el cliente) y pinta
@@ -42,5 +44,15 @@ export default function PanelAppLayout({ loaderData }: Route.ComponentProps) {
     >
       <Outlet />
     </PanelShell>
+  );
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  const root = useRouteLoaderData<RootData>("root");
+  return (
+    <RouteErrorView
+      error={error}
+      homeHref={panelHref("", { siteId: root?.siteId ?? null })}
+    />
   );
 }

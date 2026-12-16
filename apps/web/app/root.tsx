@@ -1,5 +1,4 @@
 import {
-  isRouteErrorResponse,
   Links,
   Meta,
   Outlet,
@@ -12,12 +11,14 @@ import {
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 
 import { listPublicCategories } from "@tucatalogo/api-client";
+import { documentUrl } from "@tucatalogo/shared";
 import type { PublicCategory } from "@tucatalogo/types";
 
 import type { Route } from "./+types/root";
 import "./app.css";
 
 import { NavigationProgress } from "~/components/navigation-progress";
+import { RouteErrorView } from "~/components/route-error";
 import { StorefrontShell } from "~/components/storefront-shell";
 import { shouldRevalidateRoot } from "~/lib/catalog-navigation";
 import { resolveColorMode, resolvePanelColorMode } from "~/lib/color-mode";
@@ -44,7 +45,7 @@ import { homeHref, legacyProductsRedirect, storefrontOrigin } from "~/lib/urls";
  * `/health` no resuelve tienda (smoke del worker, §13.6).
  */
 export async function loader({ request }: Route.LoaderArgs): Promise<RootData> {
-  const url = new URL(request.url);
+  const url = documentUrl(request);
   if (url.pathname === "/health") {
     return healthRootData(request);
   }
@@ -280,47 +281,10 @@ export default function App() {
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   const data = useRouteLoaderData<RootData>("root");
-
-  let status = 500;
-  let title = "Algo salió mal";
-  let message = "No pudimos completar la solicitud. Inténtalo de nuevo.";
-  let requestId: string | undefined;
-
-  if (isRouteErrorResponse(error)) {
-    status = error.status;
-    const payload = error.data as { message?: unknown; requestId?: unknown } | undefined;
-    const detail = typeof payload?.message === "string" ? payload.message : undefined;
-    if (typeof payload?.requestId === "string") requestId = payload.requestId;
-
-    if (status === 404) {
-      title = "Página no encontrada";
-      message = detail ?? "La página que buscas no existe.";
-    } else {
-      title = status >= 500 ? "El catálogo no está disponible" : "No pudimos completar la solicitud";
-      message = detail ?? message;
-    }
-  } else if (error instanceof Error && import.meta.env.DEV) {
-    message = error.message;
-  }
-
   return (
-    <main className="mx-auto flex min-h-[70vh] w-full max-w-xl flex-col justify-center gap-3 px-6 py-16">
-      <p className="text-sm font-medium uppercase tracking-widest text-text-muted">{status}</p>
-      <h1 className="font-heading text-2xl font-semibold sm:text-3xl">{title}</h1>
-      <p className="text-text-muted">{message}</p>
-      {requestId ? (
-        <p className="text-xs text-text-muted">
-          Referencia: <code className="font-mono">{requestId}</code>
-        </p>
-      ) : null}
-      {data?.store ? (
-        <a
-          className="mt-2 text-sm font-medium text-primary underline underline-offset-4"
-          href={homeHref({ siteId: data.siteId })}
-        >
-          Volver al inicio
-        </a>
-      ) : null}
-    </main>
+    <RouteErrorView
+      error={error}
+      homeHref={data?.store ? homeHref({ siteId: data.siteId }) : "/"}
+    />
   );
 }

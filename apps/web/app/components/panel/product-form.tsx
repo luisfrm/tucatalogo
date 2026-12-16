@@ -1,7 +1,7 @@
 import type { Currency, PanelCategory, PanelProduct } from "@tucatalogo/types";
 import { Button, Checkbox, Input, Select, Textarea } from "@tucatalogo/ui";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Form, Link, useNavigation, useSubmit } from "react-router";
+import { Form, Link, useFetcher, useNavigation, useSubmit } from "react-router";
 
 import { normalizeProductImage, validateSourceImage } from "~/lib/image-normalize";
 import {
@@ -9,11 +9,15 @@ import {
   formatMinorForInput,
   parsePriceToMinor,
   slugifyCatalogName,
-  type PanelActionData,
 } from "~/lib/panel";
+import {
+  panelErrorCopy,
+  useMutationFeedback,
+  type PanelActionData,
+} from "~/lib/panel-feedback";
 import { formatStorePrice } from "~/lib/price";
 
-import { Field, PanelAlert } from "./panel-ui";
+import { Field, PanelAlert, PanelToast } from "./panel-ui";
 
 /**
  * Formulario compartido de alta/edición. El precio se escribe en decimal y el
@@ -36,6 +40,9 @@ export function ProductForm({
   const id = useId();
   const submit = useSubmit();
   const navigation = useNavigation();
+  const editFetcher = useFetcher<PanelActionData>();
+  const editFeedback = useMutationFeedback(mode === "edit" ? editFetcher.data : undefined);
+  const activeActionData = mode === "edit" ? editFetcher.data : actionData;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(product?.name ?? "");
   const [slug, setSlug] = useState(product?.slug ?? "");
@@ -50,7 +57,9 @@ export function ProductForm({
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
   const [clientError, setClientError] = useState<string | null>(null);
   const [normalizing, setNormalizing] = useState(false);
-  const submitting = normalizing || navigation.state !== "idle";
+  const submitting =
+    normalizing ||
+    (mode === "edit" ? editFetcher.state !== "idle" : navigation.state !== "idle");
 
   useEffect(() => {
     return () => {
@@ -61,11 +70,15 @@ export function ProductForm({
   }, [stagedImages]);
 
   useEffect(() => {
-    if (mode === "create" && actionData && actionData.ok === false) {
+    if (mode === "create" && activeActionData && activeActionData.ok === false) {
       setNormalizing(false);
       setUploadStatus(null);
     }
-  }, [actionData, mode]);
+  }, [activeActionData, mode]);
+
+  useEffect(() => {
+    if (mode === "edit" && product) setIsActive(product.isActive);
+  }, [mode, product]);
 
   function handleSelectImages(event: React.ChangeEvent<HTMLInputElement>) {
     setClientError(null);
@@ -144,36 +157,53 @@ export function ProductForm({
     [price, currencyOrDefault],
   );
   const effectiveSlug = slugTouched ? slug : slugifyCatalogName(name);
-  const showError = actionData && actionData.ok === false && actionData.intent === `product-${mode}`;
-  const fieldErrors = showError ? actionData.fieldErrors ?? {} : {};
-
-  return (
-    <Form
-      method="post"
-      encType="multipart/form-data"
-      onSubmit={handleSubmit}
-      className="flex flex-col gap-4"
-      noValidate
-    >
+  const showError =
+    activeActionData &&
+    activeActionData.ok === false &&
+    activeActionData.intent === `product-${mode}`;
+  const fieldErrors = showError ? activeActionData.fieldErrors ?? {} : {};
+  const actionError = showError
+    ? panelErrorCopy(activeActionData.code, activeActionData.reason)
+    : null;
+  const showInlineError = Boolean(showError && actionError);
+  const formProps = {
+    method: "post" as const,
+    encType: "multipart/form-data" as const,
+    onSubmit: handleSubmit,
+    className: "flex flex-col gap-4",
+    noValidate: true,
+  };
+  const formContent = (
+    <>
+      {mode === "edit" && editFeedback.message && !showInlineError ? (
+        <PanelToast tone={editFeedback.tone} message={editFeedback.message} />
+      ) : null}
       <input type="hidden" name="intent" value={mode === "create" ? "create" : "update"} />
 
-      {showError && actionData.formError ? (
+      {showError && actionError ? (
         <PanelAlert
           tone="danger"
           title={
-            actionData.createdProductHref
+            activeActionData.createdProductHref
               ? "El producto se creó, pero falló una imagen"
               : "No se guardó el producto"
           }
           action={
-            actionData.createdProductHref ? (
+            activeActionData.createdProductHref ? (
               <Button asChild variant="secondary" size="sm">
-                <Link to={actionData.createdProductHref}>Ir al producto</Link>
+                <Link to={activeActionData.createdProductHref}>Ir al producto</Link>
               </Button>
             ) : undefined
           }
         >
-          <p>{actionData.formError}</p>
+          <p>{actionError}</p>
+          {Object.entries(fieldErrors)
+            .filter(([field]) => field !== "name" && field !== "slug")
+            .map(([field, message]) => (
+              <p key={field} className="mt-1 text-xs">
+                {message}
+              </p>
+            ))}
         </PanelAlert>
       ) : null}
 
@@ -375,6 +405,12 @@ export function ProductForm({
             : "Las imágenes se gestionan debajo de este formulario."}
         </span>
       </div>
-    </Form>
+    </>
+  );
+
+  return mode === "edit" ? (
+    <editFetcher.Form {...formProps}>{formContent}</editFetcher.Form>
+  ) : (
+    <Form {...formProps}>{formContent}</Form>
   );
 }

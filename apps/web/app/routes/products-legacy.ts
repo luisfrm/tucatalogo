@@ -16,6 +16,6 @@ export async function loader({ request }: Route.LoaderArgs) {
   const store = await fetchPublicStoreOrNull(runtime, slug);
   if (!store) throw notFound();
 
-  const target = legacyProductsRedirect(new URL(request.url));
+  const target = legacyProductsRedirect(request);
   throw redirect(target.location, { status: target.status });
 }

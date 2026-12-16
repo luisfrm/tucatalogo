@@ -1,3 +1,4 @@
+import { documentUrl } from "@tucatalogo/shared";
 import { Link } from "react-router";
 
 import type { Route } from "./+types/eliminada";
@@ -10,7 +11,7 @@ import { panelHref } from "~/lib/urls";
  * existen. No hay enlaces que asuman una tienda viva.
  */
 export async function loader({ request }: Route.LoaderArgs) {
-  const url = new URL(request.url);
+  const url = documentUrl(request);
   return { siteId: url.searchParams.get("siteId") };
 }
 

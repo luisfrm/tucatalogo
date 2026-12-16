@@ -1,3 +1,4 @@
+import { documentUrl } from "@tucatalogo/shared";
 import { Button, buttonVariants, cn } from "@tucatalogo/ui";
 import { data, Form, Link, useLoaderData } from "react-router";
 
@@ -21,7 +22,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const context = apiContext(request);
   const session = await requireConsoleSession(api, context);
 
-  const url = new URL(request.url);
+  const url = documentUrl(request);
   const filters = readStoreFilters(url.searchParams);
   const list = await listConsoleStores(api, context, filters);
 

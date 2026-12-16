@@ -1,4 +1,5 @@
 import { loginStore } from "@tucatalogo/api-client";
+import { documentUrl } from "@tucatalogo/shared";
 import { storeLoginSchema } from "@tucatalogo/types";
 import { Button, Input, PasswordInput } from "@tucatalogo/ui";
 import { Form, Link, data, useActionData, useNavigation, useSearchParams } from "react-router";
@@ -7,10 +8,10 @@ import type { Route } from "./+types/login";
 
 import { Field, PanelAlert, PanelCard } from "~/components/panel/panel-ui";
 import { panelFlashMessage } from "~/lib/panel";
+import { panelErrorCopy } from "~/lib/panel-feedback";
 import {
-  actionErrorResponse,
   hasPanelSession,
-  panelActionError,
+  panelActionFailure,
   panelLoginTarget,
   redirectWithCookies,
 } from "~/lib/panel.server";
@@ -19,7 +20,7 @@ import { panelHref } from "~/lib/urls";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const { slug, siteId, runtime } = resolveStoreQuery(request);
-  const url = new URL(request.url);
+  const url = documentUrl(request);
 
   if (await hasPanelSession(request)) {
     return redirectWithCookies(
@@ -61,7 +62,8 @@ export async function action({ request }: Route.ActionArgs) {
       {
         ok: false as const,
         intent: "login",
-        formError: "Revisa los datos.",
+        code: "VALIDATION_ERROR",
+        status: 400,
         fieldErrors,
         values: { email: raw.email },
       },
@@ -77,30 +79,23 @@ export async function action({ request }: Route.ActionArgs) {
     });
 
     const target = panelLoginTarget(
-      new URL(request.url).searchParams.get("redirectTo"),
+      documentUrl(request).searchParams.get("redirectTo"),
       siteId,
     );
     return redirectWithCookies(target, result.setCookies);
   } catch (error) {
-    const mapped = panelActionError(error, "No pudimos iniciar sesión. Inténtalo de nuevo.");
-    return actionErrorResponse(
-      {
-        ...mapped,
-        formError:
-          mapped.status === 403
-            ? "Ese email no es el dueño de esta tienda."
-            : mapped.status === 401
-              ? "Email o contraseña incorrectos."
-              : mapped.formError,
-      },
-      { email: raw.email },
+    const mapped = panelActionFailure({ runtime }, "panel.login_failed", error, "login");
+    return data(
+      { ...mapped, values: { email: raw.email } },
+      { status: mapped.status ?? 400 },
     );
   }
 }
 
 interface LoginActionData {
   ok?: boolean;
-  formError?: string;
+  code?: string;
+  reason?: string;
   fieldErrors?: Record<string, string>;
   values?: { email?: string };
 }
@@ -111,6 +106,8 @@ export default function PanelLogin({ loaderData }: Route.ComponentProps) {
   const [searchParams] = useSearchParams();
   const pending = navigation.state === "submitting";
   const fieldErrors = actionData?.ok === false ? actionData.fieldErrors ?? {} : {};
+  const errorCopy =
+    actionData?.ok === false ? panelErrorCopy(actionData.code, actionData.reason) : null;
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 px-4 py-10">
@@ -134,9 +131,9 @@ export default function PanelLogin({ loaderData }: Route.ComponentProps) {
             value={searchParams.get("redirectTo") ?? ""}
           />
 
-          {actionData?.ok === false && actionData.formError ? (
+          {errorCopy ? (
             <PanelAlert tone="danger" title="No pudimos entrar">
-              <p>{actionData.formError}</p>
+              <p>{errorCopy}</p>
             </PanelAlert>
           ) : null}
 

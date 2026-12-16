@@ -5,9 +5,10 @@ import {
   reorderPanelProducts,
   setPanelProductStatus,
 } from "@tucatalogo/api-client";
+import { documentUrl } from "@tucatalogo/shared";
 import type { PanelProductList, ProductStatusInput, ReorderInput } from "@tucatalogo/types";
 import { Button, Select } from "@tucatalogo/ui";
-import { Form, Link, data, useActionData, useNavigation } from "react-router";
+import { Form, Link, data, useActionData, useFetcher, useNavigation } from "react-router";
 
 import type { Route } from "./+types/products";
 
@@ -15,12 +16,12 @@ import {
   ConfirmDeleteDialog,
   Field,
   FormError,
-  PanelAlert,
   PanelCard,
   PanelEmpty,
   PanelFlash,
   PanelPageHeader,
   PanelPagination,
+  PanelToast,
   StatusBadge,
 } from "~/components/panel/panel-ui";
 import {
@@ -29,10 +30,10 @@ import {
   panelFlashMessage,
   productStatusLabel,
   readPanelProductsQuery,
-  withFlash,
   type PanelActionData,
 } from "~/lib/panel";
-import { panelActionError, requirePanelContext } from "~/lib/panel.server";
+import { useLatestPanelFeedback } from "~/lib/panel-feedback";
+import { panelActionFailure, redirectTo, requirePanelContext } from "~/lib/panel.server";
 import { formatStorePrice } from "~/lib/price";
 import { throwApiFailure } from "~/lib/runtime.server";
 import { panelHref } from "~/lib/urls";
@@ -67,7 +68,8 @@ async function allProductIds(
 
 export async function loader({ request }: Route.LoaderArgs) {
   const context = await requirePanelContext(request);
-  const query = readPanelProductsQuery(new URL(request.url));
+  const url = documentUrl(request);
+  const query = readPanelProductsQuery(url);
   const apiContext = {
     storeSlug: context.slug,
     cookie: context.cookie,
@@ -115,7 +117,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       name: category.name,
       productCount: category.productCount,
     })),
-    flash: panelFlashMessage(new URL(request.url).searchParams.get("ok")),
+    flash: panelFlashMessage(url.searchParams.get("ok")),
   };
 }
 
@@ -138,71 +140,64 @@ export async function action({ request }: Route.ActionArgs) {
     cookie: context.cookie,
     clientIp: request.headers.get("cf-connecting-ip") ?? undefined,
   };
-  const flashUrl = (code: string) => withFlash(new URL(request.url), code);
-  const failure = (error: unknown, message: string): PanelActionData => ({
-    ok: false,
-    intent,
-    ...panelActionError(error, message),
-  });
+  const failure = (error: unknown, _message?: string): ReturnType<typeof data> => {
+    const mapped = panelActionFailure(context, "panel.products_action_failed", error, intent);
+    return data(mapped, { status: mapped.status ?? 400 });
+  };
+  const validationFailure = (code: string, fieldErrors: Record<string, string> = {}): ReturnType<typeof data> =>
+    data({ ok: false as const, intent, code, status: 400, fieldErrors }, { status: 400 });
 
   if (intent === "toggle") {
-    if (!productId) return data(failure(new Error("missing id"), "No encontramos el producto."), { status: 400 });
+    if (!productId) return validationFailure("MISSING_ID");
     const input: ProductStatusInput = { isActive: form.get("isActive") === "true" };
     try {
       await setPanelProductStatus(context.runtime.api, apiContext, productId, input);
-      return new Response(null, { status: 303, headers: { location: flashUrl("product-status") } });
+      return data({ ok: true as const, intent, code: "product-status" });
     } catch (error) {
-      return data(failure(error, "No pudimos cambiar la visibilidad del producto."), { status: 400 });
+      return failure(error, "No pudimos cambiar la visibilidad del producto.");
     }
   }
 
   if (intent === "delete") {
-    if (!productId) return data(failure(new Error("missing id"), "No encontramos el producto."), { status: 400 });
-    if (form.get("confirm") !== "eliminar") {
-      return data(
-        { ok: false, intent, formError: "Marca la confirmación para eliminar el producto." },
-        { status: 400 },
-      );
-    }
+    if (!productId) return validationFailure("MISSING_ID");
+    if (form.get("confirm") !== "eliminar") return validationFailure("CONFIRM_REQUIRED");
     try {
       await deletePanelProduct(context.runtime.api, apiContext, productId);
-      return new Response(null, { status: 303, headers: { location: flashUrl("product-deleted") } });
+      return redirectTo(
+        panelHref("productos", { siteId: context.siteId, query: { ok: "product-deleted" } }),
+      );
     } catch (error) {
-      return data(failure(error, "No pudimos eliminar el producto."), { status: 400 });
+      return failure(error, "No pudimos eliminar el producto.");
     }
   }
 
   if (intent === "reorder") {
     const direction = form.get("direction") === "up" ? "up" : "down";
-    if (!productId) return data(failure(new Error("missing id"), "No encontramos el producto."), { status: 400 });
+    if (!productId) return validationFailure("MISSING_ID");
     try {
       const ids = await allProductIds(context, request);
       const next = moveItem(ids, productId, direction);
-      if (!next) {
-        return data(
-          { ok: false, intent, formError: "El producto ya está en el extremo del listado." },
-          { status: 400 },
-        );
-      }
+      if (!next) return validationFailure("REORDER_EXTREME");
       const input: ReorderInput = { ids: next };
       await reorderPanelProducts(context.runtime.api, apiContext, input);
-      return new Response(null, { status: 303, headers: { location: flashUrl("product-reordered") } });
+      return data({ ok: true as const, intent, code: "product-reordered" });
     } catch (error) {
-      return data(failure(error, "No pudimos reordenar los productos."), { status: 400 });
+      return failure(error, "No pudimos reordenar los productos.");
     }
   }
 
-  return data({ ok: false, intent, formError: "Acción no reconocida." }, { status: 400 });
+  return validationFailure("UNKNOWN_INTENT");
 }
 
 export default function PanelProducts({ loaderData }: Route.ComponentProps) {
-  const actionData = useActionData<typeof action>();
+  const actionData = useActionData<typeof action>() as PanelActionData | undefined;
   const navigation = useNavigation();
-  const pending = navigation.state === "submitting";
+  const fetcher = useFetcher<PanelActionData>();
+  const feedback = useLatestPanelFeedback(actionData, fetcher.data);
+  const pending = navigation.state === "submitting" || fetcher.state !== "idle";
   const { query, categories, items, page, pageSize, total, hasMore, siteId, flash } = loaderData;
   const categoryById = new Map(categories.map((category) => [category.id, category.name]));
   const hasFilters = Boolean(query.q || query.category || query.status !== "all");
-  const actionError = actionData && "formError" in actionData ? actionData.formError : null;
   const outOfRange = items.length === 0 && total > 0 && page > 1;
 
   return (
@@ -224,7 +219,7 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
       />
 
       <PanelFlash message={flash} />
-      {actionError ? <PanelAlert tone="danger" title="La acción no se completó">{actionError}</PanelAlert> : null}
+      <PanelToast tone={feedback.tone} message={feedback.message} />
 
       <PanelCard as="div">
         <Form method="get" className="grid gap-3 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
@@ -363,7 +358,7 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1">
-                          <Form method="post">
+                          <fetcher.Form method="post">
                             <input type="hidden" name="intent" value="reorder" />
                             <input type="hidden" name="productId" value={product.id} />
                             <input type="hidden" name="direction" value="up" />
@@ -376,8 +371,8 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
                             >
                               ↑
                             </Button>
-                          </Form>
-                          <Form method="post">
+                          </fetcher.Form>
+                          <fetcher.Form method="post">
                             <input type="hidden" name="intent" value="reorder" />
                             <input type="hidden" name="productId" value={product.id} />
                             <input type="hidden" name="direction" value="down" />
@@ -390,7 +385,7 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
                             >
                               ↓
                             </Button>
-                          </Form>
+                          </fetcher.Form>
                         </div>
                       </td>
                       <td className="px-4 py-3">
@@ -398,14 +393,14 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
                           <Button asChild variant="secondary" size="sm">
                             <Link to={panelHref(`productos/${product.id}`, { siteId })}>Editar</Link>
                           </Button>
-                          <Form method="post">
+                          <fetcher.Form method="post">
                             <input type="hidden" name="intent" value="toggle" />
                             <input type="hidden" name="productId" value={product.id} />
                             <input type="hidden" name="isActive" value={product.isActive ? "false" : "true"} />
                             <Button type="submit" variant="ghost" size="sm" disabled={pending}>
                               {product.isActive ? "Ocultar" : "Mostrar"}
                             </Button>
-                          </Form>
+                          </fetcher.Form>
                           <ConfirmDeleteDialog
                             triggerLabel="Eliminar"
                             title={`Eliminar “${product.name}”`}
@@ -463,14 +458,14 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
                       <Button asChild variant="secondary" size="sm">
                         <Link to={panelHref(`productos/${product.id}`, { siteId })}>Editar</Link>
                       </Button>
-                      <Form method="post">
+                      <fetcher.Form method="post">
                         <input type="hidden" name="intent" value="toggle" />
                         <input type="hidden" name="productId" value={product.id} />
                         <input type="hidden" name="isActive" value={product.isActive ? "false" : "true"} />
                         <Button type="submit" variant="ghost" size="sm" disabled={pending}>
                           {product.isActive ? "Ocultar" : "Mostrar"}
                         </Button>
-                      </Form>
+                      </fetcher.Form>
                       <ConfirmDeleteDialog
                         triggerLabel="Eliminar"
                         title={`Eliminar “${product.name}”`}
@@ -482,7 +477,7 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
                       />
                     </div>
                     <div className="flex items-center gap-1">
-                      <Form method="post">
+                      <fetcher.Form method="post">
                         <input type="hidden" name="intent" value="reorder" />
                         <input type="hidden" name="productId" value={product.id} />
                         <input type="hidden" name="direction" value="up" />
@@ -495,8 +490,8 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
                         >
                           ↑
                         </Button>
-                      </Form>
-                      <Form method="post">
+                      </fetcher.Form>
+                      <fetcher.Form method="post">
                         <input type="hidden" name="intent" value="reorder" />
                         <input type="hidden" name="productId" value={product.id} />
                         <input type="hidden" name="direction" value="down" />
@@ -509,7 +504,7 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
                         >
                           ↓
                         </Button>
-                      </Form>
+                      </fetcher.Form>
                     </div>
                   </div>
                 </PanelCard>
@@ -529,9 +524,9 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
         </>
       )}
 
-      {actionData && "fieldErrors" in actionData && actionData.fieldErrors ? (
+      {Object.keys(feedback.fieldErrors).length > 0 ? (
         <div className="sr-only">
-          {Object.entries(actionData.fieldErrors).map(([field, message]) => (
+          {Object.entries(feedback.fieldErrors).map(([field, message]) => (
             <FormError key={field} message={message} />
           ))}
         </div>

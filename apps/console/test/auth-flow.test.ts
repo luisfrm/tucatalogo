@@ -1,4 +1,5 @@
 import { ApiClientError } from "@tucatalogo/api-client";
+import { actionRequest } from "@tucatalogo/shared/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const apiMocks = vi.hoisted(() => ({
@@ -41,7 +42,7 @@ interface Unwrapped {
 function post(entries: Record<string, string>, path = "/"): Request {
   const form = new FormData();
   for (const [key, value] of Object.entries(entries)) form.set(key, value);
-  return new Request(`http://console.test${path}`, { method: "POST", body: form });
+  return actionRequest(`http://console.test${path}`, { method: "POST", body: form });
 }
 
 async function runAction(action: unknown, request: Request): Promise<Unwrapped> {

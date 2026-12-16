@@ -1,3 +1,5 @@
+// Motor único de peticiones: `createServerApi` para lecturas (`request`/`json`)
+// y `sendMutation` con `MutationResult<T>` para mutaciones JSON tipadas.
 export {
   ApiTransportError,
   SERVICE_BINDING_BASE_URL,
@@ -10,11 +12,38 @@ export type {
   ApiTransportOptions,
 } from "./transport";
 
+export {
+  ApiClientError,
+  ApiResponseError,
+  apiResponseErrorFromResponse,
+  parseApiErrorBody,
+} from "./errors";
+export type { ApiResponseErrorOptions, ParsedApiError } from "./errors";
+
+export {
+  applyParser,
+  createServerApi,
+  forwardRequestHeaders,
+  sendMutation,
+} from "./server-api";
+export type {
+  ApiParser,
+  MutationFailure,
+  MutationResult,
+  Parseable,
+  ServerApi,
+  ServerApiApiContext,
+  ServerApiBody,
+  ServerApiClient,
+  ServerApiLogger,
+  ServerApiRequestInit,
+  ServerApiRuntime,
+} from "./server-api";
+
 export { createApiClient } from "./client";
 export type { ApiClient, HonoRpcClient } from "./client";
 
 export {
-  ApiClientError,
   apiHeaders,
   apiSetCookies,
   copyApiSetCookies,

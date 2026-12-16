@@ -3,6 +3,7 @@ import {
   listPanelHero,
   listPanelProducts,
 } from "@tucatalogo/api-client";
+import { documentUrl } from "@tucatalogo/shared";
 import { isThemeImplemented } from "@tucatalogo/themes";
 import { Button } from "@tucatalogo/ui";
 import { Link } from "react-router";
@@ -104,7 +105,7 @@ export async function loader({ request }: Route.LoaderArgs) {
         cta: "Elegir tema",
       },
     ],
-    flash: panelFlashMessage(new URL(request.url).searchParams.get("ok")),
+    flash: panelFlashMessage(documentUrl(request).searchParams.get("ok")),
   };
 }
 

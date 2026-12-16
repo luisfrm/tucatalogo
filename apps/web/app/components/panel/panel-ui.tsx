@@ -10,9 +10,10 @@ import {
   Button,
   cn,
 } from "@tucatalogo/ui";
-import type { ReactNode } from "react";
-import { Form, Link } from "react-router";
+import { useEffect, useState, type ReactNode } from "react";
+import { Form, Link, type FetcherWithComponents } from "react-router";
 
+import type { PanelActionData } from "~/lib/panel-feedback";
 import { panelHref, totalPages } from "~/lib/urls";
 
 /**
@@ -238,6 +239,36 @@ export function PanelFlash({ message }: { message: string | null }) {
   );
 }
 
+/** Aviso accesible único por respuesta de una mutación (toast inline). */
+export function PanelToast({
+  tone = "success",
+  message,
+}: {
+  tone?: "success" | "danger";
+  message: string | null;
+}) {
+  if (!message) return null;
+  return (
+    <div
+      role={tone === "danger" ? "alert" : "status"}
+      aria-live="polite"
+      className={cn(
+        "rounded-[var(--radius-md)] border-[length:var(--border-width)] bg-surface px-3 py-2 text-sm text-text",
+        tone === "danger" ? "border-danger/50" : "border-success/50",
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "mr-1.5 inline-block size-2 rounded-full align-middle",
+          tone === "danger" ? "bg-danger" : "bg-success",
+        )}
+      />
+      {message}
+    </div>
+  );
+}
+
 export function PanelPagination({
   page,
   pageSize,
@@ -318,6 +349,7 @@ export function ConfirmDeleteDialog({
   intent,
   fields,
   disabled,
+  fetcher,
 }: {
   triggerLabel?: string;
   title: string;
@@ -326,9 +358,38 @@ export function ConfirmDeleteDialog({
   intent: string;
   fields?: Record<string, string>;
   disabled?: boolean;
+  fetcher?: FetcherWithComponents<PanelActionData>;
 }) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (fetcher?.data?.ok && fetcher.data.intent === intent) setOpen(false);
+  }, [fetcher?.data, intent]);
+
+  const content = (
+    <>
+      <input type="hidden" name="intent" value={intent} />
+      <input type="hidden" name="confirm" value="eliminar" />
+      {fields
+        ? Object.entries(fields).map(([key, value]) => (
+            <input key={key} type="hidden" name={key} value={value} />
+          ))
+        : null}
+      <AlertDialogFooter>
+        <AlertDialogCancel asChild>
+          <Button type="button" variant="secondary" size="md">
+            Cancelar
+          </Button>
+        </AlertDialogCancel>
+        <Button type="submit" variant="danger" size="md" disabled={disabled}>
+          {confirmLabel}
+        </Button>
+      </AlertDialogFooter>
+    </>
+  );
+
   return (
-    <AlertDialog>
+    <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger asChild>
         <Button type="button" variant="ghost" size="sm" className="text-danger hover:bg-surface-2" disabled={disabled}>
           {triggerLabel}
@@ -339,25 +400,15 @@ export function ConfirmDeleteDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
-        <Form method="post" className="mt-2">
-          <input type="hidden" name="intent" value={intent} />
-          <input type="hidden" name="confirm" value="eliminar" />
-          {fields
-            ? Object.entries(fields).map(([key, value]) => (
-                <input key={key} type="hidden" name={key} value={value} />
-              ))
-            : null}
-          <AlertDialogFooter>
-            <AlertDialogCancel asChild>
-              <Button type="button" variant="secondary" size="md">
-                Cancelar
-              </Button>
-            </AlertDialogCancel>
-            <Button type="submit" variant="danger" size="md" disabled={disabled}>
-              {confirmLabel}
-            </Button>
-          </AlertDialogFooter>
-        </Form>
+        {fetcher ? (
+          <fetcher.Form method="post" className="mt-2">
+            {content}
+          </fetcher.Form>
+        ) : (
+          <Form method="post" className="mt-2">
+            {content}
+          </Form>
+        )}
       </AlertDialogContent>
     </AlertDialog>
   );
