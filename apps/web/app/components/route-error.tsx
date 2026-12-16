@@ -1,11 +1,12 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { Link, useLocation } from "react-router";
 
-import { resolveRouteErrorCopy, routeErrorDiagnostics, routeErrorStatus } from "~/lib/route-error";
+import { logRouteError, resolveRouteErrorCopy, routeErrorStatus } from "~/lib/route-error";
 
 /**
  * Vista común de error de ruta: copy fijo por status (404/503/genérico) y
- * diagnóstico (status/message/stack/requestId) solo en logs, una vez.
+ * diagnóstico (status/message/stack/requestId) solo en logs, una vez por vista
+ * (404 no se registra). El único camino de log es `logRouteError` en cliente.
  */
 export function RouteErrorView({
   error,
@@ -17,32 +18,10 @@ export function RouteErrorView({
   const location = useLocation();
   const status = routeErrorStatus(error);
   const copy = resolveRouteErrorCopy(status);
-  const logged = useRef(false);
-
-  if (typeof window === "undefined" && !logged.current) {
-    logged.current = true;
-    console.error(
-      JSON.stringify({
-        level: "error",
-        app: "web",
-        event: "route.error",
-        ...routeErrorDiagnostics(error, location.pathname),
-      }),
-    );
-  }
 
   useEffect(() => {
-    if (logged.current) return;
-    logged.current = true;
-    console.error(
-      JSON.stringify({
-        level: "error",
-        app: "web",
-        event: "route.error",
-        ...routeErrorDiagnostics(error, location.pathname),
-      }),
-    );
-  }, [error, location.pathname]);
+    logRouteError(error, location.pathname, status);
+  }, [error, location.pathname, status]);
 
   return (
     <main className="mx-auto flex min-h-[70vh] w-full max-w-xl flex-col justify-center gap-3 px-6 py-16">

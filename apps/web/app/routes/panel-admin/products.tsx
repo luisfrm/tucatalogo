@@ -32,7 +32,7 @@ import {
   readPanelProductsQuery,
   type PanelActionData,
 } from "~/lib/panel";
-import { useMutationFeedback } from "~/lib/panel-feedback";
+import { useLatestPanelFeedback } from "~/lib/panel-feedback";
 import { panelActionFailure, redirectTo, requirePanelContext } from "~/lib/panel.server";
 import { formatStorePrice } from "~/lib/price";
 import { throwApiFailure } from "~/lib/runtime.server";
@@ -193,9 +193,7 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
   const actionData = useActionData<typeof action>() as PanelActionData | undefined;
   const navigation = useNavigation();
   const fetcher = useFetcher<PanelActionData>();
-  const actionFeedback = useMutationFeedback(actionData);
-  const fetcherFeedback = useMutationFeedback(fetcher.data);
-  const feedback = fetcher.data ? fetcherFeedback : actionFeedback;
+  const feedback = useLatestPanelFeedback(actionData, fetcher.data);
   const pending = navigation.state === "submitting" || fetcher.state !== "idle";
   const { query, categories, items, page, pageSize, total, hasMore, siteId, flash } = loaderData;
   const categoryById = new Map(categories.map((category) => [category.id, category.name]));
@@ -526,9 +524,9 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
         </>
       )}
 
-      {actionData && "fieldErrors" in actionData && actionData.fieldErrors ? (
+      {Object.keys(feedback.fieldErrors).length > 0 ? (
         <div className="sr-only">
-          {Object.entries(actionData.fieldErrors).map(([field, message]) => (
+          {Object.entries(feedback.fieldErrors).map(([field, message]) => (
             <FormError key={field} message={message} />
           ))}
         </div>

@@ -34,6 +34,33 @@ export function routeErrorStatus(error: unknown): number {
   return 500;
 }
 
+/** 404 no se registra: es un error esperado de navegación. */
+export function shouldLogRouteError(status: number): boolean {
+  return status !== 404;
+}
+
+const loggedErrors = new WeakSet<object>();
+
+/**
+ * Único punto de log del ErrorBoundary: omite 404 y evita repetir el mismo
+ * error (p. ej. re-renders/StrictMode). Incluye requestId solo en el log.
+ */
+export function logRouteError(error: unknown, path: string, status: number): void {
+  if (!shouldLogRouteError(status)) return;
+  if (typeof error === "object" && error !== null) {
+    if (loggedErrors.has(error)) return;
+    loggedErrors.add(error);
+  }
+  console.error(
+    JSON.stringify({
+      level: "error",
+      app: "web",
+      event: "route.error",
+      ...routeErrorDiagnostics(error, path),
+    }),
+  );
+}
+
 export interface RouteErrorDiagnostics {
   status: number;
   statusText?: string;

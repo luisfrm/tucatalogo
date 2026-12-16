@@ -9,6 +9,7 @@ export interface PanelActionSuccess {
   ok: true;
   intent?: string;
   code?: string;
+  /** Solo para compatibilidad; la UI no pinta este texto del servidor. */
   message?: string;
   linkId?: string;
   categoryId?: string;
@@ -155,6 +156,30 @@ export interface UseMutationFeedbackOptions {
   onError?: (data: PanelActionFailure) => void;
 }
 
+/** Deriva el feedback visible de una respuesta (sin usar `data.message`). */
+export function mutationFeedbackFor(
+  data: PanelActionData | undefined,
+  options: UseMutationFeedbackOptions = {},
+): MutationFeedback {
+  if (!data) {
+    return { tone: "success", message: null, fieldErrors: {}, isInfrastructure: false };
+  }
+
+  if (data.ok) {
+    const message =
+      options.successMessage ??
+      panelSuccessCopy(options.successCode ?? data.code ?? null);
+    return { tone: "success", message, fieldErrors: {}, isInfrastructure: false };
+  }
+
+  return {
+    tone: "danger",
+    message: panelErrorCopy(data.code, data.reason),
+    fieldErrors: data.fieldErrors ?? {},
+    isInfrastructure: isInfrastructureFailure(data),
+  };
+}
+
 /**
  * Deriva el aviso de una respuesta de action/fetcher y dispara callbacks una
  * sola vez por respuesta. El éxito/error se muestra una vez (no se duplica
@@ -175,23 +200,63 @@ export function useMutationFeedback(
     else optionsRef.current.onError?.(data);
   }, [data]);
 
-  if (!data) {
-    return { tone: "success", message: null, fieldErrors: {}, isInfrastructure: false };
-  }
+  return mutationFeedbackFor(data, options);
+}
 
-  if (data.ok) {
-    const message =
-      options.successMessage ??
-      panelSuccessCopy(options.successCode ?? data.code ?? null) ??
-      data.message ??
-      null;
-    return { tone: "success", message, fieldErrors: {}, isInfrastructure: false };
-  }
+export interface FeedbackSourceState {
+  action?: PanelActionData;
+  fetcher?: PanelActionData;
+  active?: "action" | "fetcher";
+}
 
-  return {
-    tone: "danger",
-    message: panelErrorCopy(data.code, data.reason),
-    fieldErrors: data.fieldErrors ?? {},
-    isInfrastructure: isInfrastructureFailure(data),
+export interface SelectedFeedbackSource extends FeedbackSourceState {
+  data?: PanelActionData;
+}
+
+/**
+ * Elige el feedback de la respuesta más reciente entre `<Form>` (`actionData`)
+ * y `useFetcher` (`fetcherData`) por identidad de respuesta. Así un error de
+ * `<Form>` no queda tapado por un éxito previo del fetcher y viceversa.
+ */
+export function selectLatestFeedbackSource(
+  previous: FeedbackSourceState,
+  actionData: PanelActionData | undefined,
+  fetcherData: PanelActionData | undefined,
+): SelectedFeedbackSource {
+  const actionChanged = actionData !== previous.action;
+  const fetcherChanged = fetcherData !== previous.fetcher;
+  let active = previous.active;
+
+  if (actionChanged && actionData) active = "action";
+  else if (fetcherChanged && fetcherData) active = "fetcher";
+
+  const data =
+    active === "fetcher"
+      ? fetcherData
+      : active === "action"
+        ? actionData
+        : fetcherData ?? actionData;
+
+  return { action: actionData, fetcher: fetcherData, active, data };
+}
+
+/** Hook para páginas que mezclan `<Form>` (`useActionData`) y `useFetcher`. */
+export function useLatestPanelFeedback(
+  actionData: PanelActionData | undefined,
+  fetcherData: PanelActionData | undefined,
+  options: UseMutationFeedbackOptions = {},
+): MutationFeedback & { data: PanelActionData | undefined; source: "action" | "fetcher" | undefined } {
+  const stateRef = useRef<FeedbackSourceState>({
+    action: undefined,
+    fetcher: undefined,
+    active: undefined,
+  });
+  const selected = selectLatestFeedbackSource(stateRef.current, actionData, fetcherData);
+  stateRef.current = {
+    action: selected.action,
+    fetcher: selected.fetcher,
+    active: selected.active,
   };
+  const feedback = useMutationFeedback(selected.data, options);
+  return { ...feedback, data: selected.data, source: selected.active };
 }

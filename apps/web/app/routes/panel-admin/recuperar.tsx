@@ -71,7 +71,6 @@ export async function action({ request }: Route.ActionArgs) {
     ok: true as const,
     intent: "forgot",
     code: "forgot-sent",
-    message: GENERIC_MESSAGE,
     values: { email: rawEmail },
   });
 }
@@ -80,7 +79,6 @@ interface ForgotActionData {
   ok?: boolean;
   code?: string;
   reason?: string;
-  message?: string;
   fieldErrors?: Record<string, string>;
   values?: { email?: string };
 }
@@ -97,7 +95,7 @@ export default function PanelForgotPassword({ loaderData }: Route.ComponentProps
   const sent = actionData?.ok === true;
   const sentMessage =
     actionData?.ok === true
-      ? panelSuccessCopy(actionData.code) ?? actionData.message ?? GENERIC_MESSAGE
+      ? panelSuccessCopy(actionData.code) ?? GENERIC_MESSAGE
       : null;
 
   return (

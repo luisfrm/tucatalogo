@@ -35,7 +35,7 @@ import {
 } from "~/lib/panel";
 import {
   panelErrorCopy,
-  useMutationFeedback,
+  useLatestPanelFeedback,
 } from "~/lib/panel-feedback";
 import {
   panelActionFailure,
@@ -248,19 +248,10 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
   const actionData = useActionData<typeof action>() as PanelActionData | undefined;
   const navigation = useNavigation();
   const fetcher = useFetcher<PanelActionData>();
-  const actionFeedback = useMutationFeedback(actionData);
-  const fetcherFeedback = useMutationFeedback(fetcher.data);
-  const feedback = fetcher.data ? fetcherFeedback : actionFeedback;
+  const feedback = useLatestPanelFeedback(actionData, fetcher.data);
   const pending = navigation.state === "submitting" || fetcher.state !== "idle";
   const { store } = loaderData;
-  const fieldErrors = {
-    ...(fetcher.data && !fetcher.data.ok && fetcher.data.intent === "suspend"
-      ? fetcher.data.fieldErrors ?? {}
-      : {}),
-    ...(actionData && !actionData.ok && actionData.intent === "delete-store"
-      ? actionData.fieldErrors ?? {}
-      : {}),
-  };
+  const fieldErrors = feedback.fieldErrors;
   const suspended = store.status === "suspended";
   const suspendedByAdmin = suspended && store.suspendedBy === "admin";
 
@@ -462,9 +453,9 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
         </details>
       </PanelCard>
 
-      {Object.keys(actionFeedback.fieldErrors).length > 0 ? (
+      {Object.keys(feedback.fieldErrors).length > 0 ? (
         <div className="sr-only">
-          {Object.entries(actionFeedback.fieldErrors).map(([field, message]) => (
+          {Object.entries(feedback.fieldErrors).map(([field, message]) => (
             <FormError key={field} message={message} />
           ))}
         </div>
