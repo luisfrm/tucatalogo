@@ -238,7 +238,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <style data-admin-tokens dangerouslySetInnerHTML={{ __html: data.adminCss }} />
         ) : null}
       </head>
-      <body className="min-h-screen bg-bg font-body text-text antialiased">
+      {/* #28: `min-h-dvh` (no `min-h-screen`/`100vh`), que en móvil real con
+          barra de URL visible es mayor que `innerHeight` y reintroduciría scroll en la home. */}
+      <body className="min-h-dvh bg-bg font-body text-text antialiased">
         <NavigationProgress />
         {children}
         <ScrollRestoration />

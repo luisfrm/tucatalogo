@@ -15,9 +15,13 @@
     text-size-adjust: 100%;
   }
 
-  /* Las fuentes self-hosted se precargan desde el tema; sin descargas extra. */
+  /*
+   * Las fuentes self-hosted se precargan desde el tema; sin descargas extra.
+   * `100dvh` y no `100vh` (#28): en móvil real con barra de URL visible
+   * `100vh > innerHeight` y reintroduciría scroll en la home de pantalla fija.
+   */
   body {
-    min-height: 100vh;
+    min-height: 100dvh;
   }
 
   [hidden] {

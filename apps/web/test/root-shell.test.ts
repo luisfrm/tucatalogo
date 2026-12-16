@@ -42,7 +42,7 @@ vi.mock("~/lib/runtime.server", () => ({
   resolveStoreRequest: vi.fn(),
 }));
 
-import App from "../app/root";
+import App, { Layout } from "../app/root";
 
 const store = {
   slug: "luna",
@@ -97,5 +97,18 @@ describe("shell del storefront en root (#17)", () => {
 
     expect(html).toContain('data-outlet="true"');
     expect(html).not.toContain('data-shell="storefront"');
+  });
+});
+
+describe("altura mínima del documento en dvh (#28)", () => {
+  it("el body del root usa min-h-dvh y no min-h-screen (100vh)", () => {
+    // En móvil real con barra de URL visible `100vh > 100dvh = innerHeight`:
+    // un body con `100vh` reintroduce scroll en la home de pantalla fija.
+    const html = renderToStaticMarkup(createElement(Layout, { children: null }));
+
+    const bodyTag = html.match(/<body[^>]*>/)?.[0] ?? "";
+    expect(bodyTag).toContain("min-h-dvh");
+    expect(bodyTag).not.toContain("min-h-screen");
+    expect(bodyTag).not.toContain("100vh");
   });
 });

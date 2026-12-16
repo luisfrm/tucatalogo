@@ -233,6 +233,27 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
     const decoded = decodeURIComponent(href);
     expect(decoded).toContain("Producto E2E 1");
     expect(decoded).toContain(store.storeName);
+
+    // #28 caso negativo: `/producto` conserva su scroll normal (el bloqueo es
+    // solo de la home `/`).
+    const productScroll = await page.evaluate(() => {
+      const filler = document.createElement("div");
+      filler.style.height = `${window.innerHeight * 2}px`;
+      document.body.appendChild(filler);
+      window.scrollTo(0, 300);
+      const result = {
+        innerHeight: window.innerHeight,
+        scrollHeight: document.documentElement.scrollHeight,
+        bodyOverflowY: getComputedStyle(document.body).overflowY,
+        scrollY: window.scrollY,
+      };
+      filler.remove();
+      window.scrollTo(0, 0);
+      return result;
+    });
+    expect(productScroll.scrollHeight).toBeGreaterThan(productScroll.innerHeight);
+    expect(productScroll.bodyOverflowY).not.toBe("hidden");
+    expect(productScroll.scrollY).toBeGreaterThan(0);
   });
 
   await test.step("modo oscuro por cookie (SSR, sin parpadeo)", async () => {
