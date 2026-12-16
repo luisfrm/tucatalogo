@@ -11,7 +11,12 @@ import type { Route } from "./+types/product-new";
 
 import { ProductForm } from "~/components/panel/product-form";
 import { PanelCard, PanelPageHeader } from "~/components/panel/panel-ui";
-import { IMAGE_INPUT_MAX_BYTES, parsePriceToMinor, slugifyCatalogName } from "~/lib/panel";
+import {
+  IMAGE_INPUT_MAX_BYTES,
+  PRODUCT_IMAGE_LIMIT,
+  parsePriceToMinor,
+  slugifyCatalogName,
+} from "~/lib/panel";
 import {
   panelActionError,
   redirectTo,
@@ -47,56 +52,59 @@ export function meta() {
   ];
 }
 
-export async function action({ request }: Route.ActionArgs) {
-  const context = await requirePanelContext(request);
-  const form = await request.formData();
-  const intent = String(form.get("intent") ?? "create");
-  const apiContext = {
-    storeSlug: context.slug,
-    cookie: context.cookie,
-    clientIp: request.headers.get("cf-connecting-ip") ?? undefined,
-  };
+type ParsedProductImages =
+  | { ok: true; uploads: FormData[] }
+  | { ok: false; formError: string };
 
-  if (intent === "upload-image") {
-    const productId = String(form.get("productId") ?? "").trim();
-    const full = form.get("full");
-    const thumb = form.get("thumb");
-    if (!productId || !(full instanceof File) || !(thumb instanceof File) || full.size === 0 || thumb.size === 0) {
-      return data(
-        { ok: false as const, intent, formError: "Falta la imagen o su miniatura." },
-        { status: 400 },
-      );
+/**
+ * Valida todas las imágenes del alta antes de crear el producto: si una falla
+ * no se crea nada. El navegador ya las envía normalizadas a WebP.
+ */
+function parseProductImages(form: FormData): ParsedProductImages {
+  const indexes = new Set<number>();
+  for (const key of form.keys()) {
+    const match = /^image-(\d+)-(?:full|thumb)$/.exec(key);
+    if (match) indexes.add(Number(match[1]));
+  }
+  const ordered = [...indexes].sort((a, b) => a - b);
+  if (ordered.length > PRODUCT_IMAGE_LIMIT) {
+    return { ok: false, formError: `Máximo ${PRODUCT_IMAGE_LIMIT} imágenes por producto.` };
+  }
+
+  const uploads: FormData[] = [];
+  for (const index of ordered) {
+    const position = uploads.length + 1;
+    const full = form.get(`image-${index}-full`);
+    const thumb = form.get(`image-${index}-thumb`);
+    if (
+      !(full instanceof File) ||
+      !(thumb instanceof File) ||
+      full.size === 0 ||
+      thumb.size === 0
+    ) {
+      return { ok: false, formError: `Falta la imagen ${position} o su miniatura.` };
     }
     if (full.type !== "image/webp" || thumb.type !== "image/webp") {
-      return data(
-        {
-          ok: false as const,
-          intent,
-          formError: "La imagen debe llegar convertida a WebP por el navegador.",
-        },
-        { status: 400 },
-      );
+      return {
+        ok: false,
+        formError: `La imagen ${position} debe llegar convertida a WebP por el navegador.`,
+      };
     }
     if (full.size > IMAGE_INPUT_MAX_BYTES || thumb.size > IMAGE_INPUT_MAX_BYTES) {
-      return data(
-        { ok: false as const, intent, formError: "La imagen supera el máximo de 2 MB." },
-        { status: 400 },
-      );
+      return { ok: false, formError: `La imagen ${position} supera el máximo de 2 MB.` };
     }
     const parsedFields = productImageFormSchema.safeParse({
-      alt: String(form.get("alt") ?? ""),
-      width: form.get("width") ?? undefined,
-      height: form.get("height") ?? undefined,
+      alt: String(form.get(`image-${index}-alt`) ?? ""),
+      width: form.get(`image-${index}-width`) ?? undefined,
+      height: form.get(`image-${index}-height`) ?? undefined,
     });
     if (!parsedFields.success) {
-      return data(
-        {
-          ok: false as const,
-          intent,
-          formError: parsedFields.error.issues[0]?.message ?? "Revisa el texto alternativo.",
-        },
-        { status: 400 },
-      );
+      return {
+        ok: false,
+        formError:
+          parsedFields.error.issues[0]?.message ??
+          `Revisa el texto alternativo de la imagen ${position}.`,
+      };
     }
     const upload = new FormData();
     upload.set("full", full, "full.webp");
@@ -104,14 +112,19 @@ export async function action({ request }: Route.ActionArgs) {
     upload.set("alt", parsedFields.data.alt);
     if (parsedFields.data.width) upload.set("width", String(parsedFields.data.width));
     if (parsedFields.data.height) upload.set("height", String(parsedFields.data.height));
-    try {
-      await uploadPanelProductImage(context.runtime.api, apiContext, productId, upload);
-      return data({ ok: true as const, intent });
-    } catch (error) {
-      const mapped = panelActionError(error, "No pudimos subir la imagen.");
-      return data({ ok: false as const, intent, ...mapped }, { status: mapped.status });
-    }
+    uploads.push(upload);
   }
+  return { ok: true, uploads };
+}
+
+export async function action({ request }: Route.ActionArgs) {
+  const context = await requirePanelContext(request);
+  const form = await request.formData();
+  const apiContext = {
+    storeSlug: context.slug,
+    cookie: context.cookie,
+    clientIp: request.headers.get("cf-connecting-ip") ?? undefined,
+  };
 
   const name = String(form.get("name") ?? "").trim();
   const rawSlug = String(form.get("slug") ?? "").trim();
@@ -158,21 +171,17 @@ export async function action({ request }: Route.ActionArgs) {
     );
   }
 
+  const images = parseProductImages(form);
+  if (!images.ok) {
+    return data(
+      { ok: false as const, intent: "product-create", formError: images.formError },
+      { status: 400 },
+    );
+  }
+
+  let product;
   try {
-    const product = await createPanelProduct(context.runtime.api, apiContext, parsed.data);
-    const nextUrl = panelHref(`productos/${product.id}`, {
-      siteId: context.siteId,
-      query: { ok: "product-created" },
-    });
-    if (form.get("responseMode") === "json") {
-      return data({
-        ok: true as const,
-        intent: "product-create",
-        productId: product.id,
-        nextUrl,
-      });
-    }
-    return redirectTo(nextUrl);
+    product = await createPanelProduct(context.runtime.api, apiContext, parsed.data);
   } catch (error) {
     const mapped = panelActionError(error, "No pudimos crear el producto.");
     return data(
@@ -180,6 +189,35 @@ export async function action({ request }: Route.ActionArgs) {
       { status: mapped.status },
     );
   }
+
+  for (let i = 0; i < images.uploads.length; i += 1) {
+    try {
+      await uploadPanelProductImage(
+        context.runtime.api,
+        apiContext,
+        product.id,
+        images.uploads[i]!,
+      );
+    } catch (error) {
+      const mapped = panelActionError(error, "No pudimos subir la imagen.");
+      return data(
+        {
+          ok: false as const,
+          intent: "product-create",
+          formError: `El producto se creó, pero falló la imagen ${i + 1}: ${mapped.formError}`,
+          fieldErrors: mapped.fieldErrors,
+          createdProductHref: panelHref(`productos/${product.id}`, { siteId: context.siteId }),
+        },
+        { status: mapped.status },
+      );
+    }
+  }
+
+  const nextUrl = panelHref(`productos/${product.id}`, {
+    siteId: context.siteId,
+    query: { ok: "product-created" },
+  });
+  return redirectTo(nextUrl);
 }
 
 export default function PanelProductNew({ loaderData }: Route.ComponentProps) {

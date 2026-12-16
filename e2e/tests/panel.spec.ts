@@ -58,12 +58,25 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
         .locator('form textarea[name="description"]')
         .first()
         .fill(`Descripción de ${name}. Producto creado por el E2E del MVP.`);
+
+      if (index === 1) {
+        // Alta con imagen desde el formulario: un solo POST por `.data` crea el
+        // producto y sube la imagen. Nunca debe quedar en un falso error.
+        const fixture = await productFixture(page, "producto-1");
+        await page.locator('form input[type="file"]').first().setInputFiles(fixture);
+        await expect(page.getByText(/Elegir imágenes \(1\/8\)/)).toBeVisible();
+      }
+
       await page.getByRole("button", { name: "Crear producto" }).click();
 
       await expect(page).toHaveURL(/\/panel-admin\/productos\/(?!nuevo$)[^/?]+(\?|$)/, {
         timeout: 30_000,
       });
       await expect(page.getByText("Producto creado. Ahora puedes añadir imágenes.")).toBeVisible();
+      if (index === 1) {
+        await expect(page.getByText(/No pudimos crear el producto/)).toHaveCount(0);
+        await expect(page.getByText(/1 de 8 imágenes/).first()).toBeVisible({ timeout: 60_000 });
+      }
       const id = new URL(page.url()).pathname.split("/").pop()!;
       productIds.push(id);
 
@@ -96,7 +109,8 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
       });
     }
 
-    await expect(page.getByText(/2 de 8 imágenes/).first()).toBeVisible();
+    // Producto E2E 1 ya traía 1 imagen del alta; suman 3 tras estas dos subidas.
+    await expect(page.getByText(/3 de 8 imágenes/).first()).toBeVisible();
     const mediaSrc = await page.locator('img[src*="/media/stores/"]').first().getAttribute("src");
     expect(mediaSrc, "la imagen servida debe salir de MEDIA_BASE_URL").toBeTruthy();
 
