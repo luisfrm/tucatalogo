@@ -21,3 +21,6 @@ Anterior/Siguiente, progreso visible y estado conservado entre pasos.
 - Si algo falla (Turnstile, envío de OTP), se muestra el error; nunca se continúa como si nada.
 - Accesible por teclado, foco gestionado entre pasos y `aria-live` para errores.
 - El copy de errores (`reason`/`code`) y de la comprobación de slug se resuelve con el mapa único de `@tucatalogo/shared` (`resolveSignupApiError`/`resolveSlugCheckCopy`); `app/features/signup/messages.ts` solo adapta la forma del error y el alias de campo, sin mapas locales ni `describeApiError`.
+
+## Loading de navegación
+- Compartido con `web` y `console` (#60): el Layout de `root` ejecuta `useNavigationPending`, monta `NavigationProgress` y comparte el estado con `NavigationPendingProvider`. Las páginas envuelven su contenido en `PendingMain` (`components/pending-main.tsx`), que consume `NavigationPendingContent`/`useNavigationPendingView` y declara las rutas del skeleton en `app/lib/skeleton-routes.ts` (`/registro` → `panel-form`, resto `generic`). Mismo anti-flicker de 120 ms, skeleton en cross-route con `<main>` `aria-busy` y contenido saliente oculto, atenuación en same-route; las mutaciones con `useFetcher` no lo disparan. Si la navegación acaba en ErrorBoundary el estado vuelve a `idle` y no queda barra ni skeleton colgados.
