@@ -97,6 +97,6 @@
     { "action": "tool.use", "resource": "shell:*.dev.vars.example*", "effect": "allow" },
   ],
   "agents": {
-    "explore": { "model": "opencode/deepseek-4.1-flash-free" }
+    "explore": { "model": "opencode-go/deepseek-flash-4.1-flash" }
   }
 }
