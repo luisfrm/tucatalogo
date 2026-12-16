@@ -179,7 +179,8 @@ describe("PanelShell con loading de navegación (#32)", () => {
     );
     // Sidebar y header del panel siguen presentes.
     expect(html).toContain("Productos");
-    expect(html).toContain("Salir");
+    expect(html).toContain("Cerrar sesión");
+    expect(html).not.toContain("Salir");
     expect(html).toContain("<aside");
   });
 

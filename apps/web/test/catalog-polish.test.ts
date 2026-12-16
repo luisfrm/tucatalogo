@@ -195,6 +195,17 @@ describe("orden, toggle y navegación del shell (#24)", () => {
     expect(html).toContain("focus-visible:ring-2");
     expect(html).not.toContain(">Modo oscuro<");
     expect(html).not.toContain(">Modo claro<");
+
+    // El mismo control sirve al panel con su propia action y cookie (#40).
+    const panelHtml = renderRoute(
+      "/panel-admin/productos",
+      createElement(ColorModeToggle, { mode: "dark", action: "/panel-admin/mode" }),
+    );
+    expect(panelHtml).toContain('action="/panel-admin/mode"');
+    expect(panelHtml).toContain('value="light"');
+    expect(panelHtml).toContain('aria-label="Activar modo claro"');
+    expect(panelHtml).toContain("size-11");
+    expect(panelHtml).not.toContain(">Modo claro<");
   });
 
   it("sin hamburguesa en el shell y patrón extraído a mobile-nav-menu sin montar", () => {
