@@ -19,14 +19,13 @@ import { cn } from "./cn";
  */
 export const inputVariants = cva(
   [
-    "block w-full rounded-[var(--radius-input,var(--radius-md))]",
-    "border-[length:var(--border-width)] border-[var(--color-border-strong)]",
+    "block w-full",
+    "border-[length:var(--border-width)]",
     "bg-[var(--color-surface)] text-[var(--color-text)]",
     "placeholder:text-[var(--color-text-muted)]",
     "transition-[border-color,box-shadow] duration-150 ease-out",
     "hover:border-[var(--color-text-muted)]",
-    "focus-visible:border-[var(--color-ring)] focus-visible:outline-none",
-    "focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]",
+    "focus-visible:outline-none focus-visible:ring-2",
     "disabled:cursor-not-allowed disabled:bg-[var(--color-surface-2)] disabled:opacity-60",
     "aria-[invalid=true]:border-[var(--color-danger)]",
     "aria-[invalid=true]:focus-visible:border-[var(--color-danger)]",
@@ -34,10 +33,15 @@ export const inputVariants = cva(
   ].join(" "),
   {
     variants: {
+      // Radio y borde van juntos por variante para que el output crudo no
+      // mezcle utilidades en conflicto (p. ej. `subtle` no arrastra border-strong).
       variant: {
-        default: "",
-        search: "rounded-[var(--radius-search,var(--radius-md))]",
-        subtle: "border-[var(--color-border)]",
+        default:
+          "rounded-[var(--radius-input,var(--radius-md))] border-[var(--color-border-strong)]",
+        search:
+          "rounded-[var(--radius-search,var(--radius-md))] border-[var(--color-border-strong)]",
+        subtle:
+          "rounded-[var(--radius-input,var(--radius-md))] border-[var(--color-border)]",
       },
       size: {
         // 16px en móvil: iOS hace zoom al enfocar un control con `font-size`
@@ -47,9 +51,10 @@ export const inputVariants = cva(
         lg: "h-12 px-4 text-base",
       },
       state: {
-        default: "",
+        default:
+          "focus-visible:border-[var(--color-ring)] focus-visible:ring-[var(--color-ring)]",
         invalid:
-          "border-[var(--color-danger)] focus-visible:border-[var(--color-danger)] focus-visible:ring-[var(--color-danger)]",
+          "focus-visible:border-[var(--color-danger)] focus-visible:ring-[var(--color-danger)]",
       },
     },
     defaultVariants: {

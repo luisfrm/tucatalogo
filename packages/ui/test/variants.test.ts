@@ -94,6 +94,33 @@ describe("Input", () => {
     expect(large).toContain("text-base");
     expect(large).not.toContain("sm:text-sm");
   });
+
+  it("el output crudo de inputVariants no mezcla radios ni bordes en conflicto", () => {
+    const defaultClasses = inputVariants();
+    expect(defaultClasses).toContain("var(--radius-input");
+    expect(defaultClasses).not.toContain("var(--radius-search");
+    expect(defaultClasses).toContain("border-[var(--color-border-strong)]");
+
+    const subtle = inputVariants({ variant: "subtle" });
+    expect(subtle).toContain("var(--radius-input");
+    expect(subtle).not.toContain("var(--radius-search");
+    expect(subtle).toContain("border-[var(--color-border)]");
+    expect(subtle).not.toContain("border-[var(--color-border-strong)]");
+
+    const search = inputVariants({ variant: "search" });
+    expect(search).toContain("var(--radius-search");
+    expect(search).not.toContain("var(--radius-input");
+    expect(search).toContain("border-[var(--color-border-strong)]");
+    expect(search).not.toContain("border-[var(--color-border)]");
+
+    const invalid = inputVariants({ state: "invalid" });
+    const plainBorderColors = invalid
+      .split(" ")
+      .filter((token) => token.startsWith("border-[var(--color"));
+    expect(plainBorderColors).toEqual(["border-[var(--color-border-strong)]"]);
+    expect(invalid).toContain("aria-[invalid=true]:border-[var(--color-danger)]");
+    expect(invalid).not.toMatch(/(^|\s)border-\[var\(--color-danger\)\]/);
+  });
 });
 
 describe("SelectTrigger", () => {

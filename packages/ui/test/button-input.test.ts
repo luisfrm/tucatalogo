@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { Button } from "../src/button";
 import { Input } from "../src/input";
 import { InputGroup, inputGroupVariants } from "../src/input-group";
+import { PasswordInput, type PasswordInputProps } from "../src/password-input";
 
 describe("Button components API", () => {
   it("renders type=button by default and forwards native props", () => {
@@ -24,6 +25,42 @@ describe("Button components API", () => {
     expect(html).toContain("<a ");
     expect(html).toContain('href="/catalogo"');
     expect(html).not.toContain('type="button"');
+  });
+
+  it("con asChild no emite disabled y comunica carga/deshabilitado con aria", () => {
+    const loading = renderToStaticMarkup(
+      createElement(
+        Button,
+        {
+          asChild: true,
+          loading: true,
+          leftIcon: createElement("span", { "data-icon": "left" }),
+          rightIcon: createElement("span", { "data-icon": "right" }),
+        },
+        createElement("a", { href: "/catalogo" }, "Ir"),
+      ),
+    );
+    expect(loading).toContain('aria-busy="true"');
+    expect(loading).toContain('aria-disabled="true"');
+    expect(loading).not.toMatch(/\sdisabled=/);
+    expect(loading).not.toContain("animate-spin");
+    expect(loading).not.toContain("data-icon");
+
+    const disabled = renderToStaticMarkup(
+      createElement(
+        Button,
+        { asChild: true, disabled: true },
+        createElement("a", { href: "/catalogo" }, "Ir"),
+      ),
+    );
+    expect(disabled).toContain('aria-disabled="true"');
+    expect(disabled).not.toMatch(/\sdisabled=/);
+  });
+
+  it("no expone el radio literal none", () => {
+    // @ts-expect-error `none` se eliminó: los radios salen de tokens.
+    const invalid = createElement(Button, { rounded: "none" }, "Ir");
+    expect(invalid).toBeTruthy();
   });
 
   it("renders leftIcon, rightIcon and a loading spinner that disables and marks aria-busy", () => {
@@ -131,6 +168,29 @@ describe("Input components API", () => {
     expect(Input.displayName).toBe("Input");
     const { $$typeof } = Input as unknown as { $$typeof: symbol };
     expect(typeof $$typeof).toBe("symbol");
+  });
+});
+
+describe("PasswordInput", () => {
+  it("no acepta las props de campo que desalinean el ojo o chocan con rightElement", () => {
+    const base: PasswordInputProps = { id: "pw", invalid: true, name: "password" };
+    const html = renderToStaticMarkup(createElement(PasswordInput, base));
+    expect(html).toContain('type="password"');
+    expect(html).toContain('aria-label="Mostrar contraseña"');
+    expect(html).toContain("pr-11");
+
+    // @ts-expect-error label no aplica: el toggle del ojo vive fuera del wrapper de campo.
+    const withLabel: PasswordInputProps = { id: "pw", label: "Contraseña" };
+    // @ts-expect-error error no aplica en PasswordInput.
+    const withError: PasswordInputProps = { id: "pw", error: "Inválida" };
+    // @ts-expect-error rightElement choca con el botón del ojo.
+    const withRight: PasswordInputProps = { id: "pw", rightElement: createElement("span") };
+    // @ts-expect-error wrapperClassName no aplica en PasswordInput.
+    const withWrapper: PasswordInputProps = { id: "pw", wrapperClassName: "x" };
+    expect(withLabel).toBeTruthy();
+    expect(withError).toBeTruthy();
+    expect(withRight).toBeTruthy();
+    expect(withWrapper).toBeTruthy();
   });
 });
 

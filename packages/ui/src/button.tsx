@@ -60,7 +60,6 @@ export const buttonVariants = cva(
         full: "rounded-full",
         md: "rounded-[var(--radius-md)]",
         lg: "rounded-[var(--radius-lg)]",
-        none: "rounded-none",
       },
       fullWidth: {
         true: "w-full",
@@ -79,7 +78,13 @@ export const buttonVariants = cva(
 export interface ButtonProps
   extends ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
-  /** Renderiza el hijo (p. ej. un `<Link>`) como elemento interactivo. */
+  /**
+   * Renderiza el hijo (p. ej. un `<Link>`) como elemento interactivo. Con
+   * `asChild` se delega en el hijo: `leftIcon`/`rightIcon` y el spinner de
+   * `loading` no se renderizan y `loading`/`disabled` se comunican con
+   * `aria-busy`/`aria-disabled` (nunca con el atributo nativo `disabled`, que
+   * no aplica a enlaces).
+   */
   asChild?: boolean;
   /** Icono a la izquierda del texto (SVG/ReactNode, sin dependencias de iconos). */
   leftIcon?: ReactNode;
@@ -128,11 +133,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   const isDisabled = disabled || loading;
 
   if (asChild) {
-    const slotProps: ComponentPropsWithoutRef<typeof Slot> & { disabled?: boolean } = {
+    const slotProps: ComponentPropsWithoutRef<typeof Slot> = {
       ...(props as ComponentPropsWithoutRef<typeof Slot>),
       className: classes,
       "aria-busy": loading || undefined,
-      ...(isDisabled ? { disabled: true } : {}),
+      "aria-disabled": isDisabled || undefined,
     };
     return (
       <Slot ref={ref} {...slotProps}>
