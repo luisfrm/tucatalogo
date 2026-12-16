@@ -123,6 +123,19 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   El POST de `/color-mode` responde 303 con `Set-Cookie`; el HTML siguiente ya
   sale en el modo correcto (sin FOUC ni `useEffect`), incluido el gradiente
   `--bg-home` de la home linktree (ExtraVar por tema y modo del emisor).
+- Control de modo unificado (#40): storefront y panel usan el mismo
+  `ColorModeToggle` (`app/components/color-mode-toggle.tsx`): icono luna/sol del
+  modo siguiente, sin texto visible, `aria-label` «Activar modo oscuro/claro» y
+  target ≥40px. Cada superficie pasa su `action` de POST: `/color-mode` con
+  cookie host-only `color_mode` (storefront) y `/panel-admin/mode` con cookie
+  host-only `panel_color_mode` (panel). `lib/color-mode.ts` mantiene ambos
+  lectores/emisores separados: cambiar el modo en una superficie no toca la
+  cookie de la otra.
+- `/panel-admin`: el header conserva estado de la tienda, correo y el toggle de
+  modo; «Cerrar sesión» vive en el sidebar (escritorio y diálogo móvil) junto a
+  «Ver tienda», como `<Form method="post">` a `/panel-admin/logout` con
+  `Button type="submit"` (`min-h-11`, activable con clic, Enter o Space); «Salir»
+  ya no aparece en el header.
 - La home linktree resuelve los enlaces con `listPublicStoreLinks` y los pinta
   con `Linktree` (`app/components/linktree.tsx`): logo/nombre/bio sin
   placeholders cuando faltan datos y botones `w-full`; `app/lib/home.ts`

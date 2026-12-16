@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   parseColorModeCookie,
+  parsePanelColorModeCookie,
   resolveColorMode,
+  resolvePanelColorMode,
   serializeColorModeCookie,
   toggleColorMode,
 } from "../app/lib/color-mode";
@@ -45,6 +47,26 @@ describe("modo claro/oscuro", () => {
   it("alterna el modo", () => {
     expect(toggleColorMode("light")).toBe("dark");
     expect(toggleColorMode("dark")).toBe("light");
+  });
+
+  it("mantiene separadas las cookies y preferencias del storefront y del panel", () => {
+    const storefrontCookie = serializeColorModeCookie("dark");
+    expect(storefrontCookie).toContain("color_mode=dark");
+    expect(storefrontCookie).not.toContain("panel_color_mode");
+
+    const panelCookie = serializeColorModeCookie("dark", { panel: true });
+    expect(panelCookie).toContain("panel_color_mode=dark");
+    expect(panelCookie).not.toMatch(/(?:^|;\s*)color_mode=/);
+
+    // Cada lector mira solo su cookie: la del otro reino se ignora.
+    expect(
+      resolveColorMode({ cookieHeader: "panel_color_mode=dark", storeDefault: "light" }),
+    ).toBe("light");
+    expect(resolvePanelColorMode({ cookieHeader: "color_mode=dark" })).toBe("light");
+    expect(parsePanelColorModeCookie("color_mode=dark; panel_color_mode=light")).toBe("light");
+    expect(
+      resolvePanelColorMode({ cookieHeader: "panel_color_mode=dark", storeDefault: "light" }),
+    ).toBe("dark");
   });
 });
 

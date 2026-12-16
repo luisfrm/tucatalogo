@@ -10,8 +10,9 @@ import {
   cn,
 } from "@tucatalogo/ui";
 import { useState, type ReactNode } from "react";
-import { Form, Link, NavLink, useLocation } from "react-router";
+import { Form, Link, NavLink } from "react-router";
 
+import { ColorModeToggle } from "~/components/color-mode-toggle";
 import { RouteLoadingSkeleton } from "~/components/route-loading-skeleton";
 import { useNavigationPendingState } from "~/components/navigation-pending-context";
 import { homeHref, panelHref } from "~/lib/urls";
@@ -79,13 +80,48 @@ function NavList({
   );
 }
 
+const sidebarActionClasses = cn(
+  "flex min-h-11 w-full items-center rounded-[var(--radius-md)] px-3 text-sm font-medium",
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)]",
+);
+
+function SidebarSessionActions({
+  siteId,
+  onNavigate,
+}: {
+  siteId: string | null;
+  onNavigate?: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <Link
+        to={homeHref({ siteId })}
+        onClick={onNavigate}
+        className={cn(sidebarActionClasses, "text-text-muted hover:bg-surface-2 hover:text-text")}
+      >
+        Ver tienda
+      </Link>
+      <Form method="post" action={panelHref("logout", { siteId })}>
+        <Button
+          type="submit"
+          variant="ghost"
+          className={cn(
+            sidebarActionClasses,
+            "h-auto justify-start text-text-muted hover:bg-surface-2 hover:text-text",
+          )}
+        >
+          Cerrar sesión
+        </Button>
+      </Form>
+    </div>
+  );
+}
+
 export function PanelShell({ store, user, mode, siteId, children }: PanelShellProps) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const location = useLocation();
   const suspended = store.status === "suspended";
   const suspendedByAdmin = suspended && store.suspendedBy === "admin";
   const suspendedByOwner = suspended && store.suspendedBy === "owner";
-  const redirectTo = `${location.pathname}${location.search}`;
   const pending = useNavigationPendingState();
   const showPending = pending?.showPending ?? false;
   const targetPathname = pending?.targetPathname ?? null;
@@ -153,13 +189,10 @@ export function PanelShell({ store, user, mode, siteId, children }: PanelShellPr
                 <div className="mt-2">
                   <NavList siteId={siteId} onNavigate={() => setMenuOpen(false)} />
                   <div className="mt-3 border-t border-border pt-3">
-                    <Link
-                      to={homeHref({ siteId })}
-                      onClick={() => setMenuOpen(false)}
-                      className="flex min-h-11 items-center rounded-[var(--radius-md)] px-3 text-sm font-medium text-text-muted hover:bg-surface-2 hover:text-text"
-                    >
-                      Ver tienda
-                    </Link>
+                    <SidebarSessionActions
+                      siteId={siteId}
+                      onNavigate={() => setMenuOpen(false)}
+                    />
                   </div>
                 </div>
               </DialogContent>
@@ -169,12 +202,7 @@ export function PanelShell({ store, user, mode, siteId, children }: PanelShellPr
           <div className="hidden px-3 pb-5 lg:block">
             <NavList siteId={siteId} />
             <div className="mt-4 border-t border-border pt-4">
-              <Link
-                to={homeHref({ siteId })}
-                className="flex min-h-11 items-center rounded-[var(--radius-md)] px-3 text-sm font-medium text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
-              >
-                Ver tienda
-              </Link>
+              <SidebarSessionActions siteId={siteId} />
             </div>
           </div>
         </aside>
@@ -202,18 +230,7 @@ export function PanelShell({ store, user, mode, siteId, children }: PanelShellPr
               </div>
 
               <div className="flex items-center gap-1.5">
-                <Form method="post" action={panelHref("mode", { siteId })}>
-                  <input type="hidden" name="color_mode" value={mode === "dark" ? "light" : "dark"} />
-                  <input type="hidden" name="redirectTo" value={redirectTo} />
-                  <Button type="submit" variant="ghost" size="sm" aria-label={mode === "dark" ? "Usar modo claro" : "Usar modo oscuro"}>
-                    {mode === "dark" ? "Claro" : "Oscuro"}
-                  </Button>
-                </Form>
-                <Form method="post" action={panelHref("logout", { siteId })}>
-                  <Button type="submit" variant="ghost" size="sm">
-                    Salir
-                  </Button>
-                </Form>
+                <ColorModeToggle mode={mode} action={panelHref("mode", { siteId })} />
               </div>
             </div>
           </header>

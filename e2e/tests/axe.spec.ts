@@ -45,7 +45,7 @@ test("axe: storefront (home y ficha)", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expectNoSeriousA11yViolations(page, "storefront/producto");
 
-  // Modo oscuro: mismos componentes, otros tokens.
+  // Modo oscuro: mismos componentes, otros tokens (toggle luna/sol compartido con el panel, #40).
   await page.getByRole("button", { name: "Activar modo oscuro" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-color-mode", "dark");
   await expectNoSeriousA11yViolations(page, "storefront/producto-dark");
