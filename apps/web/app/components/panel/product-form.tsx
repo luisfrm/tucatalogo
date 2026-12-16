@@ -378,9 +378,14 @@ export function ProductForm({
                     onClick={() => removeStagedImage(idx)}
                     disabled={submitting}
                     aria-label={`Quitar imagen ${idx + 1}`}
-                    className="absolute right-1 top-1 rounded-full bg-bg/90 px-1.5 py-0.5 text-[10px] font-semibold text-danger shadow-sm hover:bg-bg"
+                    className="group absolute right-1.5 top-1.5 inline-flex size-10 cursor-pointer items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    ✕
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex size-6 items-center justify-center rounded-full bg-bg/90 text-[10px] font-semibold text-danger shadow-sm group-hover:bg-bg"
+                    >
+                      ✕
+                    </span>
                   </button>
                 </li>
               ))}
