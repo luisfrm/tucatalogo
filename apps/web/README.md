@@ -8,7 +8,7 @@ hacia `apps/api`.
 
 | Ruta | Contenido |
 | --- | --- |
-| `/` | Home tipo linktree sin chrome del storefront: logo (si hay), nombre, bio (`store.bio`, si hay) y botones-enlace apilados en orden de `sortOrder`; landmark `<main>` que ocupa al menos el viewport con el gradiente `--bg-home` a pantalla completa y el bloque `max-w-md` centrado verticalmente (sin header, footer, barra de contacto ni toggle de modo; con contenido largo hace scroll normal); externas con `noopener noreferrer`, internas conservan `?siteId` en dev/local |
+| `/` | Home tipo linktree sin chrome del storefront: logo (si hay), nombre, bio (`store.bio`, si hay) y botones-enlace apilados en orden de `sortOrder`; landmark `<main>` que ocupa al menos el viewport con el gradiente `--bg-home` a pantalla completa y el bloque `max-w-md` centrado horizontalmente y alineado arriba (sin centrado vertical, tipo Linktree, #26) (sin header, footer, barra de contacto ni toggle de modo; con contenido largo hace scroll normal); externas con `noopener noreferrer`, internas conservan `?siteId` en dev/local |
 | `/catalogo` | Única página de catálogo (layout vitrina): barra de contacto si hay dirección/teléfono, sidebar sticky de filtros ≥1024px, modal de filtros en móvil (`ResponsiveModal` de `@tucatalogo/ui`: bottom sheet de 90dvh con drag-to-close), búsqueda, orden y paginación de 24; filtrar/ordenar/buscar/limpiar conserva la posición de scroll (la paginación sí sube al inicio) |
 | `/catalogo?category=&q=&maxPrice=&sort=&page=` | Catálogo con filtros por query GET (compartible, conserva `?siteId` en dev/local); `maxPrice` en unidad mínima; `sort` = `default`, `price-asc`, `price-desc` |
 | `/productos` | Redirección permanente 301 a `/catalogo` conservando la query |
@@ -109,7 +109,8 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   descarta esquemas peligrosos (`javascript:`, `data:`, `mailto:`, `//`, `/\`)
   y conserva `?siteId` en rutas internas durante dev/local. El `<main>` de la
   home ocupa al menos el viewport (`min-h-screen`) con el gradiente `--bg-home`
-  y el bloque `max-w-md` centrado; `root.tsx` no la envuelve en
+  y el bloque `max-w-md` centrado horizontalmente y alineado arriba (sin
+  centrado vertical); `root.tsx` no la envuelve en
   `StorefrontShell`, así que no lleva header, footer, barra de contacto ni
   toggle de modo (el modo oscuro sigue entrando por cookie/`colorModeDefault`
   en SSR). Con contenido largo la página hace scroll vertical normal.

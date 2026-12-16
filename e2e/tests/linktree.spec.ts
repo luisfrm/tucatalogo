@@ -8,6 +8,7 @@ import { panelStatePath, readState } from "../lib/state";
  * `/panel-admin/enlaces`, render público con gradiente del tema y botones
  * seguros (internas conservan ruta, externas con noopener), 404 y sitemap.
  * Desde #17 la home ocupa el viewport sin header/footer/barra del shell.
+ * Desde #26 el contenido arranca arriba (tipo Linktree), sin centrado vertical.
  */
 test.use({ storageState: panelStatePath() });
 
@@ -26,7 +27,8 @@ async function measureHome(page: Page) {
       mainHeight: mainRect?.height ?? 0,
       mainTop: mainRect?.top ?? 0,
       mainBackgroundImage: main ? getComputedStyle(main).backgroundImage : "",
-      contentCenter: contentRect ? contentRect.top + contentRect.height / 2 : null,
+      contentTop: contentRect?.top ?? null,
+      contentPaddingTop: content ? parseFloat(getComputedStyle(content).paddingTop) : 0,
       contentClass: content?.className ?? "",
       contentWidth: contentRect?.width ?? 0,
     };
@@ -97,7 +99,7 @@ test("edita bio y enlaces en el panel y los publica en la home linktree", async 
     await expect(page.getByRole("link", { name: "Saltar al contenido" })).toHaveCount(0);
     await expect(page.getByRole("main")).toHaveCount(1);
 
-    const assertFullscreenHome = async (label: string) => {
+    const assertFullscreenHome = async (label: string, expectedPaddingTop: number) => {
       const metrics = await measureHome(page);
       expect(metrics.mainHeight, label).toBeGreaterThanOrEqual(metrics.innerHeight);
       expect(metrics.mainTop, label).toBeLessThanOrEqual(0);
@@ -105,17 +107,17 @@ test("edita bio y enlaces en el panel y los publica en la home linktree", async 
       expect(metrics.mainBackgroundImage, label).toContain("linear-gradient");
       expect(metrics.contentClass, label).toContain("max-w-md");
       expect(metrics.contentWidth, label).toBeLessThanOrEqual(448);
-      expect(
-        Math.abs((metrics.contentCenter ?? -1) - metrics.innerHeight / 2),
-        label,
-      ).toBeLessThanOrEqual(2);
+      // #26: contenido arriba, alineado con el padding superior del bloque.
+      expect(metrics.contentTop, label).toBeGreaterThanOrEqual(0);
+      expect(metrics.contentTop, label).toBeLessThanOrEqual(2);
+      expect(metrics.contentPaddingTop, label).toBeCloseTo(expectedPaddingTop, 0);
     };
 
     // Móvil 390×844 (viewport fijado arriba) y escritorio 1280×900.
-    await assertFullscreenHome("home móvil");
+    await assertFullscreenHome("home móvil", 40);
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(base);
-    await assertFullscreenHome("home escritorio");
+    await assertFullscreenHome("home escritorio", 56);
 
     // Contenido largo: la página hace scroll vertical normal sin recortar arriba.
     const overflow = await page.evaluate(() => {

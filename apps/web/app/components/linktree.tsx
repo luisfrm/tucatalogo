@@ -9,8 +9,10 @@ import { orderStoreLinks, resolveLinktreeHref } from "~/lib/home";
  * llega en el `<style data-theme-tokens>` del `<head>` antes del primer pintado.
  *
  * Desde #17 la home no usa el shell del storefront: el `<main>` es el landmark
- * y ocupa al menos el viewport (`min-h-screen`) con el bloque centrado
- * verticalmente. Con contenido largo crece y la página hace scroll normal.
+ * y ocupa al menos el viewport (`min-h-screen`). Desde #26 el contenido fluye
+ * de arriba a abajo (tipo Linktree), sin centrado vertical, con el padding
+ * superior del bloque interior. Con contenido largo crece y la página hace
+ * scroll normal.
  */
 export interface LinktreeStore {
   name: string;
@@ -37,7 +39,7 @@ export function Linktree({ store, links, siteId }: LinktreeProps) {
 
   return (
     <main
-      className="flex min-h-screen w-full flex-col items-center justify-center bg-bg"
+      className="flex min-h-screen w-full flex-col items-center justify-start bg-bg"
       style={{ backgroundImage: "var(--bg-home)" }}
     >
       <div className="mx-auto flex w-full max-w-md flex-col items-center gap-6 px-4 py-10 sm:px-6 sm:py-14">
