@@ -78,9 +78,13 @@ describe("ResponsiveModal (SSR y encapisulado de Radix)", () => {
     expect(source).toContain("var(--color-primary)");
     expect(source).toMatch(/lg:hidden/);
     expect(source).toContain("h-[90dvh]");
+    expect(source).toMatch(/px-4 pt-4 pb-3 sm:px-5/);
     expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(source).not.toMatch(/lucide-react|tw-animate-css|from "vaul"/);
     expect(source).not.toContain("window.");
+    expect(source).not.toContain("matchMedia");
+    expect(source).not.toContain("useIsMobile");
+    expect(source).not.toContain("isMobile");
 
     expect(indexSource).toContain('from "./responsive-modal"');
     expect(indexSource).toContain("ResponsiveModalContent");

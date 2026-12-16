@@ -3,7 +3,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -26,8 +25,6 @@ import { cn } from "./cn";
  * trigger; el contenido declara `aria-modal="true"` y su título accesible con
  * `DialogTitle` (o `aria-label` si no se pasa `title`).
  */
-const MOBILE_QUERY = "(max-width: 1023px)";
-
 const DESKTOP_MAX_WIDTHS = {
   "max-w-sm": "lg:max-w-sm",
   "max-w-md": "lg:max-w-md",
@@ -49,36 +46,14 @@ export interface ResponsiveModalProps {
 }
 
 interface ResponsiveModalContextValue {
-  isMobile: boolean;
   open: boolean;
   close: () => void;
 }
 
 const ResponsiveModalContext = createContext<ResponsiveModalContextValue>({
-  isMobile: false,
   open: false,
   close: () => {},
 });
-
-function useIsMobile(): boolean {
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => {
-    const media = (
-      globalThis as {
-        matchMedia?: (query: string) => MediaQueryList;
-      }
-    ).matchMedia;
-    if (typeof media !== "function") return;
-    const query = media(MOBILE_QUERY);
-    const update = () => setIsMobile(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
-
-  return isMobile;
-}
 
 export function ResponsiveModal({
   open,
@@ -86,7 +61,6 @@ export function ResponsiveModal({
   onOpenChange,
   children,
 }: ResponsiveModalProps) {
-  const isMobile = useIsMobile();
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
   const isControlled = open !== undefined;
   const resolvedOpen = isControlled ? open : uncontrolledOpen;
@@ -102,8 +76,8 @@ export function ResponsiveModal({
   const close = useCallback(() => handleOpenChange(false), [handleOpenChange]);
 
   const value = useMemo<ResponsiveModalContextValue>(
-    () => ({ isMobile, open: resolvedOpen, close }),
-    [isMobile, resolvedOpen, close],
+    () => ({ open: resolvedOpen, close }),
+    [resolvedOpen, close],
   );
 
   return (
@@ -241,7 +215,7 @@ export function ResponsiveModalContent({
           <span className="h-1.5 w-10 rounded-full bg-[var(--color-border-strong)]" />
         </div>
 
-        <div className="flex items-start gap-3 border-b-[length:var(--border-width)] border-[var(--color-border)] px-4 pb-3 sm:px-5">
+        <div className="flex items-start gap-3 border-b-[length:var(--border-width)] border-[var(--color-border)] px-4 pt-4 pb-3 sm:px-5">
           {icon ? (
             <span
               aria-hidden="true"
