@@ -1,6 +1,5 @@
 import {
   ApiClientError,
-  ApiTransportError,
   getPanelStore,
   readStoreSession,
 } from "@tucatalogo/api-client";
@@ -8,15 +7,16 @@ import { documentPath } from "@tucatalogo/shared";
 import type { PanelStore, StoreSessionResponse } from "@tucatalogo/types";
 import { data, redirect } from "react-router";
 
+import { logError } from "./log";
 import { panelHref } from "./urls";
 import {
   createRequestRuntime,
-  fail,
   resolveStoreRequest,
   throwApiFailure,
   type RequestRuntime,
 } from "./runtime.server";
 import { safePanelRedirect } from "./panel";
+import type { PanelActionFailure } from "./panel-feedback";
 
 /**
  * Contexto de `/panel-admin` (F5).
@@ -133,59 +133,54 @@ export async function hasPanelSession(request: Request): Promise<boolean> {
   }
 }
 
-export interface PanelActionError {
-  formError: string;
-  fieldErrors: Record<string, string>;
-  status: number;
-}
-
-const FALLBACK_ACTION_ERROR = "No pudimos guardar los cambios. Inténtalo de nuevo.";
-
-/** Traduce un error del API a mensajes de formulario (nunca 500 por validación). */
-export function panelActionError(
+/**
+ * Traduce un error de dominio/transporte al contrato de fallo de las actions
+ * del panel (`{ok:false, code, fieldErrors?, status}`) sin exponer el mensaje
+ * crudo del API. Los 5xx y fallos de transporte se registran con `requestId`.
+ */
+export function panelActionFailure(
+  context: { runtime: RequestRuntime },
+  event: string,
   error: unknown,
-  fallback = FALLBACK_ACTION_ERROR,
-): PanelActionError {
+  intent?: string,
+): PanelActionFailure {
   if (error instanceof ApiClientError) {
     const fieldErrors: Record<string, string> = {};
     for (const detail of error.details ?? []) {
       if (!fieldErrors[detail.path]) fieldErrors[detail.path] = detail.message;
     }
-
-    if (error.status === 429) {
-      return {
-        status: 429,
-        fieldErrors,
-        formError:
-          "Demasiados intentos. Espera unos minutos antes de volver a probar.",
-      };
+    const code = error.code || "INTERNAL";
+    if (error.status >= 500) {
+      logError(event, {
+        requestId: context.runtime.requestId,
+        status: error.status,
+        code,
+        reason: error.reason ?? null,
+      });
     }
-    if (error.status === 401) {
-      return {
-        status: 401,
-        fieldErrors,
-        formError: "Tu sesión caducó. Vuelve a iniciar sesión.",
-      };
-    }
-    if (error.status === 403) {
-      return {
-        status: 403,
-        fieldErrors,
-        formError:
-          error.reason === "STORE_SUSPENDED_BY_ADMIN"
-            ? "La tienda fue suspendida por el equipo de TuCatálogo. No puedes reactivarla desde el panel."
-            : "No tienes permiso para esta acción.",
-      };
-    }
-    return { status: error.status, fieldErrors, formError: error.message || fallback };
+    return {
+      ok: false,
+      ...(intent !== undefined ? { intent } : {}),
+      code,
+      ...(error.reason !== undefined ? { reason: error.reason } : {}),
+      status: error.status,
+      fieldErrors,
+    };
   }
 
-  if (error instanceof ApiTransportError || error instanceof Error) {
-    // Fallo de configuración/transporte: visible y sin inventar éxito.
-    return { status: 503, fieldErrors: {}, formError: fallback };
-  }
-
-  return { status: 500, fieldErrors: {}, formError: fallback };
+  logError(event, {
+    requestId: context.runtime.requestId,
+    status: 503,
+    code: "SERVICE_UNAVAILABLE",
+    message: error instanceof Error ? error.message : String(error),
+  });
+  return {
+    ok: false,
+    ...(intent !== undefined ? { intent } : {}),
+    code: "SERVICE_UNAVAILABLE",
+    status: 503,
+    fieldErrors: {},
+  };
 }
 
 /** Respuesta 303 que conserva cookies del API (login/logout). */
@@ -203,37 +198,4 @@ export function redirectTo(target: string): Response {
 /** Destino del login tras autenticar: solo rutas internas de `/panel-admin`. */
 export function panelLoginTarget(value: unknown, siteId: string | null): string {
   return safePanelRedirect(value, panelHref("", { siteId }));
-}
-
-/** Error de formulario tipado para `useActionData`. */
-export function actionErrorResponse(
-  error: PanelActionError,
-  values: Record<string, string> = {},
-): ReturnType<typeof data> {
-  return data(
-    {
-      ok: false as const,
-      formError: error.formError,
-      fieldErrors: error.fieldErrors,
-      values,
-    },
-    { status: error.status },
-  );
-}
-
-/** Log de un fallo no recuperable sin exponer secretos del formulario. */
-export function logPanelFailure(
-  context: { runtime: RequestRuntime },
-  event: string,
-  error: unknown,
-): void {
-  fail(
-    context.runtime.requestId,
-    502,
-    "El panel no está disponible en este momento.",
-    event,
-    {
-      message: error instanceof Error ? error.message : String(error),
-    },
-  );
 }

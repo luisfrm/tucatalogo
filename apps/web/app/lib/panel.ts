@@ -205,40 +205,16 @@ export function moveItem(
   return next;
 }
 
-/** Mensajes de éxito que viajan en `?ok=` tras un POST/redirect/GET. */
-const PANEL_FLASH_MESSAGES: Record<string, string> = {
-  "store-saved": "Datos de la tienda guardados.",
-  "logo-updated": "Logo actualizado.",
-  "store-suspended": "La tienda quedó suspendida. El catálogo público muestra 404.",
-  "store-reactivated": "La tienda volvió a estar activa.",
-  "product-created": "Producto creado. Ahora puedes añadir imágenes.",
-  "product-updated": "Producto actualizado.",
-  "product-deleted": "Producto eliminado del catálogo.",
-  "product-status": "Visibilidad del producto actualizada.",
-  "product-reordered": "Orden de productos actualizado.",
-  "image-uploaded": "Imagen añadida.",
-  "image-deleted": "Imagen eliminada.",
-  "image-updated": "Texto alternativo actualizado.",
-  "images-reordered": "Orden de imágenes actualizado.",
-  "category-created": "Categoría creada.",
-  "category-updated": "Categoría actualizada.",
-  "category-deleted": "Categoría eliminada. Sus productos quedaron sin categoría.",
-  "hero-created": "Slide añadido al hero.",
-  "hero-updated": "Slide actualizado.",
-  "hero-deleted": "Slide eliminado.",
-  "hero-reordered": "Orden del hero actualizado.",
-  "hero-images-updated": "Imágenes del slide reemplazadas.",
-  "link-created": "Enlace añadido a la página de inicio.",
-  "link-updated": "Enlace actualizado.",
-  "link-deleted": "Enlace eliminado.",
-  "link-reordered": "Orden de los enlaces actualizado.",
-  "password-reset": "Contraseña actualizada. Inicia sesión con la nueva.",
-};
-
-export function panelFlashMessage(code: string | null): string | null {
-  if (!code) return null;
-  return PANEL_FLASH_MESSAGES[code] ?? null;
-}
+export {
+  panelErrorCopy,
+  panelFlashMessage,
+  panelSuccessCopy,
+  useMutationFeedback,
+  type MutationFeedback,
+  type PanelActionData,
+  type PanelActionFailure,
+  type PanelActionSuccess,
+} from "./panel-feedback";
 
 /**
  * Token del enlace de reset. Solo se lee del query, no se guarda ni se registra;
@@ -274,15 +250,3 @@ export function productStatusLabel(isActive: boolean): string {
   return isActive ? "Visible" : "Oculto";
 }
 
-/** Respuesta uniforme de las actions del panel para `useActionData`/`useFetcher`. */
-export interface PanelActionData {
-  ok?: boolean;
-  intent?: string;
-  /** Enlace afectado en acciones `update` (para pintar errores solo en su form). */
-  linkId?: string;
-  message?: string;
-  formError?: string;
-  fieldErrors?: Record<string, string>;
-  /** Alta con imágenes: el producto ya existe aunque falle una subida. */
-  createdProductHref?: string;
-}
