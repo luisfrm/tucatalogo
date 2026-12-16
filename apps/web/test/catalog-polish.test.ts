@@ -246,15 +246,19 @@ describe("orden, toggle y navegación del shell (#24)", () => {
     expect(plain).not.toContain("Sin dirección");
   });
 
-  it("buscador del navbar con un icono, sin botón submit, placeholder genérico y radio 12px", () => {
+  it("buscador del navbar con lupa, sin botón submit, X solo con texto, placeholder genérico y radio 12px", () => {
     const html = shellHtml();
     const form = html.match(/<form[^>]*role="search"[\s\S]*?<\/form>/)?.[0] ?? "";
     expect(form).not.toBe("");
+    // Sin texto en la URL solo está la lupa; la X aparece cuando hay valor.
     expect(form.match(/<svg/g)?.length ?? 0).toBe(1);
     expect(form).not.toContain("<button");
+    expect(form).not.toContain('type="submit"');
     expect(form).toContain('placeholder="Buscar productos..."');
     expect(form).not.toContain("labial");
     expect(form).toContain("var(--radius-search");
+    expect(shellSource).toContain('type="button"');
+    expect(shellSource).toContain('aria-label="Limpiar búsqueda"');
     expect(shellSource).toContain('const onCatalogPage = location.pathname === "/catalogo"');
     expect(shellSource).toContain("preventScrollReset={onCatalogPage}");
   });
