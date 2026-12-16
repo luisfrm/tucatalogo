@@ -1,31 +1,35 @@
 import type { Currency } from "@tucatalogo/types";
 import {
   Button,
-  cn,
+  Input,
   ResponsiveModal,
   ResponsiveModalContent,
   ResponsiveModalTrigger,
+  Select,
+  cn,
 } from "@tucatalogo/ui";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
 import type { CatalogCategoryData } from "./catalog-filters-sidebar";
+import { categoryChipVariants } from "~/lib/category-chips";
 import {
   activeFilterCount,
   categoryFilterOptions,
-  maxPriceMajorLimit,
   minorToMajorInput,
+  sortFilterOptions,
   validateMaxPriceInput,
 } from "~/lib/catalog-filters";
-import type { CatalogQuery } from "~/lib/urls";
+import type { CatalogQuery, CatalogSort } from "~/lib/urls";
 import { catalogHref } from "~/lib/urls";
 
 /**
  * Modal de filtros en móvil (<1024px): bottom sheet (`height="full"`, 90dvh)
- * con estado borrador sobre la categoría y el precio máximo aplicados en la
- * URL. `Limpiar` vacía el borrador, `Cancelar` (o `Escape`) descarta y
- * `Aplicar` navega a `/catalogo` con la query. El badge del botón cuenta solo
- * filtros aplicados en la URL, nunca el borrador.
+ * con estado borrador sobre la categoría, el precio máximo y el orden
+ * aplicados en la URL. `Limpiar` vacía categoría/precio del borrador (no toca
+ * el orden), `Cancelar` (o `Escape`) descarta todo y `Aplicar` navega a
+ * `/catalogo` con la query. El badge del botón cuenta solo filtros aplicados
+ * en la URL, nunca el borrador.
  */
 export function MobileFilterModal({
   categories,
@@ -42,6 +46,7 @@ export function MobileFilterModal({
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [draftCategory, setDraftCategory] = useState<string | null>(query.category);
+  const [draftSort, setDraftSort] = useState<CatalogSort>(query.sort);
   const appliedMaxPriceInput =
     currency && query.maxPrice !== null ? minorToMajorInput(query.maxPrice, currency) : "";
   const [draftMaxPrice, setDraftMaxPrice] = useState(appliedMaxPriceInput);
@@ -61,6 +66,7 @@ export function MobileFilterModal({
   function handleOpenChange(nextOpen: boolean) {
     if (nextOpen) {
       setDraftCategory(query.category);
+      setDraftSort(query.sort);
       setDraftMaxPrice(appliedMaxPriceInput);
       setMaxPriceError(null);
     }
@@ -83,7 +89,7 @@ export function MobileFilterModal({
         category: draftCategory,
         q: query.q,
         maxPrice,
-        sort: query.sort,
+        sort: draftSort,
         siteId,
       }),
       { preventScrollReset: true },
@@ -93,7 +99,12 @@ export function MobileFilterModal({
 
   return (
     <ResponsiveModal open={open} onOpenChange={handleOpenChange}>
-      <ResponsiveModalTrigger className="inline-flex min-h-10 cursor-pointer items-center rounded-full border-[length:var(--border-width)] border-border-strong bg-surface px-4 text-sm font-medium text-text hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:outline-none lg:hidden">
+      <ResponsiveModalTrigger
+        className={cn(
+          "inline-flex min-h-10 cursor-pointer items-center rounded-[var(--radius-search,var(--radius-md))] border-[length:var(--border-width)] border-border bg-surface-2 px-4 text-xs leading-4 font-semibold tracking-[0.3px] text-text transition-colors hover:bg-surface-container-high",
+          "focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)] focus-visible:outline-none lg:hidden",
+        )}
+      >
         <span className="inline-flex items-center gap-1.5">
           <svg
             aria-hidden="true"
@@ -122,7 +133,7 @@ export function MobileFilterModal({
 
       <ResponsiveModalContent
         title="Filtros"
-        subtitle="Categoría y precio máximo"
+        subtitle="Categoría, precio máximo y orden"
         height="full"
         closeLabel="Cerrar"
         bodyClassName="px-4 py-4 sm:px-5"
@@ -155,24 +166,22 @@ export function MobileFilterModal({
         <div className="flex flex-col gap-4">
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 text-sm font-semibold text-text">Categoría</legend>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1">
               {options.map((option) => {
                 const selected = draftCategory === option.value;
                 return (
                   <label
-                    key={option.value ?? "todas"}
+                    key={option.value ?? "todos"}
                     className={cn(
-                      "relative inline-flex min-h-10 cursor-pointer items-center rounded-full border-[length:var(--border-width)] px-4 text-sm font-medium transition-colors",
+                      categoryChipVariants(selected),
+                      "relative cursor-pointer",
                       "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--color-ring)] has-[:focus-visible]:ring-offset-2",
-                      selected
-                        ? "border-primary bg-primary text-on-primary"
-                        : "border-border bg-surface text-text hover:bg-surface-2",
                     )}
                   >
                     <input
                       type="radio"
                       name="mobile-filter-category"
-                      value={option.value ?? "todas"}
+                      value={option.value ?? "todos"}
                       checked={selected}
                       onChange={() => setDraftCategory(option.value)}
                       className="absolute inset-0 cursor-pointer opacity-0"
@@ -184,39 +193,42 @@ export function MobileFilterModal({
             </div>
           </fieldset>
 
+          <div className="flex flex-col gap-2 border-t-[length:var(--border-width)] border-border pt-4">
+            <label htmlFor="mobile-filter-sort" className="text-sm font-semibold text-text">
+              Ordenar
+            </label>
+            <Select
+              id="mobile-filter-sort"
+              size="md"
+              value={draftSort}
+              onValueChange={(value) => setDraftSort(value as CatalogSort)}
+              items={sortFilterOptions.map((option) => ({
+                value: option.value,
+                label: option.label,
+              }))}
+            />
+          </div>
+
           {currency ? (
-            <div className="flex flex-col gap-2">
-              <label
-                htmlFor="mobile-filtro-precio-maximo"
-                className="text-sm font-semibold text-text"
-              >
-                Precio máximo ({currency})
-              </label>
-              <input
+            <div className="flex flex-col gap-2 border-t-[length:var(--border-width)] border-border pt-4">
+              <Input
                 id="mobile-filtro-precio-maximo"
-                type="number"
-                min={0}
-                max={maxPriceMajorLimit(currency)}
-                step="0.01"
+                type="text"
                 inputMode="decimal"
+                autoComplete="off"
+                placeholder="Ej. 50"
                 value={draftMaxPrice}
-                aria-invalid={maxPriceError ? true : undefined}
-                aria-describedby={maxPriceError ? "mobile-filtro-precio-maximo-error" : undefined}
+                label={`Precio máximo (${currency})`}
+                variant="subtle"
+                size="md"
+                invalid={Boolean(maxPriceError)}
+                error={maxPriceError}
+                className="tabular-nums"
                 onChange={(event) => {
                   setDraftMaxPrice(event.target.value);
                   if (maxPriceError) setMaxPriceError(null);
                 }}
-                className="h-11 w-full min-w-0 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base tabular-nums text-text focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] aria-invalid:border-danger"
               />
-              {maxPriceError ? (
-                <p
-                  id="mobile-filtro-precio-maximo-error"
-                  role="alert"
-                  className="text-xs font-medium text-danger"
-                >
-                  {maxPriceError}
-                </p>
-              ) : null}
             </div>
           ) : null}
         </div>

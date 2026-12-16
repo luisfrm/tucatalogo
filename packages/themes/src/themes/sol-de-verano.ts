@@ -17,6 +17,10 @@ export const solDeVeranoTheme: ThemeDefinition = defineTheme({
     "--tracking-heading": "-0.01em",
     "--radius-button": "9999px",
     "--radius-card": "1.5rem",
+    "--radius-input": "0.75rem",
+    "--radius-search": "1.125rem",
+    "--color-surface-container": { light: "#FFF4E4", dark: "#332414" },
+    "--color-surface-container-high": { light: "#FFE9CF", dark: "#3D2B18" },
     "--font-mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
     "--hero-overlay": "linear-gradient(180deg, rgb(36 24 12 / 0.04) 0%, rgb(36 24 12 / 0.54) 100%)",
     "--bg-home": {

@@ -35,13 +35,10 @@ export function categoryFilterOptions(
   categories: ReadonlyArray<{ slug: string; label: string; productCount?: number }>,
 ): CategoryFilterOption[] {
   return [
-    { value: null, label: "Todas" },
+    { value: null, label: "Todos" },
     ...categories.map((category) => ({
       value: category.slug,
-      label:
-        category.productCount === undefined
-          ? category.label
-          : `${category.label} (${category.productCount})`,
+      label: category.label,
     })),
   ];
 }
@@ -114,6 +111,49 @@ export function formatMaxPriceLimit(currency: Currency): string {
   const grouped = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
   const trimmedFraction = fractionPart.replace(/0+$/, "");
   return trimmedFraction.length > 0 ? `${grouped},${trimmedFraction}` : grouped;
+}
+
+/**
+ * `true` si el valor escrito representa el mismo filtro ya aplicado en la URL
+ * (incluido vacío ↔ sin filtro). Un valor inválido nunca coincide: debe
+ * mostrar error en Enter/blur en vez de navegar.
+ */
+export function maxPriceInputMatchesApplied(
+  input: string,
+  appliedMaxPrice: number | null,
+  currency: Currency,
+): boolean {
+  const result = validateMaxPriceInput(input, currency);
+  return result.ok && result.value === appliedMaxPrice;
+}
+
+const MAX_PRICE_PRESERVING_SELECTOR = "[data-preserves-pending-max-price]";
+
+/**
+ * `true` solo cuando el foco del blur se mueve a un chip del sidebar que
+ * transporta el precio pendiente en su `href`. Para cualquier otro objetivo
+ * (buscador, Ordenar, paginación, footer, body…) el blur debe navegar con el
+ * valor validado.
+ */
+export function isMaxPricePreservingTarget(target: unknown): boolean {
+  if (!target || typeof target !== "object") return false;
+  const candidate = target as { closest?: unknown };
+  if (typeof candidate.closest !== "function") return false;
+  return Boolean(
+    (candidate.closest as (selector: string) => unknown)(MAX_PRICE_PRESERVING_SELECTOR),
+  );
+}
+
+/**
+ * Precio máximo que deben llevar los enlaces del sidebar: si un blur dejó un
+ * valor validado pendiente (foco movido a otro control), se conserva en los
+ * enlaces para que el clic no lo pierda.
+ */
+export function effectiveMaxPrice(
+  pendingMaxPrice: number | null | undefined,
+  appliedMaxPrice: number | null,
+): number | null {
+  return pendingMaxPrice === undefined ? appliedMaxPrice : pendingMaxPrice;
 }
 
 export type MaxPriceInputResult =

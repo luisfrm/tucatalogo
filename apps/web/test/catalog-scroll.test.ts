@@ -36,9 +36,9 @@ describe("scroll de los filtros de /catalogo (#16)", () => {
     for (const source of [sidebarSource, popoverSource]) {
       expect(source).toContain("useLocation");
       expect(source).toMatch(/useEffect\(\(\) => \{\s*setMaxPriceError\(null\);\s*\}, \[location\.key\]\)/);
-      expect(source).toContain("aria-invalid={maxPriceError ? true : undefined}");
-      expect(source).toContain("aria-describedby={maxPriceError ?");
-      expect(source).toContain('role="alert"');
+      expect(source).toContain("error={maxPriceError}");
+      expect(source).toContain("invalid={Boolean(maxPriceError)}");
+      expect(source).toContain("validateMaxPriceInput");
     }
   });
 });

@@ -3,7 +3,17 @@ import { useState } from "react";
 import { cn } from "./cn";
 import { Input, type InputProps } from "./input";
 
-export interface PasswordInputProps extends Omit<InputProps, "type"> {
+export interface PasswordInputProps
+  extends Omit<
+    InputProps,
+    | "type"
+    | "label"
+    | "hint"
+    | "error"
+    | "leftIcon"
+    | "rightElement"
+    | "wrapperClassName"
+  > {
   /** Optional controlled visibility state. */
   visible?: boolean;
   /** Callback fired when visibility changes via the eye toggle button. */

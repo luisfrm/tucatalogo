@@ -13,6 +13,8 @@
   --tracking-heading: -0.02em;
   --radius-button: var(--radius-md);
   --radius-card: var(--radius-lg);
+  --radius-input: var(--radius-md);
+  --radius-search: var(--radius-md);
   --hero-overlay: linear-gradient(180deg, rgb(0 0 0 / 0.08) 0%, rgb(0 0 0 / 0.56) 100%);
 }
 
@@ -20,6 +22,8 @@
   --color-bg: oklch(99% 0.002 20);
   --color-surface: oklch(100% 0 0);
   --color-surface-2: oklch(96.5% 0.004 20);
+  --color-surface-container: oklch(95.5% 0.003 20);
+  --color-surface-container-high: oklch(94% 0.004 20);
   --color-text: oklch(20% 0.01 20);
   --color-text-muted: oklch(48% 0.012 20);
   --color-text-inverse: oklch(99% 0 0);
