@@ -51,7 +51,7 @@ Workers). El bucket de R2 se sirve en `bucket.tucatalogo.live`.
 | --- | --- |
 | `packages/db` | Esquema Drizzle, migraciones versionadas y seeds locales |
 | `packages/types` | Schemas Zod y tipos derivados (contratos) |
-| `packages/shared` | Constantes y utilidades usadas por 2+ apps (slugs reservados, hosts, monedas, normalización `.data`/`_routes` con `documentPath` y helper de tests `@tucatalogo/shared/testing`) |
+| `packages/shared` | Constantes y utilidades usadas por 2+ apps (slugs reservados, hosts, monedas, normalización `.data`/`_routes` con `documentPath`, mapa único de copy de errores/éxito por `code`/`reason` con resolución de `fieldErrors` y helper de tests `@tucatalogo/shared/testing`) |
 | `packages/api-client` | Motor `createServerApi`/`sendMutation` + dominio Zod sobre service binding / localhost (cliente Hono RPC conservado por compatibilidad) |
 | `packages/themes` | Tokens de los 5 temas, fuentes self-hosted, motor OKLCH e injector SSR |
 | `packages/ui` | Componentes globales Radix + CVA |
@@ -75,8 +75,8 @@ El contrato único vive en [`docs/adr/0004-request-navigation-contract.md`](./do
 
 - Todas las peticiones al API pasan por `createServerApi(runtime)` / `sendMutation` de `packages/api-client` (bindings o `API_INTERNAL_URL`; nunca `fetch` público) con cabeceras por allowlist (sin `host`), salida validada con Zod de `packages/types` y errores tipados por `code`/`fieldErrors`.
 - Los destinos de navegación se construyen con rutas fijas (`panelHref`/`storeHref`/`catalogHref`) o con `documentPath`/`documentUrl` de `packages/shared` (sin `.data` ni `_routes`), nunca desde `request.url`.
-- Las actions del panel devuelven `{ok:true,...}`/`{ok:false,code,fieldErrors?}` o `redirect` canónico; las mutaciones que no navegan usan fetcher + feedback único por `code` (sin `?ok=` en la URL). El `ErrorBoundary` común pinta copy fijo 404/503/genérico y loguea diagnóstico solo en logs.
-- Guard de higiene: `apps/web/test/navigation-hygiene.test.ts` (prohíbe `new URL(request.url)`, `new Response` con `location`, `.data` literal, `fetch(` en módulos de `apps/web/app`/componentes/rutas TSX y `window.location`). Los tests de actions usan `actionRequest` de `@tucatalogo/shared/testing`.
+- Las actions del panel devuelven `{ok:true,...}`/`{ok:false,code,fieldErrors?}` o `redirect` canónico; las mutaciones que no navegan usan fetcher + feedback único por `code` (sin `?ok=` en la URL). El copy de error/éxito por `code`/`reason` y la resolución de `fieldErrors` viven en el mapa único de `packages/shared` (`src/libs/error-copy.ts`), consumido por web, console y commercial sin mapas locales. El `ErrorBoundary` común pinta copy fijo 404/503/genérico y loguea diagnóstico solo en logs.
+- Guards de higiene: `apps/web/test/navigation-hygiene.test.ts` (prohíbe `new URL(request.url)`, `new Response` con `location`, `.data` literal, `fetch(` en módulos de `apps/web/app`/componentes/rutas TSX y `window.location`) y `apps/web/test/error-copy-hygiene.test.ts` (sin mapas locales ni `describeApiError` en apps). Los tests de actions usan `actionRequest` de `@tucatalogo/shared/testing`.
 
 ### Rutas
 

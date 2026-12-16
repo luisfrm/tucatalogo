@@ -7,7 +7,7 @@ import { Alert } from "../components/alert";
 import { AuthShell } from "../components/auth-shell";
 import { TextField } from "../components/field";
 import { apiContext, getApi } from "../lib/api.server";
-import { describeApiError, isRateLimited, toApiErrorShape } from "../lib/errors";
+import { consoleErrorCopy, isRateLimited, toApiErrorShape } from "../lib/errors";
 import { consoleResponseHeaders } from "../lib/http.server";
 import type { Route } from "./+types/forgot-password";
 
@@ -49,7 +49,7 @@ export async function action({ request }: Route.ActionArgs) {
         {
           ok: false,
           submitted: false,
-          message: describeApiError(error),
+          message: consoleErrorCopy(error),
           errors: {},
         },
         { status: 429, headers: consoleResponseHeaders() },

@@ -35,3 +35,28 @@ export type {
   SocialMetaDescriptor,
   SocialMetaTag,
 } from "./social-meta";
+
+export {
+  DETAIL_FIELD_ALIASES,
+  ERROR_COPY,
+  OTP_COOLDOWN_SECONDS,
+  REASON_FIELDS,
+  SUCCESS_COPY,
+  defaultErrorCopy,
+  reasonField,
+  resolveConsoleApiError,
+  resolveErrorCopy,
+  resolveFieldErrors,
+  resolveSignupApiError,
+  resolveSlugCheckCopy,
+  resolveSuccessCopy,
+} from "./error-copy";
+export type {
+  ConsoleApiErrorShape,
+  ErrorCopyApp,
+  FieldErrorDetail,
+  ResolveErrorCopyOptions,
+  ResolveFieldErrorsInput,
+  SignupApiErrorDescription,
+  SignupApiErrorLike,
+} from "./error-copy";

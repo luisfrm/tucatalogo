@@ -102,8 +102,10 @@ pantalla y tests de action con URLs limpias que no veían esas requests.
      éxito previo ni al revés. En remontajes con ambos datos presentes gana
      `actionData` si ambos cambiaron en el mismo render.
    - El copy de éxito/error se resuelve en un mapa único por `code`/`reason`
-     (`app/lib/panel-feedback.ts`); la UI nunca pinta `error.message` crudo del
-     API ni `data.message` de éxito. El éxito sale solo del mapa o de un
+     en `packages/shared/src/libs/error-copy.ts` (consumido por web, console y
+     commercial; `app/lib/panel-feedback.ts` conserva hooks, contrato y
+     reexports). La UI nunca pinta `error.message` crudo del API ni
+     `data.message` de éxito. El éxito sale solo del mapa o de un
      `successMessage` explícito de la pantalla. Los `fieldErrors` se muestran
      junto al campo correspondiente.
    - Los fallos 4xx de validación/negocio se devuelven tipados para la UI; los
@@ -179,10 +181,10 @@ pantalla y tests de action con URLs limpias que no veían esas requests.
   `errorHandler`/`notFoundHandler`.
 - Los tests de action dejan de usar URLs limpias y reproducen el `.data`
   real del navegador; los helpers de normalización quedan fuera de `apps/*`.
-- Cualquier código nuevo con un `code` de error/éxito debe añadirlo al mapa de
-  `panel-feedback.ts`; si un componente nuevo necesita feedback no navegante,
-  debe usar `useMutationFeedback`/`PanelToast` y fetcher, no `fetch` ni
-  `window.location`.
+- Cualquier código nuevo con un `code`/`reason` de error/éxito debe añadirlo
+  al mapa único de `packages/shared/src/libs/error-copy.ts`; si un componente
+  nuevo necesita feedback no navegante, debe usar
+  `useMutationFeedback`/`PanelToast` y fetcher, no `fetch` ni `window.location`.
 - `RouteErrorView` registra en cliente (el servidor ya registra 5xx/transporte
   con `requestId` en `fail`/logs del worker); 404 no genera log.
 - El guard es un test de higiene; cualquier excepción legítima futura debe

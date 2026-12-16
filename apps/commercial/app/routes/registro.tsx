@@ -27,7 +27,7 @@ import {
 import { OtpStep } from "~/features/signup/otp-step";
 import { OwnerStep } from "~/features/signup/owner-step";
 import {
-  describeApiError,
+  describeSignupApiError,
   isApiErrorLike,
   slugReasonMessage,
 } from "~/features/signup/messages";
@@ -98,7 +98,7 @@ function fieldErrorsFromZod(error: {
 
 function apiFailure(intent: "otp" | "signup", error: unknown) {
   if (isApiErrorLike(error)) {
-    const described = describeApiError(error);
+    const described = describeSignupApiError(error);
     const failure: SignupActionFailure = {
       ok: false,
       intent,

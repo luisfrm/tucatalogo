@@ -22,7 +22,7 @@ import {
   formatAuditActorType,
   summarizeMetadata,
 } from "../lib/audit";
-import { describeApiError, fieldErrorsFrom, statusFromApiError } from "../lib/errors";
+import { consoleErrorCopy, fieldErrorsFrom, statusFromApiError } from "../lib/errors";
 import {
   validateSlugConfirmation,
   validateSuspendReason,
@@ -64,7 +64,7 @@ function actionFailure(error: unknown, intent: StoreIntent) {
     {
       ok: false,
       intent,
-      message: describeApiError(error, "No pudimos completar la acción."),
+      message: consoleErrorCopy(error, "No pudimos completar la acción."),
       fieldErrors: fieldErrorsFrom(error),
     },
     { status: statusFromApiError(error) },
@@ -97,7 +97,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     audit = await listConsoleAudit(api, context, { storeId: id, page: 1 });
   } catch (error) {
     rethrowAuthRedirect(error);
-    auditError = describeApiError(error, "No pudimos cargar la auditoría de la tienda.");
+    auditError = consoleErrorCopy(error, "No pudimos cargar la auditoría de la tienda.");
     console.error(
       JSON.stringify({
         level: "error",

@@ -20,3 +20,4 @@ Anterior/Siguiente, progreso visible y estado conservado entre pasos.
 - Nunca guardes contraseña ni OTP en `localStorage` ni `sessionStorage`.
 - Si algo falla (Turnstile, envío de OTP), se muestra el error; nunca se continúa como si nada.
 - Accesible por teclado, foco gestionado entre pasos y `aria-live` para errores.
+- El copy de errores (`reason`/`code`) y de la comprobación de slug se resuelve con el mapa único de `@tucatalogo/shared` (`resolveSignupApiError`/`resolveSlugCheckCopy`); `app/features/signup/messages.ts` solo adapta la forma del error y el alias de campo, sin mapas locales ni `describeApiError`.

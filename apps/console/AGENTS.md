@@ -8,3 +8,4 @@ Backoffice SaaS en `console.tucatalogo.live`. Reino de auth `console`. Datos sol
 - Suspender con motivo, reactivar, eliminar con confirmación escribiendo el slug, y vista de audit log.
 - Sin UI de gestión de admins. Nada de impersonar ni de editar datos de la tienda.
 - Tema neutral de densidad alta. Confirmaciones explícitas en acciones destructivas; estados de carga, vacío y error.
+- El copy de errores se resuelve con el mapa único de `@tucatalogo/shared` (`resolveConsoleApiError`/`resolveFieldErrors` en `app/lib/errors.ts`); no hay `describeApiError` local ni se pinta `error.message` crudo. `app/lib/errors.ts` conserva solo la forma del error (`toApiErrorShape`, `statusFromApiError`, `isRateLimited`).

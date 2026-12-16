@@ -213,8 +213,10 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
 - Actions del panel: `{ok:true,...}`/`{ok:false,code,fieldErrors?}` o
   `redirect` canónico; mutaciones no navegantes con `useFetcher`/`fetcher.Form`,
   revalidación y aviso único (`PanelToast` + `useMutationFeedback` /
-  `useLatestPanelFeedback`) sin `?ok=` en la URL. Copy en español por `code` en
-  `app/lib/panel-feedback.ts` (nunca `error.message` crudo).
+  `useLatestPanelFeedback`) sin `?ok=` en la URL. Copy en español por
+  `code`/`reason` desde el mapa único de `@tucatalogo/shared`
+  (`src/libs/error-copy.ts`); `app/lib/panel-feedback.ts` conserva hooks y
+  contrato (nunca `error.message` crudo).
 - `ErrorBoundary` común `RouteErrorView`: copy fijo 404/503/genérico y
   diagnóstico (con `requestId`) solo en logs; 404 sin log. Tests de actions con
   `actionRequest` de `@tucatalogo/shared/testing`.
