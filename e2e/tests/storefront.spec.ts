@@ -289,6 +289,109 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
   });
 });
 
+test("catálogo: el trigger de Ordenar cierra al pulsarlo abierto (toggle), con foco, reapertura y teclado intactos", async ({
+  page,
+}) => {
+  const base = storefrontUrl(store.slug);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${base}/catalogo?category=${CATEGORY_SLUG}&q=producto`);
+
+  const trigger = page.locator("#catalog-sort");
+  const listbox = page.getByRole("listbox");
+  const sortParam = () => new URL(page.url()).searchParams.get("sort");
+
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect(trigger).toHaveAttribute("data-state", "closed");
+
+  await test.step("mouse: pulsar de nuevo el trigger abierto lo cierra sin reabrir ni navegar", async () => {
+    await trigger.click();
+    await expect(listbox).toBeVisible();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expect(trigger).toHaveAttribute("data-state", "open");
+
+    await trigger.click();
+    await expect(listbox).toHaveCount(0);
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(trigger).toHaveAttribute("data-state", "closed");
+    await expect(trigger).toBeFocused();
+    expect(sortParam()).toBeNull();
+
+    // Reabrir funciona tras el toggle.
+    await trigger.click();
+    await expect(listbox).toBeVisible();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  });
+
+  await test.step("touch/pen: pointerdown cierra y el click del mismo gesto no reabre", async () => {
+    const dispatchPointerTap = (pointerType: "touch" | "pen", pointerId: number) =>
+      trigger.evaluate(
+        (element, payload) => {
+          const target = element as HTMLElement;
+          const init = {
+            bubbles: true,
+            cancelable: true,
+            button: 0,
+            pointerId: payload.pointerId,
+            pointerType: payload.pointerType,
+            isPrimary: true,
+          };
+          target.dispatchEvent(new PointerEvent("pointerdown", init));
+          target.dispatchEvent(new PointerEvent("pointerup", init));
+          target.dispatchEvent(
+            new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, detail: 1 }),
+          );
+        },
+        { pointerType, pointerId },
+      );
+
+    // Cerrar el Select abierto con un tap touch completo (pointerdown → pointerup → click).
+    await dispatchPointerTap("touch", 11);
+    await expect(listbox).toHaveCount(0);
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+    // Abrir con pen (Radix abre en el click) y cerrar con el tap siguiente.
+    await dispatchPointerTap("pen", 12);
+    await expect(listbox).toBeVisible();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+
+    await dispatchPointerTap("pen", 13);
+    await expect(listbox).toHaveCount(0);
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  });
+
+  await test.step("teclado: Enter/flechas abren, Escape cierra y devuelve el foco, seleccionar sigue funcionando", async () => {
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    await expect(listbox).toBeVisible();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Escape");
+    await expect(listbox).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+    await page.keyboard.press("ArrowDown");
+    await expect(listbox).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(listbox).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await expect(listbox).toBeVisible();
+    await page.getByRole("option", { name: "Mayor precio" }).click();
+    await expect(listbox).toHaveCount(0);
+    await expect.poll(sortParam).toBe("price-desc");
+  });
+
+  await test.step("click fuera sigue cerrando el Select", async () => {
+    await trigger.click();
+    await expect(listbox).toBeVisible();
+    await page.getByRole("heading", { level: 1 }).click();
+    await expect(listbox).toHaveCount(0);
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  });
+});
+
 test("catálogo: filtros conservan el scroll sin recargar ni llamar al API", async ({ page }) => {
   const base = storefrontUrl(store.slug);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -789,9 +892,27 @@ test("móvil 390: Ordenar vive en el modal, se aplica con Aplicar, se descarta c
   const dialog = page.getByRole("dialog", { name: "Filtros" });
 
   await trigger.click();
-  const sort = dialog.getByRole("combobox", { name: "Ordenar" });
+  const sort = dialog.locator("#mobile-filter-sort");
   await expect(sort).toBeVisible();
+  await expect(sort).toHaveAttribute("aria-expanded", "false");
+
+  await test.step("toggle en el modal: cerrar el Select no cierra el diálogo", async () => {
+    await sort.click();
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await expect(sort).toHaveAttribute("aria-expanded", "true");
+    await expect(sort).toHaveAttribute("data-state", "open");
+
+    await sort.click();
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(sort).toHaveAttribute("aria-expanded", "false");
+    await expect(sort).toHaveAttribute("data-state", "closed");
+    await expect(sort).toBeFocused();
+    await expect(dialog).toBeVisible();
+    await expect(sort).toContainText("Por defecto");
+  });
+
   await sort.click();
+  await expect(page.getByRole("listbox")).toBeVisible();
   await page.getByRole("option", { name: "Mayor precio" }).click();
 
   // Limpiar no cambia el orden del borrador.

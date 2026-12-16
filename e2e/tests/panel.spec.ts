@@ -61,7 +61,19 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
       await page.locator('form input[name="name"]').first().fill(name);
       await page.locator('form input[name="slug"]').first().fill(slug);
       await page.locator('form input[name="price"]').first().fill("49,90");
-      await page.getByRole("combobox", { name: "Categoría" }).click();
+      const category = page.getByRole("combobox", { name: "Categoría" });
+      if (index === 1) {
+        // Toggle: pulsar el trigger abierto lo cierra sin perder la selección.
+        await category.click();
+        const openCategory = page.locator('form [role="combobox"][aria-expanded="true"]');
+        await expect(page.getByRole("listbox")).toBeVisible();
+        await expect(openCategory).toHaveCount(1);
+        await openCategory.click();
+        await expect(page.getByRole("listbox")).toHaveCount(0);
+        await expect(category).toHaveAttribute("aria-expanded", "false");
+        await expect(category).toBeFocused();
+      }
+      await category.click();
       await page.getByRole("option", { name: "Sandalias" }).click();
       await page
         .locator('form textarea[name="description"]')
@@ -277,7 +289,15 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await expect(page.locator('input[name="primaryColor"]')).toHaveCount(0);
     await expect(page.locator('input[type="color"]')).toHaveCount(0);
     await page.locator('input[name="themeId"][value="nude-studio"]').check({ force: true });
-    await page.getByRole("combobox", { name: "Moneda" }).click();
+    const currency = page.getByRole("combobox", { name: "Moneda" });
+    await currency.click();
+    const openCurrency = page.locator('form [role="combobox"][aria-expanded="true"]');
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await openCurrency.click();
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(currency).toHaveAttribute("aria-expanded", "false");
+    await expect(currency).toBeFocused();
+    await currency.click();
     await page.getByRole("option", { name: /^COP\b/ }).click();
     await page.locator('input[name="whatsappNumber"]').fill("584141234567");
     await page
