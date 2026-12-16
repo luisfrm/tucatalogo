@@ -10,7 +10,7 @@ export function Skeleton({
     <div
       aria-hidden="true"
       className={cn(
-        "animate-pulse rounded-[var(--radius-md)] bg-[var(--color-surface-2)]",
+        "animate-pulse rounded-[var(--radius-md)] bg-[var(--color-surface-2)] motion-reduce:animate-none",
         className,
       )}
       {...props}

@@ -1,9 +1,11 @@
 import { Form, Link, useLocation } from "react-router";
 
 import type { ColorMode, PublicCategory } from "@tucatalogo/types";
-import { Input } from "@tucatalogo/ui";
+import { cn, Input } from "@tucatalogo/ui";
 
 import { ColorModeToggle } from "./color-mode-toggle";
+import { RouteLoadingSkeleton } from "./route-loading-skeleton";
+import { useNavigationPendingState } from "./navigation-pending-context";
 import type { StoreSummary } from "~/lib/store-context";
 import { catalogHref, homeHref, parseMaxPriceParam } from "~/lib/urls";
 
@@ -99,6 +101,11 @@ export function StorefrontShell({
   const bio = store.bio?.trim() || null;
   const hasContact = Boolean(address || phone);
 
+  const pending = useNavigationPendingState();
+  const showPending = pending?.showPending ?? false;
+  const targetPathname = pending?.targetPathname ?? null;
+  const showRouteSkeleton = showPending && Boolean(pending?.isRouteChange && targetPathname);
+
   return (
     <div className="flex min-h-screen flex-col">
       <a
@@ -191,8 +198,20 @@ export function StorefrontShell({
         </div>
       </header>
 
-      <main id="contenido" className="flex-1">
-        {children}
+      <main id="contenido" className="flex-1" aria-busy={showPending || undefined}>
+        {showRouteSkeleton && targetPathname ? (
+          <RouteLoadingSkeleton pathname={targetPathname} />
+        ) : null}
+        <div
+          hidden={showRouteSkeleton || undefined}
+          aria-hidden={showRouteSkeleton || undefined}
+          className={cn(
+            "transition-opacity duration-150 motion-reduce:transition-none",
+            showPending && !showRouteSkeleton ? "opacity-60" : "opacity-100",
+          )}
+        >
+          {children}
+        </div>
       </main>
 
       <footer className="border-t-[length:var(--border-width)] border-border bg-surface-2">

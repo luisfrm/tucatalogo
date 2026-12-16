@@ -131,6 +131,43 @@ pantalla y tests de action con URLs limpias que no veían esas requests.
      fabricar `Request` POST con `.data` y `_routes`; todos los tests de actions
      de `apps/*` lo usan.
 
+8. **Loading de navegación (`apps/web`, #32)**
+   - `app/lib/navigation-pending.ts` exporta `resolveNavigationFlags`,
+     `useNavigationPending`, `scheduleNavigationPending` y
+     `DEFAULT_NAVIGATION_DELAY_MS = 120`. Solo hay feedback con
+     `state === "loading"` y (sin `formMethod`, GET, o `isRouteChange`): quedan
+     fuera `submitting`, el POST same-route con revalidación y `useFetcher`
+     (mantienen el `Button loading`/`PanelToast` existentes); un POST con
+     redirect a otra ruta sí cuenta como cross-route. `targetPathname` solo es
+     válido si `isNavigating`.
+   - Anti-flicker de 120 ms: una navegación que resuelve antes nunca pinta
+     pending; no hay duración mínima de salida; el timer depende solo de
+     `isNavigating`/`delayMs` (no se reinicia al cambiar de destino) y es
+     SSR-safe (`useState(false)` + `useEffect`, sin `window`/`matchMedia`).
+   - El Layout de `root` ejecuta el hook una vez, monta `NavigationProgress`
+     con `showPending` controlado y comparte el estado por
+     `NavigationPendingProvider`/`useNavigationPendingState`; los shells no
+     crean timers propios (sin prop `showPending`, `NavigationProgress` usa su
+     instancia autocontenida).
+   - `NavigationProgress`: fija arriba, `pointer-events-none`, `z-[60]` por
+     encima de los overlays `z-50`, `role="progressbar"` sin `aria-live` (un
+     solo anuncio accesible vía el skeleton), `data-state="loading"|"idle"`,
+     `aria-hidden` en idle, shimmer con tokens semánticos y barra estática
+     rellena con `prefers-reduced-motion` (`motion-reduce:animate-none`).
+   - `RouteLoadingSkeleton` + `resolveSkeletonKind(pathname)` (normaliza la
+     barra final): `catalog`, `product`, `panel-list`, `panel-form`,
+     `panel-dashboard` y `generic` de fallback; wrapper `role="status"`
+     `aria-live="polite"` con `Cargando pantalla…` y bloques `Skeleton` de
+     `@tucatalogo/ui` (ya `aria-hidden`, tokens y `motion-reduce:animate-none`).
+   - En `StorefrontShell` y `PanelShell`: cross-route (`showPending &&
+     isRouteChange && targetPathname`) muestra el skeleton del destino y oculta
+     el `Outlet` saliente con `hidden` + `aria-hidden` manteniendo
+     header/sidebar/chrome; same-route no muestra skeleton, atenúa el contenido
+     (`opacity-60`, `motion-reduce:transition-none`) y marca `aria-busy="true"`
+     en `<main>`. La home `/` no recibe wrapper ni pierde `h-dvh`;
+     `ScrollRestoration`, `shouldRevalidateRoot`, `?siteId` y los modales no
+     cambian.
+
 ## Consecuencias
 
 - Sin migraciones ni cambios en el contrato público del API; el envelope
@@ -168,6 +205,10 @@ pantalla y tests de action con URLs limpias que no veían esas requests.
       `@tucatalogo/shared/testing` (Request `.data?_routes=...`)?
 - [ ] ¿El guard `navigation-hygiene.test.ts` pasa sin excepciones nuevas no
       documentadas?
+- [ ] ¿El loading de navegación respeta el delay de 120 ms, excluye submits/POST
+      same-route/`useFetcher`, no muestra skeleton en same-route, oculta el
+      `Outlet` en cross-route y no añade wrapper a la home? ¿Respeta
+      `prefers-reduced-motion` y mantiene un solo anuncio accesible?
 - [ ] ¿Los cambios de API/DB son compatibles hacia atrás y sin migraciones
       innecesarias? ¿Se ejecutaron `pnpm test:all`, `pnpm typecheck` y
       `pnpm exec eslint apps packages e2e --max-warnings 0`?
