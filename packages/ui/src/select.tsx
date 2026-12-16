@@ -12,9 +12,11 @@ import {
 
 import { cn } from "./cn";
 import {
+  SELECT_TRIGGER_CLOSING_RESET_MS,
   resolveSelectTriggerClick,
   resolveSelectTriggerPointerCancel,
   resolveSelectTriggerPointerDown,
+  resolveSelectTriggerPointerUp,
   type SelectTriggerGesture,
 } from "./select-toggle";
 
@@ -109,18 +111,29 @@ export function Select({
   onKeyDown,
   onPointerCancel,
   onPointerDown,
+  onPointerUp,
   ...triggerProps
 }: SelectProps) {
   const isControlled = controlledValue !== undefined;
   const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue ?? "");
   const [open, setOpen] = useState(false);
   const gestureRef = useRef<SelectTriggerGesture>("idle");
+  const closingResetTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!isControlled && defaultValue !== undefined) {
       setUncontrolledValue(defaultValue);
     }
   }, [isControlled, defaultValue]);
+
+  useEffect(() => {
+    return () => {
+      if (closingResetTimerRef.current !== null) {
+        window.clearTimeout(closingResetTimerRef.current);
+        closingResetTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const currentValue = isControlled ? controlledValue : uncontrolledValue;
   const hasEmptyOption = items.some((item) => item.value === "");
@@ -142,30 +155,59 @@ export function Select({
     onValueChange?.(next);
   }
 
+  function clearClosingResetTimer() {
+    if (closingResetTimerRef.current !== null) {
+      window.clearTimeout(closingResetTimerRef.current);
+      closingResetTimerRef.current = null;
+    }
+  }
+
   function handlePointerDown(event: PointerEvent<HTMLButtonElement>) {
     onPointerDown?.(event);
     if (disabled || event.defaultPrevented) return;
 
+    clearClosingResetTimer();
     const resolution = resolveSelectTriggerPointerDown(gestureRef.current, {
       open,
       primary: event.button === 0 && !event.ctrlKey,
     });
     gestureRef.current = resolution.gesture;
     if (resolution.preventDefault) event.preventDefault();
-    if (resolution.close) setOpen(false);
+    if (resolution.close) {
+      setOpen(false);
+      // If the browser never emits the closing gesture's click (touch where
+      // preventDefault cancels it, or release outside), drop the phase shortly after.
+      closingResetTimerRef.current = window.setTimeout(() => {
+        closingResetTimerRef.current = null;
+        if (gestureRef.current === "closing") {
+          gestureRef.current = resolveSelectTriggerPointerCancel();
+        }
+      }, SELECT_TRIGGER_CLOSING_RESET_MS);
+    }
+  }
+
+  function handlePointerUp(event: PointerEvent<HTMLButtonElement>) {
+    onPointerUp?.(event);
+    if (disabled || event.defaultPrevented) return;
+
+    gestureRef.current = resolveSelectTriggerPointerUp(gestureRef.current);
   }
 
   function handleClick(event: MouseEvent<HTMLButtonElement>) {
     onClick?.(event);
     if (disabled || event.defaultPrevented) return;
 
-    const resolution = resolveSelectTriggerClick(gestureRef.current);
+    const resolution = resolveSelectTriggerClick(gestureRef.current, {
+      pointerClick: event.detail > 0,
+    });
     gestureRef.current = resolution.gesture;
+    clearClosingResetTimer();
     if (resolution.preventDefault) event.preventDefault();
   }
 
   function handlePointerCancel(event: PointerEvent<HTMLButtonElement>) {
     onPointerCancel?.(event);
+    clearClosingResetTimer();
     gestureRef.current = resolveSelectTriggerPointerCancel();
   }
 
@@ -173,6 +215,7 @@ export function Select({
     // Any keyboard interaction is a fresh gesture: clear a pointer gesture left
     // pending by a touch/pen close that never produced a trailing click. Radix's
     // keyboard handler still runs unchanged afterwards.
+    clearClosingResetTimer();
     gestureRef.current = resolveSelectTriggerPointerCancel();
     onKeyDown?.(event);
   }
@@ -195,6 +238,7 @@ export function Select({
           onKeyDown={handleKeyDown}
           onPointerCancel={handlePointerCancel}
           onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
           {...triggerProps}
         >
           <SelectPrimitive.Value placeholder={placeholder} />

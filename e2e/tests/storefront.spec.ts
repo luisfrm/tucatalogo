@@ -323,54 +323,38 @@ test("catálogo: el trigger de Ordenar cierra al pulsarlo abierto (toggle), con 
   });
 
   await test.step("touch/pen: pointerdown cierra y el click del mismo gesto no reabre", async () => {
-    await trigger.dispatchEvent("pointerdown", {
-      pointerType: "touch",
-      button: 0,
-      pointerId: 11,
-      isPrimary: true,
-    });
+    const dispatchPointerTap = (pointerType: "touch" | "pen", pointerId: number) =>
+      trigger.evaluate(
+        (element, payload) => {
+          const target = element as HTMLElement;
+          const init = {
+            bubbles: true,
+            cancelable: true,
+            button: 0,
+            pointerId: payload.pointerId,
+            pointerType: payload.pointerType,
+            isPrimary: true,
+          };
+          target.dispatchEvent(new PointerEvent("pointerdown", init));
+          target.dispatchEvent(new PointerEvent("pointerup", init));
+          target.dispatchEvent(
+            new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, detail: 1 }),
+          );
+        },
+        { pointerType, pointerId },
+      );
+
+    // Cerrar el Select abierto con un tap touch completo (pointerdown → pointerup → click).
+    await dispatchPointerTap("touch", 11);
     await expect(listbox).toHaveCount(0);
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
-    await trigger.dispatchEvent("pointerup", {
-      pointerType: "touch",
-      button: 0,
-      pointerId: 11,
-      isPrimary: true,
-    });
-    await trigger.dispatchEvent("click", { pointerType: "touch", button: 0, detail: 1 });
-    await expect(listbox).toHaveCount(0);
 
-    // Abrir con pen (click) y cerrar con el pointerdown siguiente.
-    await trigger.dispatchEvent("pointerdown", {
-      pointerType: "pen",
-      button: 0,
-      pointerId: 12,
-      isPrimary: true,
-    });
-    await trigger.dispatchEvent("pointerup", {
-      pointerType: "pen",
-      button: 0,
-      pointerId: 12,
-      isPrimary: true,
-    });
-    await trigger.dispatchEvent("click", { pointerType: "pen", button: 0, detail: 1 });
+    // Abrir con pen (Radix abre en el click) y cerrar con el tap siguiente.
+    await dispatchPointerTap("pen", 12);
     await expect(listbox).toBeVisible();
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
 
-    await trigger.dispatchEvent("pointerdown", {
-      pointerType: "pen",
-      button: 0,
-      pointerId: 13,
-      isPrimary: true,
-    });
-    await expect(listbox).toHaveCount(0);
-    await trigger.dispatchEvent("pointerup", {
-      pointerType: "pen",
-      button: 0,
-      pointerId: 13,
-      isPrimary: true,
-    });
-    await trigger.dispatchEvent("click", { pointerType: "pen", button: 0, detail: 1 });
+    await dispatchPointerTap("pen", 13);
     await expect(listbox).toHaveCount(0);
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
   });
