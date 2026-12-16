@@ -55,29 +55,3 @@ footer a:focus-visible {
   outline: 2px solid var(--color-ring);
   outline-offset: 2px;
 }
-
-/*
- * Barra indeterminada mientras navega el listado, la ficha o la auditoría.
- * Es el único estado de carga: no reemplaza el contenido (sin saltos) y se
- * anuncia por `aria-busy` + la región `role="status"` del shell.
- */
-.console-progress {
-  animation: console-progress 1.2s ease-in-out infinite;
-}
-
-@keyframes console-progress {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(300%);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .console-progress {
-    width: 100%;
-    transform: none;
-    animation: none;
-  }
-}

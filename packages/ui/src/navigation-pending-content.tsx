@@ -9,6 +9,7 @@ import {
 
 export interface NavigationPendingContentProps {
   resolveKind?: SkeletonKindResolver;
+  className?: string;
   children: ReactNode;
 }
 
@@ -21,6 +22,7 @@ export interface NavigationPendingContentProps {
  */
 export function NavigationPendingContent({
   resolveKind,
+  className,
   children,
 }: NavigationPendingContentProps) {
   const { showPending, showRouteSkeleton, targetPathname } = useNavigationPendingView();
@@ -36,6 +38,7 @@ export function NavigationPendingContent({
         className={cn(
           "transition-opacity duration-150 motion-reduce:transition-none",
           showPending && !showRouteSkeleton ? "opacity-60" : "opacity-100",
+          className,
         )}
       >
         {children}

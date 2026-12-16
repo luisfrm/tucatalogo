@@ -8,6 +8,12 @@ import {
   useRouteLoaderData,
 } from "react-router";
 
+import {
+  NavigationPendingProvider,
+  NavigationProgress,
+  useNavigationPending,
+} from "@tucatalogo/ui";
+
 import type { Route } from "./+types/root";
 import "./app.css";
 
@@ -82,6 +88,8 @@ export function meta(_: Route.MetaArgs) {
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const data = useRouteLoaderData<typeof loader>("root");
+  // Un solo timer anti-flicker compartido por barra y páginas (#60).
+  const navigationPending = useNavigationPending();
 
   return (
     <html lang="es" data-surface="commercial" data-color-mode="light">
@@ -127,7 +135,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
         ) : null}
       </head>
       <body className="min-h-dvh bg-bg font-body text-text antialiased">
-        {children}
+        <NavigationPendingProvider value={navigationPending}>
+          <NavigationProgress showPending={navigationPending.showPending} />
+          {children}
+        </NavigationPendingProvider>
         <ScrollRestoration />
         <Scripts />
       </body>

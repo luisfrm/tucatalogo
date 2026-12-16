@@ -1,5 +1,7 @@
+import { NavigationPendingContent, useNavigationPendingView } from "@tucatalogo/ui";
 import type { ReactNode } from "react";
 
+import { resolveSkeletonKind } from "../lib/skeleton-routes";
 import { ConsoleBrand } from "./brand";
 
 /**
@@ -22,6 +24,8 @@ export function AuthShell({
   footer?: ReactNode;
   wide?: boolean;
 }) {
+  const { showPending } = useNavigationPendingView();
+
   return (
     <div className="flex min-h-screen flex-col bg-bg">
       <header className="[background-image:var(--gradient-header)] shadow-[var(--shadow-sm)]">
@@ -33,23 +37,31 @@ export function AuthShell({
         </div>
       </header>
 
-      <main className="mx-auto flex w-full flex-1 items-start justify-center px-4 py-8 sm:py-12">
-        <section
-          className={`w-full ${wide ? "max-w-2xl" : "max-w-md"} rounded-[var(--radius-lg)] border border-border bg-surface p-5 shadow-[var(--shadow-md)] sm:p-6`}
+      <main
+        className="mx-auto flex w-full flex-1 items-start justify-center px-4 py-8 sm:py-12"
+        aria-busy={showPending || undefined}
+      >
+        <NavigationPendingContent
+          resolveKind={resolveSkeletonKind}
+          className="flex w-full flex-col items-center"
         >
-          <div className="mb-5 grid gap-1.5 border-b border-border pb-4">
-            <h1 className="font-heading text-xl font-semibold tracking-tight text-text">
-              {title}
-            </h1>
-            {description ? <p className="text-sm text-text-muted">{description}</p> : null}
-          </div>
-          {children}
-          {footer ? (
-            <footer className="mt-5 border-t border-border pt-4 text-sm text-text-muted">
-              {footer}
-            </footer>
-          ) : null}
-        </section>
+          <section
+            className={`w-full ${wide ? "max-w-2xl" : "max-w-md"} rounded-[var(--radius-lg)] border border-border bg-surface p-5 shadow-[var(--shadow-md)] sm:p-6`}
+          >
+            <div className="mb-5 grid gap-1.5 border-b border-border pb-4">
+              <h1 className="font-heading text-xl font-semibold tracking-tight text-text">
+                {title}
+              </h1>
+              {description ? <p className="text-sm text-text-muted">{description}</p> : null}
+            </div>
+            {children}
+            {footer ? (
+              <footer className="mt-5 border-t border-border pt-4 text-sm text-text-muted">
+                {footer}
+              </footer>
+            ) : null}
+          </section>
+        </NavigationPendingContent>
       </main>
 
       <footer className="mx-auto w-full max-w-3xl px-4 pb-6 text-xs text-text-muted sm:px-6">
