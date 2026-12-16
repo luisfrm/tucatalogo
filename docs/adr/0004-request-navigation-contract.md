@@ -87,9 +87,13 @@ pantalla y tests de action con URLs limpias que no veían esas requests.
    - Actions que no navegan devuelven `data({ok:true, intent?, code?, ...})` o
      `data({ok:false, intent?, code, reason?, status?, fieldErrors?}, {status})`.
      Actions que navegan lanzan/retornan `redirect` a una ruta canónica
-     (`panelHref`), por ejemplo crear producto → ficha, borrar producto/tienda →
-     lista/eliminada, reset → login. El `?ok=` queda reservado a redirects
-     navegantes; las mutaciones con fetcher no ensucian la URL.
+     (`panelHref`), por ejemplo borrar producto/tienda → lista/eliminada, reset →
+     login. El alta de producto no navega (#38): responde
+     `{ok:true, intent:"product-create", code:"product-created"}`, el formulario
+     se queda en `/panel-admin/productos/nuevo`, muestra el toast y se limpia;
+     si falla una imagen tras crear el producto devuelve `ok:false` con
+     `createdProductHref`. El `?ok=` queda reservado a redirects navegantes; las
+     mutaciones con fetcher no ensucian la URL.
    - Mutaciones que no navegan usan `useFetcher`/`fetcher.Form` (o
      `fetcher.submit` para multipart) y revalidación automática. El aviso único
      por respuesta usa `useMutationFeedback` + `PanelToast` accesible (`role="status"`/`"alert"`).

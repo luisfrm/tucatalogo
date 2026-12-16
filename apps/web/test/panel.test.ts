@@ -136,7 +136,7 @@ describe("consultas y URLs del panel", () => {
   });
 
   it("mapea códigos de éxito y descarta los desconocidos", () => {
-    expect(panelFlashMessage("product-created")).toContain("Producto creado");
+    expect(panelFlashMessage("product-created")).toBe("Producto creado.");
     expect(panelFlashMessage("no-existe")).toBeNull();
     expect(panelFlashMessage(null)).toBeNull();
   });

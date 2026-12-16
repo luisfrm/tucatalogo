@@ -74,7 +74,11 @@ vi.mock("~/lib/runtime.server", () => ({
 import { ApiClientError, ApiTransportError } from "@tucatalogo/api-client";
 import { actionRequest } from "@tucatalogo/shared/testing";
 
-import { ProductForm } from "../app/components/panel/product-form";
+import {
+  ProductForm,
+  isProductCreateSuccess,
+  resetProductCreateForm,
+} from "../app/components/panel/product-form";
 import { action } from "../app/routes/panel-admin/product-new";
 import formSource from "../app/components/panel/product-form.tsx?raw";
 import routeSource from "../app/routes/panel-admin/product-new.tsx?raw";
@@ -176,22 +180,30 @@ describe("action de /panel-admin/productos/nuevo", () => {
     expect((upload.get("full") as File).type).toBe("image/webp");
     expect((upload.get("thumb") as File).type).toBe("image/webp");
 
-    expect(result.status).toBe(303);
-    expect(result.location).toContain("/panel-admin/productos/prod-1");
-    expect(result.location).toContain("ok=product-created");
-    expect(result.location).not.toContain(".data");
-    expect(result.location).not.toContain("_routes");
+    expect(result.status).toBeUndefined();
+    expect(result.location).toBeNull();
+    expect(result.data).toMatchObject({
+      ok: true,
+      intent: "product-create",
+      code: "product-created",
+    });
+    expect(result.data?.createdProductHref).toBeUndefined();
   });
 
-  it("sin imágenes crea y redirige igual, sin subir nada", async () => {
+  it("sin imágenes crea y responde éxito de datos, sin subir nada ni redirigir", async () => {
     const result = actionResult(
       await action({ request: productRequest(), params: {}, context: {} } as never),
     );
 
     expect(mocks.createPanelProduct).toHaveBeenCalledTimes(1);
     expect(mocks.uploadPanelProductImage).not.toHaveBeenCalled();
-    expect(result.status).toBe(303);
-    expect(result.location).toContain("ok=product-created");
+    expect(result.status).toBeUndefined();
+    expect(result.location).toBeNull();
+    expect(result.data).toMatchObject({
+      ok: true,
+      intent: "product-create",
+      code: "product-created",
+    });
   });
 
   it("muestra el mensaje de validación 4xx que devuelve el API", async () => {
@@ -323,5 +335,86 @@ describe("ProductForm — alta con imágenes por el mecanismo de datos del route
 
     expect(html).toContain("El producto se creó, pero falló una imagen");
     expect(html).toContain('href="/panel-admin/productos/prod-1"');
+  });
+
+  it("muestra el toast de éxito en alta y no la alerta de error", () => {
+    const html = renderToStaticMarkup(
+      createElement(ProductForm as never, {
+        mode: "create",
+        categories: [],
+        currency: "USD",
+        actionData: {
+          ok: true,
+          intent: "product-create",
+          code: "product-created",
+        },
+      } as never),
+    );
+
+    expect(html).toContain("Producto creado.");
+    expect(html).not.toContain("Ahora puedes añadir imágenes");
+    expect(html).not.toContain("No se guardó el producto");
+  });
+
+  it("reconoce solo el éxito de creación para limpiar el formulario", () => {
+    expect(
+      isProductCreateSuccess({ ok: true, intent: "product-create", code: "product-created" }),
+    ).toBe(true);
+    expect(isProductCreateSuccess({ ok: true, intent: "product-edit", code: "product-updated" })).toBe(
+      false,
+    );
+    expect(isProductCreateSuccess({ ok: false, intent: "product-create", code: "VALIDATION_ERROR" })).toBe(
+      false,
+    );
+    expect(isProductCreateSuccess(undefined)).toBe(false);
+  });
+
+  it("resetea todos los campos, imágenes, estados e input file del alta", () => {
+    const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const calls: Array<[string, unknown]> = [];
+    const fileInput = { value: "C:\\fakepath\\foto.webp" };
+    const staged = [{ previewUrl: "blob:preview-1" }, { previewUrl: "blob:preview-2" }];
+
+    resetProductCreateForm(
+      {
+        setName: (value) => calls.push(["name", value]),
+        setSlug: (value) => calls.push(["slug", value]),
+        setSlugTouched: (value) => calls.push(["slugTouched", value]),
+        setDescription: (value) => calls.push(["description", value]),
+        setPrice: (value) => calls.push(["price", value]),
+        setCategoryId: (value) => calls.push(["categoryId", value]),
+        setIsActive: (value) => calls.push(["isActive", value]),
+        setStagedImages: (value) => calls.push(["stagedImages", value]),
+        setUploadStatus: (value) => calls.push(["uploadStatus", value]),
+        setClientError: (value) => calls.push(["clientError", value]),
+        setNormalizing: (value) => calls.push(["normalizing", value]),
+      },
+      staged,
+      fileInput,
+    );
+
+    expect(calls).toEqual([
+      ["name", ""],
+      ["slug", ""],
+      ["slugTouched", false],
+      ["description", ""],
+      ["price", ""],
+      ["categoryId", ""],
+      ["isActive", true],
+      ["stagedImages", []],
+      ["uploadStatus", null],
+      ["clientError", null],
+      ["normalizing", false],
+    ]);
+    expect(revoke).toHaveBeenCalledWith("blob:preview-1");
+    expect(revoke).toHaveBeenCalledWith("blob:preview-2");
+    expect(fileInput.value).toBe("");
+    revoke.mockRestore();
+  });
+
+  it("conecta el reset al éxito de creación en el efecto y revoca al desmontar", () => {
+    expect(formSource).toContain("isProductCreateSuccess(activeActionData)");
+    expect(formSource).toContain("resetProductCreateForm(");
+    expect(formSource).toContain("URL.revokeObjectURL");
   });
 });

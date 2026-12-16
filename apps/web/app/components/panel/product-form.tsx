@@ -14,10 +14,61 @@ import {
   panelErrorCopy,
   useMutationFeedback,
   type PanelActionData,
+  type PanelActionSuccess,
 } from "~/lib/panel-feedback";
 import { formatStorePrice } from "~/lib/price";
 
 import { Field, PanelAlert, PanelToast } from "./panel-ui";
+
+export interface ProductCreateFormResetSetters<T extends { previewUrl: string }> {
+  setName: (value: string) => void;
+  setSlug: (value: string) => void;
+  setSlugTouched: (value: boolean) => void;
+  setDescription: (value: string) => void;
+  setPrice: (value: string) => void;
+  setCategoryId: (value: string) => void;
+  setIsActive: (value: boolean) => void;
+  setStagedImages: (value: T[]) => void;
+  setUploadStatus: (value: string | null) => void;
+  setClientError: (value: string | null) => void;
+  setNormalizing: (value: boolean) => void;
+}
+
+/** Solo el éxito del alta (`product-create`) limpia el formulario. */
+export function isProductCreateSuccess(
+  data: PanelActionData | undefined,
+): data is PanelActionSuccess {
+  return Boolean(
+    data &&
+      data.ok &&
+      data.intent === "product-create" &&
+      data.code === "product-created",
+  );
+}
+
+/**
+ * Deja el formulario de alta listo para otro producto: limpia todos los
+ * estados, revoca las vistas previas y vacía el input file nativo.
+ */
+export function resetProductCreateForm<T extends { previewUrl: string }>(
+  setters: ProductCreateFormResetSetters<T>,
+  stagedImages: T[],
+  fileInput: { value: string } | null,
+): void {
+  for (const item of stagedImages) URL.revokeObjectURL(item.previewUrl);
+  setters.setName("");
+  setters.setSlug("");
+  setters.setSlugTouched(false);
+  setters.setDescription("");
+  setters.setPrice("");
+  setters.setCategoryId("");
+  setters.setIsActive(true);
+  setters.setStagedImages([]);
+  setters.setUploadStatus(null);
+  setters.setClientError(null);
+  setters.setNormalizing(false);
+  if (fileInput) fileInput.value = "";
+}
 
 /**
  * Formulario compartido de alta/edición. El precio se escribe en decimal y el
@@ -41,8 +92,8 @@ export function ProductForm({
   const submit = useSubmit();
   const navigation = useNavigation();
   const editFetcher = useFetcher<PanelActionData>();
-  const editFeedback = useMutationFeedback(mode === "edit" ? editFetcher.data : undefined);
   const activeActionData = mode === "edit" ? editFetcher.data : actionData;
+  const feedback = useMutationFeedback(activeActionData);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(product?.name ?? "");
   const [slug, setSlug] = useState(product?.slug ?? "");
@@ -61,16 +112,40 @@ export function ProductForm({
     normalizing ||
     (mode === "edit" ? editFetcher.state !== "idle" : navigation.state !== "idle");
 
+  const stagedImagesRef = useRef(stagedImages);
+  stagedImagesRef.current = stagedImages;
+
   useEffect(() => {
     return () => {
-      for (const item of stagedImages) {
+      for (const item of stagedImagesRef.current) {
         URL.revokeObjectURL(item.previewUrl);
       }
     };
-  }, [stagedImages]);
+  }, []);
 
   useEffect(() => {
-    if (mode === "create" && activeActionData && activeActionData.ok === false) {
+    if (mode !== "create" || !activeActionData) return;
+    if (isProductCreateSuccess(activeActionData)) {
+      resetProductCreateForm(
+        {
+          setName,
+          setSlug,
+          setSlugTouched,
+          setDescription,
+          setPrice,
+          setCategoryId,
+          setIsActive,
+          setStagedImages,
+          setUploadStatus,
+          setClientError,
+          setNormalizing,
+        },
+        stagedImagesRef.current,
+        fileInputRef.current,
+      );
+      return;
+    }
+    if (activeActionData.ok === false) {
       setNormalizing(false);
       setUploadStatus(null);
     }
@@ -175,8 +250,8 @@ export function ProductForm({
   };
   const formContent = (
     <>
-      {mode === "edit" && editFeedback.message && !showInlineError ? (
-        <PanelToast tone={editFeedback.tone} message={editFeedback.message} />
+      {feedback.message && !showInlineError ? (
+        <PanelToast tone={feedback.tone} message={feedback.message} />
       ) : null}
       <input type="hidden" name="intent" value={mode === "create" ? "create" : "update"} />
 

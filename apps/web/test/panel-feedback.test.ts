@@ -26,6 +26,7 @@ describe("copy de feedback del panel por code", () => {
   });
 
   it("resuelve mensajes de éxito por code", () => {
+    expect(panelSuccessCopy("product-created")).toBe("Producto creado.");
     expect(panelSuccessCopy("product-status")).toBe("Visibilidad del producto actualizada.");
     expect(panelSuccessCopy("product-reordered")).toBe("Orden de productos actualizado.");
     expect(panelSuccessCopy("category-reordered")).toBe("Orden de categorías actualizado.");

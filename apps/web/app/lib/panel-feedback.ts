@@ -43,7 +43,7 @@ const PANEL_SUCCESS_MESSAGES: Record<string, string> = {
   "logo-deleted": "Logo eliminado.",
   "store-suspended": "La tienda quedó suspendida. El catálogo público muestra 404.",
   "store-reactivated": "La tienda volvió a estar activa.",
-  "product-created": "Producto creado. Ahora puedes añadir imágenes.",
+  "product-created": "Producto creado.",
   "product-updated": "Producto actualizado.",
   "product-deleted": "Producto eliminado del catálogo.",
   "product-status": "Visibilidad del producto actualizada.",
