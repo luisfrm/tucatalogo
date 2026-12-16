@@ -37,6 +37,11 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await page.locator("#category-slug").fill("sandalias");
     await page.getByRole("button", { name: "Crear categoría" }).click();
     await expect(page.getByText("Categoría creada.")).toBeVisible();
+    await expect(page.locator("#category-name")).toHaveValue("");
+    await expect(page.locator("#category-slug")).toHaveValue("");
+    // `slugTouched` vuelve a false: el slug se autogenera del nombre otra vez.
+    await page.locator("#category-name").fill("Botas");
+    await expect(page.locator("#category-slug")).toHaveValue("botas");
     await expect(page.getByRole("listitem").filter({ hasText: "Sandalias" })).toBeVisible();
     patchState({ disposable: { ...store, categorySlug: "sandalias" } });
   });
