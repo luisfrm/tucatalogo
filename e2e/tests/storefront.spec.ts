@@ -46,10 +46,14 @@ test("publica el catálogo en /catalogo con shell, filtros y ficha", async ({ pa
     await expect(page.locator('form[role="search"][action="/catalogo"] input[name="q"]')).toBeVisible();
     await expect(page.locator('form[role="search"][action="/catalogo"] button')).toHaveCount(0);
 
-    // Botón de modo solo icono: el nombre accesible es su aria-label.
+    // Botón de modo solo icono (mismo control que el panel, #40): el nombre
+    // accesible es su aria-label y el target mide al menos 40 px.
     const modeToggle = page.getByRole("button", { name: /modo oscuro/i });
     await expect(modeToggle).toBeVisible();
     await expect(modeToggle).toHaveText("");
+    const modeBox = await modeToggle.boundingBox();
+    expect(modeBox?.width).toBeGreaterThanOrEqual(40);
+    expect(modeBox?.height).toBeGreaterThanOrEqual(40);
 
     // Fuera de alcance: sin Bolso/Agregar/Envío gratis/Instagram/newsletter/chatbot.
     await expect(page.getByText("Bolso")).toHaveCount(0);
