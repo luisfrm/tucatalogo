@@ -14,6 +14,7 @@ import type { loader as rootLoader } from "~/root";
 
 import { Button } from "@tucatalogo/ui";
 
+import { PendingMain } from "~/components/pending-main";
 import { SiteFooter } from "~/components/site-footer";
 import { SiteHeader } from "~/components/site-header";
 import { getApi } from "~/lib/api";
@@ -621,7 +622,7 @@ export default function Registro({ loaderData }: Route.ComponentProps) {
       </a>
       <SiteHeader compact />
 
-      <main id="registro" className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6">
+      <PendingMain id="registro" className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6">
         <div className="mb-6">
           <h1 className="font-heading text-2xl font-semibold tracking-tight text-text sm:text-3xl">
             Crea tu catálogo
@@ -758,7 +759,7 @@ export default function Registro({ loaderData }: Route.ComponentProps) {
           </a>
           . Tus datos de acceso solo viajan a nuestro servidor al confirmar el código.
         </p>
-      </main>
+      </PendingMain>
 
       <SiteFooter />
     </div>

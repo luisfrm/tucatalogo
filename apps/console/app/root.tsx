@@ -14,6 +14,11 @@ import {
   renderAdminStyleTag,
   renderBrandFontFaceCss,
 } from "@tucatalogo/themes";
+import {
+  NavigationPendingProvider,
+  NavigationProgress,
+  useNavigationPending,
+} from "@tucatalogo/ui";
 
 import type { Route } from "./+types/root";
 import "./app.css";
@@ -83,6 +88,9 @@ export function meta(_: Route.MetaArgs) {
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
+  // Un solo timer anti-flicker compartido por barra, AppShell y AuthShell (#60).
+  const navigationPending = useNavigationPending();
+
   return (
     <html lang="es" data-surface="console" data-color-mode="light">
       <head>
@@ -119,7 +127,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
         />
       </head>
       <body className="min-h-screen bg-bg font-body text-text antialiased">
-        {children}
+        <NavigationPendingProvider value={navigationPending}>
+          <NavigationProgress showPending={navigationPending.showPending} />
+          {children}
+        </NavigationPendingProvider>
         <ScrollRestoration />
         <Scripts />
       </body>

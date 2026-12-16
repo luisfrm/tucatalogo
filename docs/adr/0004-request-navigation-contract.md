@@ -142,40 +142,53 @@ pantalla y tests de action con URLs limpias que no veían esas requests.
      fabricar `Request` POST con `.data` y `_routes`; todos los tests de actions
      de `apps/*` lo usan.
 
-8. **Loading de navegación (`apps/web`, #32)**
-   - `app/lib/navigation-pending.ts` exporta `resolveNavigationFlags`,
-     `useNavigationPending`, `scheduleNavigationPending` y
-     `DEFAULT_NAVIGATION_DELAY_MS = 120`. Solo hay feedback con
-     `state === "loading"` y (sin `formMethod`, GET, o `isRouteChange`): quedan
-     fuera `submitting`, el POST same-route con revalidación y `useFetcher`
-     (mantienen el `Button loading`/`PanelToast` existentes); un POST con
-     redirect a otra ruta sí cuenta como cross-route. `targetPathname` solo es
-     válido si `isNavigating`.
+8. **Loading de navegación compartido (`#32`, `#60`)**
+   - Lógica pura en `@tucatalogo/shared` (`src/libs/navigation-pending.ts`):
+     `DEFAULT_NAVIGATION_DELAY_MS = 120`, `resolveNavigationFlags`,
+     `scheduleNavigationPending`. Componentes y hook una sola vez en
+     `@tucatalogo/ui`: `useNavigationPending`,
+     `NavigationPendingProvider`/`useNavigationPendingState`/
+     `useNavigationPendingView`, `NavigationProgress`,
+     `RouteLoadingSkeleton` (`createSkeletonKindResolver`/`resolveSkeletonKind`)
+     y `NavigationPendingContent`. `web`, `console` y `commercial` solo declaran
+     su mapper de rutas en `app/lib/skeleton-routes.ts`; `packages/ui` no conoce
+     rutas de apps y cae a `generic`. `react-router` es `peerDependency` de
+     `packages/ui` porque el hook usa `useNavigation`/`useLocation`.
+   - Solo hay feedback con `state === "loading"` y (sin `formMethod`, GET, o
+     `isRouteChange`): quedan fuera `submitting`, el POST same-route con
+     revalidación y `useFetcher` (mantienen el `Button loading`/`PanelToast`
+     existentes); un POST con redirect a otra ruta sí cuenta como cross-route.
+     `targetPathname` solo es válido si `isNavigating`.
    - Anti-flicker de 120 ms: una navegación que resuelve antes nunca pinta
      pending; no hay duración mínima de salida; el timer depende solo de
      `isNavigating`/`delayMs` (no se reinicia al cambiar de destino) y es
      SSR-safe (`useState(false)` + `useEffect`, sin `window`/`matchMedia`).
-   - El Layout de `root` ejecuta el hook una vez, monta `NavigationProgress`
-     con `showPending` controlado y comparte el estado por
-     `NavigationPendingProvider`/`useNavigationPendingState`; los shells no
-     crean timers propios (sin prop `showPending`, `NavigationProgress` usa su
-     instancia autocontenida).
+     Cuando una navegación acaba en ErrorBoundary el state vuelve a `idle` y el
+     pending (barra y skeleton) se apaga sin quedar atascado.
+   - El Layout de `root` de cada app ejecuta el hook una vez, monta
+     `NavigationProgress` con `showPending` controlado y comparte el estado por
+     `NavigationPendingProvider`; los shells no crean timers propios (sin prop
+     `showPending`, `NavigationProgress` usa su instancia autocontenida).
    - `NavigationProgress`: fija arriba, `pointer-events-none`, `z-[60]` por
      encima de los overlays `z-50`, `role="progressbar"` sin `aria-live` (un
      solo anuncio accesible vía el skeleton), `data-state="loading"|"idle"`,
-     `aria-hidden` en idle, shimmer con tokens semánticos y barra estática
-     rellena con `prefers-reduced-motion` (`motion-reduce:animate-none`).
-   - `RouteLoadingSkeleton` + `resolveSkeletonKind(pathname)` (normaliza la
-     barra final): `catalog`, `product`, `panel-list`, `panel-form`,
-     `panel-dashboard` y `generic` de fallback; wrapper `role="status"`
-     `aria-live="polite"` con `Cargando pantalla…` y bloques `Skeleton` de
-     `@tucatalogo/ui` (ya `aria-hidden`, tokens y `motion-reduce:animate-none`).
-   - En `StorefrontShell` y `PanelShell`: cross-route (`showPending &&
-     isRouteChange && targetPathname`) muestra el skeleton del destino y oculta
-     el `Outlet` saliente con `hidden` + `aria-hidden` manteniendo
-     header/sidebar/chrome; same-route no muestra skeleton, atenúa el contenido
-     (`opacity-60`, `motion-reduce:transition-none`) y marca `aria-busy="true"`
-     en `<main>`. La home `/` no recibe wrapper ni pierde `h-dvh`;
+     `aria-hidden` en idle, shimmer con tokens semánticos
+     (`animate-navigation-progress-shimmer` definido en
+     `packages/config/tailwind/theme.css`) y barra estática rellena con
+     `prefers-reduced-motion` (`motion-reduce:animate-none`).
+   - `RouteLoadingSkeleton` (normaliza la barra final vía el mapper de la app):
+     `catalog`, `product`, `panel-list`, `panel-form`, `panel-dashboard` y
+     `generic` de fallback; wrapper `role="status"` `aria-live="polite"` con
+     `Cargando pantalla…` y bloques `Skeleton` de `@tucatalogo/ui` (ya
+     `aria-hidden`, tokens y `motion-reduce:animate-none`).
+   - En `StorefrontShell`, `PanelShell` (web), `AppShell`/`AuthShell` (console)
+     y `PendingMain` (commercial, usado por landing, registro y legales):
+     `NavigationPendingContent` en cross-route (`showPending && isRouteChange &&
+     targetPathname`) muestra el skeleton del destino y oculta el contenido
+     saliente con `hidden` + `aria-hidden` manteniendo header/sidebar/chrome;
+     same-route no muestra skeleton, atenúa el contenido (`opacity-60`,
+     `motion-reduce:transition-none`) y marca `aria-busy="true"` en `<main>`.
+     La home `/` de web no recibe wrapper ni pierde `h-dvh`;
      `ScrollRestoration`, `shouldRevalidateRoot`, `?siteId` y los modales no
      cambian.
 

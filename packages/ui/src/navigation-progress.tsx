@@ -1,8 +1,5 @@
-import { cn } from "@tucatalogo/ui";
-
-import { useNavigationPending } from "~/lib/navigation-pending";
-
-import { useNavigationPendingState } from "./navigation-pending-context";
+import { cn } from "./cn";
+import { useNavigationPending, useNavigationPendingState } from "./navigation-pending";
 
 export interface NavigationProgressProps {
   /**
@@ -25,7 +22,7 @@ function NavigationProgressBar({ showPending }: { showPending: boolean }) {
       )}
     >
       <div className="absolute inset-0 overflow-hidden bg-primary/20">
-        <div className="h-full w-1/3 bg-primary animate-[navigation-progress-shimmer_1.2s_ease-in-out_infinite] motion-reduce:w-full motion-reduce:animate-none" />
+        <div className="h-full w-1/3 bg-primary animate-navigation-progress-shimmer motion-reduce:w-full motion-reduce:animate-none" />
       </div>
     </div>
   );
@@ -45,8 +42,8 @@ function OwnNavigationProgress() {
 }
 
 /**
- * Barra superior de navegación (#32): `z-[60]` por encima de los overlays
- * (`z-50`), `role=progressbar` sin `aria-live` (el anuncio único lo da el
+ * Barra superior de navegación: `z-[60]` por encima de los overlays (`z-50`),
+ * `role=progressbar` sin `aria-live` (el anuncio único lo da el
  * `RouteLoadingSkeleton` con `role=status`), shimmer por tokens semánticos y
  * estado estático con `prefers-reduced-motion`.
  */

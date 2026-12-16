@@ -1,6 +1,3 @@
-import { useEffect, useState } from "react";
-import { useLocation, useNavigation } from "react-router";
-
 /** Anti-flicker: una navegación que resuelve en menos de 120 ms no pinta pending. */
 export const DEFAULT_NAVIGATION_DELAY_MS = 120;
 
@@ -71,34 +68,4 @@ export function scheduleNavigationPending(
   onVisibleChange(false);
   const timer = setTimeout(() => onVisibleChange(true), delayMs);
   return () => clearTimeout(timer);
-}
-
-/**
- * Hook compartido por `root` Layout, `NavigationProgress` y los shells (#32).
- * SSR-safe: estado inicial `false` y `useEffect`, sin `window`/`matchMedia`.
- * El timer depende solo de `isNavigating`/`delayMs`; cambiar de destino a mitad
- * no lo reinicia. `useFetcher` no mueve `useNavigation` y no lo dispara.
- */
-export function useNavigationPending(
-  delayMs: number = DEFAULT_NAVIGATION_DELAY_MS,
-): NavigationFlags {
-  const navigation = useNavigation();
-  const location = useLocation();
-  const [delayElapsed, setDelayElapsed] = useState(false);
-
-  const flags = resolveNavigationFlags({
-    state: navigation.state,
-    targetPathname: navigation.location?.pathname ?? null,
-    formMethod: navigation.formMethod,
-    currentPathname: location.pathname,
-  });
-
-  useEffect(() => {
-    return scheduleNavigationPending(flags.isNavigating, delayMs, setDelayElapsed);
-  }, [flags.isNavigating, delayMs]);
-
-  return {
-    ...flags,
-    showPending: flags.isNavigating && (delayMs <= 0 || delayElapsed),
-  };
 }

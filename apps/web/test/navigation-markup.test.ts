@@ -3,8 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import { NavigationProgress } from "../app/components/navigation-progress";
-import { RouteLoadingSkeleton } from "../app/components/route-loading-skeleton";
+import { NavigationProgress, RouteLoadingSkeleton } from "@tucatalogo/ui";
+
+import { resolveSkeletonKind } from "../app/lib/skeleton-routes";
 
 function renderUncontrolled(path: string, element: React.ReactElement): string {
   const router = createMemoryRouter([{ path, element }], { initialEntries: [path] });
@@ -65,7 +66,9 @@ describe("RouteLoadingSkeleton (SSR markup, #32)", () => {
 
   it("anuncia el estado con role=status y sr-only, y usa Skeleton accesible", () => {
     for (const [pathname, kind] of pathnames) {
-      const html = renderToStaticMarkup(createElement(RouteLoadingSkeleton, { pathname }));
+      const html = renderToStaticMarkup(
+        createElement(RouteLoadingSkeleton, { pathname, resolveKind: resolveSkeletonKind }),
+      );
 
       expect(html, pathname).toContain('role="status"');
       expect(html, pathname).toContain('aria-live="polite"');
@@ -80,12 +83,14 @@ describe("RouteLoadingSkeleton (SSR markup, #32)", () => {
   });
 
   it("cada forma tiene bloques propios", () => {
-    const catalog = renderToStaticMarkup(createElement(RouteLoadingSkeleton, { pathname: "/catalogo" }));
+    const catalog = renderToStaticMarkup(
+      createElement(RouteLoadingSkeleton, { pathname: "/catalogo", resolveKind: resolveSkeletonKind }),
+    );
     const product = renderToStaticMarkup(
-      createElement(RouteLoadingSkeleton, { pathname: "/producto/zapato" }),
+      createElement(RouteLoadingSkeleton, { pathname: "/producto/zapato", resolveKind: resolveSkeletonKind }),
     );
     const dashboard = renderToStaticMarkup(
-      createElement(RouteLoadingSkeleton, { pathname: "/panel-admin" }),
+      createElement(RouteLoadingSkeleton, { pathname: "/panel-admin", resolveKind: resolveSkeletonKind }),
     );
     expect(catalog).toContain("grid-cols-2");
     expect(product).toContain("aspect-square");

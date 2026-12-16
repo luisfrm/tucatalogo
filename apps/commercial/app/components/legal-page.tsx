@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 
+import { PendingMain } from "./pending-main";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 
@@ -17,7 +18,7 @@ export function LegalPage({
     <div className="flex min-h-dvh flex-col bg-bg">
       <SiteHeader compact />
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6">
+      <PendingMain className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6">
         <p className="text-xs font-semibold tracking-wide text-text-muted uppercase">
           Legal
         </p>
@@ -43,7 +44,7 @@ export function LegalPage({
         >
           Volver al inicio
         </Link>
-      </main>
+      </PendingMain>
 
       <SiteFooter />
     </div>

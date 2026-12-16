@@ -1,7 +1,13 @@
-import { Button, cn } from "@tucatalogo/ui";
-import { Form, Link, useLocation, useNavigation } from "react-router";
+import {
+  Button,
+  NavigationPendingContent,
+  cn,
+  useNavigationPendingView,
+} from "@tucatalogo/ui";
+import { Form, Link, useLocation } from "react-router";
 import type { ReactNode } from "react";
 
+import { resolveSkeletonKind } from "../lib/skeleton-routes";
 import { ConsoleBrand } from "./brand";
 
 /**
@@ -38,9 +44,10 @@ function NavItem({ to, label, active }: { to: string; label: string; active: boo
  * Carcasa del console: densidad alta, mobile-first (PLAN §10.4/§11.2).
  *
  * La identidad vive en el marco: cabecera con `--gradient-header`, marca
- * compartida con `commercial`, navegación con estado activo explícito y una
- * barra de carga indeterminada para listado, ficha y auditoría. El contenido
- * se queda sobre papel cálido (`bg` → `surface`), sin fondos de color.
+ * compartida con `commercial`, navegación con estado activo explícito y el
+ * loading de navegación compartido (`NavigationProgress` en el Layout de
+ * `root` + skeleton de ruta en el contenido). El contenido se queda sobre
+ * papel cálido (`bg` → `surface`), sin fondos de color.
  *
  * El logout es un POST (`/logout`); nunca un GET.
  */
@@ -52,8 +59,7 @@ export function AppShell({
   children: ReactNode;
 }) {
   const location = useLocation();
-  const navigation = useNavigation();
-  const loading = navigation.state === "loading";
+  const { showPending } = useNavigationPendingView();
 
   const storesActive = location.pathname === "/" || location.pathname.startsWith("/tiendas");
   const auditActive = location.pathname.startsWith("/auditoria");
@@ -67,10 +73,6 @@ export function AppShell({
       >
         Saltar al contenido
       </a>
-
-      <span role="status" className="sr-only">
-        {loading ? "Cargando contenido…" : ""}
-      </span>
 
       <header className="sticky top-0 z-20 [background-image:var(--gradient-header)] shadow-[var(--shadow-sm)]">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6">
@@ -100,19 +102,16 @@ export function AppShell({
           </div>
         </div>
 
-        {loading ? (
-          <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 overflow-hidden">
-            <div className="console-progress h-full w-1/3 bg-primary-subtle" />
-          </div>
-        ) : null}
       </header>
 
       <main
         id="contenido"
-        aria-busy={loading || undefined}
+        aria-busy={showPending || undefined}
         className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 sm:py-7"
       >
-        {children}
+        <NavigationPendingContent resolveKind={resolveSkeletonKind}>
+          {children}
+        </NavigationPendingContent>
       </main>
     </div>
   );

@@ -2,11 +2,15 @@ import { useRef, useState } from "react";
 import { Form, Link, useLocation, useNavigate } from "react-router";
 
 import type { ColorMode, PublicCategory } from "@tucatalogo/types";
-import { cn, Input } from "@tucatalogo/ui";
+import {
+  cn,
+  Input,
+  NavigationPendingContent,
+  useNavigationPendingView,
+} from "@tucatalogo/ui";
 
 import { ColorModeToggle } from "./color-mode-toggle";
-import { RouteLoadingSkeleton } from "./route-loading-skeleton";
-import { useNavigationPendingState } from "./navigation-pending-context";
+import { resolveSkeletonKind } from "~/lib/skeleton-routes";
 import type { StoreSummary } from "~/lib/store-context";
 import {
   catalogHref,
@@ -144,10 +148,7 @@ export function StorefrontShell({
   const bio = store.bio?.trim() || null;
   const hasContact = Boolean(address || phone);
 
-  const pending = useNavigationPendingState();
-  const showPending = pending?.showPending ?? false;
-  const targetPathname = pending?.targetPathname ?? null;
-  const showRouteSkeleton = showPending && Boolean(pending?.isRouteChange && targetPathname);
+  const { showPending } = useNavigationPendingView();
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -260,19 +261,9 @@ export function StorefrontShell({
       </header>
 
       <main id="contenido" className="flex-1" aria-busy={showPending || undefined}>
-        {showRouteSkeleton && targetPathname ? (
-          <RouteLoadingSkeleton pathname={targetPathname} />
-        ) : null}
-        <div
-          hidden={showRouteSkeleton || undefined}
-          aria-hidden={showRouteSkeleton || undefined}
-          className={cn(
-            "transition-opacity duration-150 motion-reduce:transition-none",
-            showPending && !showRouteSkeleton ? "opacity-60" : "opacity-100",
-          )}
-        >
+        <NavigationPendingContent resolveKind={resolveSkeletonKind}>
           {children}
-        </div>
+        </NavigationPendingContent>
       </main>
 
       <footer className="border-t-[length:var(--border-width)] border-border bg-surface-2">

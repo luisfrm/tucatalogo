@@ -1,4 +1,4 @@
-import { Skeleton } from "@tucatalogo/ui";
+import { Skeleton } from "./skeleton";
 
 export type SkeletonKind =
   | "catalog"
@@ -8,38 +8,40 @@ export type SkeletonKind =
   | "panel-dashboard"
   | "generic";
 
-function normalizePathname(pathname: string): string {
+export interface SkeletonRouteRule {
+  kind: Exclude<SkeletonKind, "generic">;
+  match: (normalizedPathname: string) => boolean;
+}
+
+export type SkeletonKindResolver = (pathname: string) => SkeletonKind;
+
+export function normalizeSkeletonPathname(pathname: string): string {
   const trimmed = pathname.replace(/\/+$/, "");
   return trimmed.length > 0 ? trimmed : "/";
 }
 
 /**
- * Elige la forma visual aproximada del skeleton de ruta (#32) a partir del
- * pathname destino. Normaliza la barra final; cualquier ruta no mapeada cae a
- * genérico.
+ * Crea el mapper de rutas de una app sin que `packages/ui` conozca sus rutas:
+ * cada app declara sus reglas (`match` recibe el pathname normalizado sin barra
+ * final) y cualquier ruta no mapeada cae a `generic`.
  */
-export function resolveSkeletonKind(pathname: string): SkeletonKind {
-  const normalized = normalizePathname(pathname);
+export function createSkeletonKindResolver(
+  rules: readonly SkeletonRouteRule[],
+): SkeletonKindResolver {
+  return (pathname: string) => {
+    const normalized = normalizeSkeletonPathname(pathname);
+    for (const rule of rules) {
+      if (rule.match(normalized)) return rule.kind;
+    }
+    return "generic";
+  };
+}
 
-  if (normalized === "/catalogo") return "catalog";
-  if (normalized.startsWith("/producto/") && normalized.length > "/producto/".length) {
-    return "product";
-  }
-
-  if (normalized === "/panel-admin") return "panel-dashboard";
-  if (normalized === "/panel-admin/productos") return "panel-list";
-  if (normalized === "/panel-admin/productos/nuevo") return "panel-form";
-  if (/^\/panel-admin\/productos\/[^/]+$/.test(normalized)) return "panel-form";
-  if (
-    normalized === "/panel-admin/categorias" ||
-    normalized === "/panel-admin/hero" ||
-    normalized === "/panel-admin/enlaces"
-  ) {
-    return "panel-list";
-  }
-  if (normalized === "/panel-admin/settings") return "panel-form";
-
-  return "generic";
+export function resolveSkeletonKind(
+  pathname: string,
+  rules: readonly SkeletonRouteRule[] = [],
+): SkeletonKind {
+  return createSkeletonKindResolver(rules)(pathname);
 }
 
 function CatalogSkeleton() {
@@ -170,26 +172,38 @@ function GenericSkeleton() {
   );
 }
 
+export interface RouteLoadingSkeletonProps {
+  pathname?: string;
+  kind?: SkeletonKind;
+  resolveKind?: SkeletonKindResolver;
+}
+
 /**
- * Skeleton de ruta (#32): wrapper accesible único (`role=status` + `sr-only`)
- * y bloques `Skeleton` de `@tucatalogo/ui` (ya `aria-hidden`, tokens
- * semánticos y `motion-reduce:animate-none`).
+ * Skeleton de ruta: wrapper accesible único (`role=status` + `sr-only`) y
+ * bloques `Skeleton` de `@tucatalogo/ui` (ya `aria-hidden`, tokens semánticos
+ * y `motion-reduce:animate-none`). El mapper de rutas es de cada app o cae a
+ * `generic`.
  */
-export function RouteLoadingSkeleton({ pathname }: { pathname: string }) {
-  const kind = resolveSkeletonKind(pathname);
+export function RouteLoadingSkeleton({
+  pathname = "/",
+  kind,
+  resolveKind,
+}: RouteLoadingSkeletonProps) {
+  const resolvedKind =
+    kind ?? (resolveKind ? resolveKind(pathname) : resolveSkeletonKind(pathname));
 
   return (
-    <div role="status" aria-live="polite" data-skeleton-kind={kind}>
+    <div role="status" aria-live="polite" data-skeleton-kind={resolvedKind}>
       <span className="sr-only">Cargando pantalla…</span>
-      {kind === "catalog" ? (
+      {resolvedKind === "catalog" ? (
         <CatalogSkeleton />
-      ) : kind === "product" ? (
+      ) : resolvedKind === "product" ? (
         <ProductSkeleton />
-      ) : kind === "panel-list" ? (
+      ) : resolvedKind === "panel-list" ? (
         <PanelListSkeleton />
-      ) : kind === "panel-form" ? (
+      ) : resolvedKind === "panel-form" ? (
         <PanelFormSkeleton />
-      ) : kind === "panel-dashboard" ? (
+      ) : resolvedKind === "panel-dashboard" ? (
         <PanelDashboardSkeleton />
       ) : (
         <GenericSkeleton />

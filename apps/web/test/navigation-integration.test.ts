@@ -4,12 +4,11 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import type { PanelStore } from "@tucatalogo/types";
+import { NavigationPendingProvider, type NavigationFlags } from "@tucatalogo/ui";
 
-import { NavigationPendingProvider } from "../app/components/navigation-pending-context";
 import { PanelShell } from "../app/components/panel/panel-shell";
 import panelShellSource from "../app/components/panel/panel-shell.tsx?raw";
 import { StorefrontShell } from "../app/components/storefront-shell";
-import type { NavigationFlags } from "../app/lib/navigation-pending";
 import type { StoreSummary } from "../app/lib/store-context";
 
 const idlePending: NavigationFlags = {

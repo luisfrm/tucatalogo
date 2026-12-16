@@ -8,6 +8,7 @@ import { Badge, Button, ThemePreview, cn } from "@tucatalogo/ui";
 import type { Route } from "./+types/home";
 import type { loader as rootLoader } from "~/root";
 
+import { PendingMain } from "~/components/pending-main";
 import { RealStorefrontPreview } from "~/components/real-storefront-preview";
 import { SiteFooter } from "~/components/site-footer";
 import { SiteHeader } from "~/components/site-header";
@@ -532,7 +533,7 @@ export default function Home() {
 
       <SiteHeader />
 
-      <main id="contenido" className="flex-1">
+      <PendingMain id="contenido" className="flex-1">
         {/* ---------------------------------------------------------- Hero */}
         <section className="relative bg-hero">
           <div className="relative mx-auto grid max-w-6xl gap-12 px-4 pt-12 pb-16 sm:px-6 sm:pt-14 lg:grid-cols-[1.06fr_0.94fr] lg:items-center lg:gap-14 lg:pt-20 lg:pb-24">
@@ -786,7 +787,7 @@ export default function Home() {
             </div>
           </div>
         </section>
-      </main>
+      </PendingMain>
 
       <SiteFooter />
     </div>

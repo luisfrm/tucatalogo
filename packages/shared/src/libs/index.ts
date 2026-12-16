@@ -37,6 +37,13 @@ export type {
 } from "./social-meta";
 
 export {
+  DEFAULT_NAVIGATION_DELAY_MS,
+  resolveNavigationFlags,
+  scheduleNavigationPending,
+} from "./navigation-pending";
+export type { NavigationFlags, NavigationFlagsInput } from "./navigation-pending";
+
+export {
   DETAIL_FIELD_ALIASES,
   ERROR_COPY,
   OTP_COOLDOWN_SECONDS,

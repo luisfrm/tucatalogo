@@ -12,16 +12,18 @@ import type { ShouldRevalidateFunctionArgs } from "react-router";
 
 import { listPublicCategories } from "@tucatalogo/api-client";
 import { documentUrl } from "@tucatalogo/shared";
+import {
+  NavigationPendingProvider,
+  NavigationProgress,
+  useNavigationPending,
+} from "@tucatalogo/ui";
 import type { PublicCategory } from "@tucatalogo/types";
 
 import type { Route } from "./+types/root";
 import "./app.css";
 
-import { NavigationPendingProvider } from "~/components/navigation-pending-context";
-import { NavigationProgress } from "~/components/navigation-progress";
 import { RouteErrorView } from "~/components/route-error";
 import { StorefrontShell } from "~/components/storefront-shell";
-import { useNavigationPending } from "~/lib/navigation-pending";
 import { shouldRevalidateRoot } from "~/lib/catalog-navigation";
 import { resolveColorMode, resolvePanelColorMode } from "~/lib/color-mode";
 import {

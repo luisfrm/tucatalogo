@@ -155,20 +155,25 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
 
 ## Loading de navegación
 
-- La barra superior (`NavigationProgress`) y el skeleton de ruta
-  (`RouteLoadingSkeleton`) se montan desde el Layout de `root` y los shells
-  (`StorefrontShell` y `PanelShell`) consumen el mismo estado de navegación vía
-  `NavigationPendingProvider`/`useNavigationPendingState`. Un solo timer
-  anti-flicker de 120 ms (`DEFAULT_NAVIGATION_DELAY_MS`), SSR-safe y sin
-  duración mínima; no se reinicia si cambia el destino a mitad de la
-  navegación.
+- La lógica y los componentes son compartidos (#60): `@tucatalogo/shared`
+  expone `DEFAULT_NAVIGATION_DELAY_MS`, `resolveNavigationFlags` y
+  `scheduleNavigationPending`; `@tucatalogo/ui` expone `useNavigationPending`,
+  `NavigationPendingProvider`/`useNavigationPendingState`/`useNavigationPendingView`,
+  `NavigationProgress`, `RouteLoadingSkeleton` (con mapper extensible
+  `createSkeletonKindResolver`) y `NavigationPendingContent`. `web` solo define
+  sus reglas de rutas en `app/lib/skeleton-routes.ts`.
+- La barra superior (`NavigationProgress`) se monta desde el Layout de `root` y
+  los shells (`StorefrontShell` y `PanelShell`) consumen el mismo estado de
+  navegación vía `NavigationPendingProvider`. Un solo timer anti-flicker de
+  120 ms (`DEFAULT_NAVIGATION_DELAY_MS`), SSR-safe y sin duración mínima; no se
+  reinicia si cambia el destino a mitad de la navegación.
 - `resolveNavigationFlags` excluye `submitting`, el POST same-route con
   revalidación y `useFetcher` (esos flujos mantienen el `Button loading`/
   `PanelToast`). Incluye GET cross-route y same-route y el POST que redirige a
   otra ruta.
-- Cross-route: se muestra el skeleton del pathname destino (catálogo, producto,
-  listado/formulario/dashboard del panel o genérico según
-  `resolveSkeletonKind`) y el `Outlet` saliente queda `hidden` +
+- Cross-route: `NavigationPendingContent` muestra el skeleton del pathname
+  destino (catálogo, producto, listado/formulario/dashboard del panel o genérico
+  según `resolveSkeletonKind`) y el `Outlet` saliente queda `hidden` +
   `aria-hidden`, con header/sidebar/footer intactos. Same-route (filtros,
   búsqueda, orden o paginación de `/catalogo`): sin skeleton; el contenido se
   atenúa (`opacity-60`) y `<main>` lleva `aria-busy="true"`. La home `/` no se

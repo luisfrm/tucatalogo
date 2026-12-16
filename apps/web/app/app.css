@@ -38,13 +38,3 @@
     appearance: none;
   }
 }
-
-/* Shimmer invertido de la barra de navegación (#32); con reduced motion la barra queda estática. */
-@keyframes navigation-progress-shimmer {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(300%);
-  }
-}

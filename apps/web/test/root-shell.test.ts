@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -26,9 +26,17 @@ vi.mock("react-router", () => ({
   redirect: vi.fn(),
 }));
 
-vi.mock("~/components/navigation-progress", () => ({
+vi.mock("@tucatalogo/ui", () => ({
   NavigationProgress: ({ showPending }: { showPending?: boolean }) =>
     createElement("div", { "data-nav-progress": String(showPending) }),
+  NavigationPendingProvider: ({ children }: { children: React.ReactNode }) =>
+    createElement(Fragment, null, children),
+  useNavigationPending: () => ({
+    isNavigating: false,
+    isRouteChange: false,
+    targetPathname: null,
+    showPending: false,
+  }),
 }));
 
 vi.mock("~/components/storefront-shell", () => ({
