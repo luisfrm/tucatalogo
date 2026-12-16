@@ -8,6 +8,7 @@ import {
 import { documentUrl } from "@tucatalogo/shared";
 import { storeLinkCreateSchema, storeLinkUpdateSchema } from "@tucatalogo/types";
 import { Button, Input } from "@tucatalogo/ui";
+import { useEffect, useRef } from "react";
 import { data, useFetcher } from "react-router";
 
 import type { Route } from "./+types/links";
@@ -28,6 +29,7 @@ import {
   type PanelActionData,
 } from "~/lib/panel";
 import { useMutationFeedback } from "~/lib/panel-feedback";
+import { isCreateSuccess } from "~/lib/panel-form-reset";
 import { panelActionFailure, requirePanelContext } from "~/lib/panel.server";
 import { throwApiFailure } from "~/lib/runtime.server";
 
@@ -175,6 +177,7 @@ const BUTTON_INPUT_CLASS = "font-mono";
 
 export default function PanelLinks({ loaderData }: Route.ComponentProps) {
   const fetcher = useFetcher<PanelActionData>();
+  const createFormRef = useRef<HTMLFormElement>(null);
   const feedback = useMutationFeedback(fetcher.data);
   const pending = fetcher.state !== "idle";
   const actionData = fetcher.data && !fetcher.data.ok ? fetcher.data : undefined;
@@ -183,6 +186,13 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
     actionIntent === "create" ? (actionData?.fieldErrors ?? {}) : {};
   const updateLinkId = actionIntent === "update" ? actionData?.linkId : undefined;
   const limitReached = loaderData.items.length >= loaderData.limit;
+
+  useEffect(() => {
+    if (isCreateSuccess(fetcher.data, "create")) {
+      // Solo el alta limpia sus campos: update/delete/reorder comparten fetcher.
+      createFormRef.current?.reset();
+    }
+  }, [fetcher.data]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -216,7 +226,7 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
               </PanelAlert>
             </div>
           ) : null}
-          <fetcher.Form method="post" className="mt-3 flex flex-col gap-3" noValidate>
+          <fetcher.Form ref={createFormRef} method="post" className="mt-3 flex flex-col gap-3" noValidate>
             <input type="hidden" name="intent" value="create" />
             <Field
               id="link-label"
