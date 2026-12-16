@@ -5,9 +5,8 @@
  * nunca habla con el API. Reenvían la cookie del navegador y devuelven los
  * `Set-Cookie` tal cual los emitió el API (sin reescribir host ni `Domain`).
  *
- * - Lecturas/escrituras JSON: cliente Hono RPC (tipos de `AppType`).
- * - Listados con query, multipart y auth: mismo transporte (`api.fetch`), que
- *   en dev/prod es el service binding.
+ * Todas las peticiones pasan por el motor único `createServerApi` y validan la
+ * salida con los schemas Zod de `@tucatalogo/types`.
  */
 import type {
   AdminSessionResponse,
@@ -17,6 +16,7 @@ import type {
   ConsoleDeleteStoreInput,
   ConsoleInitInput,
   ConsoleInitResponse,
+  ConsoleInitStatus,
   ConsoleLoginInput,
   ConsoleLoginResponse,
   ConsoleStoreDetail,
@@ -27,6 +27,7 @@ import type {
   HeroReorderInput,
   HeroUpdateInput,
   MediaImage,
+  OkResponse,
   PanelCategory,
   PanelCategoryList,
   PanelDeleteStoreInput,
@@ -58,6 +59,7 @@ import type {
   ResetPasswordInput,
   SignupInput,
   SignupOtpInput,
+  SignupOtpResponse,
   SignupResponse,
   SlugCheckResponse,
   StoreLinkCreateInput,
@@ -71,8 +73,54 @@ import type {
   TwoFactorEnableResponse,
   TwoFactorVerifyInput,
 } from "@tucatalogo/types";
+import {
+  adminSessionResponseSchema,
+  consoleAuditListSchema,
+  consoleInitResponseSchema,
+  consoleInitStatusSchema,
+  consoleLoginResponseSchema,
+  consoleStoreDetailSchema,
+  consoleStoreListSchema,
+  mediaImageSchema,
+  okResponseSchema,
+  panelCategoryListSchema,
+  panelCategorySchema,
+  panelHeroListSchema,
+  panelHeroSlideSchema,
+  panelProductListSchema,
+  panelProductSchema,
+  panelStoreLinkListSchema,
+  panelStoreLinkSchema,
+  panelStoreLogoResponseSchema,
+  panelStoreSchema,
+  publicCategoryListSchema,
+  publicHeroSchema,
+  publicProductDetailSchema,
+  publicProductListSchema,
+  publicSitemapSchema,
+  publicStoreLinkListSchema,
+  publicStoreSchema,
+  signupOtpResponseSchema,
+  signupResponseSchema,
+  slugCheckResponseSchema,
+  storeSessionResponseSchema,
+  twoFactorEnableResponseSchema,
+} from "@tucatalogo/types";
 
 import type { ApiClient } from "./client";
+import {
+  ApiClientError,
+  apiResponseErrorFromResponse,
+  parseApiErrorBody,
+} from "./errors";
+import {
+  applyParser,
+  createServerApi,
+  type ApiParser,
+  type ServerApiRequestInit,
+} from "./server-api";
+
+export { ApiClientError } from "./errors";
 
 /** Cabeceras internas que fija el worker que atiende el host público. */
 export interface ApiContext {
@@ -90,20 +138,6 @@ export interface ApiCallResult<T> {
   setCookies: string[];
 }
 
-export class ApiClientError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-    readonly reason?: string,
-    readonly details?: { path: string; message: string }[],
-    readonly requestId?: string,
-  ) {
-    super(message);
-    this.name = "ApiClientError";
-  }
-}
-
 interface ApiResponseLike {
   ok: boolean;
   status: number;
@@ -117,10 +151,6 @@ export function apiHeaders(context: ApiContext = {}): Record<string, string> {
   if (context.storeSlug) headers["x-store-slug"] = context.storeSlug;
   if (context.clientIp) headers["x-client-ip"] = context.clientIp;
   return headers;
-}
-
-function jsonHeaders(context: ApiContext): Record<string, string> {
-  return { ...apiHeaders(context), "content-type": "application/json" };
 }
 
 /** Todos los `Set-Cookie` de una respuesta del API (uno por cookie). */
@@ -142,25 +172,18 @@ async function toApiClientError(response: ApiResponseLike): Promise<ApiClientErr
   } catch {
     body = null;
   }
-
-  const envelope = (body as { error?: Record<string, unknown> } | null)?.error;
-  if (envelope) {
-    return new ApiClientError(
-      response.status,
-      typeof envelope.code === "string" ? envelope.code : "INTERNAL",
-      typeof envelope.message === "string" ? envelope.message : "Error del API.",
-      typeof envelope.reason === "string" ? envelope.reason : undefined,
-      Array.isArray(envelope.details)
-        ? (envelope.details as { path: string; message: string }[])
-        : undefined,
-      typeof envelope.requestId === "string" ? envelope.requestId : undefined,
-    );
-  }
-
-  return new ApiClientError(response.status, "INTERNAL", "Error del API.");
+  const parsed = parseApiErrorBody(body);
+  return new ApiClientError(
+    response.status,
+    parsed.code ?? "INTERNAL",
+    parsed.message,
+    parsed.reason,
+    parsed.details,
+    parsed.requestId,
+  );
 }
 
-/** Lee una respuesta JSON del cliente RPC y lanza `ApiClientError` si falla. */
+/** Lee una respuesta JSON antigua/Hono RPC y lanza `ApiClientError` si falla. */
 export function readApiJson<T>(
   response: ApiResponseLike | Promise<ApiResponseLike>,
 ): Promise<T> {
@@ -179,37 +202,6 @@ export function readApiVoid(
   });
 }
 
-async function requestJson<T>(
-  api: ApiClient,
-  path: string,
-  options: { method: string; context?: ApiContext; body?: unknown },
-): Promise<ApiCallResult<T>> {
-  const response = await api.fetch(`${api.baseUrl}${path}`, {
-    method: options.method,
-    headers: jsonHeaders(options.context ?? {}),
-    body: options.body === undefined ? null : JSON.stringify(options.body),
-  });
-  const setCookies = apiSetCookies(response);
-  if (!response.ok) throw await toApiClientError(response);
-  if (response.status === 204) return { data: undefined as T, setCookies };
-  return { data: (await response.json()) as T, setCookies };
-}
-
-async function requestForm<T>(
-  api: ApiClient,
-  path: string,
-  context: ApiContext,
-  form: FormData,
-): Promise<T> {
-  const response = await api.fetch(`${api.baseUrl}${path}`, {
-    method: "POST",
-    headers: apiHeaders(context),
-    body: form,
-  });
-  if (!response.ok) throw await toApiClientError(response);
-  return (await response.json()) as T;
-}
-
 function queryString(query: Record<string, string | number | undefined>): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
@@ -220,30 +212,98 @@ function queryString(query: Record<string, string | number | undefined>): string
   return text ? `?${text}` : "";
 }
 
+function serverApiFor(api: ApiClient) {
+  return createServerApi({ api });
+}
+
+function jsonInit(
+  method: string,
+  context: ApiContext | undefined,
+  body?: unknown,
+): ServerApiRequestInit {
+  const init: ServerApiRequestInit = {
+    method,
+    headers: apiHeaders(context ?? {}),
+  };
+  if (body !== undefined) init.body = JSON.stringify(body);
+  return init;
+}
+
+async function requestJsonResult<T>(
+  api: ApiClient,
+  path: string,
+  init: ServerApiRequestInit,
+  parse: ApiParser<T>,
+): Promise<ApiCallResult<T>> {
+  const response = await serverApiFor(api).request(path, init);
+  const setCookies = apiSetCookies(response);
+  if (!response.ok) throw await apiResponseErrorFromResponse(response, path);
+  const raw: unknown = await response.json();
+  return { data: applyParser(parse, raw), setCookies };
+}
+
+async function requestJsonData<T>(
+  api: ApiClient,
+  path: string,
+  init: ServerApiRequestInit,
+  parse: ApiParser<T>,
+): Promise<T> {
+  const result = await requestJsonResult<T>(api, path, init, parse);
+  return result.data;
+}
+
+async function requestVoidResult(
+  api: ApiClient,
+  path: string,
+  init: ServerApiRequestInit,
+): Promise<{ setCookies: string[] }> {
+  const response = await serverApiFor(api).request(path, init);
+  const setCookies = apiSetCookies(response);
+  if (!response.ok) throw await apiResponseErrorFromResponse(response, path);
+  return { setCookies };
+}
+
+async function requestFormData<T>(
+  api: ApiClient,
+  path: string,
+  context: ApiContext,
+  form: FormData,
+  parse: ApiParser<T>,
+): Promise<T> {
+  const response = await serverApiFor(api).request(path, {
+    method: "POST",
+    headers: apiHeaders(context),
+    body: form,
+  });
+  if (!response.ok) throw await apiResponseErrorFromResponse(response, path);
+  const raw: unknown = await response.json();
+  return applyParser(parse, raw);
+}
+
 // ---------------------------------------------------------------------------
 // Auth tienda
 // ---------------------------------------------------------------------------
 
 export async function checkStoreSlug(api: ApiClient, slug: string): Promise<SlugCheckResponse> {
-  const result = await requestJson<SlugCheckResponse>(
+  return requestJsonData(
     api,
     `/auth/store/slug-check${queryString({ slug })}`,
-    { method: "GET" },
+    jsonInit("GET", undefined),
+    slugCheckResponseSchema,
   );
-  return result.data;
 }
 
 export async function signupStoreOtp(
   api: ApiClient,
   input: SignupOtpInput,
   context: ApiContext = {},
-): Promise<{ ok: boolean; resendAfterSeconds: number; expiresInMinutes: number }> {
-  const result = await requestJson<{
-    ok: boolean;
-    resendAfterSeconds: number;
-    expiresInMinutes: number;
-  }>(api, "/auth/store/signup/otp", { method: "POST", context, body: input });
-  return result.data;
+): Promise<SignupOtpResponse> {
+  return requestJsonData(
+    api,
+    "/auth/store/signup/otp",
+    jsonInit("POST", context, input),
+    signupOtpResponseSchema,
+  );
 }
 
 export async function signupStore(
@@ -251,12 +311,12 @@ export async function signupStore(
   input: SignupInput,
   context: ApiContext = {},
 ): Promise<SignupResponse> {
-  const result = await requestJson<SignupResponse>(api, "/auth/store/signup", {
-    method: "POST",
-    context,
-    body: input,
-  });
-  return result.data;
+  return requestJsonData(
+    api,
+    "/auth/store/signup",
+    jsonInit("POST", context, input),
+    signupResponseSchema,
+  );
 }
 
 export async function loginStore(
@@ -264,32 +324,35 @@ export async function loginStore(
   input: StoreLoginInput,
   context: ApiContext & { storeSlug: string },
 ): Promise<ApiCallResult<StoreSessionResponse>> {
-  return requestJson<StoreSessionResponse>(api, "/auth/store/login", {
-    method: "POST",
-    context,
-    body: input,
-  });
+  return requestJsonResult(
+    api,
+    "/auth/store/login",
+    jsonInit("POST", context, input),
+    storeSessionResponseSchema,
+  );
 }
 
 export async function readStoreSession(
   api: ApiClient,
   context: ApiContext & { storeSlug: string },
 ): Promise<ApiCallResult<StoreSessionResponse>> {
-  return requestJson<StoreSessionResponse>(api, "/auth/store/session", {
-    method: "GET",
-    context,
-  });
+  return requestJsonResult(
+    api,
+    "/auth/store/session",
+    jsonInit("GET", context),
+    storeSessionResponseSchema,
+  );
 }
 
 export async function logoutStore(
   api: ApiClient,
   context: ApiContext,
 ): Promise<{ setCookies: string[] }> {
-  const result = await requestJson<undefined>(api, "/auth/store/logout", {
-    method: "POST",
-    context,
-    body: {},
-  });
+  const result = await requestVoidResult(
+    api,
+    "/auth/store/logout",
+    jsonInit("POST", context, {}),
+  );
   return { setCookies: result.setCookies };
 }
 
@@ -298,11 +361,12 @@ export async function forgotStorePassword(
   input: ForgotPasswordInput,
   context: ApiContext = {},
 ): Promise<void> {
-  await requestJson<{ ok: boolean }>(api, "/auth/store/password/forgot", {
-    method: "POST",
-    context,
-    body: input,
-  });
+  await requestJsonData<OkResponse>(
+    api,
+    "/auth/store/password/forgot",
+    jsonInit("POST", context, input),
+    okResponseSchema,
+  );
 }
 
 export async function resetStorePassword(
@@ -310,22 +374,20 @@ export async function resetStorePassword(
   input: ResetPasswordInput,
   context: ApiContext = {},
 ): Promise<void> {
-  await requestJson<undefined>(api, "/auth/store/password/reset", {
-    method: "POST",
-    context,
-    body: input,
-  });
+  await requestVoidResult(api, "/auth/store/password/reset", jsonInit("POST", context, input));
 }
 
 // ---------------------------------------------------------------------------
 // Auth console
 // ---------------------------------------------------------------------------
 
-export async function getConsoleInitStatus(api: ApiClient): Promise<{ available: boolean }> {
-  const result = await requestJson<{ available: boolean }>(api, "/auth/console/init-status", {
-    method: "GET",
-  });
-  return result.data;
+export async function getConsoleInitStatus(api: ApiClient): Promise<ConsoleInitStatus> {
+  return requestJsonData(
+    api,
+    "/auth/console/init-status",
+    jsonInit("GET", undefined),
+    consoleInitStatusSchema,
+  );
 }
 
 export async function initConsole(
@@ -333,11 +395,12 @@ export async function initConsole(
   input: ConsoleInitInput,
   context: ApiContext = {},
 ): Promise<ApiCallResult<ConsoleInitResponse>> {
-  return requestJson<ConsoleInitResponse>(api, "/auth/console/init", {
-    method: "POST",
-    context,
-    body: input,
-  });
+  return requestJsonResult(
+    api,
+    "/auth/console/init",
+    jsonInit("POST", context, input),
+    consoleInitResponseSchema,
+  );
 }
 
 /** Payload from `loginConsole` plus `Set-Cookie` headers (either session or `console.two_factor`). */
@@ -350,11 +413,12 @@ export async function loginConsole(
   input: ConsoleLoginInput,
   context: ApiContext = {},
 ): Promise<ConsoleLoginResult> {
-  const result = await requestJson<ConsoleLoginResponse>(api, "/auth/console/login", {
-    method: "POST",
-    context,
-    body: input,
-  });
+  const result = await requestJsonResult(
+    api,
+    "/auth/console/login",
+    jsonInit("POST", context, input),
+    consoleLoginResponseSchema,
+  );
   return { ...result.data, setCookies: result.setCookies };
 }
 
@@ -363,12 +427,12 @@ export async function enableConsoleTwoFactor(
   input: TwoFactorEnableInput,
   context: ApiContext,
 ): Promise<TwoFactorEnableResponse> {
-  const result = await requestJson<TwoFactorEnableResponse>(api, "/auth/console/2fa/enable", {
-    method: "POST",
-    context,
-    body: input,
-  });
-  return result.data;
+  return requestJsonData(
+    api,
+    "/auth/console/2fa/enable",
+    jsonInit("POST", context, input),
+    twoFactorEnableResponseSchema,
+  );
 }
 
 export async function confirmConsoleTwoFactor(
@@ -376,11 +440,11 @@ export async function confirmConsoleTwoFactor(
   input: TwoFactorConfirmInput,
   context: ApiContext,
 ): Promise<{ setCookies: string[] }> {
-  const result = await requestJson<undefined>(api, "/auth/console/2fa/confirm", {
-    method: "POST",
-    context,
-    body: input,
-  });
+  const result = await requestVoidResult(
+    api,
+    "/auth/console/2fa/confirm",
+    jsonInit("POST", context, input),
+  );
   return { setCookies: result.setCookies };
 }
 
@@ -389,11 +453,11 @@ export async function disableConsoleTwoFactor(
   input: TwoFactorDisableInput,
   context: ApiContext,
 ): Promise<{ setCookies: string[] }> {
-  const result = await requestJson<undefined>(api, "/auth/console/2fa/disable", {
-    method: "POST",
-    context,
-    body: input,
-  });
+  const result = await requestVoidResult(
+    api,
+    "/auth/console/2fa/disable",
+    jsonInit("POST", context, input),
+  );
   return { setCookies: result.setCookies };
 }
 
@@ -402,11 +466,11 @@ export async function verifyConsoleTwoFactor(
   input: TwoFactorVerifyInput,
   context: ApiContext,
 ): Promise<{ setCookies: string[] }> {
-  const result = await requestJson<undefined>(api, "/auth/console/2fa/verify", {
-    method: "POST",
-    context,
-    body: input,
-  });
+  const result = await requestVoidResult(
+    api,
+    "/auth/console/2fa/verify",
+    jsonInit("POST", context, input),
+  );
   return { setCookies: result.setCookies };
 }
 
@@ -414,21 +478,23 @@ export async function readConsoleSession(
   api: ApiClient,
   context: ApiContext,
 ): Promise<ApiCallResult<AdminSessionResponse>> {
-  return requestJson<AdminSessionResponse>(api, "/auth/console/session", {
-    method: "GET",
-    context,
-  });
+  return requestJsonResult(
+    api,
+    "/auth/console/session",
+    jsonInit("GET", context),
+    adminSessionResponseSchema,
+  );
 }
 
 export async function logoutConsole(
   api: ApiClient,
   context: ApiContext,
 ): Promise<{ setCookies: string[] }> {
-  const result = await requestJson<undefined>(api, "/auth/console/logout", {
-    method: "POST",
-    context,
-    body: {},
-  });
+  const result = await requestVoidResult(
+    api,
+    "/auth/console/logout",
+    jsonInit("POST", context, {}),
+  );
   return { setCookies: result.setCookies };
 }
 
@@ -437,11 +503,12 @@ export async function forgotConsolePassword(
   input: ForgotPasswordInput,
   context: ApiContext = {},
 ): Promise<void> {
-  await requestJson<{ ok: boolean }>(api, "/auth/console/password/forgot", {
-    method: "POST",
-    context,
-    body: input,
-  });
+  await requestJsonData<OkResponse>(
+    api,
+    "/auth/console/password/forgot",
+    jsonInit("POST", context, input),
+    okResponseSchema,
+  );
 }
 
 export async function resetConsolePassword(
@@ -449,23 +516,29 @@ export async function resetConsolePassword(
   input: ResetPasswordInput,
   context: ApiContext = {},
 ): Promise<void> {
-  await requestJson<undefined>(api, "/auth/console/password/reset", {
-    method: "POST",
-    context,
-    body: input,
-  });
+  await requestVoidResult(api, "/auth/console/password/reset", jsonInit("POST", context, input));
 }
 
 // ---------------------------------------------------------------------------
 // Público (storefront)
 // ---------------------------------------------------------------------------
 
-export function getPublicStore(api: ApiClient, slug: string): Promise<PublicStore> {
-  return readApiJson<PublicStore>(api.client.public[":slug"].store.$get({ param: { slug } }));
+export async function getPublicStore(api: ApiClient, slug: string): Promise<PublicStore> {
+  return requestJsonData(
+    api,
+    `/public/${encodeURIComponent(slug)}/store`,
+    jsonInit("GET", undefined),
+    publicStoreSchema,
+  );
 }
 
-export function getPublicHero(api: ApiClient, slug: string): Promise<PublicHero> {
-  return readApiJson<PublicHero>(api.client.public[":slug"].hero.$get({ param: { slug } }));
+export async function getPublicHero(api: ApiClient, slug: string): Promise<PublicHero> {
+  return requestJsonData(
+    api,
+    `/public/${encodeURIComponent(slug)}/hero`,
+    jsonInit("GET", undefined),
+    publicHeroSchema,
+  );
 }
 
 export async function listPublicProducts(
@@ -473,7 +546,7 @@ export async function listPublicProducts(
   slug: string,
   query: Partial<PublicProductsQuery> = {},
 ): Promise<PublicProductList> {
-  const result = await requestJson<PublicProductList>(
+  return requestJsonData(
     api,
     `/public/${encodeURIComponent(slug)}/products${queryString({
       category: query.category,
@@ -481,30 +554,39 @@ export async function listPublicProducts(
       maxPrice: query.maxPrice,
       page: query.page,
     })}`,
-    { method: "GET" },
+    jsonInit("GET", undefined),
+    publicProductListSchema,
   );
-  return result.data;
 }
 
-export function getPublicProduct(
+export async function getPublicProduct(
   api: ApiClient,
   slug: string,
   productSlug: string,
 ): Promise<PublicProductDetail> {
-  return readApiJson<PublicProductDetail>(
-    api.client.public[":slug"].products[":productSlug"].$get({
-      param: { slug, productSlug },
-    }),
+  return requestJsonData(
+    api,
+    `/public/${encodeURIComponent(slug)}/products/${encodeURIComponent(productSlug)}`,
+    jsonInit("GET", undefined),
+    publicProductDetailSchema,
   );
 }
 
-export function getPublicSitemap(api: ApiClient, slug: string): Promise<PublicSitemap> {
-  return readApiJson<PublicSitemap>(api.client.public[":slug"].sitemap.$get({ param: { slug } }));
+export async function getPublicSitemap(api: ApiClient, slug: string): Promise<PublicSitemap> {
+  return requestJsonData(
+    api,
+    `/public/${encodeURIComponent(slug)}/sitemap`,
+    jsonInit("GET", undefined),
+    publicSitemapSchema,
+  );
 }
 
-export function listPublicCategories(api: ApiClient, slug: string): Promise<PublicCategoryList> {
-  return readApiJson<PublicCategoryList>(
-    api.client.public[":slug"].categories.$get({ param: { slug } }),
+export async function listPublicCategories(api: ApiClient, slug: string): Promise<PublicCategoryList> {
+  return requestJsonData(
+    api,
+    `/public/${encodeURIComponent(slug)}/categories`,
+    jsonInit("GET", undefined),
+    publicCategoryListSchema,
   );
 }
 
@@ -512,67 +594,76 @@ export async function listPublicStoreLinks(
   api: ApiClient,
   slug: string,
 ): Promise<PublicStoreLinkList> {
-  const result = await requestJson<PublicStoreLinkList>(
+  return requestJsonData(
     api,
     `/public/${encodeURIComponent(slug)}/links`,
-    { method: "GET" },
+    jsonInit("GET", undefined),
+    publicStoreLinkListSchema,
   );
-  return result.data;
 }
 
 // ---------------------------------------------------------------------------
 // Panel del dueño — tienda
 // ---------------------------------------------------------------------------
 
-export function getPanelStore(api: ApiClient, context: ApiContext): Promise<PanelStore> {
-  return readApiJson<PanelStore>(
-    api.client.panel.store.$get(undefined, { headers: apiHeaders(context) }),
+export async function getPanelStore(api: ApiClient, context: ApiContext): Promise<PanelStore> {
+  return requestJsonData(
+    api,
+    "/panel/store",
+    jsonInit("GET", context),
+    panelStoreSchema,
   );
 }
 
-export function updatePanelStore(
+export async function updatePanelStore(
   api: ApiClient,
   context: ApiContext,
   input: PanelStoreUpdateInput,
 ): Promise<PanelStore> {
-  return readApiJson<PanelStore>(
-    api.client.panel.store.$patch(undefined, {
-      headers: jsonHeaders(context),
-      init: { body: JSON.stringify(input) },
-    }),
+  return requestJsonData(
+    api,
+    "/panel/store",
+    jsonInit("PATCH", context, input),
+    panelStoreSchema,
   );
 }
 
-export function uploadStoreLogo(
+export async function uploadStoreLogo(
   api: ApiClient,
   context: ApiContext,
   form: FormData,
 ): Promise<PanelStoreLogoResponse> {
-  return requestForm<PanelStoreLogoResponse>(api, "/panel/store/logo", context, form);
+  return requestFormData(api, "/panel/store/logo", context, form, panelStoreLogoResponseSchema);
 }
 
-export function deleteStoreLogo(api: ApiClient, context: ApiContext): Promise<PanelStore> {
-  return readApiJson<PanelStore>(
-    api.client.panel.store.logo.$delete(undefined, { headers: apiHeaders(context) }),
+export async function deleteStoreLogo(api: ApiClient, context: ApiContext): Promise<PanelStore> {
+  return requestJsonData(
+    api,
+    "/panel/store/logo",
+    jsonInit("DELETE", context),
+    panelStoreSchema,
   );
 }
 
-export function suspendPanelStore(
+export async function suspendPanelStore(
   api: ApiClient,
   context: ApiContext,
   input: PanelSuspendStoreInput,
 ): Promise<PanelStore> {
-  return readApiJson<PanelStore>(
-    api.client.panel.store.suspend.$post(undefined, {
-      headers: jsonHeaders(context),
-      init: { body: JSON.stringify(input) },
-    }),
+  return requestJsonData(
+    api,
+    "/panel/store/suspend",
+    jsonInit("POST", context, input),
+    panelStoreSchema,
   );
 }
 
-export function reactivatePanelStore(api: ApiClient, context: ApiContext): Promise<PanelStore> {
-  return readApiJson<PanelStore>(
-    api.client.panel.store.reactivate.$post(undefined, { headers: apiHeaders(context) }),
+export async function reactivatePanelStore(api: ApiClient, context: ApiContext): Promise<PanelStore> {
+  return requestJsonData(
+    api,
+    "/panel/store/reactivate",
+    jsonInit("POST", context),
+    panelStoreSchema,
   );
 }
 
@@ -581,12 +672,7 @@ export async function deletePanelStore(
   context: ApiContext,
   input: PanelDeleteStoreInput,
 ): Promise<void> {
-  await readApiVoid(
-    api.client.panel.store.$delete(undefined, {
-      headers: jsonHeaders(context),
-      init: { body: JSON.stringify(input) },
-    }),
-  );
+  await requestVoidResult(api, "/panel/store", jsonInit("DELETE", context, input));
 }
 
 // ---------------------------------------------------------------------------
@@ -597,11 +683,12 @@ export async function listPanelStoreLinks(
   api: ApiClient,
   context: ApiContext,
 ): Promise<PanelStoreLinkList> {
-  const result = await requestJson<PanelStoreLinkList>(api, "/panel/links", {
-    method: "GET",
-    context,
-  });
-  return result.data;
+  return requestJsonData(
+    api,
+    "/panel/links",
+    jsonInit("GET", context),
+    panelStoreLinkListSchema,
+  );
 }
 
 export async function createPanelStoreLink(
@@ -609,12 +696,12 @@ export async function createPanelStoreLink(
   context: ApiContext,
   input: StoreLinkCreateInput,
 ): Promise<PanelStoreLink> {
-  const result = await requestJson<PanelStoreLink>(api, "/panel/links", {
-    method: "POST",
-    context,
-    body: input,
-  });
-  return result.data;
+  return requestJsonData(
+    api,
+    "/panel/links",
+    jsonInit("POST", context, input),
+    panelStoreLinkSchema,
+  );
 }
 
 export async function updatePanelStoreLink(
@@ -623,12 +710,12 @@ export async function updatePanelStoreLink(
   linkId: string,
   input: StoreLinkUpdateInput,
 ): Promise<PanelStoreLink> {
-  const result = await requestJson<PanelStoreLink>(
+  return requestJsonData(
     api,
     `/panel/links/${encodeURIComponent(linkId)}`,
-    { method: "PATCH", context, body: input },
+    jsonInit("PATCH", context, input),
+    panelStoreLinkSchema,
   );
-  return result.data;
 }
 
 export async function deletePanelStoreLink(
@@ -636,10 +723,11 @@ export async function deletePanelStoreLink(
   context: ApiContext,
   linkId: string,
 ): Promise<void> {
-  await requestJson<undefined>(api, `/panel/links/${encodeURIComponent(linkId)}`, {
-    method: "DELETE",
-    context,
-  });
+  await requestVoidResult(
+    api,
+    `/panel/links/${encodeURIComponent(linkId)}`,
+    jsonInit("DELETE", context),
+  );
 }
 
 export async function reorderPanelStoreLinks(
@@ -647,12 +735,12 @@ export async function reorderPanelStoreLinks(
   context: ApiContext,
   input: StoreLinkReorderInput,
 ): Promise<PanelStoreLinkList> {
-  const result = await requestJson<PanelStoreLinkList>(api, "/panel/links/reorder", {
-    method: "PATCH",
-    context,
-    body: input,
-  });
-  return result.data;
+  return requestJsonData(
+    api,
+    "/panel/links/reorder",
+    jsonInit("PATCH", context, input),
+    panelStoreLinkListSchema,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -664,7 +752,7 @@ export async function listPanelProducts(
   context: ApiContext,
   query: Partial<PanelProductsQuery> = {},
 ): Promise<PanelProductList> {
-  const result = await requestJson<PanelProductList>(
+  return requestJsonData(
     api,
     `/panel/products${queryString({
       q: query.q,
@@ -672,48 +760,48 @@ export async function listPanelProducts(
       status: query.status,
       page: query.page,
     })}`,
-    { method: "GET", context },
+    jsonInit("GET", context),
+    panelProductListSchema,
   );
-  return result.data;
 }
 
-export function createPanelProduct(
+export async function createPanelProduct(
   api: ApiClient,
   context: ApiContext,
   input: ProductCreateInput,
 ): Promise<PanelProduct> {
-  return readApiJson<PanelProduct>(
-    api.client.panel.products.$post(undefined, {
-      headers: jsonHeaders(context),
-      init: { body: JSON.stringify(input) },
-    }),
+  return requestJsonData(
+    api,
+    "/panel/products",
+    jsonInit("POST", context, input),
+    panelProductSchema,
   );
 }
 
-export function getPanelProduct(
+export async function getPanelProduct(
   api: ApiClient,
   context: ApiContext,
   productId: string,
 ): Promise<PanelProduct> {
-  return readApiJson<PanelProduct>(
-    api.client.panel.products[":id"].$get(
-      { param: { id: productId } },
-      { headers: apiHeaders(context) },
-    ),
+  return requestJsonData(
+    api,
+    `/panel/products/${encodeURIComponent(productId)}`,
+    jsonInit("GET", context),
+    panelProductSchema,
   );
 }
 
-export function updatePanelProduct(
+export async function updatePanelProduct(
   api: ApiClient,
   context: ApiContext,
   productId: string,
   input: ProductUpdateInput,
 ): Promise<PanelProduct> {
-  return readApiJson<PanelProduct>(
-    api.client.panel.products[":id"].$patch(
-      { param: { id: productId } },
-      { headers: jsonHeaders(context), init: { body: JSON.stringify(input) } },
-    ),
+  return requestJsonData(
+    api,
+    `/panel/products/${encodeURIComponent(productId)}`,
+    jsonInit("PATCH", context, input),
+    panelProductSchema,
   );
 }
 
@@ -722,25 +810,24 @@ export async function deletePanelProduct(
   context: ApiContext,
   productId: string,
 ): Promise<void> {
-  await readApiVoid(
-    api.client.panel.products[":id"].$delete(
-      { param: { id: productId } },
-      { headers: apiHeaders(context) },
-    ),
+  await requestVoidResult(
+    api,
+    `/panel/products/${encodeURIComponent(productId)}`,
+    jsonInit("DELETE", context),
   );
 }
 
-export function setPanelProductStatus(
+export async function setPanelProductStatus(
   api: ApiClient,
   context: ApiContext,
   productId: string,
   input: ProductStatusInput,
 ): Promise<PanelProduct> {
-  return readApiJson<PanelProduct>(
-    api.client.panel.products[":id"].status.$patch(
-      { param: { id: productId } },
-      { headers: jsonHeaders(context), init: { body: JSON.stringify(input) } },
-    ),
+  return requestJsonData(
+    api,
+    `/panel/products/${encodeURIComponent(productId)}/status`,
+    jsonInit("PATCH", context, input),
+    panelProductSchema,
   );
 }
 
@@ -749,40 +836,40 @@ export async function reorderPanelProducts(
   context: ApiContext,
   input: ReorderInput,
 ): Promise<void> {
-  await readApiVoid(
-    api.client.panel.products.reorder.$patch(undefined, {
-      headers: jsonHeaders(context),
-      init: { body: JSON.stringify(input) },
-    }),
+  await requestVoidResult(
+    api,
+    "/panel/products/reorder",
+    jsonInit("PATCH", context, input),
   );
 }
 
-export function uploadPanelProductImage(
+export async function uploadPanelProductImage(
   api: ApiClient,
   context: ApiContext,
   productId: string,
   form: FormData,
 ): Promise<MediaImage> {
-  return requestForm<MediaImage>(
+  return requestFormData(
     api,
     `/panel/products/${encodeURIComponent(productId)}/images`,
     context,
     form,
+    mediaImageSchema,
   );
 }
 
-export function updatePanelProductImage(
+export async function updatePanelProductImage(
   api: ApiClient,
   context: ApiContext,
   productId: string,
   imageId: string,
   input: ProductImageUpdateInput,
 ): Promise<MediaImage> {
-  return readApiJson<MediaImage>(
-    api.client.panel.products[":id"].images[":imageId"].$patch(
-      { param: { id: productId, imageId } },
-      { headers: jsonHeaders(context), init: { body: JSON.stringify(input) } },
-    ),
+  return requestJsonData(
+    api,
+    `/panel/products/${encodeURIComponent(productId)}/images/${encodeURIComponent(imageId)}`,
+    jsonInit("PATCH", context, input),
+    mediaImageSchema,
   );
 }
 
@@ -792,25 +879,24 @@ export async function deletePanelProductImage(
   productId: string,
   imageId: string,
 ): Promise<void> {
-  await readApiVoid(
-    api.client.panel.products[":id"].images[":imageId"].$delete(
-      { param: { id: productId, imageId } },
-      { headers: apiHeaders(context) },
-    ),
+  await requestVoidResult(
+    api,
+    `/panel/products/${encodeURIComponent(productId)}/images/${encodeURIComponent(imageId)}`,
+    jsonInit("DELETE", context),
   );
 }
 
-export function reorderPanelProductImages(
+export async function reorderPanelProductImages(
   api: ApiClient,
   context: ApiContext,
   productId: string,
   input: ProductImageOrderInput,
 ): Promise<PanelProduct> {
-  return readApiJson<PanelProduct>(
-    api.client.panel.products[":id"].images.order.$patch(
-      { param: { id: productId } },
-      { headers: jsonHeaders(context), init: { body: JSON.stringify(input) } },
-    ),
+  return requestJsonData(
+    api,
+    `/panel/products/${encodeURIComponent(productId)}/images/order`,
+    jsonInit("PATCH", context, input),
+    panelProductSchema,
   );
 }
 
@@ -818,39 +904,42 @@ export function reorderPanelProductImages(
 // Panel del dueño — categorías y hero
 // ---------------------------------------------------------------------------
 
-export function listPanelCategories(
+export async function listPanelCategories(
   api: ApiClient,
   context: ApiContext,
 ): Promise<PanelCategoryList> {
-  return readApiJson<PanelCategoryList>(
-    api.client.panel.categories.$get(undefined, { headers: apiHeaders(context) }),
+  return requestJsonData(
+    api,
+    "/panel/categories",
+    jsonInit("GET", context),
+    panelCategoryListSchema,
   );
 }
 
-export function createPanelCategory(
+export async function createPanelCategory(
   api: ApiClient,
   context: ApiContext,
   input: CategoryCreateInput,
 ): Promise<PanelCategory> {
-  return readApiJson<PanelCategory>(
-    api.client.panel.categories.$post(undefined, {
-      headers: jsonHeaders(context),
-      init: { body: JSON.stringify(input) },
-    }),
+  return requestJsonData(
+    api,
+    "/panel/categories",
+    jsonInit("POST", context, input),
+    panelCategorySchema,
   );
 }
 
-export function updatePanelCategory(
+export async function updatePanelCategory(
   api: ApiClient,
   context: ApiContext,
   categoryId: string,
   input: CategoryUpdateInput,
 ): Promise<PanelCategory> {
-  return readApiJson<PanelCategory>(
-    api.client.panel.categories[":id"].$patch(
-      { param: { id: categoryId } },
-      { headers: jsonHeaders(context), init: { body: JSON.stringify(input) } },
-    ),
+  return requestJsonData(
+    api,
+    `/panel/categories/${encodeURIComponent(categoryId)}`,
+    jsonInit("PATCH", context, input),
+    panelCategorySchema,
   );
 }
 
@@ -859,11 +948,10 @@ export async function deletePanelCategory(
   context: ApiContext,
   categoryId: string,
 ): Promise<void> {
-  await readApiVoid(
-    api.client.panel.categories[":id"].$delete(
-      { param: { id: categoryId } },
-      { headers: apiHeaders(context) },
-    ),
+  await requestVoidResult(
+    api,
+    `/panel/categories/${encodeURIComponent(categoryId)}`,
+    jsonInit("DELETE", context),
   );
 }
 
@@ -872,39 +960,41 @@ export async function reorderPanelCategories(
   context: ApiContext,
   input: ReorderInput,
 ): Promise<void> {
-  await readApiVoid(
-    api.client.panel.categories.reorder.$patch(undefined, {
-      headers: jsonHeaders(context),
-      init: { body: JSON.stringify(input) },
-    }),
+  await requestVoidResult(
+    api,
+    "/panel/categories/reorder",
+    jsonInit("PATCH", context, input),
   );
 }
 
-export function listPanelHero(api: ApiClient, context: ApiContext): Promise<PanelHeroList> {
-  return readApiJson<PanelHeroList>(
-    api.client.panel.hero.$get(undefined, { headers: apiHeaders(context) }),
+export async function listPanelHero(api: ApiClient, context: ApiContext): Promise<PanelHeroList> {
+  return requestJsonData(
+    api,
+    "/panel/hero",
+    jsonInit("GET", context),
+    panelHeroListSchema,
   );
 }
 
-export function createPanelHero(
+export async function createPanelHero(
   api: ApiClient,
   context: ApiContext,
   form: FormData,
 ): Promise<PanelHeroSlide> {
-  return requestForm<PanelHeroSlide>(api, "/panel/hero", context, form);
+  return requestFormData(api, "/panel/hero", context, form, panelHeroSlideSchema);
 }
 
-export function updatePanelHero(
+export async function updatePanelHero(
   api: ApiClient,
   context: ApiContext,
   slideId: string,
   input: HeroUpdateInput,
 ): Promise<PanelHeroSlide> {
-  return readApiJson<PanelHeroSlide>(
-    api.client.panel.hero[":id"].$patch(
-      { param: { id: slideId } },
-      { headers: jsonHeaders(context), init: { body: JSON.stringify(input) } },
-    ),
+  return requestJsonData(
+    api,
+    `/panel/hero/${encodeURIComponent(slideId)}`,
+    jsonInit("PATCH", context, input),
+    panelHeroSlideSchema,
   );
 }
 
@@ -913,38 +1003,38 @@ export async function deletePanelHero(
   context: ApiContext,
   slideId: string,
 ): Promise<void> {
-  await readApiVoid(
-    api.client.panel.hero[":id"].$delete(
-      { param: { id: slideId } },
-      { headers: apiHeaders(context) },
-    ),
+  await requestVoidResult(
+    api,
+    `/panel/hero/${encodeURIComponent(slideId)}`,
+    jsonInit("DELETE", context),
   );
 }
 
-export function reorderPanelHero(
+export async function reorderPanelHero(
   api: ApiClient,
   context: ApiContext,
   input: HeroReorderInput,
 ): Promise<PanelHeroList> {
-  return readApiJson<PanelHeroList>(
-    api.client.panel.hero.reorder.$patch(undefined, {
-      headers: jsonHeaders(context),
-      init: { body: JSON.stringify(input) },
-    }),
+  return requestJsonData(
+    api,
+    "/panel/hero/reorder",
+    jsonInit("PATCH", context, input),
+    panelHeroListSchema,
   );
 }
 
-export function replacePanelHeroImages(
+export async function replacePanelHeroImages(
   api: ApiClient,
   context: ApiContext,
   slideId: string,
   form: FormData,
 ): Promise<PanelHeroSlide> {
-  return requestForm<PanelHeroSlide>(
+  return requestFormData(
     api,
     `/panel/hero/${encodeURIComponent(slideId)}/images`,
     context,
     form,
+    panelHeroSlideSchema,
   );
 }
 
@@ -957,55 +1047,55 @@ export async function listConsoleStores(
   context: ApiContext,
   query: Partial<ConsoleStoresQuery> = {},
 ): Promise<ConsoleStoreList> {
-  const result = await requestJson<ConsoleStoreList>(
+  return requestJsonData(
     api,
     `/console/stores${queryString({
       q: query.q,
       status: query.status,
       page: query.page,
     })}`,
-    { method: "GET", context },
+    jsonInit("GET", context),
+    consoleStoreListSchema,
   );
-  return result.data;
 }
 
-export function getConsoleStore(
+export async function getConsoleStore(
   api: ApiClient,
   context: ApiContext,
   storeId: string,
 ): Promise<ConsoleStoreDetail> {
-  return readApiJson<ConsoleStoreDetail>(
-    api.client.console.stores[":id"].$get(
-      { param: { id: storeId } },
-      { headers: apiHeaders(context) },
-    ),
+  return requestJsonData(
+    api,
+    `/console/stores/${encodeURIComponent(storeId)}`,
+    jsonInit("GET", context),
+    consoleStoreDetailSchema,
   );
 }
 
-export function suspendConsoleStore(
+export async function suspendConsoleStore(
   api: ApiClient,
   context: ApiContext,
   storeId: string,
   input: ConsoleSuspendStoreInput,
 ): Promise<ConsoleStoreDetail> {
-  return readApiJson<ConsoleStoreDetail>(
-    api.client.console.stores[":id"].suspend.$post(
-      { param: { id: storeId } },
-      { headers: jsonHeaders(context), init: { body: JSON.stringify(input) } },
-    ),
+  return requestJsonData(
+    api,
+    `/console/stores/${encodeURIComponent(storeId)}/suspend`,
+    jsonInit("POST", context, input),
+    consoleStoreDetailSchema,
   );
 }
 
-export function reactivateConsoleStore(
+export async function reactivateConsoleStore(
   api: ApiClient,
   context: ApiContext,
   storeId: string,
 ): Promise<ConsoleStoreDetail> {
-  return readApiJson<ConsoleStoreDetail>(
-    api.client.console.stores[":id"].reactivate.$post(
-      { param: { id: storeId } },
-      { headers: apiHeaders(context) },
-    ),
+  return requestJsonData(
+    api,
+    `/console/stores/${encodeURIComponent(storeId)}/reactivate`,
+    jsonInit("POST", context),
+    consoleStoreDetailSchema,
   );
 }
 
@@ -1015,11 +1105,10 @@ export async function deleteConsoleStore(
   storeId: string,
   input: ConsoleDeleteStoreInput,
 ): Promise<void> {
-  await readApiVoid(
-    api.client.console.stores[":id"].$delete(
-      { param: { id: storeId } },
-      { headers: jsonHeaders(context), init: { body: JSON.stringify(input) } },
-    ),
+  await requestVoidResult(
+    api,
+    `/console/stores/${encodeURIComponent(storeId)}`,
+    jsonInit("DELETE", context, input),
   );
 }
 
@@ -1028,14 +1117,14 @@ export async function listConsoleAudit(
   context: ApiContext,
   query: { storeId?: string; action?: string; page?: number } = {},
 ): Promise<ConsoleAuditList> {
-  const result = await requestJson<ConsoleAuditList>(
+  return requestJsonData(
     api,
     `/console/audit${queryString({
       storeId: query.storeId,
       action: query.action,
       page: query.page,
     })}`,
-    { method: "GET", context },
+    jsonInit("GET", context),
+    consoleAuditListSchema,
   );
-  return result.data;
 }
