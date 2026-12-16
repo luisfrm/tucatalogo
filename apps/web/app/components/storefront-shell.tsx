@@ -1,4 +1,5 @@
-import { Form, Link, useLocation } from "react-router";
+import { useRef, useState } from "react";
+import { Form, Link, useLocation, useNavigate } from "react-router";
 
 import type { ColorMode, PublicCategory } from "@tucatalogo/types";
 import { cn, Input } from "@tucatalogo/ui";
@@ -7,7 +8,12 @@ import { ColorModeToggle } from "./color-mode-toggle";
 import { RouteLoadingSkeleton } from "./route-loading-skeleton";
 import { useNavigationPendingState } from "./navigation-pending-context";
 import type { StoreSummary } from "~/lib/store-context";
-import { catalogHref, homeHref, parseMaxPriceParam } from "~/lib/urls";
+import {
+  catalogHref,
+  clearCatalogSearchHref,
+  homeHref,
+  parseMaxPriceParam,
+} from "~/lib/urls";
 
 /**
  * Storefront shell (layout vitrina): barra de contacto opcional, header sólido
@@ -80,6 +86,25 @@ function SearchIcon() {
   );
 }
 
+function ClearIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      viewBox="0 0 24 24"
+      className="size-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </svg>
+  );
+}
+
 export function StorefrontShell({
   store,
   categories,
@@ -88,6 +113,7 @@ export function StorefrontShell({
   children,
 }: StorefrontShellProps) {
   const location = useLocation();
+  const navigate = useNavigate();
   const home = homeHref({ siteId });
   const year = new Date().getFullYear();
   const onCatalogPage = location.pathname === "/catalogo";
@@ -95,6 +121,23 @@ export function StorefrontShell({
   const currentMaxPrice = parseMaxPriceParam(
     new URLSearchParams(location.search).get("maxPrice"),
   );
+
+  const [searchValue, setSearchValue] = useState(currentQuery);
+  const [syncedQuery, setSyncedQuery] = useState(currentQuery);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  if (syncedQuery !== currentQuery) {
+    setSyncedQuery(currentQuery);
+    setSearchValue(currentQuery);
+  }
+
+  function handleClearSearch() {
+    setSearchValue("");
+    searchInputRef.current?.focus();
+    if (!onCatalogPage) return;
+    const href = clearCatalogSearchHref(location.search, { siteId });
+    if (href === `${location.pathname}${location.search}`) return;
+    navigate(href, { preventScrollReset: true });
+  }
 
   const address = store.address?.trim() || null;
   const phone = store.phone?.trim() || null;
@@ -178,17 +221,35 @@ export function StorefrontShell({
               Buscar productos en el catálogo
             </label>
             <Input
-              key={currentQuery}
+              ref={searchInputRef}
               id="storefront-search"
               type="search"
               name="q"
-              defaultValue={currentQuery}
+              value={searchValue}
+              onChange={(event) => setSearchValue(event.target.value)}
               placeholder="Buscar productos..."
               autoComplete="off"
               maxLength={80}
               variant="search"
               size="md"
               leftIcon={<SearchIcon />}
+              rightElement={
+                searchValue.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={handleClearSearch}
+                    aria-label="Limpiar búsqueda"
+                    className={cn(
+                      "inline-flex size-10 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-muted)] transition-colors",
+                      "hover:bg-[var(--color-surface-2)] hover:text-[var(--color-text)]",
+                      "focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:outline-none",
+                    )}
+                  >
+                    <ClearIcon />
+                  </button>
+                ) : null
+              }
+              className="pr-12"
             />
           </Form>
 

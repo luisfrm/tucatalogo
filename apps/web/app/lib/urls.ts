@@ -147,6 +147,24 @@ export function catalogHref(
   return storeHref("/catalogo", { siteId: input.siteId, query });
 }
 
+/**
+ * Destino de la X del buscador: quita `q` y `page` y conserva los filtros
+ * validos de la URL (`category`, `maxPrice`, `sort`, `siteId`).
+ */
+export function clearCatalogSearchHref(
+  search: string,
+  options: { siteId?: string | null } = {},
+): string {
+  const params = new URLSearchParams(search);
+  const sort = parseCatalogSort(params.get("sort"));
+  return catalogHref({
+    category: params.get("category"),
+    maxPrice: parseMaxPriceParam(params.get("maxPrice")),
+    sort: sort === "default" ? null : sort,
+    siteId: options.siteId ?? params.get("siteId"),
+  });
+}
+
 export function productHref(slug: string, options: { siteId?: string | null } = {}): string {
   return storeHref(`/producto/${encodeURIComponent(slug)}`, { siteId: options.siteId });
 }

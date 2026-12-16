@@ -19,8 +19,10 @@ describe("scroll de los filtros de /catalogo (#16)", () => {
     expect(sortSource).toContain("preventScrollReset: true");
     expect(sortSource).toMatch(/<Form[\s\S]*preventScrollReset/);
     // Buscador global: solo evita el reset si ya estamos en /catalogo.
-    expect(shellSource).toContain("const onCatalogPage = location.pathname === \"/catalogo\"");
+    expect(shellSource).toContain('const onCatalogPage = location.pathname === "/catalogo"');
     expect(shellSource).toContain("preventScrollReset={onCatalogPage}");
+    // Limpiar la búsqueda también conserva el scroll en /catalogo.
+    expect(shellSource).toMatch(/navigate\([\s\S]*preventScrollReset: true/);
     // Chips de categoría y empty-state del catálogo.
     expect(emptyStateSource).toContain("preventScrollReset");
     expect(catalogoSource).toMatch(/<Link[\s\S]*preventScrollReset/);

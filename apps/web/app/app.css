@@ -27,6 +27,16 @@
   [hidden] {
     display: none !important;
   }
+
+  /*
+   * La X nativa de WebKit en `type="search"` no se duplica: el buscador del
+   * storefront trae su propio boton accesible para limpiar (#45).
+   */
+  form[role="search"] input[type="search"]::-webkit-search-cancel-button,
+  form[role="search"] input[type="search"]::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+  }
 }
 
 /* Shimmer invertido de la barra de navegación (#32); con reduced motion la barra queda estática. */

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import type { StoreSummary } from "../app/lib/store-context";
 import { StorefrontShell } from "../app/components/storefront-shell";
+import shellSource from "../app/components/storefront-shell.tsx?raw";
 
 const baseStore: StoreSummary = {
   slug: "lushop",
@@ -17,7 +18,10 @@ const baseStore: StoreSummary = {
   bio: null,
 };
 
-function renderShell(store: StoreSummary): string {
+function renderShell(
+  store: StoreSummary,
+  options: { path?: string; siteId?: string | null } = {},
+): string {
   const router = createMemoryRouter(
     [
       {
@@ -26,14 +30,18 @@ function renderShell(store: StoreSummary): string {
           store,
           categories: [],
           mode: "light",
-          siteId: null,
+          siteId: options.siteId ?? null,
           children: createElement("p", null, "Contenido"),
         }),
       },
     ],
-    { initialEntries: ["/catalogo"] },
+    { initialEntries: [options.path ?? "/catalogo"] },
   );
   return renderToStaticMarkup(createElement(RouterProvider, { router }));
+}
+
+function searchFormHtml(html: string): string {
+  return html.match(/<form[^>]*role="search"[\s\S]*?<\/form>/)?.[0] ?? "";
 }
 
 describe("barra de contacto del StorefrontShell", () => {
@@ -53,5 +61,53 @@ describe("barra de contacto del StorefrontShell", () => {
     expect(html).toContain('aria-label="Contacto de la tienda"');
     expect(html).toContain("Av. Álvaro Obregón 185, Col. Roma Norte, CDMX");
     expect(html).toContain("+52 55 4820 9130");
+  });
+});
+
+describe("buscador del StorefrontShell con botón X para limpiar", () => {
+  it("sin texto no muestra la X (solo la lupa)", () => {
+    const form = searchFormHtml(renderShell(baseStore));
+    expect(form).not.toContain("Limpiar búsqueda");
+    expect(form).not.toContain("<button");
+    expect(form.match(/<svg/g)?.length ?? 0).toBe(1);
+    expect(form).toContain('type="search"');
+    expect(form).toContain('name="q"');
+  });
+
+  it("con texto muestra la X accesible y sincroniza el valor con la URL", () => {
+    const html = renderShell(baseStore, {
+      path: "/catalogo?q=labial&category=ojos&maxPrice=4200&sort=price-desc&page=2&siteId=demo",
+      siteId: "demo",
+    });
+    const form = searchFormHtml(html);
+    const input = form.match(/<input[^>]*id="storefront-search"[^>]*>/)?.[0] ?? "";
+    expect(input).toContain('value="labial"');
+    expect(input).toContain("pr-12");
+    expect(form).toContain('action="/catalogo"');
+    expect(form).toContain('name="siteId" value="demo"');
+    expect(form).toContain('name="maxPrice" value="4200"');
+
+    const button = form.match(/<button[^>]*aria-label="Limpiar búsqueda"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
+    expect(button).not.toBe("");
+    expect(button).toContain('type="button"');
+    expect(button).toContain("cursor-pointer");
+    expect(button).toContain("focus-visible:ring-2");
+    expect(button).toContain("focus-visible:ring-[var(--color-ring)]");
+    expect(button).toContain("size-10");
+    expect(button).toContain('aria-hidden="true"');
+    expect(button).toContain('focusable="false"');
+    expect(button).not.toContain('type="submit"');
+  });
+
+  it("la X usa useNavigate + clearCatalogSearchHref sin remontar el input", () => {
+    expect(shellSource).toContain("useNavigate");
+    expect(shellSource).toContain("clearCatalogSearchHref");
+    expect(shellSource).toMatch(/navigate\([\s\S]*preventScrollReset: true/);
+    expect(shellSource).toContain("onCatalogPage");
+    expect(shellSource).not.toContain("key={currentQuery}");
+    expect(shellSource).not.toContain("defaultValue={currentQuery}");
+    expect(shellSource).toContain("useState(currentQuery)");
+    expect(shellSource).toContain("searchInputRef.current?.focus()");
+    expect(shellSource).not.toContain("window.location");
   });
 });
