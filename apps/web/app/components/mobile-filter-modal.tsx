@@ -101,7 +101,7 @@ export function MobileFilterModal({
     <ResponsiveModal open={open} onOpenChange={handleOpenChange}>
       <ResponsiveModalTrigger
         className={cn(
-          "inline-flex min-h-10 cursor-pointer items-center rounded-[var(--radius-search,var(--radius-md))] border-[length:var(--border-width)] border-border bg-surface-2 px-4 text-xs leading-4 font-semibold tracking-[0.3px] text-text transition-colors hover:bg-surface-container-high",
+          "inline-flex min-h-10 cursor-pointer items-center rounded-[var(--radius-search)] border-[length:var(--border-width)] border-border bg-surface-2 px-4 text-xs leading-4 font-semibold tracking-[0.3px] text-text transition-colors hover:bg-surface-container-high",
           "focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)] focus-visible:outline-none lg:hidden",
         )}
       >

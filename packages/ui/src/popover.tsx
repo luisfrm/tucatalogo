@@ -67,7 +67,7 @@ export function Popover({
           align={align}
           sideOffset={sideOffset}
           className={cn(
-            "z-50 w-[min(92vw,20rem)] rounded-[var(--radius-card,var(--radius-md))]",
+            "z-50 w-[min(92vw,20rem)] rounded-[var(--radius-card)]",
             "border-[length:var(--border-width)] border-[var(--color-border)]",
             "bg-[var(--color-surface)] p-4 text-[var(--color-text)] shadow-[var(--shadow-lg)]",
             "focus-visible:outline-none",

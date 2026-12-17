@@ -53,7 +53,8 @@ describe("Button", () => {
   });
 
   it("usa el radio del tema", () => {
-    expect(classesOf()).toContain("var(--radius-md)");
+    expect(classesOf()).toContain("var(--radius-button)");
+    expect(classesOf({ rounded: "md" })).toContain("var(--radius-md)");
   });
 
   it("permite variantes y tamaño por defecto", () => {
@@ -68,12 +69,16 @@ describe("Input", () => {
   it("usa tokens y estados hover, foco, inválido y disabled", () => {
     const classes = inputVariants();
     expect(classes).not.toMatch(HEX_PATTERN);
-    expect(classes).toContain("var(--radius-input");
+    expect(classes).toContain("var(--radius-input)");
     expect(classes).toContain("var(--color-border-strong)");
     expect(classes).toContain("hover:border-");
-    expect(classes).toContain("focus-visible:ring-2");
-    expect(classes).toContain("var(--color-ring)");
+    expect(classes).toContain("focus-visible:border-2");
+    expect(classes).toContain("focus-visible:border-[var(--color-primary)]");
+    expect(classes).toContain("focus-visible:outline-none");
+    expect(classes).not.toContain("focus-visible:ring-2");
+    expect(classes).not.toContain("--color-ring");
     expect(classes).toContain("aria-[invalid=true]:border-[var(--color-danger)]");
+    expect(classes).toContain("aria-[invalid=true]:focus-visible:border-[var(--color-danger)]");
     expect(classes).toContain("disabled:opacity-60");
   });
 
@@ -97,18 +102,18 @@ describe("Input", () => {
 
   it("el output crudo de inputVariants no mezcla radios ni bordes en conflicto", () => {
     const defaultClasses = inputVariants();
-    expect(defaultClasses).toContain("var(--radius-input");
+    expect(defaultClasses).toContain("rounded-[var(--radius-input)]");
     expect(defaultClasses).not.toContain("var(--radius-search");
     expect(defaultClasses).toContain("border-[var(--color-border-strong)]");
 
     const subtle = inputVariants({ variant: "subtle" });
-    expect(subtle).toContain("var(--radius-input");
+    expect(subtle).toContain("rounded-[var(--radius-input)]");
     expect(subtle).not.toContain("var(--radius-search");
     expect(subtle).toContain("border-[var(--color-border)]");
     expect(subtle).not.toContain("border-[var(--color-border-strong)]");
 
     const search = inputVariants({ variant: "search" });
-    expect(search).toContain("var(--radius-search");
+    expect(search).toContain("rounded-[var(--radius-search)]");
     expect(search).not.toContain("var(--radius-input");
     expect(search).toContain("border-[var(--color-border-strong)]");
     expect(search).not.toContain("border-[var(--color-border)]");
@@ -123,14 +128,13 @@ describe("Input", () => {
   });
 
   it("documenta que el output crudo de state:invalid exige aria-invalid=true", () => {
-    // `inputVariants({ state: "invalid" })` no emite un borde plano de peligro:
-    // pinta borde/ring danger mediante los selectores `aria-[invalid=true]:...`.
-    // Si se usa el output crudo, el control debe llevar `aria-invalid="true"`
-    // (el componente Input lo añade desde invalid/error/state).
+    // `inputVariants({ state: "invalid" })` does not emit a flat danger border:
+    // it renders danger borders via `aria-[invalid=true]:...` selectors.
     const invalid = inputVariants({ state: "invalid" });
     expect(invalid).toContain("aria-[invalid=true]:border-[var(--color-danger)]");
-    expect(invalid).toContain("aria-[invalid=true]:focus-visible:ring-[var(--color-danger)]");
+    expect(invalid).toContain("aria-[invalid=true]:focus-visible:border-[var(--color-danger)]");
     expect(invalid).toMatch(/focus-visible:border-\[var\(--color-danger\)\]/);
+    expect(invalid).not.toContain("ring-");
   });
 });
 
@@ -144,12 +148,16 @@ describe("SelectTrigger", () => {
     expect(classes).toContain("var(--radius-md)");
   });
 
-  it("declares hover, focus, invalid, disabled, and open-hit-test states", () => {
+  it("declara hover, focus, invalid, disabled, and open-hit-test states", () => {
     const classes = selectTriggerVariants();
     expect(classes).toContain("hover:border-");
-    expect(classes).toContain("focus-visible:ring-2");
-    expect(classes).toContain("var(--color-ring)");
+    expect(classes).toContain("focus-visible:border-2");
+    expect(classes).toContain("focus-visible:border-[var(--color-primary)]");
+    expect(classes).toContain("focus-visible:outline-none");
+    expect(classes).not.toContain("focus-visible:ring-2");
+    expect(classes).not.toContain("--color-ring");
     expect(classes).toContain("aria-[invalid=true]:border-[var(--color-danger)]");
+    expect(classes).toContain("aria-[invalid=true]:focus-visible:border-[var(--color-danger)]");
     expect(classes).toContain("disabled:opacity-60");
     expect(classes).toContain("data-[state=open]:pointer-events-auto");
   });
@@ -208,7 +216,12 @@ describe("Card, Badge y Textarea", () => {
     expect(classes).not.toMatch(HEX_PATTERN);
     expect(classes).toContain("text-base");
     expect(classes).toContain("sm:text-sm");
-    expect(classes).toContain("var(--color-ring)");
+    expect(classes).toContain("focus-visible:border-2");
+    expect(classes).toContain("focus-visible:border-[var(--color-primary)]");
+    expect(classes).toContain("focus-visible:outline-none");
+    expect(classes).not.toContain("focus-visible:ring-2");
+    expect(classes).not.toContain("--color-ring");
     expect(classes).toContain("aria-[invalid=true]:border-[var(--color-danger)]");
+    expect(classes).toContain("aria-[invalid=true]:focus-visible:border-[var(--color-danger)]");
   });
 });

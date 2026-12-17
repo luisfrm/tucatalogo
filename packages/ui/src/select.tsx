@@ -35,12 +35,10 @@ export const selectTriggerVariants = cva(
     "transition-[border-color,box-shadow] duration-150 ease-out",
     "hover:border-[var(--color-text-muted)]",
     "data-[state=open]:pointer-events-auto",
-    "focus-visible:border-[var(--color-ring)] focus-visible:outline-none",
-    "focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]",
+    "focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none",
     "disabled:cursor-not-allowed disabled:bg-[var(--color-surface-2)] disabled:opacity-60",
     "aria-[invalid=true]:border-[var(--color-danger)]",
     "aria-[invalid=true]:focus-visible:border-[var(--color-danger)]",
-    "aria-[invalid=true]:focus-visible:ring-[var(--color-danger)]",
     "[&>span]:line-clamp-1",
   ].join(" "),
   {

@@ -95,7 +95,7 @@ function ProductSkeleton() {
         <Skeleton className="h-4 w-full" />
         <Skeleton className="h-4 w-11/12" />
         <Skeleton className="h-4 w-3/4" />
-        <Skeleton className="mt-2 h-11 w-44 rounded-[var(--radius-button,var(--radius-md))]" />
+        <Skeleton className="mt-2 h-11 w-44 rounded-[var(--radius-button)]" />
       </div>
     </div>
   );
@@ -136,7 +136,7 @@ function PanelFormSkeleton() {
           <Skeleton className="h-11 w-full" />
         </div>
       ))}
-      <Skeleton className="h-11 w-36 rounded-[var(--radius-button,var(--radius-md))]" />
+      <Skeleton className="h-11 w-36 rounded-[var(--radius-button)]" />
     </div>
   );
 }

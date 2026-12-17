@@ -143,7 +143,7 @@ describe("Button components API", () => {
     );
     expect(html).toContain("rounded-full");
     const tokenRounded = renderToStaticMarkup(createElement(Button, null, "Token"));
-    expect(tokenRounded).toContain("var(--radius-button");
+    expect(tokenRounded).toContain("rounded-[var(--radius-button)]");
   });
 
   it("uses forwardRef and sets displayName", () => {
@@ -188,7 +188,7 @@ describe("Input components API", () => {
     );
     expect(html).toContain("wrapper-custom");
     expect(html).toContain("input-custom");
-    expect(html).toContain("var(--radius-search");
+    expect(html).toContain("rounded-[var(--radius-search)]");
     expect(html).toContain("h-11");
     expect(html).toContain("text-base");
     expect(html).toContain('data-icon="search"');
@@ -202,7 +202,7 @@ describe("Input components API", () => {
     );
     expect(html).toContain('aria-invalid="true"');
     expect(html).toContain("custom");
-    expect(html).toContain("var(--radius-input");
+    expect(html).toContain("rounded-[var(--radius-input)]");
     expect(html).toContain("h-11");
     expect(html).toContain("sm:h-10");
   });
@@ -229,6 +229,10 @@ describe("PasswordInput", () => {
     expect(html).toContain('type="password"');
     expect(html).toContain('aria-label="Mostrar contraseña"');
     expect(html).toContain("pr-11");
+    expect(html).toContain("focus-visible:border-[var(--color-primary)]");
+    expect(html).toContain("aria-[invalid=true]:focus-visible:border-[var(--color-danger)]");
+    expect(html).not.toContain("focus-visible:ring-2");
+    expect(html).not.toContain("--color-ring");
 
     // @ts-expect-error label no aplica: el toggle del ojo vive fuera del wrapper de campo.
     const withLabel: PasswordInputProps = { id: "pw", label: "Contraseña" };
@@ -256,10 +260,15 @@ describe("InputGroup", () => {
       ),
     );
     expect(html).toContain('role="group"');
-    expect(html).toContain("focus-within:ring-2");
-    expect(inputGroupVariants()).toContain("rounded-[var(--radius-input");
-    expect(inputGroupVariants()).toContain("[&_input]:rounded-l-[var(--radius-input");
-    expect(inputGroupVariants()).toContain("[&_button]:rounded-r-[var(--radius-input");
+    expect(html).toContain("focus-within:outline-2");
+    expect(html).toContain("focus-within:outline-[var(--color-primary)]");
+    expect(html).toContain("has-[[aria-invalid=true]]:focus-within:outline-[var(--color-danger)]");
+    expect(html).not.toContain("focus-within:ring-2");
+    expect(inputGroupVariants()).not.toContain("--color-ring");
+    expect(inputGroupVariants()).not.toContain("[&_input]:focus-visible:ring-0");
+    expect(inputGroupVariants()).toContain("rounded-[var(--radius-input)]");
+    expect(inputGroupVariants()).toContain("[&_input]:rounded-l-[var(--radius-input)]");
+    expect(inputGroupVariants()).toContain("[&_button]:rounded-r-[var(--radius-input)]");
     expect(inputGroupVariants()).toContain("[&_input]:h-11");
     expect(html).toContain("<input");
     expect(html).toContain("Aplicar");

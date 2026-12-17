@@ -141,7 +141,7 @@ export function RealStorefrontPreview({
             {storeMeta.tagline}
           </p>
           <div className="mt-2 flex items-center justify-between gap-2">
-            <span className="inline-flex items-center rounded-[var(--radius-button,var(--radius-md))] bg-[var(--color-primary)] px-2.5 py-1 text-[10px] font-semibold text-[var(--color-on-primary)] shadow-[var(--shadow-sm)]">
+            <span className="inline-flex items-center rounded-[var(--radius-button)] bg-[var(--color-primary)] px-2.5 py-1 text-[10px] font-semibold text-[var(--color-on-primary)] shadow-[var(--shadow-sm)]">
               Explorar catálogo
             </span>
             <span className="flex gap-1">
@@ -180,7 +180,7 @@ export function RealStorefrontPreview({
         {products.map((product) => (
           <article
             key={product.name}
-            className="flex flex-col overflow-hidden rounded-[var(--radius-card,var(--radius-lg))] border-[length:var(--border-width)] border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-sm)]"
+            className="flex flex-col overflow-hidden rounded-[var(--radius-card)] border-[length:var(--border-width)] border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-sm)]"
           >
             <div className="aspect-square overflow-hidden bg-[var(--color-surface-2)]">
               <img
@@ -208,7 +208,7 @@ export function RealStorefrontPreview({
                   {product.price}
                 </p>
               </div>
-              <span className="inline-flex w-full items-center justify-center rounded-[var(--radius-button,var(--radius-md))] bg-[var(--color-whatsapp)] px-2 py-1 text-[8px] font-semibold text-[var(--color-on-whatsapp)]">
+              <span className="inline-flex w-full items-center justify-center rounded-[var(--radius-button)] bg-[var(--color-whatsapp)] px-2 py-1 text-[8px] font-semibold text-[var(--color-on-whatsapp)]">
                 Pedir por WhatsApp
               </span>
             </div>

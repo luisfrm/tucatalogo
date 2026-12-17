@@ -23,7 +23,7 @@ export function ProductGallery({ images, productName }: { images: MediaImage[]; 
 
   if (total === 0) {
     return (
-      <div className="flex aspect-square w-full items-center justify-center rounded-[var(--radius-card,var(--radius-lg))] border-[length:var(--border-width)] border-border bg-surface-2 px-6 text-center text-sm text-text-muted">
+      <div className="flex aspect-square w-full items-center justify-center rounded-[var(--radius-card)] border-[length:var(--border-width)] border-border bg-surface-2 px-6 text-center text-sm text-text-muted">
         Este producto todavía no tiene fotos.
       </div>
     );
@@ -39,7 +39,7 @@ export function ProductGallery({ images, productName }: { images: MediaImage[]; 
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="group relative aspect-square overflow-hidden rounded-[var(--radius-card,var(--radius-lg))] border-[length:var(--border-width)] border-border bg-surface-2">
+      <div className="group relative aspect-square overflow-hidden rounded-[var(--radius-card)] border-[length:var(--border-width)] border-border bg-surface-2">
         <button
           type="button"
           onClick={() => setLightboxOpen(true)}

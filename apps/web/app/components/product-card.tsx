@@ -38,9 +38,9 @@ export function ProductCard({
   return (
     <Link
       to={productHref(product.slug, { siteId })}
-      className="flex h-full flex-col gap-2 overflow-hidden rounded-[var(--radius-card,var(--radius-lg))] border-[length:var(--border-width)] border-border bg-surface p-2 transition-colors duration-150 hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)] sm:p-3"
+      className="flex h-full flex-col gap-2 overflow-hidden rounded-[var(--radius-card)] border-[length:var(--border-width)] border-border bg-surface p-2 transition-colors duration-150 hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)] sm:p-3"
     >
-      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[var(--radius-card,var(--radius-lg))] bg-surface-container">
+      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[var(--radius-card)] bg-surface-container">
         {product.image ? (
           <StoreImage image={product.image} sizes={sizes} />
         ) : (
