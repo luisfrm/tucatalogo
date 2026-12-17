@@ -31,6 +31,27 @@ describe("/panel-admin/enlaces (UI y ruta)", () => {
     expect(linksSource).toContain("Eliminar");
   });
 
+  it("los presets rellenan label/url editables y muestran el error de campo desde el mapa único", () => {
+    expect(linksSource).toContain('from "~/lib/link-presets"');
+    expect(linksSource).toContain("LINK_PRESETS");
+    expect(linksSource).toContain("CLEAR_LINK_PRESET");
+    expect(linksSource).toContain("resolveLinkPreset");
+    expect(linksSource).toContain("whatsappNumber");
+    expect(linksSource).toContain("labelInputRef");
+    expect(linksSource).toContain("urlInputRef");
+    expect(linksSource).toContain('aria-label="Sugerencias de enlace"');
+    expect(linksSource).toContain('type="button"');
+    expect(linksSource).toContain('id="link-preset-input"');
+    expect(linksSource).toContain("link-preset-input-error");
+    // Solo rellena: el envío sigue siendo el intent=create existente.
+    expect(linksSource).toContain('name="intent" value="create"');
+    expect(linksSource.match(/name="intent"/g)?.length).toBe(4);
+    // El copy del error sale de panelErrorCopy (mapa único de @tucatalogo/shared).
+    expect(linksSource).toContain('panelErrorCopy("VALIDATION_ERROR", presetErrorReason)');
+    expect(linksSource).not.toContain("LINK_WHATSAPP_NUMBER_INVALID:");
+    expect(linksSource).not.toContain("LINK_USERNAME_INVALID:");
+  });
+
   it("es neutral: sin <style>, data-theme ni fuentes decorativas", () => {
     expect(linksSource).not.toContain("<style");
     expect(linksSource).not.toContain("data-theme=");

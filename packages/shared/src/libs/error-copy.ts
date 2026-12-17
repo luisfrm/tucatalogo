@@ -114,6 +114,12 @@ export const ERROR_COPY: Readonly<Record<string, ErrorCopyEntry>> = {
   LINK_LIMIT_REACHED: {
     web: "No puedes tener más de 10 enlaces.",
   },
+  LINK_WHATSAPP_NUMBER_INVALID: {
+    web: "Escribe el número de WhatsApp con código de país, sin + (entre 8 y 15 dígitos).",
+  },
+  LINK_USERNAME_INVALID: {
+    web: "Escribe un usuario válido: letras, números, puntos o guion bajo, sin espacios.",
+  },
   IMAGE_TYPE_INVALID: {
     web: "La imagen debe llegar en formato WebP.",
   },

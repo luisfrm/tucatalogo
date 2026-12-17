@@ -50,7 +50,7 @@ vi.mock("~/lib/runtime.server", () => ({
 import { ApiClientError } from "@tucatalogo/api-client";
 import { actionRequest } from "@tucatalogo/shared/testing";
 
-import { action } from "../app/routes/panel-admin/links";
+import { action, loader } from "../app/routes/panel-admin/links";
 
 const DATA_URL = "https://luna.localhost/panel-admin/enlaces?siteId=luna";
 
@@ -107,6 +107,7 @@ describe("action de /panel-admin/enlaces con Request .data", () => {
       "data:text/html,<script>alert(1)</script>",
       "mailto:hola@example.com",
       "//evil.com",
+      "/\\evil.com",
       "sin-esquema",
     ]) {
       const result = await action({
@@ -271,5 +272,68 @@ describe("action de /panel-admin/enlaces con Request .data", () => {
     } as never);
     expect(actionStatus(result)).toBe(400);
     expect(actionData(result)?.code).toBe("UNKNOWN_INTENT");
+  });
+
+  it("acepta con intent=create la URL generada por cada preset", async () => {
+    for (const [label, url] of [
+      ["Catálogo", "/catalogo"],
+      ["WhatsApp", "https://wa.me/584121234567"],
+      ["Instagram", "https://instagram.com/mi.usuario"],
+      ["Facebook", "https://facebook.com/mi.usuario"],
+      ["TikTok", "https://www.tiktok.com/@mi.usuario"],
+    ]) {
+      mocks.createPanelStoreLink.mockClear();
+      const result = await action({
+        request: formRequest({ intent: "create", label, url }),
+        params: {},
+        context: {},
+      } as never);
+      expect(actionData(result), label).toMatchObject({
+        ok: true,
+        intent: "create",
+        code: "link-created",
+      });
+      expect(mocks.createPanelStoreLink).toHaveBeenCalledWith(
+        runtime.api,
+        { storeSlug: "luna", cookie: undefined, clientIp: undefined },
+        { label, url },
+      );
+    }
+  });
+});
+
+describe("loader de /panel-admin/enlaces", () => {
+  it("expone el whatsappNumber de la tienda para el preset de WhatsApp", async () => {
+    mocks.getPanelStore.mockResolvedValueOnce({
+      currency: "USD",
+      whatsappNumber: "584121234567",
+    });
+    mocks.listPanelStoreLinks.mockResolvedValueOnce({ items: [], limit: 10 });
+
+    const result = await loader({
+      request: new Request(DATA_URL, { method: "GET" }),
+      params: {},
+      context: {},
+    } as never);
+
+    expect(result).toMatchObject({
+      siteId: "luna",
+      items: [],
+      limit: 10,
+      whatsappNumber: "584121234567",
+    });
+  });
+
+  it("devuelve whatsappNumber null cuando la tienda no lo configuró", async () => {
+    mocks.getPanelStore.mockResolvedValueOnce({ currency: "USD", whatsappNumber: null });
+    mocks.listPanelStoreLinks.mockResolvedValueOnce({ items: [], limit: 10 });
+
+    const result = await loader({
+      request: new Request(DATA_URL, { method: "GET" }),
+      params: {},
+      context: {},
+    } as never);
+
+    expect(result).toMatchObject({ whatsappNumber: null });
   });
 });

@@ -8,7 +8,7 @@ import {
 import { documentUrl } from "@tucatalogo/shared";
 import { storeLinkCreateSchema, storeLinkUpdateSchema } from "@tucatalogo/types";
 import { Button, Input } from "@tucatalogo/ui";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { data, useFetcher } from "react-router";
 
 import type { Route } from "./+types/links";
@@ -24,11 +24,18 @@ import {
   PanelToast,
 } from "~/components/panel/panel-ui";
 import {
+  CLEAR_LINK_PRESET,
+  LINK_PRESETS,
+  presetById,
+  resolveLinkPreset,
+  type LinkPresetId,
+} from "~/lib/link-presets";
+import {
   moveItem,
   panelFlashMessage,
   type PanelActionData,
 } from "~/lib/panel";
-import { useMutationFeedback } from "~/lib/panel-feedback";
+import { panelErrorCopy, useMutationFeedback } from "~/lib/panel-feedback";
 import { isCreateSuccess } from "~/lib/panel-form-reset";
 import { panelActionFailure, requirePanelContext } from "~/lib/panel.server";
 import { throwApiFailure } from "~/lib/runtime.server";
@@ -54,6 +61,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       siteId: context.siteId,
       items: links.items,
       limit: links.limit,
+      whatsappNumber: context.store.whatsappNumber ?? null,
       flash: panelFlashMessage(documentUrl(request).searchParams.get("ok")),
     };
   } catch (error) {
@@ -178,6 +186,11 @@ const BUTTON_INPUT_CLASS = "font-mono";
 export default function PanelLinks({ loaderData }: Route.ComponentProps) {
   const fetcher = useFetcher<PanelActionData>();
   const createFormRef = useRef<HTMLFormElement>(null);
+  const labelInputRef = useRef<HTMLInputElement>(null);
+  const urlInputRef = useRef<HTMLInputElement>(null);
+  const [activePreset, setActivePreset] = useState<LinkPresetId | null>(null);
+  const [presetInput, setPresetInput] = useState("");
+  const [presetErrorReason, setPresetErrorReason] = useState<string | null>(null);
   const feedback = useMutationFeedback(fetcher.data);
   const pending = fetcher.state !== "idle";
   const actionData = fetcher.data && !fetcher.data.ok ? fetcher.data : undefined;
@@ -186,11 +199,72 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
     actionIntent === "create" ? (actionData?.fieldErrors ?? {}) : {};
   const updateLinkId = actionIntent === "update" ? actionData?.linkId : undefined;
   const limitReached = loaderData.items.length >= loaderData.limit;
+  const storedWhatsappNumber = loaderData.whatsappNumber?.trim()
+    ? loaderData.whatsappNumber
+    : null;
+  const activePresetConfig = activePreset ? presetById(activePreset) : null;
+  const presetError = presetErrorReason
+    ? panelErrorCopy("VALIDATION_ERROR", presetErrorReason)
+    : undefined;
+
+  function fillLinkFields(link: { label: string; url: string }) {
+    if (labelInputRef.current) labelInputRef.current.value = link.label;
+    if (urlInputRef.current) urlInputRef.current.value = link.url;
+  }
+
+  function handlePresetSelect(id: LinkPresetId) {
+    if (limitReached) return;
+    setPresetErrorReason(null);
+
+    if (id !== "catalogo" && !(id === "whatsapp" && storedWhatsappNumber)) {
+      setActivePreset(id);
+      setPresetInput("");
+      return;
+    }
+
+    const result = resolveLinkPreset(id, "", storedWhatsappNumber);
+    if (result.ok) {
+      setActivePreset(null);
+      setPresetInput("");
+      fillLinkFields(result.link);
+      return;
+    }
+
+    // Solo puede fallar un WhatsApp guardado corrupto: se pide el número.
+    setActivePreset(id);
+    setPresetInput("");
+    setPresetErrorReason(result.reason);
+  }
+
+  function handlePresetApply() {
+    if (!activePreset || limitReached) return;
+    const result = resolveLinkPreset(activePreset, presetInput, null);
+    if (!result.ok) {
+      setPresetErrorReason(result.reason);
+      return;
+    }
+    setPresetErrorReason(null);
+    setActivePreset(null);
+    setPresetInput("");
+    fillLinkFields(result.link);
+  }
+
+  function handlePresetClear() {
+    if (limitReached) return;
+    setActivePreset(null);
+    setPresetInput("");
+    setPresetErrorReason(null);
+    fillLinkFields({ label: "", url: "" });
+    labelInputRef.current?.focus();
+  }
 
   useEffect(() => {
     if (isCreateSuccess(fetcher.data, "create")) {
       // Solo el alta limpia sus campos: update/delete/reorder comparten fetcher.
       createFormRef.current?.reset();
+      setActivePreset(null);
+      setPresetInput("");
+      setPresetErrorReason(null);
     }
   }, [fetcher.data]);
 
@@ -226,6 +300,72 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
               </PanelAlert>
             </div>
           ) : null}
+          <div
+            className="mt-3 flex flex-wrap items-center gap-2"
+            role="group"
+            aria-label="Sugerencias de enlace"
+          >
+            <span className="w-full text-xs font-medium text-text-muted">
+              Rellena el formulario con un preset y ajústalo antes de enviar:
+            </span>
+            {LINK_PRESETS.map((preset) => (
+              <Button
+                key={preset.id}
+                type="button"
+                variant={activePreset === preset.id ? "primary" : "secondary"}
+                size="sm"
+                disabled={limitReached}
+                aria-pressed={activePreset === preset.id}
+                onClick={() => handlePresetSelect(preset.id)}
+              >
+                {preset.label}
+              </Button>
+            ))}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={limitReached}
+              onClick={handlePresetClear}
+            >
+              {CLEAR_LINK_PRESET.label}
+            </Button>
+          </div>
+          {activePresetConfig?.needsInput ? (
+            <div className="mt-3 flex flex-col gap-2 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border bg-surface-2 p-3">
+              <Field
+                id="link-preset-input"
+                label={activePresetConfig.inputLabel}
+                hint={activePresetConfig.inputHint}
+                error={presetError}
+                required
+              >
+                <Input
+                  id="link-preset-input"
+                  value={presetInput}
+                  maxLength={activePresetConfig.id === "whatsapp" ? 30 : 50}
+                  inputMode={activePresetConfig.id === "whatsapp" ? "numeric" : undefined}
+                  placeholder={activePresetConfig.inputPlaceholder}
+                  invalid={Boolean(presetError)}
+                  aria-describedby={
+                    presetError ? "link-preset-input-error" : "link-preset-input-hint"
+                  }
+                  onChange={(event) => setPresetInput(event.currentTarget.value)}
+                />
+              </Field>
+              <div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={limitReached}
+                  onClick={handlePresetApply}
+                >
+                  Rellenar
+                </Button>
+              </div>
+            </div>
+          ) : null}
           <fetcher.Form ref={createFormRef} method="post" className="mt-3 flex flex-col gap-3" noValidate>
             <input type="hidden" name="intent" value="create" />
             <Field
@@ -238,6 +378,7 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
               <Input
                 id="link-label"
                 name="label"
+                ref={labelInputRef}
                 maxLength={40}
                 required
                 invalid={Boolean(createFieldErrors.label)}
@@ -256,6 +397,7 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
               <Input
                 id="link-url"
                 name="url"
+                ref={urlInputRef}
                 maxLength={500}
                 required
                 placeholder="https://… o /catalogo"

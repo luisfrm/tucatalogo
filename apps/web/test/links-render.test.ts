@@ -63,9 +63,12 @@ function render(loaderData: {
   items: { id: string; label: string; url: string; sortOrder: number }[];
   limit: number;
   flash: string | null;
+  whatsappNumber?: string | null;
 }) {
   return renderToStaticMarkup(
-    createElement(PanelLinks as never, { loaderData } as never),
+    createElement(PanelLinks as never, {
+      loaderData: { whatsappNumber: null, ...loaderData },
+    } as never),
   );
 }
 
@@ -139,5 +142,44 @@ describe("PanelLinks — tope de 10 enlaces", () => {
 
     expect(html).not.toContain("Has alcanzado el máximo");
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Añadir enlace<\/button>/);
+  });
+});
+
+describe("PanelLinks — presets en la tarjeta Nuevo enlace", () => {
+  const presetLabels = ["Catálogo", "WhatsApp", "Instagram", "Facebook", "TikTok", "Otro"];
+
+  it("muestra los presets junto al formulario existente con intent=create", () => {
+    const html = render({
+      siteId: null,
+      items: links,
+      limit: 10,
+      flash: null,
+      whatsappNumber: "584121234567",
+    });
+
+    expect(html).toContain('aria-label="Sugerencias de enlace"');
+    for (const label of presetLabels) {
+      expect(html).toMatch(new RegExp(`<button[^>]*type="button"[^>]*>${label}</button>`));
+    }
+    expect(html).toContain('name="intent" value="create"');
+    expect(html).toContain("Nuevo enlace");
+    // Sin preset activo no se pide dato auxiliar ni hay error de preset.
+    expect(html).not.toContain('id="link-preset-input"');
+    expect(html).not.toContain('id="link-preset-input-error"');
+  });
+
+  it("con 10 enlaces deshabilita los presets y el alta", () => {
+    const tenItems = Array.from({ length: 10 }, (_, index) => ({
+      id: `link-${index + 1}`,
+      label: `Enlace ${index + 1}`,
+      url: `/enlace-${index + 1}`,
+      sortOrder: index,
+    }));
+    const html = render({ siteId: null, items: tenItems, limit: 10, flash: null });
+
+    for (const label of presetLabels) {
+      expect(html).toMatch(new RegExp(`<button[^>]*disabled=""[^>]*>${label}</button>`));
+    }
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Añadir enlace<\/button>/);
   });
 });
