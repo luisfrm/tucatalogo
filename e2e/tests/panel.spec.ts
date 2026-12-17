@@ -342,12 +342,19 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await expect(currency).toBeFocused();
     await currency.click();
     await page.getByRole("option", { name: /^COP\b/ }).click();
-    await page.locator('input[name="whatsappNumber"]').fill("584141234567");
+    // Teléfono y WhatsApp usan selector de país + número local: WhatsApp
+    // arranca en Venezuela (vacío) y Teléfono usa «Otro» con el número completo.
+    await expect(page.getByRole("combobox", { name: "País de WhatsApp" })).toContainText(
+      "Venezuela (+58)",
+    );
+    await page.getByLabel("WhatsApp", { exact: true }).fill("4141234567");
     await page
       .locator('textarea[name="whatsappMessageTemplate"]')
       .fill("Hola {tienda}, quiero {producto} por {precio}.");
     await page.locator('input[name="address"]').fill("Av. Álvaro Obregón 185, Col. Roma Norte, CDMX");
-    await page.locator('input[name="phone"]').fill("+52 55 4820 9130");
+    await page.getByRole("combobox", { name: "País del teléfono" }).click();
+    await page.getByRole("option", { name: "Otro", exact: true }).click();
+    await page.getByLabel("Teléfono", { exact: true }).fill("+52 55 4820 9130");
     await page.getByRole("button", { name: "Guardar cambios" }).click();
     await expect(page.getByText("Datos de la tienda guardados.")).toBeVisible();
     expect(page.url()).not.toContain(".data");

@@ -16,7 +16,7 @@ hacia `apps/api`.
 | `/color-mode` | Resource route (POST) que persiste la cookie `color_mode` y redirige |
 | `/sitemap.xml` | Sitemap por tienda: `/`, `/catalogo`, `/catalogo?category=<slug>` y `/producto/<slug>` |
 | `/robots.txt` | `Disallow: /` fuera de producción; sitemap en producción |
-| `/panel-admin` | Panel del dueño (login/CRUD/settings); `/panel-admin/enlaces` gestiona los enlaces de la home y settings incluye la bio y Dirección/Teléfono opcionales del contacto |
+| `/panel-admin` | Panel del dueño (login/CRUD/settings); `/panel-admin/enlaces` gestiona los enlaces de la home y settings incluye la bio, Dirección/Teléfono opcionales y WhatsApp con selector de país + número local |
 | `/health` | Smoke del worker (no resuelve tienda) |
 
 El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), combinable con cualquier tema; los HTML solo documentan estructura y no se sirven. El shell vitrina (barra de contacto, header sólido con marca, buscador y toggle de modo solo icono, footer con marca/contacto/categorías/copyright/moneda) envuelve `/catalogo` y `/producto`; la home `/` es la excepción sin shell (#17). No monta nav Inicio/Catálogo ni hamburguesa/menú móvil (#24: el patrón queda aislado en `app/components/mobile-nav-menu.tsx` sin usos, con `Link` de react-router y sin contadores).
@@ -124,6 +124,17 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   envía `primaryColor` al API. La página no inyecta CSS global de los 5 temas ni
   `@font-face` decorativas: cada preview declara sus variables y fuentes dentro
   de su contenedor.
+- Teléfono y WhatsApp en `/panel-admin/settings` usan un `Select` de país
+  (`app/lib/phone-countries.ts`: Venezuela (+58) por defecto vacío, España (+34),
+  Colombia (+57), Argentina (+54), Estados Unidos (+1) y «Otro») + input de
+  número local. Al guardar se mantienen los mismos campos y formatos
+  (`phone` = `+<código> <local>`, `whatsappNumber` = `<código><local>` E.164 sin
+  `+`; con «Otro» se envía el número internacional completo intacto). Al cargar
+  un valor guardado se separa país/local por el prefijo más largo («58», «34»,
+  «57», «54» y luego «1»); si el prefijo no está listado (p. ej. `+52`) se
+  preselecciona «Otro» sin reinterpretar. Vacío guarda `null`; país elegido con
+  local vacío muestra error en español en `fieldErrors.phone`/`fieldErrors.whatsappNumber`
+  y no persiste el código solo.
 - Modo oscuro: cookie host-only `color_mode` (sin `Domain`), leída en el loader.
   El POST de `/color-mode` responde 303 con `Set-Cookie`; el HTML siguiente ya
   sale en el modo correcto (sin FOUC ni `useEffect`), incluido el gradiente

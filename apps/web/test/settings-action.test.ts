@@ -161,6 +161,32 @@ describe("action de /panel-admin/settings con Request .data", () => {
     expect(cleared).toMatchObject({ address: null, phone: null });
   });
 
+  it("acepta el teléfono y WhatsApp compuestos por el selector de país", async () => {
+    await action({
+      request: saveRequest({ phone: "+34 612345678", whatsappNumber: "584141234567" }),
+      params: {},
+      context: {},
+    } as never);
+
+    const [, , payload] = mocks.updatePanelStore.mock.calls[0] as unknown[];
+    expect(payload).toMatchObject({
+      phone: "+34 612345678",
+      whatsappNumber: "584141234567",
+    });
+  });
+
+  it("vaciar teléfono y WhatsApp guarda null", async () => {
+    const result = await action({
+      request: saveRequest({ phone: "   ", whatsappNumber: "" }),
+      params: {},
+      context: {},
+    } as never);
+
+    expect(actionData(result)).toMatchObject({ ok: true, code: "store-saved" });
+    const [, , payload] = mocks.updatePanelStore.mock.calls[0] as unknown[];
+    expect(payload).toMatchObject({ phone: null, whatsappNumber: null });
+  });
+
   it("devuelve 400 con code y fieldErrors si el teléfono no es válido", async () => {
     const result = await action({ request: saveRequest({ phone: "abc" }), params: {}, context: {} } as never);
 
@@ -168,6 +194,29 @@ describe("action de /panel-admin/settings con Request .data", () => {
     expect(actionStatus(result)).toBe(400);
     expect(actionData(result)).toMatchObject({ ok: false, code: "VALIDATION_ERROR" });
     expect(actionData(result)?.fieldErrors?.phone).toBeTruthy();
+
+    const tooLong = await action({
+      request: saveRequest({ phone: `+52 ${"1".repeat(30)}` }),
+      params: {},
+      context: {},
+    } as never);
+    expect(mocks.updatePanelStore).not.toHaveBeenCalled();
+    expect(actionStatus(tooLong)).toBe(400);
+    expect(actionData(tooLong)?.fieldErrors?.phone).toBeTruthy();
+  });
+
+  it("rechaza con 400 un WhatsApp compuesto con menos de 8 o más de 15 dígitos", async () => {
+    for (const bad of ["5812345", "5812345678901234"]) {
+      const result = await action({
+        request: saveRequest({ whatsappNumber: bad }),
+        params: {},
+        context: {},
+      } as never);
+      expect(mocks.updatePanelStore).not.toHaveBeenCalled();
+      expect(actionStatus(result)).toBe(400);
+      expect(actionData(result)).toMatchObject({ ok: false, code: "VALIDATION_ERROR" });
+      expect(actionData(result)?.fieldErrors?.whatsappNumber).toBeTruthy();
+    }
   });
 
   it("guarda la bio y vaciarla guarda null", async () => {
