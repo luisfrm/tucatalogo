@@ -443,9 +443,9 @@ export default function StoreDetail() {
                     type="submit"
                     variant="primary"
                     size="sm"
-                    disabled={busyIntent === "reactivate"}
+                    loading={busyIntent === "reactivate"}
                   >
-                    {busyIntent === "reactivate" ? "Reactivando…" : "Reactivar tienda"}
+                    Reactivar tienda
                   </Button>
                 </Form>
               </div>

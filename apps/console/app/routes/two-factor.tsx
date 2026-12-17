@@ -156,8 +156,8 @@ export default function TwoFactor() {
           error={actionData && !actionData.ok ? actionData.fieldErrors?.code : undefined}
         />
 
-        <Button type="submit" fullWidth disabled={busy}>
-          {busy ? "Verificando…" : "Verificar y entrar"}
+        <Button type="submit" fullWidth loading={busy}>
+          Verificar y entrar
         </Button>
       </Form>
     </AuthShell>

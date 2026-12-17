@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ThemeMetadata } from "@tucatalogo/themes";
 import type { ColorMode } from "@tucatalogo/types";
-import { ThemeSelector } from "@tucatalogo/ui";
+import { Button, ThemeSelector, cn } from "@tucatalogo/ui";
 
 import { RealStorefrontPreview } from "~/components/real-storefront-preview";
 
@@ -48,20 +48,22 @@ export function ThemePicker({
           className="inline-flex shrink-0 items-center gap-1 self-start rounded-[var(--radius-md)] border border-border bg-surface-2 p-1"
         >
           {(["light", "dark"] as const).map((modeOption) => (
-            <button
+            <Button
               key={modeOption}
               type="button"
               onClick={() => setPreviewMode(modeOption)}
               aria-pressed={previewMode === modeOption}
-              className={[
-                "cursor-pointer rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium transition-colors",
+              variant="ghost"
+              size="sm"
+              className={cn(
+                "h-auto min-h-0 rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium sm:h-auto",
                 previewMode === modeOption
-                  ? "bg-surface text-text shadow-sm"
-                  : "text-text-muted hover:text-text",
-              ].join(" ")}
+                  ? "bg-surface text-text shadow-sm hover:bg-surface"
+                  : "text-text-muted hover:bg-transparent hover:text-text",
+              )}
             >
               {modeOption === "light" ? "Claro" : "Oscuro"}
-            </button>
+            </Button>
           ))}
         </div>
       }

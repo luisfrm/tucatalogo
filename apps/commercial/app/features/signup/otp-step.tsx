@@ -129,20 +129,17 @@ export function OtpStep({
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         {awaitingCode ? (
-          <Button type="submit" size="lg" disabled={busy}>
-            {phase === "verifying" ? "Creando tu tienda…" : "Verificar y crear mi tienda"}
+          <Button type="submit" size="lg" loading={busy}>
+            Verificar y crear mi tienda
           </Button>
         ) : (
           <Button
             type="submit"
             size="lg"
-            disabled={busy || !token || secondsLeft > 0}
+            loading={busy}
+            disabled={!token || secondsLeft > 0}
           >
-            {phase === "sending"
-              ? "Enviando código…"
-              : secondsLeft > 0
-                ? `Espera ${secondsLeft} s`
-                : "Enviar código"}
+            {secondsLeft > 0 ? `Espera ${secondsLeft} s` : "Enviar código"}
           </Button>
         )}
 

@@ -134,8 +134,8 @@ export default function Login() {
           error={actionData && !actionData.ok ? actionData.errors?.password : undefined}
         />
 
-        <Button type="submit" fullWidth disabled={busy}>
-          {busy ? "Entrando…" : "Continuar"}
+        <Button type="submit" fullWidth loading={busy}>
+          Continuar
         </Button>
       </Form>
     </AuthShell>

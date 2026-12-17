@@ -185,8 +185,8 @@ export default function InitConsole() {
           />
         </div>
 
-        <Button type="submit" fullWidth disabled={busy}>
-          {busy ? "Creando administrador…" : "Crear administrador"}
+        <Button type="submit" fullWidth loading={busy}>
+          Crear administrador
         </Button>
       </Form>
     </AuthShell>

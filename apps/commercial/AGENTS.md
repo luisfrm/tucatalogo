@@ -8,6 +8,7 @@ Servida en `tucatalogo.live` (apex; `www` llega por 301). Landing y registro. Da
 - Mobile-first, Lighthouse ≥ 90, SEO y Open Graph básicos. Enlaces a términos y privacidad.
 
 - Previews de temas: reutilizan `ThemePreview`/`ThemeSelector` de `@tucatalogo/ui` (variables y fuentes del tema aisladas en su contenedor con el emisor único de `packages/themes`); no hay hoja global con los 5 temas ni loader de fuentes propio.
+- Controles y envíos usan `Button` de `@tucatalogo/ui` (#61): los switchers/pills de la landing y del paso de tema son `Button` dentro de grupos con `role="group"`/`aria-pressed`, y los envíos (OTP, Continuar) usan `loading` conservando su etiqueta de reposo; la cuenta atrás mantiene sus textos y `disabled`.
 
 ## Registro de 4 pasos
 Anterior/Siguiente, progreso visible y estado conservado entre pasos.

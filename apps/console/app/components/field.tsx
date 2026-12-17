@@ -2,8 +2,8 @@ import {
   Input,
   PasswordInput,
   Select,
+  Textarea,
   cn,
-  inputVariants,
 } from "@tucatalogo/ui";
 import type { SelectOption, SelectProps } from "@tucatalogo/ui";
 import type {
@@ -106,11 +106,11 @@ export function TextAreaField({
 }: TextAreaFieldProps) {
   return (
     <FieldShell id={id} label={label} error={error} hint={hint}>
-      <textarea
+      <Textarea
         id={id}
-        aria-invalid={error ? true : undefined}
+        invalid={Boolean(error)}
         aria-describedby={describedBy(id, hint, error)}
-        className={cn(inputVariants({ size: "md" }), "min-h-24 py-2", className)}
+        className={cn("min-h-24 py-2", className)}
         {...props}
       />
     </FieldShell>

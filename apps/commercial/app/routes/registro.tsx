@@ -735,7 +735,7 @@ export default function Registro({ loaderData }: Route.ComponentProps) {
                 </Button>
 
                 {step < 3 ? (
-                  <Button type="submit" size="lg">
+                  <Button type="submit" size="lg" loading={busy}>
                     Continuar
                   </Button>
                 ) : (
