@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { SlugCheckReason } from "@tucatalogo/types";
+import {
+  MEMBER_ERROR_REASONS,
+  memberInviteCreateSchema,
+  type SlugCheckReason,
+} from "@tucatalogo/types";
 
 import {
   defaultErrorCopy,
@@ -314,5 +318,80 @@ describe("mapa único de copy de errores por code/reason", () => {
       aliases: { themeId: "theme" },
     });
     expect(aliased).toEqual({ theme: "Tema desconocido" });
+  });
+});
+
+describe("store members and invitations copy (E03)", () => {
+  const EXPECTED_MEMBER_REASONS: Record<string, string> = {
+    INVITATION_INVALID: "La invitación no es válida. Pide una nueva al dueño de la tienda.",
+    INVITATION_EXPIRED: "La invitación caducó. Pide al dueño de la tienda que la reenvíe.",
+    INVITATION_ALREADY_USED: "Esta invitación ya fue usada. Inicia sesión con tu cuenta.",
+    INVITATION_REVOKED: "Esta invitación fue cancelada por el dueño de la tienda.",
+    INVITATION_NOT_FOUND: "No encontramos esa invitación.",
+    INVITATION_PENDING: "Ya existe una invitación pendiente para ese correo.",
+    EMAIL_BELONGS_TO_OTHER_STORE: "Ese correo ya pertenece a otra tienda. Usa otro correo.",
+    ALREADY_STORE_MEMBER: "Esa persona ya forma parte del equipo de esta tienda.",
+    ROLE_FORBIDDEN: "Tu rol no tiene permiso para realizar esta acción.",
+    MEMBER_NOT_FOUND: "No encontramos a ese miembro en la tienda.",
+    OWNER_ROLE_IMMUTABLE: "No puedes modificar ni expulsar al dueño de la tienda.",
+  };
+
+  const EXPECTED_MEMBER_SUCCESS: Record<string, string> = {
+    "member-invited": "Invitación enviada.",
+    "invitation-resent": "Invitación reenviada.",
+    "invitation-revoked": "Invitación cancelada.",
+    "invitation-accepted": "Invitación aceptada. Ya tienes acceso al panel.",
+    "member-role-updated": "Rol del miembro actualizado.",
+    "member-removed": "Miembro expulsado de la tienda.",
+  };
+
+  it("resolves every member/invitation error reason for web and gives reason priority over code", () => {
+    for (const reason of Object.values(MEMBER_ERROR_REASONS)) {
+      const resolved = resolveErrorCopy({ app: "web", reason });
+      expect(resolved, reason).toBe(EXPECTED_MEMBER_REASONS[reason]);
+      expect(resolved, reason).not.toBe(defaultErrorCopy("web"));
+    }
+
+    expect(resolveErrorCopy({ app: "web", code: "FORBIDDEN", reason: "ROLE_FORBIDDEN" })).toBe(
+      EXPECTED_MEMBER_REASONS.ROLE_FORBIDDEN,
+    );
+    expect(
+      resolveErrorCopy({
+        app: "web",
+        code: "CONFLICT",
+        reason: "EMAIL_BELONGS_TO_OTHER_STORE",
+      }),
+    ).toBe(EXPECTED_MEMBER_REASONS.EMAIL_BELONGS_TO_OTHER_STORE);
+    expect(
+      resolveErrorCopy({ app: "web", code: "CONFLICT", reason: "ALREADY_STORE_MEMBER" }),
+    ).toBe(EXPECTED_MEMBER_REASONS.ALREADY_STORE_MEMBER);
+    expect(resolveErrorCopy({ app: "web", code: "GONE", reason: "INVITATION_EXPIRED" })).toBe(
+      EXPECTED_MEMBER_REASONS.INVITATION_EXPIRED,
+    );
+  });
+
+  it("resolves every member/invitation success code via resolveSuccessCopy", () => {
+    for (const [code, expected] of Object.entries(EXPECTED_MEMBER_SUCCESS)) {
+      expect(resolveSuccessCopy(code), code).toBe(expected);
+    }
+  });
+
+  it("maps memberInviteCreateSchema validation issues to Spanish fieldErrors", () => {
+    const parsed = memberInviteCreateSchema.safeParse({
+      email: "bad-email",
+      role: "owner",
+    });
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      const details = parsed.error.issues.map((issue) => ({
+        path: issue.path.map((segment) => String(segment)).join("."),
+        message: issue.message,
+      }));
+      const fieldErrors = resolveFieldErrors({ details });
+      expect(fieldErrors).toEqual({
+        email: "Introduce un email válido",
+        role: "El rol debe ser editor o lector",
+      });
+    }
   });
 });

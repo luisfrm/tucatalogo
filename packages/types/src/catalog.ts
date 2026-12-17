@@ -8,6 +8,7 @@ import {
   SUSPENDED_BY,
   colorModeSchema,
   currencySchema,
+  storeRoleSchema,
   storeStatusSchema,
   suspendedBySchema,
 } from "./store";
@@ -264,6 +265,8 @@ export const panelStoreSchema = z.object({
   appleTouchIconUrl: z.string().nullable(),
   plan: z.string(),
   owner: z.object({ id: z.string(), email: z.string(), name: z.string() }),
+  /** Authenticated member role for this store (populated by API in #84). */
+  role: storeRoleSchema.optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

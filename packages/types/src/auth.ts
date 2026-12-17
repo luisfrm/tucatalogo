@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { storeSlugSchema } from "./slug";
-import { currencySchema, storeStatusSchema } from "./store";
+import { currencySchema, storeRoleSchema, storeStatusSchema } from "./store";
 
 /**
  * Contratos de autenticación (PLAN §4.5 A/B/C/F, §7 y §8.2).
@@ -152,6 +152,8 @@ export type StoreLoginInput = z.infer<typeof storeLoginSchema>;
 export const storeSessionResponseSchema = z.object({
   user: authUserSchema,
   store: storeSummarySchema,
+  /** Authenticated member role for this store (populated by API in #84). */
+  role: storeRoleSchema.optional(),
   expiresAt: z.string(),
 });
 export type StoreSessionResponse = z.infer<typeof storeSessionResponseSchema>;
