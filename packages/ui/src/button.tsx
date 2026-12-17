@@ -18,10 +18,10 @@ import { cn } from "./cn";
  * - Foco visible con `--color-ring` (3:1 sobre el fondo en los 5 temas).
  * - Hover, active y disabled explícitos; `cursor-pointer` en lo clicable.
  * - `size="icon"` exige siempre un `aria-label` en el consumidor.
- * - `loading` fuerza `disabled`, marca `aria-busy` y muestra un spinner como
- *   right icon: conserva el texto, el `leftIcon` y las dimensiones del botón
- *   (spinner `absolute` en el padding derecho del botón, o centrado en
- *   `size="icon"`; si había `rightIcon`, el spinner ocupa su slot).
+ * - `loading` fuerza `disabled`, marca `aria-busy` y muestra un spinner
+ *   centrado: conserva las dimensiones del botón ocultando solo visualmente
+ *   el contenido (`children` + `leftIcon`/`rightIcon`, con `opacity-0`) para
+ *   que siga en el layout y en el árbol accesible.
  * - `rounded` resuelve el radio por tokens (`--radius-button` por defecto,
  *   `full` solo para pill); nunca hay radios literales.
  */
@@ -100,17 +100,18 @@ export interface ButtonProps
 type ButtonSize = NonNullable<VariantProps<typeof buttonVariants>["size"]>;
 
 /**
- * El spinner se pinta `absolute` dentro del padding horizontal existente del
- * botón (no se añade padding ni gap, así no cambia el ancho ni se mueve el
- * texto). Cada tamaño tiene su hueco exacto sin tapar el label; en `icon`
- * (`p-0`) se centra sobre el contenido porque no hay padding lateral.
+ * El spinner va centrado sobre el botón (`absolute inset-0 m-auto`). El
+ * contenido sigue en el layout (oculto con `opacity-0`), así que el ancho y
+ * el alto no cambian. La escala por tamaño se conserva.
  */
-const SPINNER_POSITION: Record<ButtonSize, string> = {
-  sm: "right-0.5 size-2.5",
-  md: "right-1 size-3",
-  lg: "right-2 size-4",
-  icon: "inset-0 m-auto size-4",
+const SPINNER_SIZE: Record<ButtonSize, string> = {
+  sm: "size-2.5",
+  md: "size-3",
+  lg: "size-4",
+  icon: "size-4",
 };
+
+const SPINNER_CENTERED = "pointer-events-none absolute inset-0 m-auto";
 
 function SpinnerIcon({ className }: { className?: string }) {
   return (
@@ -147,10 +148,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   },
   ref,
 ) {
-  const spinnerAsOverlay = loading && !rightIcon;
   const classes = cn(
     buttonVariants({ variant, size, rounded, fullWidth }),
-    spinnerAsOverlay && "relative",
+    loading && "relative",
     className,
   );
   const isDisabled = disabled || loading;
@@ -178,18 +178,23 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       aria-busy={loading || undefined}
       {...props}
     >
-      {leftIcon}
-      {children}
       {loading ? (
-        rightIcon ? (
-          <SpinnerIcon className="size-4" />
-        ) : (
+        <>
+          <span className="pointer-events-none inline-flex items-center justify-center gap-2 opacity-0">
+            {leftIcon}
+            {children}
+            {rightIcon}
+          </span>
           <SpinnerIcon
-            className={cn("pointer-events-none absolute", SPINNER_POSITION[size ?? "md"])}
+            className={cn(SPINNER_CENTERED, SPINNER_SIZE[size ?? "md"])}
           />
-        )
+        </>
       ) : (
-        rightIcon
+        <>
+          {leftIcon}
+          {children}
+          {rightIcon}
+        </>
       )}
     </button>
   );

@@ -202,9 +202,14 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
 
 ## Botones con loading
 
-- `Button loading` (de `@tucatalogo/ui`) conserva children/texto, `leftIcon` y
-  dimensiones; añade `disabled` + `aria-busy` y un spinner `aria-hidden` como
-  right icon (`motion-reduce:animate-none`) sin padding extra (ver
+- `Button loading` (de `@tucatalogo/ui`) conserva dimensiones y nombre accesible:
+  oculta solo visualmente el contenido (`children` + `leftIcon`/`rightIcon`) con
+  `opacity-0` manteniéndolo en el layout y en el árbol accesible, añade
+  `disabled` + `aria-busy` y pinta un único spinner `aria-hidden`
+  (`motion-reduce:animate-none`) centrado (`absolute inset-0 m-auto`) con escala
+  por `size` (`sm` 2.5 / `md` 3 / `lg` 4 / `icon` 4). Con `rightIcon` este se
+  oculta con el resto (el spinner no ocupa su slot); con `asChild` no se pinta
+  spinner y se comunican `aria-busy`/`aria-disabled` (ver
   `packages/ui/AGENTS.md`).
 - Las mutaciones del panel/auth pasan `loading={pending|submitting|busy}` con
   label fijo (`Crear producto`, `Guardar cambios`, `Subir imagen`,

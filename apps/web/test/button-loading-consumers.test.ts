@@ -172,7 +172,7 @@ describe("ProductForm loading y caso negativo ok:false", () => {
     mocks.fetcherState = "submitting";
     const html = renderProductEdit();
     expect(html).toMatch(
-      /<button(?=[^>]*disabled="")(?=[^>]*aria-busy="true")[^>]*>Guardar cambios<svg[^>]*aria-hidden="true"/,
+      /<button(?=[^>]*disabled="")(?=[^>]*aria-busy="true")[^>]*><span[^>]*opacity-0[^>]*>Guardar cambios<\/span><svg[^>]*aria-hidden="true"/,
     );
     expect(html).toContain("animate-spin");
     expect(html).toContain("motion-reduce:animate-none");
