@@ -283,6 +283,7 @@ export function healthRootData(request: Request): RootData {
     surface: "storefront",
     siteId: null,
     store: null,
+    favicon: { iconUrl: null, appleTouchIconUrl: null },
     categories: [],
     mode: "light",
     theme: null,

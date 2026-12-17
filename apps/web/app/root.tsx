@@ -142,6 +142,8 @@ export async function loader({ request }: Route.LoaderArgs): Promise<RootData> {
     }
   }
 
+  const faviconSource = store ?? panelStore;
+
   return {
     requestId: runtime.requestId,
     environment: runtime.environment,
@@ -153,6 +155,8 @@ export async function loader({ request }: Route.LoaderArgs): Promise<RootData> {
           slug: store.slug,
           name: store.name,
           logoUrl: store.logoUrl,
+          faviconUrl: store.faviconUrl,
+          appleTouchIconUrl: store.appleTouchIconUrl,
           currency: store.currency,
           hasWhatsapp: Boolean(store.whatsappNumber),
           address: store.address,
@@ -160,6 +164,10 @@ export async function loader({ request }: Route.LoaderArgs): Promise<RootData> {
           bio: store.bio,
         }
       : null,
+    favicon: {
+      iconUrl: faviconSource?.faviconUrl ?? null,
+      appleTouchIconUrl: faviconSource?.appleTouchIconUrl ?? null,
+    },
     categories,
     mode,
     theme,
@@ -216,7 +224,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        {data?.favicon?.iconUrl ? (
+          <>
+            <link rel="icon" href={data.favicon.iconUrl} type="image/png" sizes="32x32" />
+            {data.favicon.appleTouchIconUrl ? (
+              <link
+                rel="apple-touch-icon"
+                href={data.favicon.appleTouchIconUrl}
+                sizes="180x180"
+              />
+            ) : null}
+          </>
+        ) : (
+          <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        )}
         <Meta />
         <Links />
         {/*

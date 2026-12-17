@@ -11,6 +11,8 @@ const baseStore: StoreSummary = {
   slug: "lushop",
   name: "LuShop",
   logoUrl: null,
+  faviconUrl: null,
+  appleTouchIconUrl: null,
   currency: "USD",
   hasWhatsapp: true,
   address: null,

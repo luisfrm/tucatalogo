@@ -18,6 +18,7 @@ export interface PanelActionSuccess {
   categoryId?: string;
   slideId?: string;
   logoUrl?: string;
+  faviconUrl?: string;
   values?: Record<string, string>;
   /** Alta con imágenes: el producto ya existe aunque falle una subida. */
   createdProductHref?: string;

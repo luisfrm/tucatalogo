@@ -239,10 +239,15 @@ export function LogoUploader({ currentLogoUrl }: { currentLogoUrl: string | null
 
     setPhase("optimizing");
     try {
-      const logo = await normalizeLogo(file);
+      const { logo, favicon, appleTouchIcon } = await normalizeLogo(file);
       const form = new FormData();
       form.set("intent", "upload-logo");
       form.set("logo", new File([logo.blob], "logo.webp", { type: "image/webp" }));
+      form.set("favicon", new File([favicon.blob], "favicon-32.png", { type: "image/png" }));
+      form.set(
+        "appleTouchIcon",
+        new File([appleTouchIcon.blob], "apple-touch-icon-180.png", { type: "image/png" }),
+      );
       setPhase("uploading");
       fetcher.submit(form, { method: "post", encType: "multipart/form-data" });
     } catch (cause) {
@@ -250,6 +255,11 @@ export function LogoUploader({ currentLogoUrl }: { currentLogoUrl: string | null
       setPhase("idle");
     }
   }
+
+  const fieldError =
+    feedback.fieldErrors.logo ??
+    feedback.fieldErrors.favicon ??
+    feedback.fieldErrors.appleTouchIcon;
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3" encType="multipart/form-data">
@@ -269,7 +279,9 @@ export function LogoUploader({ currentLogoUrl }: { currentLogoUrl: string | null
         )}
         <div className="min-w-0">
           <p className="text-sm font-medium">Logo de la tienda</p>
-          <p className="text-xs text-text-muted">WebP cuadrado-ish, máximo 1600 px y 2 MB.</p>
+          <p className="text-xs text-text-muted">
+            WebP cuadrado-ish, máximo 1600 px y 2 MB. También genera el favicon de tu tienda.
+          </p>
         </div>
       </div>
 
@@ -299,6 +311,7 @@ export function LogoUploader({ currentLogoUrl }: { currentLogoUrl: string | null
       </div>
 
       {error ? <FormError message={error} /> : null}
+      {fieldError ? <FormError message={fieldError} /> : null}
       {feedback.message ? <PanelToast tone={feedback.tone} message={feedback.message} /> : null}
     </form>
   );

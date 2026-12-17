@@ -76,8 +76,7 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   Radios por ExtraVars: `--radius-input` (8px) para inputs y grupos
   `[input][button]`, `--radius-search` (12px) para buscador y botón `Filtros`;
   `--color-surface-container` es el fondo de imagen de las cards. `/panel-admin`
-  conserva su radio actual (`--radius-input` cae a `--radius-md` en la base
-  neutra de `packages/config/tailwind/theme.css`).
+  emite sus propias ExtraVars explícitas desde `renderAdminCss` en claro y oscuro.
 
 ## Resolución de host
 
@@ -110,8 +109,14 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
 - `/panel-admin` usa `renderAdminCss({ surface: "panel-admin", primaryColor })`
   con el primario del **tema** de la tienda (`getTheme(themeId).defaultPrimaryColor`;
   sin sesión, `PANEL_BASE_ACCENT`) y `<html data-surface="panel-admin">`, sin
-  `data-theme` ni fuentes decorativas. Todas las rutas del panel (incluida
-  `/panel-admin/settings`) comparten la misma base neutra.
+  `data-theme` ni fuentes decorativas, emitiendo sus ExtraVars por modo. Todas
+  las rutas del panel (incluida `/panel-admin/settings`) comparten la misma base neutra.
+- Favicon dinámico: `root.tsx` emite `<link rel="icon">` (PNG 32×32) y
+  `<link rel="apple-touch-icon">` (PNG 180×180) de la tienda resuelta en servidor
+  (vía `MEDIA_BASE_URL`, también con `?siteId` en dev/local y en `/panel-admin`),
+  generados en el cliente por `normalizeLogo` al subir el logo; sin logo o tras
+  borrarlo cae a `/favicon.svg` (icono TC) y `/favicon.ico` sigue redirigiendo
+  con 308 a `/favicon.svg`.
 - `/panel-admin/settings` no tiene selector de color: el tema se elige con el
   componente reutilizable `ThemeSelector`/`ThemePreview` de `@tucatalogo/ui`
   (radios accesibles, preview aislado por tarjeta con `data-theme`/
