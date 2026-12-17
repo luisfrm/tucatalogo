@@ -67,3 +67,18 @@ export type {
   SignupApiErrorDescription,
   SignupApiErrorLike,
 } from "./error-copy";
+
+export {
+  PERMISSION_ACTIONS,
+  PERMISSION_MODULES,
+  ROLE_PERMISSIONS,
+  allowedModules,
+  can,
+  canRead,
+  canWrite,
+} from "./permissions";
+export type {
+  PermissionAction,
+  PermissionModule,
+  RolePermissionMatrix,
+} from "./permissions";

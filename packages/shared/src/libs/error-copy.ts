@@ -258,6 +258,41 @@ export const ERROR_COPY: Readonly<Record<string, ErrorCopyEntry>> = {
   ENROLLMENT_TOKEN_INVALID: {
     console: "El proceso de alta del 2FA caducó. Vuelve a empezar.",
   },
+
+  // Store members, invitations, and role authorization (E03, issue #83).
+  INVITATION_INVALID: {
+    web: "La invitación no es válida. Pide una nueva al dueño de la tienda.",
+  },
+  INVITATION_EXPIRED: {
+    web: "La invitación caducó. Pide al dueño de la tienda que la reenvíe.",
+  },
+  INVITATION_ALREADY_USED: {
+    web: "Esta invitación ya fue usada. Inicia sesión con tu cuenta.",
+  },
+  INVITATION_REVOKED: {
+    web: "Esta invitación fue cancelada por el dueño de la tienda.",
+  },
+  INVITATION_NOT_FOUND: {
+    web: "No encontramos esa invitación.",
+  },
+  INVITATION_PENDING: {
+    web: "Ya existe una invitación pendiente para ese correo.",
+  },
+  EMAIL_BELONGS_TO_OTHER_STORE: {
+    web: "Ese correo ya pertenece a otra tienda. Usa otro correo.",
+  },
+  ALREADY_STORE_MEMBER: {
+    web: "Esa persona ya forma parte del equipo de esta tienda.",
+  },
+  ROLE_FORBIDDEN: {
+    web: "Tu rol no tiene permiso para realizar esta acción.",
+  },
+  MEMBER_NOT_FOUND: {
+    web: "No encontramos a ese miembro en la tienda.",
+  },
+  OWNER_ROLE_IMMUTABLE: {
+    web: "No puedes modificar ni expulsar al dueño de la tienda.",
+  },
 };
 
 /** Copy de éxito del panel (también usado por el `?ok=` de flujos que navegan). */
@@ -292,6 +327,12 @@ export const SUCCESS_COPY: Readonly<Record<string, string>> = {
   "password-reset": "Contraseña actualizada. Inicia sesión con la nueva.",
   "forgot-sent":
     "Si ese correo tiene una cuenta en esta tienda, recibirás un enlace para restablecer la contraseña. El enlace caduca en 30 minutos.",
+  "member-invited": "Invitación enviada.",
+  "invitation-resent": "Invitación reenviada.",
+  "invitation-revoked": "Invitación cancelada.",
+  "invitation-accepted": "Invitación aceptada. Ya tienes acceso al panel.",
+  "member-role-updated": "Rol del miembro actualizado.",
+  "member-removed": "Miembro expulsado de la tienda.",
 };
 
 /** Campo del formulario al que pertenece cada `reason` de registro. */
