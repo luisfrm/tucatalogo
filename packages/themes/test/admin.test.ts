@@ -184,11 +184,15 @@ describe("superficies de administración", () => {
         adminTheme(PANEL_BASE_ACCENT[mode], mode),
       ]);
       for (const theme of listImplementedThemes()) {
+        // Semilla del panel por modo (apps/web, `buildAdminThemeCss`):
+        // claro = defaultPrimaryColor; oscuro = primario oscuro del tema.
+        const seed =
+          mode === "dark" ? theme.modes.dark.primary : theme.defaultPrimaryColor;
         cases.push([
           `panel-admin/${theme.id}/${mode}`,
           "panel-admin",
           mode,
-          adminTheme(theme.defaultPrimaryColor, mode),
+          adminTheme(seed, mode),
         ]);
       }
       cases.push([`console/${mode}`, "console", mode, consoleTheme(mode)]);
@@ -215,6 +219,40 @@ describe("superficies de administración", () => {
         ).toBeGreaterThanOrEqual(rule.min);
       }
     }
+  });
+
+  it("adminTheme en oscuro con la semilla oscura del tema da primario claro y AA", () => {
+    for (const theme of listImplementedThemes()) {
+      const tokens = adminTheme(theme.modes.dark.primary, "dark");
+      expect(["#FFFFFF", "#0F0D0E"], `${theme.id}/onPrimary`).toContain(
+        tokens.onPrimary,
+      );
+      expect(
+        contrastRatio(tokens.onPrimary, tokens.primary),
+        `${theme.id}/onPrimary-primary`,
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrastRatio(tokens.onPrimary, tokens.primaryHover),
+        `${theme.id}/onPrimary-hover`,
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrastRatio(tokens.primary, tokens.surface),
+        `${theme.id}/primary-surface`,
+      ).toBeGreaterThanOrEqual(3);
+      expect(
+        contrastRatio(tokens.primary, tokens.bg),
+        `${theme.id}/primary-bg`,
+      ).toBeGreaterThanOrEqual(3);
+    }
+
+    const velvet = adminTheme("#FFFFFF", "dark");
+    expect(velvet.primary).toBe("#ffffff");
+    expect(velvet.onPrimary).toBe("#0F0D0E");
+    expect(contrastRatio(velvet.onPrimary, velvet.primary)).toBeGreaterThanOrEqual(
+      4.5,
+    );
+    // Antes (semilla clara #000000) el primario quedaba gris medio.
+    expect(adminTheme("#000000", "dark").primary).toBe("#868686");
   });
 
   it("renderAdminCss emite ExtraVars explícitas en todas las superficies y modos", () => {

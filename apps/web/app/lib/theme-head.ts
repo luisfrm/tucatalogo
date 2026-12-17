@@ -51,21 +51,26 @@ export function buildStorefrontThemeHead(input: {
 
 /**
  * `/panel-admin` usa la superficie neutra de administración con el color
- * primario del **tema** de la tienda como acento (PLAN §10.4). Sin fuentes
+ * primario del **modo activo** del **tema** de la tienda como acento
+ * (PLAN §10.4): en claro, `defaultPrimaryColor`; en oscuro,
+ * `modes.dark.primary` (el CTA primario se ve claro, no gris). Sin fuentes
  * decorativas del storefront.
  *
  * `themeId` puede faltar **solo** cuando el panel aún no tiene sesión: en ese
- * caso se aplica la base neutra documentada arriba. Con sesión, el root pasa
- * siempre el tema de la tienda.
+ * caso se aplica la base neutra `PANEL_BASE_ACCENT[mode]` documentada arriba.
+ * Con sesión, el root pasa siempre el tema de la tienda.
  */
 export function buildAdminThemeCss(input: {
   themeId: string | null;
   mode: ColorMode;
 }): string {
+  const theme = input.themeId === null ? null : getTheme(input.themeId);
   const primaryColor =
-    input.themeId === null
+    theme === null
       ? PANEL_BASE_ACCENT[input.mode]
-      : getTheme(input.themeId).defaultPrimaryColor;
+      : input.mode === "dark"
+        ? theme.modes.dark.primary
+        : theme.defaultPrimaryColor;
   return renderAdminCss({
     surface: "panel-admin",
     mode: input.mode,

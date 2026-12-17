@@ -107,8 +107,9 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   precargan y el `@font-face` solo incluye sus familias (3 en Rosé: Fraunces,
   Overpass y Azeret Mono; una en Urban Slate).
 - `/panel-admin` usa `renderAdminCss({ surface: "panel-admin", primaryColor })`
-  con el primario del **tema** de la tienda (`getTheme(themeId).defaultPrimaryColor`;
-  sin sesión, `PANEL_BASE_ACCENT`) y `<html data-surface="panel-admin">`, sin
+  con el primario del **modo activo** del **tema** de la tienda
+  (`defaultPrimaryColor` en claro, `modes.dark.primary` en oscuro; sin sesión,
+  `PANEL_BASE_ACCENT`) y `<html data-surface="panel-admin">`, sin
   `data-theme` ni fuentes decorativas, emitiendo sus ExtraVars por modo. Todas
   las rutas del panel (incluida `/panel-admin/settings`) comparten la misma base neutra.
 - Favicon dinámico: `root.tsx` emite `<link rel="icon">` (PNG 32×32) y

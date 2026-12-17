@@ -178,6 +178,19 @@ describe("CSS de administración", () => {
     );
   });
 
+  it("panel-admin en oscuro con el primario oscuro de Velvet Noir emite un CTA claro", () => {
+    const darkSeed = getTheme("velvet-noir").modes.dark.primary;
+    const css = renderAdminCss({
+      surface: "panel-admin",
+      mode: "dark",
+      primaryColor: darkSeed,
+    });
+    expect(css).toContain('[data-surface="panel-admin"][data-color-mode="dark"]');
+    expect(css).toContain("--color-primary: #ffffff;");
+    expect(css).toContain("--color-on-primary: #0F0D0E;");
+    expect(css).not.toContain("--color-primary: #868686;");
+  });
+
   it("extraVars es aditivo: sin pasarlo, ninguna superficie lo emite", () => {
     for (const surface of ["panel-admin", "console", "commercial"] as const) {
       const css = renderAdminCss({
