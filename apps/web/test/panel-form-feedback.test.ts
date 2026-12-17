@@ -34,10 +34,13 @@ vi.mock("@tucatalogo/ui", async (importOriginal) => {
   };
 });
 
+import { HeroCreateForm } from "../app/components/panel/image-uploaders";
 import { ProductForm } from "../app/components/panel/product-form";
 import { SettingsForm } from "../app/components/panel/settings-form";
 import productFormSource from "../app/components/panel/product-form.tsx?raw";
 import settingsFormSource from "../app/components/panel/settings-form.tsx?raw";
+import imageUploadersSource from "../app/components/panel/image-uploaders.tsx?raw";
+import { panelToastFor } from "../app/lib/panel-feedback";
 
 const product = {
   id: "prod-1",
@@ -144,5 +147,34 @@ describe("feedback de formularios del panel sin copy duplicado", () => {
     expect(html).not.toContain("Revisa los datos del formulario.");
     expect(settingsFormSource).toContain("suppressToast: showInlineError");
     expect(settingsFormSource).not.toContain("PanelToast");
+  });
+
+  it("alta de hero pinta fieldErrors.ctaUrl inline y no duplica toast", () => {
+    mocks.fetcherData = {
+      ok: false,
+      intent: "create-hero",
+      code: "HERO_CTA_INCOMPLETE",
+      status: 400,
+      fieldErrors: { ctaUrl: "El botón necesita texto y enlace, o ninguno de los dos." },
+    };
+
+    const html = renderToStaticMarkup(
+      createElement(HeroCreateForm as never, {
+        disabled: false,
+        defaults: { title: "", subtitle: "", ctaLabel: "Ver catálogo", ctaUrl: "" },
+      } as never),
+    );
+
+    expect(count(html, "El botón necesita texto y enlace, o ninguno de los dos.")).toBe(1);
+    expect(html).toContain('id="hero-cta-url-error"');
+    expect(html).toMatch(/id="hero-cta-url"[^>]*aria-invalid="true"/);
+    expect(html).not.toContain('role="status"');
+    expect(html).not.toContain('aria-live="polite"');
+    expect(panelToastFor(mocks.fetcherData as never)).toBeNull();
+    expect(imageUploadersSource).toContain("fieldErrors.ctaUrl");
+  });
+
+  it("HeroImagesForm no pinta fieldErrors: no suprime el toast", () => {
+    expect(imageUploadersSource).toContain("useMutationFeedback(fetcher.data, { fieldErrorsPainted: false })");
   });
 });

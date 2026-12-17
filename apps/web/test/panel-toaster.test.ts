@@ -98,9 +98,9 @@ describe("PanelToaster con Sonner (#101)", () => {
     expect(panelToasterSource).not.toContain("pointer-events-none");
   });
 
-  it("respeta prefers-reduced-motion y no usa window/matchMedia en render", () => {
-    expect(panelToasterSource).toContain("prefers-reduced-motion");
-    expect(panelToasterSource).toContain("motion-reduce:");
+  it("respeta prefers-reduced-motion con clases reales y no usa window/matchMedia en render", () => {
+    expect(panelToasterSource).toContain("motion-reduce:transition-none");
+    expect(panelToasterSource).toContain("motion-reduce:animate-none");
     expect(panelToasterSource).toContain("useState(false)");
     expect(panelToasterSource).toContain("useEffect");
     expect(panelToasterSource).not.toContain("window");

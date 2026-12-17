@@ -257,9 +257,24 @@ export async function action({ request }: Route.ActionArgs) {
 
 export default function PanelHero({ loaderData }: Route.ComponentProps) {
   const fetcher = useFetcher<PanelActionData>();
-  useMutationFeedback(fetcher.data);
+  const actionFieldErrors =
+    fetcher.data && !fetcher.data.ok ? fetcher.data.fieldErrors ?? {} : {};
+  const heroUpdateFieldKeys = new Set(["title", "subtitle", "ctaLabel", "ctaUrl"]);
+  const fieldErrorsPainted =
+    fetcher.data && !fetcher.data.ok
+      ? fetcher.data.intent === "update-hero" &&
+        Object.keys(actionFieldErrors).every((key) => heroUpdateFieldKeys.has(key))
+      : true;
+  useMutationFeedback(fetcher.data, { fieldErrorsPainted });
   const pending = fetcher.state !== "idle";
   const canCreate = loaderData.items.length < loaderData.limit;
+  const slideFieldError = (slideId: string, field: string) =>
+    fetcher.data &&
+    !fetcher.data.ok &&
+    fetcher.data.intent === "update-hero" &&
+    fetcher.data.slideId === slideId
+      ? fetcher.data.fieldErrors?.[field]
+      : undefined;
 
   return (
     <div className="flex flex-col gap-5">
@@ -405,35 +420,57 @@ export default function PanelHero({ loaderData }: Route.ComponentProps) {
                       <Field
                         id={`hero-title-${slide.id}`}
                         label="Título"
-                        error={
-                          fetcher.data && !fetcher.data.ok && fetcher.data.slideId === slide.id
-                            ? fetcher.data.fieldErrors?.title
-                            : undefined
-                        }
+                        error={slideFieldError(slide.id, "title")}
                       >
                         <input
                           id={`hero-title-${slide.id}`}
                           name="title"
                           defaultValue={slide.title ?? ""}
                           maxLength={120}
+                          aria-invalid={Boolean(slideFieldError(slide.id, "title")) || undefined}
+                          aria-describedby={
+                            slideFieldError(slide.id, "title")
+                              ? `hero-title-${slide.id}-error`
+                              : undefined
+                          }
                           className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
                         />
                       </Field>
-                      <Field id={`hero-subtitle-${slide.id}`} label="Subtítulo">
+                      <Field
+                        id={`hero-subtitle-${slide.id}`}
+                        label="Subtítulo"
+                        error={slideFieldError(slide.id, "subtitle")}
+                      >
                         <input
                           id={`hero-subtitle-${slide.id}`}
                           name="subtitle"
                           defaultValue={slide.subtitle ?? ""}
                           maxLength={200}
+                          aria-invalid={Boolean(slideFieldError(slide.id, "subtitle")) || undefined}
+                          aria-describedby={
+                            slideFieldError(slide.id, "subtitle")
+                              ? `hero-subtitle-${slide.id}-error`
+                              : undefined
+                          }
                           className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
                         />
                       </Field>
-                      <Field id={`hero-cta-label-${slide.id}`} label="Texto del botón">
+                      <Field
+                        id={`hero-cta-label-${slide.id}`}
+                        label="Texto del botón"
+                        error={slideFieldError(slide.id, "ctaLabel")}
+                      >
                         <input
                           id={`hero-cta-label-${slide.id}`}
                           name="ctaLabel"
                           defaultValue={slide.ctaLabel ?? ""}
                           maxLength={40}
+                          aria-invalid={Boolean(slideFieldError(slide.id, "ctaLabel")) || undefined}
+                          aria-describedby={
+                            slideFieldError(slide.id, "ctaLabel")
+                              ? `hero-cta-label-${slide.id}-error`
+                              : undefined
+                          }
                           className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
                         />
                       </Field>
@@ -441,17 +478,19 @@ export default function PanelHero({ loaderData }: Route.ComponentProps) {
                         id={`hero-cta-url-${slide.id}`}
                         label="Enlace del botón"
                         hint="https://… o ruta interna /…"
-                        error={
-                          fetcher.data && !fetcher.data.ok && fetcher.data.slideId === slide.id
-                            ? fetcher.data.fieldErrors?.ctaUrl
-                            : undefined
-                        }
+                        error={slideFieldError(slide.id, "ctaUrl")}
                       >
                         <input
                           id={`hero-cta-url-${slide.id}`}
                           name="ctaUrl"
                           defaultValue={slide.ctaUrl ?? ""}
                           maxLength={500}
+                          aria-invalid={Boolean(slideFieldError(slide.id, "ctaUrl")) || undefined}
+                          aria-describedby={
+                            slideFieldError(slide.id, "ctaUrl")
+                              ? `hero-cta-url-${slide.id}-error`
+                              : undefined
+                          }
                           className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
                         />
                       </Field>

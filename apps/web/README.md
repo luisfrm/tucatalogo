@@ -262,8 +262,9 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   `useLatestPanelFeedback` y un solo `PanelToaster` montado en `PanelShell`) sin
   `?ok=` en la URL. `PanelFlash` (`?ok=`) y la validación inline
   (`PanelAlert`/`fieldErrors`) se quedan inline; los errores con `fieldErrors`
-  no disparan toast y `product-form`/`settings-form` lo suprimen con
-  `showInlineError`. El toaster es SSR-safe (`useState(false)` + `useEffect`),
+  no disparan toast cuando la pantalla pinta esos campos (`fieldErrorsPainted`;
+  los consumidores que no los pintan pasan `false` para no suprimir el toast) y
+  `product-form`/`settings-form` lo suprimen con `showInlineError`. El toaster es SSR-safe (`useState(false)` + `useEffect`),
   solo panel, con tokens del panel, etiquetas en español, arriba-derecha,
   `z-[70]` sobre `Dialog` (`z-50`) y `NavigationProgress` (`z-[60]`),
   `prefers-reduced-motion` y `pointer-events` normal; ids estables por

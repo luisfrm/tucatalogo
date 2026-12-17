@@ -185,6 +185,21 @@ describe("toast de Sonner del panel (#101)", () => {
     ).toBeNull();
   });
 
+  it("si el consumidor no pinta fieldErrors, el toast no se suprime", () => {
+    const data: PanelActionData = {
+      ok: false,
+      intent: "create-hero",
+      code: "HERO_CTA_INCOMPLETE",
+      status: 400,
+      fieldErrors: { ctaUrl: "El botón necesita texto y enlace, o ninguno de los dos." },
+    };
+    expect(panelToastFor(data)).toBeNull();
+    expect(panelToastFor(data, { fieldErrorsPainted: false })).toMatchObject({
+      tone: "danger",
+      message: panelErrorCopy("HERO_CTA_INCOMPLETE"),
+    });
+  });
+
   it("respeta la supresión (product-form/settings-form con showInlineError)", () => {
     const success = mutationFeedbackFor({ ok: true, code: "store-saved" });
     expect(toastForFeedback(success)).toMatchObject({ tone: "success", message: "Datos de la tienda guardados." });

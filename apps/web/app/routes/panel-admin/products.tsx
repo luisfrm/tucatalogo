@@ -192,7 +192,10 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
   const actionData = useActionData<typeof action>() as PanelActionData | undefined;
   const navigation = useNavigation();
   const fetcher = useFetcher<PanelActionData>();
-  const feedback = useLatestPanelFeedback(actionData, fetcher.data);
+  // Los `fieldErrors` de products solo se pintan en sr-only; si llegan, el toast no se suprime.
+  const feedback = useLatestPanelFeedback(actionData, fetcher.data, {
+    fieldErrorsPainted: false,
+  });
   const pending = navigation.state === "submitting" || fetcher.state !== "idle";
   const { query, categories, items, page, pageSize, total, hasMore, siteId, flash } = loaderData;
   const categoryById = new Map(categories.map((category) => [category.id, category.name]));

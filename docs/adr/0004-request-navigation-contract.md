@@ -105,7 +105,9 @@ pantalla y tests de action con URLs limpias que no veían esas requests.
      `toast.success`/`toast.error` se disparan una vez por identidad de
      respuesta con id estable por tono+texto (`visibleToasts={1}`, sin apilar);
      los errores con `fieldErrors` y `PanelFlash` (`?ok=`) se quedan inline sin
-     toast, y `product-form`/`settings-form` suprimen el toast con
+     toast cuando la pantalla pinta todos esos campos (`fieldErrorsPainted`,
+     por defecto `true`; `false` en consumidores que no los pintan para no
+     suprimir el toast), y `product-form`/`settings-form` suprimen el toast con
      `showInlineError`. El markup inline `role="status"|"alert"` de `PanelToast`
      desaparece de las rutas migradas: un único anuncio accesible por mutación
      es la región live de Sonner.

@@ -292,7 +292,16 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
   const actionData = useActionData<typeof action>() as PanelActionData | undefined;
   const navigation = useNavigation();
   const fetcher = useFetcher<PanelActionData>();
-  const feedback = useLatestPanelFeedback(actionData, fetcher.data);
+  const settingsFieldKeys = new Set(["reason", "password", "confirmSlug"]);
+  const hasUnpaintedFieldErrors = (data: PanelActionData | undefined) =>
+    Boolean(
+      data &&
+        !data.ok &&
+        Object.keys(data.fieldErrors ?? {}).some((key) => !settingsFieldKeys.has(key)),
+    );
+  const feedback = useLatestPanelFeedback(actionData, fetcher.data, {
+    fieldErrorsPainted: !hasUnpaintedFieldErrors(actionData) && !hasUnpaintedFieldErrors(fetcher.data),
+  });
   const pending = navigation.state === "submitting" || fetcher.state !== "idle";
   const { store } = loaderData;
   const fieldErrors = feedback.fieldErrors;

@@ -105,12 +105,17 @@ export function panelToastId(tone: PanelToastTone, message: string): string {
  */
 export function toastForFeedback(
   feedback: MutationFeedback,
-  options: { suppress?: boolean } = {},
+  options: { suppress?: boolean; fieldErrorsPainted?: boolean } = {},
 ): PanelToastPayload | null {
   if (options.suppress) return null;
   const message = feedback.message;
   if (!message) return null;
-  if (Object.keys(feedback.fieldErrors).length > 0) return null;
+  if (
+    Object.keys(feedback.fieldErrors).length > 0 &&
+    options.fieldErrorsPainted !== false
+  ) {
+    return null;
+  }
   return { tone: feedback.tone, message, id: panelToastId(feedback.tone, message) };
 }
 
@@ -120,7 +125,10 @@ export function panelToastFor(
   options: UseMutationFeedbackOptions = {},
 ): PanelToastPayload | null {
   const feedback = mutationFeedbackFor(data, options);
-  return toastForFeedback(feedback, { suppress: options.suppressToast });
+  return toastForFeedback(feedback, {
+    suppress: options.suppressToast,
+    fieldErrorsPainted: options.fieldErrorsPainted,
+  });
 }
 
 function firePanelToast(payload: PanelToastPayload): void {
@@ -141,6 +149,12 @@ export interface UseMutationFeedbackOptions {
   onError?: (data: PanelActionFailure) => void;
   /** Suprime el toast cuando el error se pinta inline (p. ej. `showInlineError`). */
   suppressToast?: boolean;
+  /**
+   * Si el consumidor pinta todos los `fieldErrors` inline. Por defecto `true`
+   * (los errores de campo se quedan inline sin toast); pasar `false` cuando la
+   * pantalla no pinta esos errores para no fallar en silencio.
+   */
+  fieldErrorsPainted?: boolean;
 }
 
 /** Deriva el feedback visible de una respuesta (sin usar `data.message`). */
@@ -188,6 +202,7 @@ export function useMutationFeedback(
     else optionsRef.current.onError?.(data);
     const payload = toastForFeedback(mutationFeedbackFor(data, optionsRef.current), {
       suppress: optionsRef.current.suppressToast,
+      fieldErrorsPainted: optionsRef.current.fieldErrorsPainted,
     });
     if (payload) firePanelToast(payload);
   }, [data]);

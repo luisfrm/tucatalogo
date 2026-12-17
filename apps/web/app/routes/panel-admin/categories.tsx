@@ -173,9 +173,14 @@ export async function action({ request }: Route.ActionArgs) {
 
 export default function PanelCategories({ loaderData }: Route.ComponentProps) {
   const fetcher = useFetcher<PanelActionData>();
-  useMutationFeedback(fetcher.data);
-  const pending = fetcher.state !== "idle";
   const actionData = fetcher.data && !fetcher.data.ok ? fetcher.data : undefined;
+  const actionFieldErrors = actionData?.fieldErrors ?? {};
+  const fieldErrorsPainted = actionData
+    ? (actionData.intent === "create" || actionData.intent === "update") &&
+      Object.keys(actionFieldErrors).every((key) => key === "name" || key === "slug")
+    : true;
+  useMutationFeedback(fetcher.data, { fieldErrorsPainted });
+  const pending = fetcher.state !== "idle";
   const fieldErrors =
     actionData?.intent === "create" ? actionData.fieldErrors ?? {} : {};
   const totalProducts = loaderData.items.reduce((sum, category) => sum + category.productCount, 0);
