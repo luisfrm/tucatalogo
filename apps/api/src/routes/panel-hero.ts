@@ -19,7 +19,7 @@ import {
 import { MEDIA_LIMITS } from "../constants/catalog";
 import { parseFormFields, readImageUpload, readMultipart, textFields } from "../libs/media";
 import { parseJsonBody, parseParams } from "../libs/validate";
-import { dbFor } from "../middleware/session";
+import { dbFor, requirePermission } from "../middleware/session";
 import { sessionStore } from "../middleware/store-context";
 import {
   createHeroSlide,
@@ -41,12 +41,12 @@ function parseIsActive(value: string | undefined): boolean {
 
 export const panelHeroRoutes = new Hono<AppEnv>()
   /** GET /panel/hero — todos los slides (activos e inactivos) + tope. */
-  .get("/", async (c) => {
+  .get("/", requirePermission("hero", "read"), async (c) => {
     const list = await listPanelHero(c.env, dbFor(c), sessionStore(c));
     return c.json(panelHeroListSchema.parse(list));
   })
   /** POST /panel/hero — multipart `desktop` + `mobile` + textos. */
-  .post("/", async (c) => {
+  .post("/", requirePermission("hero", "write"), async (c) => {
     const body = await readMultipart(c);
     const fields = parseFormFields(textFields(body), heroFormSchema);
 
@@ -72,26 +72,26 @@ export const panelHeroRoutes = new Hono<AppEnv>()
     return c.json(panelHeroSlideSchema.parse(slide), 201);
   })
   /** PATCH /panel/hero/reorder — antes que `/:id`. */
-  .patch("/reorder", async (c) => {
+  .patch("/reorder", requirePermission("hero", "write"), async (c) => {
     const input = await parseJsonBody(c, heroReorderSchema);
     const list = await reorderPanelHero(c.env, dbFor(c), sessionStore(c), input.ids);
     return c.json(panelHeroListSchema.parse(list));
   })
   /** PATCH /panel/hero/:id — textos, CTA, visibilidad y orden. */
-  .patch("/:id", async (c) => {
+  .patch("/:id", requirePermission("hero", "write"), async (c) => {
     const { id } = parseParams(c, slideParams);
     const input = await parseJsonBody(c, heroUpdateSchema);
     const slide = await updatePanelHero(c.env, dbFor(c), sessionStore(c), id, input);
     return c.json(panelHeroSlideSchema.parse(slide));
   })
   /** DELETE /panel/hero/:id — fila + los dos objetos de R2. */
-  .delete("/:id", async (c) => {
+  .delete("/:id", requirePermission("hero", "write"), async (c) => {
     const { id } = parseParams(c, slideParams);
     await deletePanelHero(c.env, dbFor(c), sessionStore(c), id);
     return c.body(null, 204);
   })
   /** POST /panel/hero/:id/images — reemplaza `desktop` + `mobile`. */
-  .post("/:id/images", async (c) => {
+  .post("/:id/images", requirePermission("hero", "write"), async (c) => {
     const { id } = parseParams(c, slideParams);
     const body = await readMultipart(c);
 

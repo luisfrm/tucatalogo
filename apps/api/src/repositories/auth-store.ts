@@ -5,11 +5,12 @@
  * `signup_intent` en **un único `batch`** de D1 (atómico): nunca queda un
  * usuario sin tienda ni una tienda sin dueño.
  */
-import { and, eq, isNull } from "@tucatalogo/db";
+import { and, eq, isNull, or } from "@tucatalogo/db";
 
 import type { Database } from "@tucatalogo/db";
 import {
   signupIntents,
+  storeMembers,
   storeSessions,
   stores,
   storeAccounts,
@@ -45,14 +46,71 @@ export interface StoreUserRow {
   emailVerified: boolean;
 }
 
+export interface StoreMemberRow {
+  id: string;
+  storeId: string;
+  userId: string;
+  role: string;
+}
+
 export async function findStoreBySlug(db: Database, slug: string): Promise<StoreRow | null> {
   const rows = await db.select().from(stores).where(eq(stores.slug, slug)).limit(1);
   return (rows[0] as StoreRow | undefined) ?? null;
 }
 
-export async function findStoreByOwnerId(db: Database, ownerId: string): Promise<StoreRow | null> {
-  const rows = await db.select().from(stores).where(eq(stores.ownerId, ownerId)).limit(1);
-  return (rows[0] as StoreRow | undefined) ?? null;
+/** Resolves the store and membership row for any store member (`owner`, `editor`, or `reader`). */
+export async function findStoreByMemberUserId(
+  db: Database,
+  userId: string,
+): Promise<{ store: StoreRow; membership: StoreMemberRow } | null> {
+  const rows = await db
+    .select({
+      store: stores,
+      membership: {
+        id: storeMembers.id,
+        storeId: storeMembers.storeId,
+        userId: storeMembers.userId,
+        role: storeMembers.role,
+      },
+    })
+    .from(storeMembers)
+    .innerJoin(stores, eq(stores.id, storeMembers.storeId))
+    .where(eq(storeMembers.userId, userId))
+    .limit(1);
+  const row = rows[0];
+  if (!row) return null;
+  return { store: row.store as StoreRow, membership: row.membership };
+}
+
+/**
+ * Fetches both the user's membership and the store's `owner` membership row(s)
+ * in one query so services can validate membership and the owner invariant
+ * without extra round-trips.
+ */
+export async function findStoreMembershipContext(
+  db: Database,
+  storeId: string,
+  userId: string,
+): Promise<{ member: StoreMemberRow | null; ownerMembers: StoreMemberRow[] }> {
+  const rows = await db
+    .select({
+      id: storeMembers.id,
+      storeId: storeMembers.storeId,
+      userId: storeMembers.userId,
+      role: storeMembers.role,
+    })
+    .from(storeMembers)
+    .where(
+      and(
+        eq(storeMembers.storeId, storeId),
+        or(eq(storeMembers.userId, userId), eq(storeMembers.role, "owner")),
+      ),
+    );
+
+  return {
+    member: rows.find((row) => row.userId === userId) ?? null,
+    ownerMembers: rows.filter((row) => row.role === "owner"),
+  };
 }
 
 export async function findStoreUserById(
@@ -97,6 +155,9 @@ export interface CreateStoreWithOwnerInput {
     plan: string;
     whatsappNumber: string | null;
     whatsappMessageTemplate: string;
+  };
+  ownerMember: {
+    id: string;
   };
 }
 
@@ -149,6 +210,14 @@ export async function createStoreWithOwner(
       plan: store.plan,
       whatsappNumber: store.whatsappNumber,
       whatsappMessageTemplate: store.whatsappMessageTemplate,
+      createdAt: now,
+      updatedAt: now,
+    }),
+    db.insert(storeMembers).values({
+      id: input.ownerMember.id,
+      storeId: store.id,
+      userId: user.id,
+      role: "owner",
       createdAt: now,
       updatedAt: now,
     }),

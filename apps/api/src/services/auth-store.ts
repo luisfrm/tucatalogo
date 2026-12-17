@@ -8,11 +8,13 @@
  */
 import type { Database } from "@tucatalogo/db";
 import { getSlugRejectionReason, normalizeSlugInput } from "@tucatalogo/shared";
-import type {
-  ForgotPasswordInput,
-  ResetPasswordInput,
-  StoreLoginInput,
-  StoreSessionResponse,
+import {
+  storeRoleSchema,
+  type ForgotPasswordInput,
+  type ResetPasswordInput,
+  type StoreLoginInput,
+  type StoreRole,
+  type StoreSessionResponse,
 } from "@tucatalogo/types";
 
 import { AUTH_HEADERS, AUTH_MESSAGES, AUTH_REASONS, SESSION_POLICY } from "../constants/auth";
@@ -21,6 +23,7 @@ import { AppError } from "../errors";
 import {
   deleteStoreSessionByToken,
   findStoreBySlug,
+  findStoreMembershipContext,
   type StoreRow,
 } from "../repositories/auth-store";
 import { assertRateLimit } from "./rate-limit";
@@ -73,6 +76,63 @@ export async function resolveStore(
   return { store, slug };
 }
 
+export interface StoreMembership {
+  id: string;
+  role: StoreRole;
+}
+
+/**
+ * Resolves fresh membership for `userId` in `store` and enforces the invariant
+ * that the store's `owner` membership row matches `store.ownerId`.
+ * Fails closed with 500 + structured log on any data corruption.
+ */
+export async function resolveStoreMembership(
+  db: Database,
+  store: StoreRow,
+  userId: string,
+  requestId?: string,
+): Promise<StoreMembership> {
+  const { member, ownerMembers } = await findStoreMembershipContext(db, store.id, userId);
+
+  if (ownerMembers.length !== 1 || ownerMembers[0]?.userId !== store.ownerId) {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        ...(requestId ? { requestId } : {}),
+        message: "Store owner membership invariant violated in D1",
+        storeId: store.id,
+        ownerMemberCount: ownerMembers.length,
+      }),
+    );
+    throw new AppError("INTERNAL", "Error interno. Inténtalo de nuevo.");
+  }
+
+  if (!member) {
+    throw new AppError(
+      "FORBIDDEN",
+      AUTH_MESSAGES.storeMismatch,
+      undefined,
+      AUTH_REASONS.storeMismatch,
+    );
+  }
+
+  const parsedRole = storeRoleSchema.safeParse(member.role);
+  if (!parsedRole.success || (parsedRole.data === "owner") !== (store.ownerId === userId)) {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        ...(requestId ? { requestId } : {}),
+        message: "Invalid store member role in D1",
+        storeId: store.id,
+        memberId: member.id,
+      }),
+    );
+    throw new AppError("INTERNAL", "Error interno. Inténtalo de nuevo.");
+  }
+
+  return { id: member.id, role: parsedRole.data };
+}
+
 export interface StoreLoginResult {
   session: StoreSessionResponse;
   setCookies: string[];
@@ -87,6 +147,7 @@ export async function loginStore(
   store: StoreRow,
   request: Request,
   ip: string,
+  requestId?: string,
 ): Promise<StoreLoginResult> {
   const secret = env.BETTER_AUTH_SECRET_STORE;
   if (!secret) {
@@ -122,13 +183,15 @@ export async function loginStore(
     throw new AppError("UNAUTHORIZED", AUTH_MESSAGES.invalidCredentials, undefined, AUTH_REASONS.invalidCredentials);
   }
 
-  if (store.ownerId !== user.id) {
-    // Better Auth ya creó una sesión: se revoca para no dejar un token válido
-    // y **no** se reenvía su `Set-Cookie`.
+  let membership: StoreMembership;
+  try {
+    membership = await resolveStoreMembership(db, store, user.id, requestId);
+  } catch (error) {
+    // Better Auth already created a session row; revoke it and never forward `Set-Cookie`.
     if (result.data?.token) {
       await deleteStoreSessionByToken(db, result.data.token);
     }
-    throw new AppError("FORBIDDEN", AUTH_MESSAGES.storeMismatch, undefined, AUTH_REASONS.storeMismatch);
+    throw error;
   }
 
   return {
@@ -140,6 +203,7 @@ export async function loginStore(
         name: store.name,
         status: store.status,
       },
+      role: membership.role,
       expiresAt: new Date(
         Date.now() + SESSION_POLICY.store.expiresInSeconds * 1000,
       ).toISOString(),
@@ -155,10 +219,12 @@ export interface StoreSessionResult {
 
 /** `GET /auth/store/session`: sesión + tienda para el loader del panel. */
 export async function readStoreSession(
+  db: Database,
   auth: StoreAuth,
   store: StoreRow,
   request: Request,
   ip: string,
+  requestId?: string,
 ): Promise<StoreSessionResult | null> {
   const result = await callAuthEndpoint<unknown>(
     auth.api.getSession({ headers: toAuthHeaders(request, ip), asResponse: true }),
@@ -167,14 +233,13 @@ export async function readStoreSession(
   const user = asSessionUser(result.data);
   if (!user) return null;
 
-  if (store.ownerId !== user.id) {
-    throw new AppError("FORBIDDEN", AUTH_MESSAGES.storeMismatch, undefined, AUTH_REASONS.storeMismatch);
-  }
+  const membership = await resolveStoreMembership(db, store, user.id, requestId);
 
   return {
     session: {
       user: { id: user.id, name: user.name, email: user.email },
       store: { id: store.id, slug: store.slug, name: store.name, status: store.status },
+      role: membership.role,
       expiresAt: asSessionExpiry(result.data),
     },
     setCookies: result.setCookies,

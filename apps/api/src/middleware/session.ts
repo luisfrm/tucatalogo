@@ -14,6 +14,8 @@ import type { MiddlewareHandler } from "hono";
 
 import type { Database } from "@tucatalogo/db";
 import { createDb } from "@tucatalogo/db";
+import { can, type PermissionAction, type PermissionModule } from "@tucatalogo/shared";
+import { MEMBER_ERROR_REASONS } from "@tucatalogo/types";
 
 import { getConsoleAuth, getStoreAuth } from "../auth";
 import { asSessionUser, callAuthEndpoint, toAuthHeaders } from "../auth/shared";
@@ -21,16 +23,18 @@ import { AUTH_MESSAGES, AUTH_REASONS } from "../constants/auth";
 import { AppError } from "../errors";
 import { getClientIp } from "../libs/ip";
 import { isTwoFactorVerified } from "../repositories/auth-console";
-import { resolveStore } from "../services/auth-store";
+import { resolveStore, resolveStoreMembership } from "../services/auth-store";
 import type { AppEnv } from "../types";
+import { sessionRole } from "./store-context";
 
 export function dbFor(c: { env: AppEnv["Bindings"] }): Database {
   return createDb(c.env.DB);
 }
 
 /**
- * Exige sesión válida del reino tienda y que el usuario sea dueño de la tienda
- * del host. Deja `store`, `storeId`, `storeSlug` y `storeOwner` en el contexto.
+ * Requires a valid store-realm session and an active membership in the resolved
+ * host store. Re-reads membership from `store_members` on every request and
+ * attaches `store`, `storeId`, `storeSlug`, `storeUser`, and `storeRole`.
  */
 export const requireStoreSession: MiddlewareHandler<AppEnv> = async (c, next) => {
   const db = dbFor(c);
@@ -46,17 +50,39 @@ export const requireStoreSession: MiddlewareHandler<AppEnv> = async (c, next) =>
   if (!user) {
     throw new AppError("UNAUTHORIZED", "Inicia sesión para continuar.");
   }
-  if (store.ownerId !== user.id) {
-    throw new AppError("FORBIDDEN", AUTH_MESSAGES.storeMismatch, undefined, AUTH_REASONS.storeMismatch);
-  }
+
+  const membership = await resolveStoreMembership(db, store, user.id, c.get("requestId"));
 
   c.set("store", store);
   c.set("storeId", store.id);
   c.set("storeSlug", slug);
-  c.set("storeOwner", { id: user.id, email: user.email, name: user.name });
+  c.set("storeUser", { id: user.id, email: user.email, name: user.name });
+  c.set("storeRole", membership.role);
 
   await next();
 };
+
+/**
+ * Enforces the shared role permission matrix on a panel route after
+ * `requireStoreSession` has populated `storeRole`.
+ */
+export function requirePermission(
+  module: PermissionModule,
+  action: PermissionAction,
+): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const role = sessionRole(c);
+    if (!can(role, module, action)) {
+      throw new AppError(
+        "FORBIDDEN",
+        AUTH_MESSAGES.roleForbidden,
+        undefined,
+        MEMBER_ERROR_REASONS.roleForbidden,
+      );
+    }
+    await next();
+  };
+}
 
 /**
  * Requires a valid console admin session.

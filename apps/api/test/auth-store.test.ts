@@ -127,6 +127,17 @@ describe("POST /auth/store/signup", () => {
     expect(body.links.panel).toBe(`http://${slug}.localhost:5173/panel-admin`);
     expect(JSON.stringify(body)).not.toContain(PASSWORD);
 
+    const ownerMember = await testEnv.DB.prepare(
+      "SELECT store_id, user_id, role FROM store_members WHERE store_id = ? AND user_id = ?",
+    )
+      .bind(body.store.id, body.user.id)
+      .first<{ store_id: string; user_id: string; role: string }>();
+    expect(ownerMember).toEqual({
+      store_id: body.store.id,
+      user_id: body.user.id,
+      role: "owner",
+    });
+
     const store = await testEnv.DB.prepare(
       "SELECT owner_id, status, plan, theme_id, primary_color, color_mode_default, currency, name FROM store WHERE slug = ?",
     )
@@ -561,10 +572,12 @@ describe("login de tienda", () => {
     const body = (await response.json()) as {
       user: { id: string; email: string };
       store: { slug: string; status: string };
+      role?: string;
       expiresAt: string;
     };
     expect(body.user.email).toBe(email);
     expect(body.store.slug).toBe(slug);
+    expect(body.role).toBe("owner");
     expect(body.expiresAt).toBeTruthy();
     expect(JSON.stringify(body)).not.toContain("token");
   });
@@ -666,9 +679,11 @@ describe("sesión de tienda", () => {
     const body = (await session.json()) as {
       user: { email: string };
       store: { slug: string };
+      role?: string;
     };
     expect(body.user.email).toBe(email);
     expect(body.store.slug).toBe(slug);
+    expect(body.role).toBe("owner");
 
     const logout = await postJson("/auth/store/logout", {}, { cookie });
     expect(logout.status).toBe(204);
@@ -800,5 +815,168 @@ describe("recuperación de contraseña de tienda", () => {
     );
     expect(blocked.status).toBe(429);
     expect(blocked.headers.get("retry-after")).toBeTruthy();
+  });
+});
+
+describe("membresía por tienda en auth-store (#84)", () => {
+  it("registro crea la membresía owner y permite login + acceso al panel", async () => {
+    const { email, slug, response } = await signup();
+    expect(response.status).toBe(201);
+
+    const loginRes = await login(email, PASSWORD, slug);
+    expect(loginRes.status).toBe(200);
+    const loginBody = (await loginRes.json()) as { role?: string };
+    expect(loginBody.role).toBe("owner");
+
+    const cookie = cookiePair(loginRes, "store.session_token");
+    const panelRes = await getJson("/panel/store", {
+      cookie,
+      "x-store-slug": slug,
+    });
+    expect(panelRes.status).toBe(200);
+    expect((await panelRes.json()) as { role?: string }).toMatchObject({ role: "owner" });
+  });
+
+  it("admite login, session, logout y reset de contraseña para miembros editor y reader", async () => {
+    const { hashPassword } = await import("better-auth/crypto");
+    const owner = await signup();
+    const storeBody = (await owner.response.json()) as { store: { id: string } };
+
+    for (const role of ["editor", "reader"] as const) {
+      const memberEmail = uniqueEmail(role);
+      const userId = crypto.randomUUID();
+      const now = Date.now();
+      const passwordHash = await hashPassword(PASSWORD);
+
+      await testEnv.DB.batch([
+        testEnv.DB.prepare(
+          "INSERT INTO store_users (id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, 1, ?, ?, ?)",
+        ).bind(userId, memberEmail, `Member ${role}`, now, now),
+        testEnv.DB.prepare(
+          "INSERT INTO store_accounts (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
+        ).bind(crypto.randomUUID(), userId, userId, passwordHash, now, now),
+        testEnv.DB.prepare(
+          "INSERT INTO store_members (id, store_id, user_id, role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+        ).bind(crypto.randomUUID(), storeBody.store.id, userId, role, now, now),
+      ]);
+
+      const loginRes = await login(memberEmail, PASSWORD, owner.slug);
+      expect(loginRes.status).toBe(200);
+      expect(hasCookie(loginRes, "store.session_token")).toBe(true);
+      expect((await loginRes.json()) as { role?: string; store: { slug: string } }).toMatchObject({
+        role,
+        store: { slug: owner.slug },
+      });
+
+      const cookie = cookiePair(loginRes, "store.session_token");
+      const sessionRes = await getJson("/auth/store/session", {
+        cookie,
+        "x-store-slug": owner.slug,
+      });
+      expect(sessionRes.status).toBe(200);
+      expect((await sessionRes.json()) as { role?: string; user: { email: string } }).toMatchObject({
+        role,
+        user: { email: memberEmail },
+      });
+
+      // Reset de contraseña resuelve la tienda desde store_members (sin ser owner).
+      const forgotRes = await postJson("/auth/store/password/forgot", { email: memberEmail });
+      expect(forgotRes.status).toBe(202);
+      const resetEmail = findLastEmailTo(memberEmail);
+      expect(resetEmail).toBeTruthy();
+      expect(resetEmail!.text).toContain(`http://${owner.slug}.localhost:5173/panel-admin/reset-password`);
+      const token = extractResetToken(resetEmail!.text);
+
+      const newPassword = "MiembroPassword456";
+      const resetRes = await postJson("/auth/store/password/reset", {
+        token,
+        password: newPassword,
+      });
+      expect(resetRes.status).toBe(204);
+
+      // Sesión anterior revocada por el reset.
+      expect(
+        (await getJson("/auth/store/session", { cookie, "x-store-slug": owner.slug })).status,
+      ).toBe(401);
+
+      const reLogin = await login(memberEmail, newPassword, owner.slug);
+      expect(reLogin.status).toBe(200);
+      expect((await reLogin.json()) as { role?: string }).toMatchObject({ role });
+
+      const newCookie = cookiePair(reLogin, "store.session_token");
+      const logoutRes = await postJson("/auth/store/logout", {}, { cookie: newCookie });
+      expect(logoutRes.status).toBe(204);
+      expect(
+        (await getJson("/auth/store/session", { cookie: newCookie, "x-store-slug": owner.slug }))
+          .status,
+      ).toBe(401);
+    }
+  });
+
+  it("usuario sin membresía que pide reset recibe 202 anti-enumeración y no se envía correo", async () => {
+    const { hashPassword } = await import("better-auth/crypto");
+    const email = uniqueEmail("sin-membresia");
+    const userId = crypto.randomUUID();
+    const now = Date.now();
+    await testEnv.DB.batch([
+      testEnv.DB.prepare(
+        "INSERT INTO store_users (id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, 1, 'Ex', ?, ?)",
+      ).bind(userId, email, now, now),
+      testEnv.DB.prepare(
+        "INSERT INTO store_accounts (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
+      ).bind(crypto.randomUUID(), userId, userId, await hashPassword(PASSWORD), now, now),
+    ]);
+
+    const before = emailOutbox.length;
+    const forgot = await postJson("/auth/store/password/forgot", { email });
+    expect(forgot.status).toBe(202);
+    expect(emailOutbox.length).toBe(before);
+  });
+
+  it("falla con 500 sin fallback si falta o diverge la membresía owner en D1", async () => {
+    const { hashPassword } = await import("better-auth/crypto");
+    const owner = await signup();
+    const storeBody = (await owner.response.json()) as { store: { id: string } };
+    const loginRes = await login(owner.email, PASSWORD, owner.slug);
+    expect(loginRes.status).toBe(200);
+    const cookie = cookiePair(loginRes, "store.session_token");
+
+    // Borrar la fila owner rompe la invariante: ni login ni session hacen fallback a store.owner_id.
+    await testEnv.DB.prepare("DELETE FROM store_members WHERE store_id = ?")
+      .bind(storeBody.store.id)
+      .run();
+
+    const sessionMissing = await getJson("/auth/store/session", {
+      cookie,
+      "x-store-slug": owner.slug,
+    });
+    expect(sessionMissing.status).toBe(500);
+    expect((await sessionMissing.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "INTERNAL" },
+    });
+
+    const loginMissing = await login(owner.email, PASSWORD, owner.slug);
+    expect(loginMissing.status).toBe(500);
+    expect(hasCookie(loginMissing, "store.session_token")).toBe(false);
+
+    // Otro usuario con role='owner' distinto de store.owner_id también es corrupción -> 500.
+    const impostorId = crypto.randomUUID();
+    const impostorEmail = uniqueEmail("impostor");
+    const now = Date.now();
+    await testEnv.DB.batch([
+      testEnv.DB.prepare(
+        "INSERT INTO store_users (id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, 1, 'Impostor', ?, ?)",
+      ).bind(impostorId, impostorEmail, now, now),
+      testEnv.DB.prepare(
+        "INSERT INTO store_accounts (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
+      ).bind(crypto.randomUUID(), impostorId, impostorId, await hashPassword(PASSWORD), now, now),
+      testEnv.DB.prepare(
+        "INSERT INTO store_members (id, store_id, user_id, role, created_at, updated_at) VALUES (?, ?, ?, 'owner', ?, ?)",
+      ).bind(crypto.randomUUID(), storeBody.store.id, impostorId, now, now),
+    ]);
+
+    const impostorLogin = await login(impostorEmail, PASSWORD, owner.slug);
+    expect(impostorLogin.status).toBe(500);
+    expect(hasCookie(impostorLogin, "store.session_token")).toBe(false);
   });
 });
