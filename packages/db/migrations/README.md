@@ -11,6 +11,13 @@ Migraciones SQL versionadas generadas con
   Añade `store.address`, `store.phone`, `store.bio` (text null, sin `DEFAULT`)
   y la tabla `store_link` con índice `(store_id, sort_order)` y FK cascade a
   `store`. No toca `store.primary_color` (columna legada).
+- `0004_lean_dragon_lord.sql` (issue #82, E03): aditiva y compatible hacia atrás.
+  Crea `store_members` (roles `owner|editor|reader`, `UNIQUE(store_id, user_id)`,
+  `UNIQUE(user_id)` y owner único parcial) y `store_invitations` (roles
+  `editor|reader`, estados `pending|accepted|expired|revoked`, pending única
+  parcial por `(store_id, email)`). Incluye backfill idempotente (`INSERT OR
+  IGNORE`) de la membresía `owner` desde `store.owner_id` para las tiendas
+  existentes.
 
 ## Reglas
 

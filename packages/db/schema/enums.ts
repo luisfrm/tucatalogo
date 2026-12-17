@@ -22,8 +22,20 @@ export const COLOR_MODES = ["light", "dark"] as const;
 /** Origen de una entrada de `audit_log` (PLAN §6.11). */
 export const ACTOR_TYPES = ["admin", "owner", "system"] as const;
 
+/** Roles de miembro de tienda (E03, issue #82). Un solo `owner` por tienda. */
+export const STORE_MEMBER_ROLES = ["owner", "editor", "reader"] as const;
+
+/** Roles invitables (E03, issue #82): no se invitan owners. */
+export const STORE_INVITATION_ROLES = ["editor", "reader"] as const;
+
+/** Estados de una invitación de tienda (E03, issue #82). */
+export const STORE_INVITATION_STATUSES = ["pending", "accepted", "expired", "revoked"] as const;
+
 export type StoreStatus = (typeof STORE_STATUSES)[number];
 export type SuspendedBy = (typeof SUSPENDED_BY_VALUES)[number];
 export type Currency = (typeof CURRENCIES)[number];
 export type ColorMode = (typeof COLOR_MODES)[number];
 export type ActorType = (typeof ACTOR_TYPES)[number];
+export type StoreMemberRole = (typeof STORE_MEMBER_ROLES)[number];
+export type StoreInvitationRole = (typeof STORE_INVITATION_ROLES)[number];
+export type StoreInvitationStatus = (typeof STORE_INVITATION_STATUSES)[number];
