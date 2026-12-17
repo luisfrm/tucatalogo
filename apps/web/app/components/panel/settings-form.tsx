@@ -6,6 +6,16 @@ import { useFetcher } from "react-router";
 
 import { buildWhatsappPreview, whatsappTemplateUsesPlaceholders } from "~/lib/panel";
 import {
+  OTHER_PHONE_COUNTRY,
+  PHONE_COUNTRY_OPTIONS,
+  composePhone,
+  composeWhatsappNumber,
+  parseStoredPhone,
+  parseStoredWhatsapp,
+  phoneCountryCode,
+  type PhoneCountry,
+} from "~/lib/phone-countries";
+import {
   panelErrorCopy,
   useMutationFeedback,
   type PanelActionData,
@@ -15,9 +25,10 @@ import { Field, PanelAlert, PanelToast } from "./panel-ui";
 
 /**
  * Formulario de datos de la tienda. Es cliente solo por los controles
- * sincronizados (tema, modo) y el preview de WhatsApp; la validación real y la
- * escritura ocurren en el action con los schemas Zod compartidos. El color lo
- * define el tema: no hay selector de color por tienda.
+ * sincronizados (tema, modo), los selectores de país de contacto y el preview
+ * de WhatsApp; la validación real y la escritura ocurren en el action con los
+ * schemas Zod compartidos. El color lo define el tema: no hay selector de color
+ * por tienda.
  */
 
 const CURRENCY_NOTES: Record<Currency, string> = {
@@ -47,33 +58,134 @@ export function SettingsForm({
   const [themeId, setThemeId] = useState(store.themeId);
   const [colorModeDefault, setColorModeDefault] = useState(store.colorModeDefault);
   const [currency, setCurrency] = useState(store.currency);
-  const [whatsappNumber, setWhatsappNumber] = useState(store.whatsappNumber ?? "");
+  const [phoneCountry, setPhoneCountry] = useState<PhoneCountry>(
+    () => parseStoredPhone(store.phone).country,
+  );
+  const [phoneLocal, setPhoneLocal] = useState(() => parseStoredPhone(store.phone).local);
+  const [phoneCountryChosen, setPhoneCountryChosen] = useState(false);
+  const [whatsappCountry, setWhatsappCountry] = useState<PhoneCountry>(
+    () => parseStoredWhatsapp(store.whatsappNumber).country,
+  );
+  const [whatsappLocal, setWhatsappLocal] = useState(
+    () => parseStoredWhatsapp(store.whatsappNumber).local,
+  );
+  const [whatsappCountryChosen, setWhatsappCountryChosen] = useState(false);
   const [whatsappTemplate, setWhatsappTemplate] = useState(store.whatsappMessageTemplate ?? "");
   const [address, setAddress] = useState(store.address ?? "");
-  const [phone, setPhone] = useState(store.phone ?? "");
   const [bio, setBio] = useState(store.bio ?? "");
   const idPrefix = useId();
 
-  const numberError =
-    whatsappNumber.trim().length > 0 && !/^\d{8,15}$/.test(whatsappNumber.trim())
-      ? "Escribe el número con código de país, solo dígitos (8 a 15)."
-      : undefined;
+  function handlePhoneCountryChange(value: string) {
+    const next = value as PhoneCountry;
+    if (next === phoneCountry) return;
+    if (next === OTHER_PHONE_COUNTRY || phoneCountry === OTHER_PHONE_COUNTRY) {
+      setPhoneLocal("");
+    } else {
+      setPhoneLocal((current) => current.replace(/\D/g, ""));
+    }
+    setPhoneCountry(next);
+    setPhoneCountryChosen(true);
+  }
+
+  function handleWhatsappCountryChange(value: string) {
+    const next = value as PhoneCountry;
+    if (next === whatsappCountry) return;
+    if (next === OTHER_PHONE_COUNTRY || whatsappCountry === OTHER_PHONE_COUNTRY) {
+      setWhatsappLocal("");
+    }
+    setWhatsappCountry(next);
+    setWhatsappCountryChosen(true);
+  }
+
+  const composedPhone = composePhone(phoneCountry, phoneLocal);
+  const composedWhatsapp = composeWhatsappNumber(whatsappCountry, whatsappLocal);
+
+  const clientPhoneError = (() => {
+    if (phoneCountry === OTHER_PHONE_COUNTRY) {
+      const value = phoneLocal.trim();
+      if (value.length === 0) return undefined;
+      if (value.length < 6 || value.length > 30 || !/^[0-9+\-\s()]+$/.test(value)) {
+        return "El teléfono no es válido.";
+      }
+      return undefined;
+    }
+    const local = phoneLocal.trim();
+    if (local.length === 0) {
+      return phoneCountryChosen ? "Escribe el número local de teléfono." : undefined;
+    }
+    if (!/^\d+$/.test(local)) return "Escribe solo dígitos en el número local.";
+    if (composedPhone.length < 6 || composedPhone.length > 30) {
+      return "El teléfono no es válido.";
+    }
+    return undefined;
+  })();
+
+  const clientWhatsappError = (() => {
+    if (whatsappCountry === OTHER_PHONE_COUNTRY) {
+      const value = whatsappLocal.trim();
+      if (value.length === 0) return undefined;
+      if (!/^\d{8,15}$/.test(value)) {
+        return "Escribe el número con código de país, solo dígitos (8 a 15).";
+      }
+      return undefined;
+    }
+    const local = whatsappLocal.trim();
+    if (local.length === 0) {
+      return whatsappCountryChosen ? "Escribe el número local de WhatsApp." : undefined;
+    }
+    if (!/^\d+$/.test(local)) return "Escribe solo dígitos en el número local.";
+    if (!/^\d{8,15}$/.test(composedWhatsapp)) {
+      return "El número de WhatsApp debe tener entre 8 y 15 dígitos en total.";
+    }
+    return undefined;
+  })();
+
+  const phoneError = fieldErrors.phone ?? clientPhoneError;
+  const whatsappError = fieldErrors.whatsappNumber ?? clientWhatsappError;
+  const phoneInvalid = Boolean(phoneError);
+  const whatsappInvalid = Boolean(whatsappError);
+
+  // País elegido sin número local: se envía solo el código para que el action
+  // responda 400 con fieldErrors (nunca se persiste un valor compuesto del código).
+  const phoneSubmission =
+    phoneCountry !== OTHER_PHONE_COUNTRY &&
+    phoneLocal.trim().length === 0 &&
+    phoneCountryChosen
+      ? `+${phoneCountryCode(phoneCountry)}`
+      : composedPhone;
+  const whatsappSubmission =
+    whatsappCountry !== OTHER_PHONE_COUNTRY &&
+    whatsappLocal.trim().length === 0 &&
+    whatsappCountryChosen
+      ? `${phoneCountryCode(whatsappCountry)}`
+      : composedWhatsapp;
+
+  const phoneHint =
+    phoneCountry === OTHER_PHONE_COUNTRY
+      ? "Número internacional completo (ej. +52 55 4820 9130). Déjalo vacío para ocultarlo."
+      : "Número local sin código de país. Con «Otro» escribe el número internacional completo. Déjalo vacío para ocultarlo.";
+  const whatsappHint =
+    whatsappCountry === OTHER_PHONE_COUNTRY
+      ? "Número internacional completo sin + (ej. 584141234567). Déjalo vacío para ocultar el pedido por WhatsApp."
+      : "Número local sin código de país; el código se añade al guardar. Déjalo vacío para ocultar el pedido por WhatsApp.";
 
   const previewLink = useMemo(
     () =>
       buildWhatsappPreview({
-        number: whatsappNumber,
+        number: composedWhatsapp,
         template: whatsappTemplate,
         productName: "Zapatos de ejemplo",
         priceLabel: "49,90",
         storeName: name || store.name,
       }),
-    [whatsappNumber, whatsappTemplate, name, store.name],
+    [composedWhatsapp, whatsappTemplate, name, store.name],
   );
 
   return (
     <fetcher.Form method="post" className="flex flex-col gap-5" noValidate>
       <input type="hidden" name="intent" value="save-store" />
+      <input type="hidden" name="phone" value={phoneSubmission} />
+      <input type="hidden" name="whatsappNumber" value={whatsappSubmission} />
 
       {feedback.message && !showInlineError ? (
         <PanelToast tone={feedback.tone} message={feedback.message} />
@@ -202,49 +314,85 @@ export function SettingsForm({
           />
         </Field>
 
-        <Field
-          id={`${idPrefix}-phone`}
-          label="Teléfono"
-          hint="Ejemplo: +52 55 4820 9130. Déjalo vacío para ocultarlo."
-          error={fieldErrors.phone}
-        >
-          <Input
+        <div className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-2">
+          <Field id={`${idPrefix}-phone-country`} label="País del teléfono">
+            <Select
+              id={`${idPrefix}-phone-country`}
+              items={PHONE_COUNTRY_OPTIONS}
+              value={phoneCountry}
+              onValueChange={(value) => handlePhoneCountryChange(value)}
+              invalid={phoneInvalid}
+              aria-describedby={
+                phoneError ? `${idPrefix}-phone-error` : `${idPrefix}-phone-hint`
+              }
+            />
+          </Field>
+          <Field
             id={`${idPrefix}-phone`}
-            name="phone"
-            type="tel"
-            value={phone}
-            maxLength={30}
-            autoComplete="tel"
-            invalid={Boolean(fieldErrors.phone)}
-            aria-describedby={fieldErrors.phone ? `${idPrefix}-phone-error` : `${idPrefix}-phone-hint`}
-            onChange={(event) => setPhone(event.currentTarget.value)}
-          />
-        </Field>
+            label="Teléfono"
+            hint={phoneHint}
+            error={phoneError}
+          >
+            <Input
+              id={`${idPrefix}-phone`}
+              type="tel"
+              value={phoneLocal}
+              maxLength={30}
+              autoComplete="tel"
+              placeholder={phoneCountry === OTHER_PHONE_COUNTRY ? "+52 55 4820 9130" : "Número local"}
+              invalid={phoneInvalid}
+              aria-describedby={
+                phoneError ? `${idPrefix}-phone-error` : `${idPrefix}-phone-hint`
+              }
+              onChange={(event) => {
+                const raw = event.currentTarget.value;
+                setPhoneLocal(
+                  phoneCountry === OTHER_PHONE_COUNTRY ? raw : raw.replace(/[^\d]/g, ""),
+                );
+              }}
+            />
+          </Field>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          id={`${idPrefix}-whatsapp`}
-          label="WhatsApp"
-          hint="Código de país sin +. Déjalo vacío para ocultar el pedido por WhatsApp."
-          error={fieldErrors.whatsappNumber ?? numberError}
-        >
-          <Input
+        <div className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-2">
+          <Field id={`${idPrefix}-whatsapp-country`} label="País de WhatsApp">
+            <Select
+              id={`${idPrefix}-whatsapp-country`}
+              items={PHONE_COUNTRY_OPTIONS}
+              value={whatsappCountry}
+              onValueChange={(value) => handleWhatsappCountryChange(value)}
+              invalid={whatsappInvalid}
+              aria-describedby={
+                whatsappError ? `${idPrefix}-whatsapp-error` : `${idPrefix}-whatsapp-hint`
+              }
+            />
+          </Field>
+          <Field
             id={`${idPrefix}-whatsapp`}
-            name="whatsappNumber"
-            inputMode="numeric"
-            value={whatsappNumber}
-            maxLength={15}
-            invalid={Boolean(fieldErrors.whatsappNumber || numberError)}
-            aria-describedby={
-              fieldErrors.whatsappNumber || numberError
-                ? `${idPrefix}-whatsapp-error`
-                : `${idPrefix}-whatsapp-hint`
-            }
-            onChange={(event) => setWhatsappNumber(event.currentTarget.value.replace(/[^\d]/g, ""))}
-            placeholder="584141234567"
-          />
-        </Field>
+            label="WhatsApp"
+            hint={whatsappHint}
+            error={whatsappError}
+          >
+            <Input
+              id={`${idPrefix}-whatsapp`}
+              inputMode="numeric"
+              value={whatsappLocal}
+              maxLength={15}
+              invalid={whatsappInvalid}
+              aria-describedby={
+                whatsappError ? `${idPrefix}-whatsapp-error` : `${idPrefix}-whatsapp-hint`
+              }
+              onChange={(event) =>
+                setWhatsappLocal(event.currentTarget.value.replace(/[^\d]/g, ""))
+              }
+              placeholder={
+                whatsappCountry === OTHER_PHONE_COUNTRY ? "584141234567" : "4141234567"
+              }
+            />
+          </Field>
+        </div>
 
         <Field
           id={`${idPrefix}-template`}
