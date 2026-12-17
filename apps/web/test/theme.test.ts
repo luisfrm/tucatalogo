@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  PANEL_BASE_ACCENT,
+  contrastRatio,
+  getTheme,
+  listImplementedThemes,
+  renderAdminCss,
+} from "@tucatalogo/themes";
+
+import {
   buildAdminThemeCss,
   buildStorefrontThemeHead,
 } from "../app/lib/theme-head";
@@ -123,5 +131,79 @@ describe("injector SSR del tema", () => {
 
   it("el panel-admin no cae a un tema por defecto", () => {
     expect(() => buildAdminThemeCss({ themeId: "no-existe", mode: "light" })).toThrow();
+  });
+
+  it("el panel-admin en oscuro con tienda deriva el acento del primario oscuro del tema", () => {
+    for (const theme of listImplementedThemes()) {
+      const dark = buildAdminThemeCss({ themeId: theme.id, mode: "dark" });
+      const expected = renderAdminCss({
+        surface: "panel-admin",
+        mode: "dark",
+        primaryColor: theme.modes.dark.primary,
+      });
+      expect(dark, `${theme.id}/dark`).toBe(expected);
+
+      const fromLightSeed = renderAdminCss({
+        surface: "panel-admin",
+        mode: "dark",
+        primaryColor: theme.defaultPrimaryColor,
+      });
+      expect(dark, `${theme.id}/dark vs semilla clara`).not.toBe(fromLightSeed);
+    }
+
+    // Velvet Noir: el primario oscuro del tema es #FFFFFF; el botón «Crear
+    // producto» (`bg-[var(--color-primary)]`) se ve claro, no gris.
+    const velvet = buildAdminThemeCss({ themeId: "velvet-noir", mode: "dark" });
+    expect(velvet).toContain("--color-primary: #ffffff;");
+    expect(velvet).toContain("--color-on-primary: #0F0D0E;");
+    expect(velvet).not.toContain("--color-primary: #868686;");
+    expect(contrastRatio("#0F0D0E", "#ffffff")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#ffffff", "#16191E")).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("el panel-admin en claro con tienda mantiene la semilla clara y los tokens de hoy", () => {
+    for (const theme of listImplementedThemes()) {
+      const light = buildAdminThemeCss({ themeId: theme.id, mode: "light" });
+      const expected = renderAdminCss({
+        surface: "panel-admin",
+        mode: "light",
+        primaryColor: theme.defaultPrimaryColor,
+      });
+      expect(light, `${theme.id}/light`).toBe(expected);
+    }
+
+    expect(buildAdminThemeCss({ themeId: "velvet-noir", mode: "light" })).toContain(
+      "--color-primary: #000000;",
+    );
+    expect(buildAdminThemeCss({ themeId: "rose", mode: "light" })).toContain(
+      "--color-primary: #321f1a;",
+    );
+  });
+
+  it("el panel-admin sin tienda mantiene PANEL_BASE_ACCENT en ambos modos", () => {
+    for (const mode of ["light", "dark"] as const) {
+      const css = buildAdminThemeCss({ themeId: null, mode });
+      const expected = renderAdminCss({
+        surface: "panel-admin",
+        mode,
+        primaryColor: PANEL_BASE_ACCENT[mode],
+      });
+      expect(css, `sin tienda/${mode}`).toBe(expected);
+    }
+  });
+
+  it("el acento oscuro del panel no cambia el storefront ni los temas de tienda", () => {
+    const storefront = buildStorefrontThemeHead({
+      themeId: "velvet-noir",
+      mode: "dark",
+    });
+    expect(storefront.css).toContain(
+      '[data-theme="velvet-noir"][data-color-mode="dark"]',
+    );
+    expect(storefront.css).toContain("--color-primary: #FFFFFF;");
+    expect(storefront.css).not.toContain("data-surface");
+    // El seed del panel es el primario oscuro estático del tema, no una
+    // mutación del tema del storefront.
+    expect(getTheme("velvet-noir").modes.dark.primary).toBe("#FFFFFF");
   });
 });

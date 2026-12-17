@@ -251,7 +251,11 @@ describe("motor de derivación", () => {
     for (const themeId of THEME_IDS) {
       const theme = getTheme(themeId);
       for (const mode of ["light", "dark"] as const) {
-        for (const color of [theme.defaultPrimaryColor, ...EDGE_COLORS]) {
+        for (const color of [
+          theme.defaultPrimaryColor,
+          theme.modes[mode].primary,
+          ...EDGE_COLORS,
+        ]) {
           const tokens = resolveThemeTokens({ themeId, mode, primaryColor: color });
           for (const [fg, bg, min] of rules) {
             const ratio = contrastRatio(tokens[fg], tokens[bg]);

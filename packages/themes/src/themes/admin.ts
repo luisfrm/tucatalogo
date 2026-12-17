@@ -9,7 +9,7 @@ import type { ThemeTokens } from "../tokens";
  *
  * `commercial` y `console` comparten **una sola identidad de marca** (paleta,
  * tipografía, radios y sombras); `panel-admin` sigue siendo neutro con el color
- * de la tienda como acento y no se toca.
+ * primario del modo activo de la tienda como acento y no se toca.
  */
 export const ADMIN_SURFACES = ["panel-admin", "console", "commercial"] as const;
 
@@ -250,7 +250,8 @@ const PANEL_NEUTRAL: Record<ColorMode, ThemeTokens> = {
 /**
  * Acento neutro explícito del panel cuando no hay tienda/sesión que heredar
  * (login, recuperación, tienda eliminada): nunca es un tema de la tienda ni un
- * fallback silencioso, es la base documentada de `panel-admin`.
+ * fallback silencioso, es la base documentada de `panel-admin` en claro y
+ * oscuro.
  */
 export const PANEL_BASE_ACCENT: Record<ColorMode, string> = {
   light: "#3E4650",
@@ -449,10 +450,13 @@ export function consoleExtraVars(
 }
 
 /**
- * `/panel-admin`: neutro con el color primario del **tema** de la tienda como
- * acento (o la base neutra explícita si aún no hay tienda resoluble). El
- * primario derivado se usa en CTA y estado activo; el texto del cuerpo sigue
- * siendo neutro (el color de acento nunca es fondo de texto).
+ * `/panel-admin`: neutro con el color primario del **modo activo** del tema de
+ * la tienda como acento (o la base neutra explícita si aún no hay tienda
+ * resoluble). La semilla la elige `apps/web` (`buildAdminThemeCss`):
+ * `defaultPrimaryColor` en claro y `modes.dark.primary` en oscuro, para que el
+ * CTA primario se vea claro y no gris. El primario derivado se usa en CTA y
+ * estado activo; el texto del cuerpo sigue siendo neutro (el color de acento
+ * nunca es fondo de texto).
  */
 export function adminTheme(
   primaryColor: string,
@@ -478,15 +482,17 @@ export function commercialTheme(mode: ColorMode = "light"): ThemeTokens {
 
 export interface AdminThemeInput {
   mode?: ColorMode;
-  /** Obligatorio en `panel-admin`: primario del tema (o base neutra sin sesión). */
+  /** Obligatorio en `panel-admin`: primario del modo activo del tema (o base neutra sin sesión). */
   primaryColor?: string;
 }
 
 /**
  * Punto único de resolución para las tres superficies de administración.
  * `panel-admin` exige color y falla con `InvalidColorError` si falta o es
- * inválido (sin defaults silenciosos); `apps/web` le pasa el primario del tema
- * de la tienda o la base neutra explícita cuando no hay tienda resoluble.
+ * inválido (sin defaults silenciosos); `apps/web` le pasa el primario del modo
+ * activo del tema de la tienda (claro: `defaultPrimaryColor`; oscuro:
+ * `modes.dark.primary`) o la base neutra explícita cuando no hay tienda
+ * resoluble.
  */
 export function resolveAdminTheme(
   surface: AdminSurface,

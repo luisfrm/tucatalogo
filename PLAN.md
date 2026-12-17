@@ -886,12 +886,12 @@ Variables aditivas de personalidad (`--font-mono`, `--radius-card`, `--radius-bu
 
 | Superficie | Estilo | Acento |
 | --- | --- | --- |
-| `/panel-admin` | Neutro, densidad media, mobile-first, en **todas** sus rutas (incluida `/panel-admin/settings`) | Color primario del **tema** de la tienda (`getTheme(themeId).defaultPrimaryColor`) como acento puntual (foco, ítem activo, botón primario; nunca como fondo de texto); sin sesión, base neutra explícita `PANEL_BASE_ACCENT` |
+| `/panel-admin` | Neutro, densidad media, mobile-first, en **todas** sus rutas (incluida `/panel-admin/settings`) | Color primario del **modo activo** del **tema** de la tienda (`defaultPrimaryColor` en claro, `modes.dark.primary` en oscuro) como acento puntual (foco, ítem activo, botón primario; nunca como fondo de texto); sin sesión, base neutra explícita `PANEL_BASE_ACCENT` |
 | Console | Neutro, densidad alta, tablas | Neutro; color de estado para `active`/`suspended` |
 | Commercial | Neutro orientado a conversión | Identidad de marca compartida con console; tokens de `packages/themes` |
 
 - Los previews de tema (`ThemePreview`/`ThemeSelector` de `packages/ui`) montan el bloque de variables y las fuentes del tema dentro de un contenedor aislado (`data-theme`, `data-color-mode`, `isolation: isolate`); nunca como hoja global con los 5 temas en la página. `/panel-admin/settings` no inyecta CSS de temas ni `@font-face` decorativas a nivel de página.
-- Contraste AA verificado por script con una lista canónica única de reglas en los 10 pares tema/modo y en `panel-admin` (acento de cada uno de los 5 temas + base neutra), `console` y `commercial` en claro y oscuro.
+- Contraste AA verificado por script con una lista canónica única de reglas en los 10 pares tema/modo y en `panel-admin` (acento de cada uno de los 5 temas en el modo activo —`defaultPrimaryColor` en claro, `modes.dark.primary` en oscuro— + base neutra), `console` y `commercial` en claro y oscuro.
 
 ### 10.5 Theme injector (SSR)
 
@@ -901,7 +901,7 @@ Variables aditivas de personalidad (`--font-mono`, `--radius-card`, `--radius-bu
 - También fija `color-scheme` para que los controles nativos acompañen.
 - Sin CSS-in-JS en cliente, sin flash, sin `useEffect` para el color.
 - Si el tema no existe al leer (o el color en el motor OKLCH) → 500 + log (P1), nunca un tema por defecto. Un tema inválido en un preview lanza `ThemeNotAvailableError` (500 + log en la app).
-- `/panel-admin` usa el tema neutro de administración en todas sus rutas con el color primario del tema de la tienda como acento (sin sesión, base neutra explícita `PANEL_BASE_ACCENT`); su único bloque de tokens es `<style data-admin-tokens>` (`[data-surface="panel-admin"]`), sin `data-theme` ni tipografía decorativa del storefront.
+- `/panel-admin` usa el tema neutro de administración en todas sus rutas con el color primario del modo activo del tema de la tienda como acento (sin sesión, base neutra explícita `PANEL_BASE_ACCENT`); su único bloque de tokens es `<style data-admin-tokens>` (`[data-surface="panel-admin"]`), sin `data-theme` ni tipografía decorativa del storefront.
 
 ### 10.6 Motor de color OKLCH
 
