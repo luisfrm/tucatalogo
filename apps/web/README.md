@@ -16,7 +16,7 @@ hacia `apps/api`.
 | `/color-mode` | Resource route (POST) que persiste la cookie `color_mode` y redirige |
 | `/sitemap.xml` | Sitemap por tienda: `/`, `/catalogo`, `/catalogo?category=<slug>` y `/producto/<slug>` |
 | `/robots.txt` | `Disallow: /` fuera de producción; sitemap en producción |
-| `/panel-admin` | Panel del dueño (login/CRUD/settings); `/panel-admin/enlaces` gestiona los enlaces de la home y settings incluye la bio, Dirección/Teléfono opcionales y WhatsApp con selector de país + número local |
+| `/panel-admin` | Panel del dueño (login/CRUD/settings); `/panel-admin/enlaces` gestiona los enlaces de la home (con presets Catálogo/WhatsApp/Instagram/Facebook/TikTok/Otro) y settings incluye la bio, Dirección/Teléfono opcionales y WhatsApp con selector de país + número local |
 | `/health` | Smoke del worker (no resuelve tienda) |
 
 El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), combinable con cualquier tema; los HTML solo documentan estructura y no se sirven. El shell vitrina (barra de contacto, header sólido con marca, buscador y toggle de modo solo icono, footer con marca/contacto/categorías/copyright/moneda) envuelve `/catalogo` y `/producto`; la home `/` es la excepción sin shell (#17). No monta nav Inicio/Catálogo ni hamburguesa/menú móvil (#24: el patrón queda aislado en `app/components/mobile-nav-menu.tsx` sin usos, con `Link` de react-router y sin contadores).
@@ -135,6 +135,20 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   preselecciona «Otro» sin reinterpretar. Vacío guarda `null`; país elegido con
   local vacío muestra error en español en `fieldErrors.phone`/`fieldErrors.whatsappNumber`
   y no persiste el código solo.
+- Presets de `/panel-admin/enlaces` (`app/lib/link-presets.ts` + tarjeta «Nuevo
+  enlace» de `links.tsx`): botones Catálogo (`label` «Catálogo», url
+  `/catalogo`), WhatsApp (`https://wa.me/<número>`, usando el `whatsappNumber`
+  de Ajustes si existe; si no, pide el número E.164 sin `+`, 8–15 dígitos),
+  Instagram (`https://instagram.com/<usuario>`), Facebook
+  (`https://facebook.com/<usuario>`), TikTok (`https://www.tiktok.com/@<usuario>`)
+  y «Otro» (solo limpia los campos). Los usuarios se normalizan quitando `@` y
+  espacios (`@ mi.usuario ` → `mi.usuario`). Los presets solo rellenan `label` y
+  `url` editables y el usuario envía con el `intent=create` existente; nunca
+  crean el enlace por su cuenta y quedan deshabilitados con el tope de 10. Un
+  número/usuario inválido muestra el error de campo en español junto al input
+  (copy en el mapa único `packages/shared/src/libs/error-copy.ts`, reasons
+  `LINK_WHATSAPP_NUMBER_INVALID`/`LINK_USERNAME_INVALID`) y no rellena ni guarda
+  nada; la validación final sigue siendo `storeLinkCreateSchema` en el action.
 - Modo oscuro: cookie host-only `color_mode` (sin `Domain`), leída en el loader.
   El POST de `/color-mode` responde 303 con `Set-Cookie`; el HTML siguiente ya
   sale en el modo correcto (sin FOUC ni `useEffect`), incluido el gradiente
