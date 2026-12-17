@@ -179,6 +179,8 @@ const EXPECTED_COLUMNS: Record<keyof typeof TABLES, string[]> = {
     "phone",
     "bio",
     "logo_key",
+    "favicon_key",
+    "apple_touch_icon_key",
     "created_at",
     "updated_at",
   ],
@@ -464,6 +466,11 @@ describe("migraciones y seeds", () => {
     for (const name of Object.keys(TABLES)) {
       expect(migrationSql).toContain(`CREATE TABLE \`${name}\``);
     }
+  });
+
+  it("la migración de favicon añade columnas nullable sin DEFAULT", () => {
+    expect(migrationSql).toContain("ALTER TABLE `store` ADD `favicon_key` text;");
+    expect(migrationSql).toContain("ALTER TABLE `store` ADD `apple_touch_icon_key` text;");
   });
 
   it("no versiona seeds de usuarios de auth (el primer admin se crea con /init)", () => {

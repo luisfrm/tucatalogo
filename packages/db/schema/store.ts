@@ -56,6 +56,10 @@ export const stores = sqliteTable(
     bio: text("bio"),
     /** **Key** de R2, no URL. */
     logoKey: text("logo_key"),
+    /** R2 key for the 32x32 PNG favicon derived from the store logo. */
+    faviconKey: text("favicon_key"),
+    /** R2 key for the 180x180 PNG apple-touch-icon derived from the store logo. */
+    appleTouchIconKey: text("apple_touch_icon_key"),
     ...timestamps(),
   },
   (table) => [
