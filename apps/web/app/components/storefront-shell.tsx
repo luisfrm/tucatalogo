@@ -165,7 +165,7 @@ export function StorefrontShell({
           aria-label="Contacto de la tienda"
           className="border-b-[length:var(--border-width)] border-border bg-surface-2"
         >
-          <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-2 px-4 py-1.5 text-xs text-text-muted sm:px-6">
+          <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-2 px-4 py-3 text-xs text-text-muted sm:px-6">
             {address ? (
               <span className="inline-flex items-center gap-1.5">
                 <LocationIcon />
@@ -185,7 +185,7 @@ export function StorefrontShell({
       ) : null}
 
       <header className="sticky top-0 z-30 border-b-[length:var(--border-width)] border-border bg-bg">
-        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center md:flex-none">
             <Link
               to={home}
