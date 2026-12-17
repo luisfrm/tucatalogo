@@ -8,7 +8,7 @@ hacia `apps/api`.
 
 | Ruta | Contenido |
 | --- | --- |
-| `/` | Home tipo linktree sin chrome del storefront: logo (si hay), nombre, bio (`store.bio`, si hay) y botones-enlace apilados en orden de `sortOrder`; landmark `<main>` de pantalla fija (`h-dvh max-h-dvh overflow-hidden`, #28) con el gradiente `--bg-home` a pantalla completa y el bloque `max-w-md` centrado horizontalmente y alineado arriba (sin centrado vertical, tipo Linktree, #26) (sin header, footer, barra de contacto ni toggle de modo; sin scroll vertical ni horizontal y el contenido que excede la pantalla queda recortado); externas con `noopener noreferrer`, internas conservan `?siteId` en dev/local |
+| `/` | Home tipo linktree sin chrome del storefront: logo (si hay), nombre, bio (`store.bio`, si hay) y botones-enlace apilados en orden de `sortOrder`; sin enlaces válidos muestra un `EmptyState` en español («a la espera de configuración») con CTA «Ver catálogo» (`catalogHref`, conservando `?siteId` en dev/local) y sin redirigir (`#77`); landmark `<main>` de pantalla fija (`h-dvh max-h-dvh overflow-hidden`, #28) con el gradiente `--bg-home` a pantalla completa y el bloque `max-w-md` centrado horizontalmente y alineado arriba (sin centrado vertical, tipo Linktree, #26) (sin header, footer, barra de contacto ni toggle de modo; sin scroll vertical ni horizontal y el contenido que excede la pantalla queda recortado); externas con `noopener noreferrer`, internas conservan `?siteId` en dev/local |
 | `/catalogo` | Única página de catálogo (layout vitrina): H1 siempre `Catálogo`; barra de contacto si hay dirección/teléfono, header sólido sin nav Inicio/Catálogo ni hamburguesa, buscador de un solo icono de lupa con botón X (`aria-label="Limpiar búsqueda"`) solo con texto, que limpia `q`/`page` conservando el resto de filtros y enfoca el input, toggle de modo solo icono, sidebar sticky de filtros ≥1024px, botón `Filtros` y modal de filtros en móvil (`ResponsiveModal` de `@tucatalogo/ui`: bottom sheet de 90dvh con animación de apertura/cierre respetando reduced motion y drag-to-close desde handle o header con umbral ~120px; Ordenar vive dentro del modal), orden solo en desktop, chips pill sin contadores ("Todos"), paginación de 24 y cards planas (`ProductCard` con inset, imagen al radio `--radius-card` sobre `surface-container`, fila única título/precio con precio `shrink-0 whitespace-nowrap tabular-nums text-price`, y línea secundaria con el nombre real de la categoría de la tienda o `humanizeCategorySlug`, omitida sin categoría); filtrar/ordenar/buscar/limpiar conserva la posición de scroll (la paginación sí sube al inicio) |
 | `/catalogo?category=&q=&maxPrice=&sort=&page=` | Catálogo con filtros por query GET (compartible, conserva `?siteId` en dev/local); `maxPrice` en unidad mínima; `sort` = `default`, `price-asc`, `price-desc` |
 | `/productos` | Redirección permanente 301 a `/catalogo` conservando la query |
@@ -156,7 +156,13 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   con `Linktree` (`app/components/linktree.tsx`): logo/nombre/bio sin
   placeholders cuando faltan datos y botones `w-full`; `app/lib/home.ts`
   descarta esquemas peligrosos (`javascript:`, `data:`, `mailto:`, `//`, `/\`)
-  y conserva `?siteId` en rutas internas durante dev/local. El `<main>` de la
+  y conserva `?siteId` en rutas internas durante dev/local. Sin enlaces que
+  mostrar (0 o todos descartados), `Linktree` pinta un `EmptyState` del tema
+  («Esta página está a la espera de configuración») con CTA «Ver catálogo»
+  (`Link` de react-router a `catalogHref`, conservando `?siteId` en dev/local)
+  dentro de la pantalla fija; conserva logo/nombre/bio y `/` responde 200 sin
+  redirigir (#77). Con al menos un enlace válido el estado vacío no aparece.
+  El `<main>` de la
   home es de pantalla fija (`h-dvh max-h-dvh overflow-hidden`, #28) con el
   gradiente `--bg-home` y el bloque `max-w-md` centrado horizontalmente y
   alineado arriba (sin centrado vertical); `root.tsx` no la envuelve en

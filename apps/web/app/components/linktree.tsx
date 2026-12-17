@@ -1,6 +1,10 @@
 import type { PublicStoreLink } from "@tucatalogo/types";
+import { Button } from "@tucatalogo/ui";
+import { Link } from "react-router";
 
+import { EmptyState } from "~/components/empty-state";
 import { orderStoreLinks, resolveLinktreeHref } from "~/lib/home";
+import { catalogHref } from "~/lib/urls";
 
 /**
  * Home tipo linktree (#10): logo (si hay), nombre, bio (si hay) y botones
@@ -15,6 +19,13 @@ import { orderStoreLinks, resolveLinktreeHref } from "~/lib/home";
  * horizontal (`h-dvh max-h-dvh overflow-hidden`): si el contenido excede la
  * pantalla queda recortado, no desplazable. Solo afecta a `/`; `/catalogo` y
  * `/producto` conservan su scroll normal.
+ *
+ * Desde #77, si no hay enlaces que mostrar (0 o todos descartados por
+ * `resolveLinktreeHref`), en lugar del `<nav>` se pinta un `EmptyState` en
+ * español que indica que la página está a la espera de configuración, con un
+ * CTA «Ver catálogo» (`Link` de react-router a `catalogHref`, conservando
+ * `?siteId` en dev/local). Se conservan logo (si existe), nombre y bio; no se
+ * redirige `/`.
  */
 export interface LinktreeStore {
   name: string;
@@ -91,7 +102,19 @@ export function Linktree({ store, links, siteId }: LinktreeProps) {
               ))}
             </ul>
           </nav>
-        ) : null}
+        ) : (
+          <div className="w-full">
+            <EmptyState
+              title="Esta página está a la espera de configuración"
+              description="La tienda todavía no ha publicado sus enlaces. Puedes ver su catálogo de productos."
+              action={
+                <Button asChild variant="primary" size="md">
+                  <Link to={catalogHref({ siteId })}>Ver catálogo</Link>
+                </Button>
+              }
+            />
+          </div>
+        )}
       </div>
     </main>
   );

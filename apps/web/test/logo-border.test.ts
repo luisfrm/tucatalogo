@@ -167,7 +167,8 @@ describe("logo de la tienda sin borde (#70)", () => {
   });
 
   it("linktree conserva rounded-full, sombra y size-24 sin borde", () => {
-    const html = renderToStaticMarkup(
+    const html = renderInRouter(
+      "/",
       createElement(Linktree, {
         store: { name: "Tienda Luna", logoUrl, bio: null },
         siteId: null,
@@ -191,7 +192,8 @@ describe("logo de la tienda sin borde (#70)", () => {
   });
 
   it("linktree sin logo no pinta <img> y conserva el nombre", () => {
-    const html = renderToStaticMarkup(
+    const html = renderInRouter(
+      "/",
       createElement(Linktree, {
         store: { name: "Solo Nombre", logoUrl: null, bio: null },
         siteId: null,

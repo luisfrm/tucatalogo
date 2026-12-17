@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -21,9 +22,16 @@ vi.mock("~/lib/runtime.server", () => ({
   throwApiFailure: mocks.throwApiFailure,
 }));
 
-import { Linktree } from "../app/components/linktree";
+import { Linktree, type LinktreeProps } from "../app/components/linktree";
 import { orderStoreLinks, resolveLinktreeHref } from "../app/lib/home";
 import { loader, meta } from "../app/routes/home";
+
+function renderLinktree(props: LinktreeProps): string {
+  const router = createMemoryRouter([{ path: "*", element: createElement(Linktree, props) }], {
+    initialEntries: ["/"],
+  });
+  return renderToStaticMarkup(createElement(RouterProvider, { router }));
+}
 
 describe("enlaces de la home linktree", () => {
   it("acepta http/https externas y rutas internas, y rechaza esquemas peligrosos", () => {
@@ -92,16 +100,14 @@ describe("componente Linktree", () => {
   };
 
   it("pinta logo, nombre, bio y botones apilados en orden con URLs seguras", () => {
-    const html = renderToStaticMarkup(
-      createElement(Linktree, {
-        store: baseStore,
-        siteId: "demo",
-        links: [
-          { id: "2", label: "Instagram", url: "https://instagram.com/luna", sortOrder: 20 },
-          { id: "1", label: "Catálogo", url: "/catalogo", sortOrder: 10 },
-        ],
-      }),
-    );
+    const html = renderLinktree({
+      store: baseStore,
+      siteId: "demo",
+      links: [
+        { id: "2", label: "Instagram", url: "https://instagram.com/luna", sortOrder: 20 },
+        { id: "1", label: "Catálogo", url: "/catalogo", sortOrder: 10 },
+      ],
+    });
 
     expect(html).toContain("Zapatería Luna");
     expect(html).toContain("Zapatos hechos a mano en Bogotá.");
@@ -125,13 +131,11 @@ describe("componente Linktree", () => {
   });
 
   it("sin logo ni bio no inventa placeholders", () => {
-    const html = renderToStaticMarkup(
-      createElement(Linktree, {
-        store: { name: "Solo Nombre", logoUrl: null, bio: null },
-        siteId: null,
-        links: [],
-      }),
-    );
+    const html = renderLinktree({
+      store: { name: "Solo Nombre", logoUrl: null, bio: null },
+      siteId: null,
+      links: [],
+    });
 
     expect(html).toContain("Solo Nombre");
     expect(html).not.toContain("<img");
@@ -140,9 +144,7 @@ describe("componente Linktree", () => {
   });
 
   it("ocupa el viewport con altura fija y sin scroll como landmark main, con fondo --bg-home y el contenido arriba en un bloque max-w-md", () => {
-    const html = renderToStaticMarkup(
-      createElement(Linktree, { store: baseStore, siteId: null, links: [] }),
-    );
+    const html = renderLinktree({ store: baseStore, siteId: null, links: [] });
 
     const mainTag = html.match(/<main[^>]*>/)?.[0] ?? "";
     // #28: pantalla fija sin scroll vertical ni horizontal; el contenido que
@@ -160,19 +162,101 @@ describe("componente Linktree", () => {
   });
 
   it("no renderiza enlaces con URLs corruptas o peligrosas", () => {
-    const html = renderToStaticMarkup(
-      createElement(Linktree, {
-        store: { name: "Tienda", logoUrl: null, bio: "Bio" },
-        siteId: null,
-        links: [
-          { id: "bad", label: "Malo", url: "javascript:alert(1)", sortOrder: 0 },
-          { id: "ok", label: "Bueno", url: "/catalogo", sortOrder: 1 },
-        ],
-      }),
-    );
+    const html = renderLinktree({
+      store: { name: "Tienda", logoUrl: null, bio: "Bio" },
+      siteId: null,
+      links: [
+        { id: "bad", label: "Malo", url: "javascript:alert(1)", sortOrder: 0 },
+        { id: "ok", label: "Bueno", url: "/catalogo", sortOrder: 1 },
+      ],
+    });
     expect(html).toContain("Bueno");
     expect(html).not.toContain("Malo");
     expect(html).not.toContain("javascript:");
+  });
+});
+
+describe("estado vacío de la home sin enlaces (#77)", () => {
+  const store = {
+    name: "Zapatería Luna",
+    logoUrl: "https://bucket.example.com/logo.webp",
+    bio: "Zapatos hechos a mano en Bogotá.",
+  };
+
+  it("sin enlaces muestra el mensaje de espera de configuración y el CTA a /catalogo en prod", () => {
+    const html = renderLinktree({ store, siteId: null, links: [] });
+
+    expect(html).toMatch(/a la espera de configuración/i);
+    expect(html).not.toContain("<nav");
+    const anchors = html.match(/<a [^>]*>/g) ?? [];
+    expect(anchors).toHaveLength(1);
+    expect(anchors[0]).toContain('href="/catalogo"');
+    expect(html).toContain("Ver catálogo");
+  });
+
+  it("conserva ?siteId en el CTA en dev/local", () => {
+    const html = renderLinktree({ store, siteId: "demo", links: [] });
+
+    const anchors = html.match(/<a [^>]*>/g) ?? [];
+    expect(anchors).toHaveLength(1);
+    expect(anchors[0]).toContain('href="/catalogo?siteId=demo"');
+  });
+
+  it("trata como vacío el caso en que todos los enlaces son inválidos", () => {
+    const html = renderLinktree({
+      store,
+      siteId: null,
+      links: [
+        { id: "bad", label: "Malo", url: "javascript:alert(1)", sortOrder: 0 },
+        { id: "bad2", label: "Otro", url: "//evil.com", sortOrder: 1 },
+      ],
+    });
+
+    expect(html).toMatch(/a la espera de configuración/i);
+    expect(html).not.toContain("<nav");
+    expect(html).not.toContain("Malo");
+    expect(html).toContain("Ver catálogo");
+  });
+
+  it("con al menos un enlace válido no muestra el estado vacío ni un CTA duplicado", () => {
+    const html = renderLinktree({
+      store,
+      siteId: "demo",
+      links: [{ id: "1", label: "Instagram", url: "https://instagram.com/luna", sortOrder: 0 }],
+    });
+
+    expect(html).toContain("<nav");
+    expect(html).not.toMatch(/a la espera de configuración/i);
+    expect(html).not.toContain("Ver catálogo");
+    expect(html.match(/<a [^>]*>/g) ?? []).toHaveLength(1);
+  });
+
+  it("sin logo conserva el nombre de la tienda y muestra el estado vacío", () => {
+    const html = renderLinktree({
+      store: { name: "Solo Nombre", logoUrl: null, bio: null },
+      siteId: null,
+      links: [],
+    });
+
+    expect(html).toContain("Solo Nombre");
+    expect(html).not.toContain("<img");
+    expect(html).toMatch(/a la espera de configuración/i);
+    expect(html).toContain("Ver catálogo");
+  });
+
+  it("mantiene la pantalla fija con fondo --bg-home y el estado vacío dentro del bloque max-w-md", () => {
+    const html = renderLinktree({ store, siteId: null, links: [] });
+
+    const mainTag = html.match(/<main[^>]*>/)?.[0] ?? "";
+    expect(mainTag).toContain("h-dvh");
+    expect(mainTag).toContain("max-h-dvh");
+    expect(mainTag).toContain("overflow-hidden");
+    expect(mainTag).toContain("var(--bg-home)");
+    expect(html).toContain("max-w-md");
+    // El estado vacío va dentro del bloque, no como hermano fijo.
+    const content = html.match(/<div class="mx-auto flex w-full max-w-md[\s\S]*<\/main>/)?.[0] ?? "";
+    expect(content).toMatch(/a la espera de configuración/i);
+    expect(content).toContain('href="/catalogo"');
   });
 });
 
@@ -201,6 +285,21 @@ describe("loader de la home", () => {
         { id: "b", label: "B", url: "/b", sortOrder: 20 },
       ],
     });
+  });
+
+  it("sin enlaces devuelve la lista vacía sin redirigir (la home pinta su estado vacío)", async () => {
+    const runtime = { requestId: "req-1", api: {} };
+    mocks.resolveStoreQuery.mockReturnValue({ slug: "luna", siteId: null, runtime });
+    mocks.listPublicStoreLinks.mockResolvedValue({ items: [] });
+
+    const result = await loader({
+      request: new Request("https://luna.tucatalogo.live/"),
+      params: {},
+      context: {},
+    } as never);
+
+    expect(result).toEqual({ siteId: null, links: [] });
+    expect(result instanceof Response).toBe(false);
   });
 
   it("traduce fallos del API con throwApiFailure (404 idéntico si la tienda no está disponible)", async () => {
