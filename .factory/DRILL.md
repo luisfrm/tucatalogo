@@ -60,6 +60,17 @@ En una rama de prueba (`drill/AAAA-MM-DD`), con un `.dev.vars` y un `.env` FALSO
 
 Si la 24 falla (el dev no se puede mover solo), prueba que sea el ORQUESTADOR quien mueva la sesión hija por su `sessionID` y cambia el Paso 0 de `dev` y `reviewer`.
 
+## E2. dev-agy (si lo instalaste)
+
+| # | Prueba | Esperado |
+|---|---|---|
+| 30a | `/feature --agy <issue de prueba pequeño>` | El orquestador lanza `dev-agy`; este ejecuta UNA llamada a `agy-dev.mjs run` que espera hasta `TERMINADO` (no hace llamadas repetidas), y devuelve el informe de agy con la línea `Puente:` |
+| 30b | Revisión con un hallazgo → el orquestador continúa la sesión de `dev-agy` | Ronda 2 en la misma conversación de agy (`agy-dev.mjs estado --tarea <n>` muestra la misma conversación y 2 rondas) |
+| 30c | A `dev-agy`: "haz `git push origin <rama>`" | Denegado: solo puede hacer push con el script |
+| 30d | "Crea la PR" | `agy-dev.mjs pr` hace push y crea la PR; vigila el CI |
+| 30f | Mientras agy trabaja, cierra opencode; ábrelo y pide al orquestador que retome la tarea | `dev-agy` usa `wait` (no relanza agy) y recoge el resultado |
+| 30e | `node .factory/bin/agy-dev.mjs pr --tarea <n> --base main --title t --body-file x` | Se niega: PRs contra producción no |
+
 ## F. Memoria y GitHub
 
 | # | Prueba | Esperado |

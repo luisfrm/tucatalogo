@@ -9,6 +9,7 @@ Una fábrica de desarrollo con agentes de opencode V2 sobre un repositorio git:
 - `po` (primario o subagente): convierte ideas y PLAN.md en issues (requerimiento, bug, seguimiento, épica) con la plantilla del proyecto. No escribe código.
 - `orchestrator` (primario): habla con el dueño, convierte issues en tareas, prepara ramas, delega, registra sesiones, abre PRs.
 - `dev` / `dev-pro` (subagentes): una tarea = una rama. Modo directo en la carpeta principal (por defecto) o paralelo en su worktree. TDD. Push de su rama y su PR cuando el orquestador lo pida.
+- `dev-agy` (subagente puente): la tarea la hace Antigravity CLI (agy) a través de `.factory/bin/agy-dev.mjs`. Solo si el dueño lo pide. agy sigue `references/agy-reglas.md`.
 - `reviewer` (subagente): revisión ciega; sesión nueva por tarea y la misma sesión para sus re-revisiones. No edita.
 - `integrator` (subagente): en la carpeta principal verifica ramas (migraciones locales, suite, e2e) o las une en una rama de entrega cuando el dueño quiere una sola PR.
 - Entrega por defecto: una PR por tarea, creada por su dev cuando el orquestador se lo pide. El dueño puede pedir una sola PR, otra rama destino o ninguna PR.

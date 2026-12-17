@@ -15,6 +15,8 @@ Este repo trae su propia fábrica de agentes para opencode V2. Todo está en el 
 | `.factory/profile.md` | Ramas, comandos, rutas de riesgo y recursos compartidos de este proyecto | Sí |
 | `.factory/bin/main-only.mjs` | Guardia: los scripts pesados fallan dentro de un worktree | No |
 | `.factory/bin/clean-task.mjs` | Limpia una tarea cerrada: su worktree, sus archivos de `.factory/state/` y sus filas | No |
+| `.factory/bin/agy-dev.mjs` | Puente con Antigravity CLI para `dev-agy`: lanza agy, espera, hace push y crea la PR | No |
+| `.factory/agy-permisos.json` | Permisos recomendados para agy (cópialos a tu configuración de agy) | Sí |
 | `.factory/DRILL.md` | Simulacro para comprobar que todo funciona | No |
 | `.factory/kit.json` | Versión del kit y opciones de instalación | No |
 | `.factory/state/` | Sesiones, encargos, informes, revisiones de ESTA máquina | No se sube a git |
@@ -29,6 +31,7 @@ Los agentes no llevan nada del proyecto. Lo del proyecto va en `AGENTS.md`, en l
 | `po` | Ideas → issues con criterios de aceptación (`factory:draft`). Tú los apruebas (`factory:ready`) |
 | `orchestrator` | Con el que hablas. Prepara ramas, delega, registra sesiones, pide revisiones, abre PRs |
 | `dev` / `dev-pro` | Una tarea con TDD. Modo directo (carpeta del proyecto) o paralelo (worktree). Abre su PR cuando el orquestador se lo pide |
+| `dev-agy` | Dev externo: la tarea la hace Antigravity CLI (agy). Solo si lo pides (`/feature --agy …`). Su puente hace el push y la PR |
 | `reviewer` | Revisión. Sesión nueva por tarea; la misma en sus re-revisiones |
 | `integrator` | Ejecuta las comprobaciones pesadas en la carpeta principal (modo paralelo) y une ramas cuando pides una sola PR |
 
@@ -65,6 +68,17 @@ Desde la carpeta del proyecto:
 - Borrarlo (archivos sin tarea viva y carpetas de `.factory/state/worktrees` que ya no son worktrees): `node .factory/bin/clean-task.mjs --orphans`
 
 En Windows, si un worktree no se puede borrar porque hay archivos en uso, cierra lo que use esa carpeta (editor, terminal, servidor de desarrollo, tests) y vuelve a ejecutarlo.
+
+## dev-agy (Antigravity CLI)
+
+`dev-agy` no programa: es un puente. Lanza `agy` sin interfaz con el encargo en la carpeta de la tarea, espera, devuelve su informe y, cuando el orquestador lo pide, hace push y crea la PR con `.factory/bin/agy-dev.mjs` (que se niega con ramas protegidas, PRs contra producción o cambios sin commitear). Las correcciones siguen la misma conversación de agy.
+
+Antes de usarlo, en cada PC:
+1. Instala agy y abre `agy` una vez en una terminal para iniciar sesión (sin eso, el modo sin interfaz falla).
+2. **agy no obedece los permisos de opencode.** Copia el bloque `permissions` de `.factory/agy-permisos.json` a `C:\Users\<tu usuario>\.gemini\antigravity-cli\settings.json` (si ya tienes uno, fusiónalo). Son reglas globales de agy: afectan a todo lo que hagas con él. Revísalas con `/permissions` dentro de agy. Las reglas de GitHub sobre `main` y `develop` siguen siendo la barrera final.
+3. El modelo y el tiempo máximo están en `.factory/profile.md` (`agy_modelo`, `agy_timeout`). Lista de modelos: `agy models`.
+
+Uso: `/feature --agy 21`, o pídeselo al orquestador ("que lo haga agy").
 
 ## Llevar la memoria a otra PC (opcional)
 

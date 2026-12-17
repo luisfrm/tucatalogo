@@ -57,6 +57,7 @@ La carpeta principal es un recurso único: solo la usa una sesión a la vez (dev
    **Paralelo:** `git worktree add -b <rama> <dir_worktrees>/<tarea>-<slug> <base>`; comprueba con `git -C <ruta> branch --show-current`. `<dir_worktrees>` es el del perfil y está **fuera del proyecto**. Nunca crees un worktree dentro del proyecto (ni en `.factory/`): el IDE, vitest, eslint y la búsqueda lo verían como código. Si crearlo fuera falla o te pide un permiso que no tienes, para y dímelo; no pruebes otra ruta.
 3. Escribe `.factory/state/dispatch/<tarea>.md` con `plantilla-encargo.md` (modo, ruta, rama, base y entrega).
 4. Agente: `dev` por defecto; `dev-pro` si cruza varios módulos, es `risk:critical` o `dev` falló dos rondas.
+   `dev-agy` solo si el dueño lo pide (`--agy`) o acepta tu propuesta para una tarea muy pesada. Mismo encargo y mismo flujo; tarda más.
 5. Lanza el subagente con el CONTENIDO COMPLETO del encargo como prompt.
 6. Anota en `sesiones.md` (una fila por sesión, ver `registro.md`) y en el issue: `factory:in-progress` y un comentario con modo, rama y entrega.
 

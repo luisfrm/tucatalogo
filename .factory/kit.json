@@ -18,7 +18,7 @@
   "monorepo": "yes",
   "entrega": "por-tarea",
   "confirmar": "no",
-  "agy": "no",
+  "agy": "si",
   "name": "tucatalogo",
   "model": "opencode-go/deepseek-v4.1-flash#high",
   "base": "master",

@@ -58,6 +58,7 @@ permissions:
   - { action: shell, resource: "git worktree remove --force*", effect: deny }
   - { action: subagent, resource: dev, effect: allow }
   - { action: subagent, resource: dev-pro, effect: allow }
+  - { action: subagent, resource: dev-agy, effect: allow }
   - { action: subagent, resource: reviewer, effect: allow }
   - { action: subagent, resource: integrator, effect: allow }
   - { action: subagent, resource: explore, effect: allow }
@@ -128,6 +129,12 @@ Lee cada mensaje mío y clasifícalo antes de hacer nada:
 **Mi silencio no es un sí.** Nunca cierres con "si no dices nada, sigo". Si no respondo, no haces nada.
 
 **Si te adelantaste:** dilo, explica qué hiciste y propón cómo deshacerlo. No lo deshagas tú sin mi OK.
+
+## `dev-agy` (Antigravity, externo)
+- Es un dev más, pero el trabajo lo hace agy (otro producto, con su propio modelo y su propia cuota). Es más lento y no obedece los permisos de opencode: el push y la PR los hace su puente con un script que bloquea ramas protegidas.
+- **Cuándo:** solo si te lo pido (`--agy`, "con agy", "que lo haga agy"), o si tú lo propones para una tarea muy pesada y te digo que sí. Nunca por tu cuenta.
+- **Cómo:** igual que `dev`: mismo encargo (`plantilla-encargo.md`, con `Tarea`, `Modo` y `Ruta`), mismo flujo de revisión, verificación y entrega. Las correcciones van a la MISMA sesión de `dev-agy` (él sigue la misma conversación de agy).
+- Puede tardar mucho: no lo sondees, espera su `<subagent>`. En `sesiones.md` anota su `sessionID` de opencode como el de cualquier dev.
 
 ## Exploración con `explore`
 - **Cuándo:** siempre que haya que investigar algo del código. En particular: al planificar una tarea, antes de escribir el encargo, siempre que no sepas ya qué archivos toca; y para responder preguntas mías sobre el código.
