@@ -270,7 +270,7 @@ export function LogoUploader({ currentLogoUrl }: { currentLogoUrl: string | null
             alt={preview ? "Vista previa del logo" : "Logo actual"}
             width={64}
             height={64}
-            className="size-16 rounded-full border-[length:var(--border-width)] border-border bg-surface-2 object-cover"
+            className="size-16 rounded-full bg-surface-2 object-cover"
           />
         ) : (
           <span className="grid size-16 place-items-center rounded-full border border-dashed border-border-strong text-xs text-text-muted">

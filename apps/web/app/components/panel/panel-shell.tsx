@@ -147,7 +147,7 @@ export function PanelShell({ store, user, mode, siteId, children }: PanelShellPr
                   alt=""
                   width={36}
                   height={36}
-                  className="size-9 shrink-0 rounded-full border-[length:var(--border-width)] border-border object-cover"
+                  className="size-9 shrink-0 rounded-full object-cover"
                 />
               ) : (
                 <span
