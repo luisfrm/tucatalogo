@@ -7,6 +7,10 @@ import { Input } from "../src/input";
 import { InputGroup, inputGroupVariants } from "../src/input-group";
 import { PasswordInput, type PasswordInputProps } from "../src/password-input";
 
+function countOf(text: string, needle: string): number {
+  return text.split(needle).length - 1;
+}
+
 describe("Button components API", () => {
   it("renders type=button by default and forwards native props", () => {
     const html = renderToStaticMarkup(
@@ -79,7 +83,7 @@ describe("Button components API", () => {
     expect(icons).not.toContain("animate-spin");
   });
 
-  it("loading conserva el texto y el leftIcon, deshabilita, marca aria-busy y pone el spinner a la derecha", () => {
+  it("loading oculta el contenido en layout y accesible, deshabilita, marca aria-busy y centra un único spinner", () => {
     const loading = renderToStaticMarkup(
       createElement(
         Button,
@@ -87,23 +91,34 @@ describe("Button components API", () => {
         "Enviando",
       ),
     );
-    expect(loading).toContain("disabled");
+    expect(loading).toMatch(/<button[^>]*disabled=""/);
     expect(loading).toContain('aria-busy="true"');
     expect(loading).toContain("motion-reduce:animate-none");
     expect(loading).toContain('aria-hidden="true"');
+    expect(loading).toContain('focusable="false"');
+    // El contenido sigue en el DOM y en layout (wrapper opacity-0, no sr-only/display:none).
     expect(loading).toContain("Enviando");
     expect(loading).toContain('data-icon="left"');
-    // El spinner va después del texto y fuera del flujo: no desplaza el label ni
-    // cambia el padding/ancho del botón (sigue con px-4, sin gap extra).
-    expect(loading.indexOf("Enviando")).toBeLessThan(loading.indexOf("animate-spin"));
+    expect(loading).toMatch(/<span[^>]*opacity-0[^>]*>/);
+    expect(loading).not.toContain("sr-only");
+    expect(loading).not.toMatch(/class="[^"]*\bhidden\b[^"]*"/);
+    expect(loading).not.toContain("display:none");
+    expect(loading).not.toContain("visibility:hidden");
+    // Un único spinner centrado, sin clases del contrato viejo.
+    expect(countOf(loading, "animate-spin")).toBe(1);
     expect(loading).toContain("relative");
     expect(loading).toContain("absolute");
-    expect(loading).toContain("right-1");
+    expect(loading).toContain("inset-0");
+    expect(loading).toContain("m-auto");
+    expect(loading).toContain("pointer-events-none");
+    expect(loading).not.toContain("right-1");
+    expect(loading).not.toContain("right-0.5");
+    // Mismas dimensiones: conserva el padding del tamaño.
     expect(loading).toContain("px-4");
     expect(loading).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
 
-  it("loading sustituye a rightIcon en su slot sin duplicar iconos", () => {
+  it("loading con rightIcon también lo oculta y centra el spinner (no lo sustituye en su slot)", () => {
     const loading = renderToStaticMarkup(
       createElement(
         Button,
@@ -115,11 +130,66 @@ describe("Button components API", () => {
       ),
     );
     expect(loading).toContain("Enviar");
-    expect(loading).toContain("animate-spin");
-    expect(loading).not.toContain('data-icon="right"');
+    expect(loading).toContain('data-icon="right"');
+    expect(loading).toMatch(/<span[^>]*opacity-0[^>]*>[\s\S]*data-icon="right"[\s\S]*<\/span>/);
+    expect(countOf(loading, "animate-spin")).toBe(1);
+    expect(loading).toContain("inset-0");
+    expect(loading).toContain("m-auto");
+    expect(loading).toContain("px-4");
   });
 
-  it("loading en size=icon conserva dimensiones y centra el spinner sobre el contenido", () => {
+  it("sin loading no añade wrapper oculto, spinner, aria-busy ni relative", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        Button,
+        {
+          leftIcon: createElement("span", { "data-icon": "left" }),
+          rightIcon: createElement("span", { "data-icon": "right" }),
+        },
+        "Enviar",
+      ),
+    );
+    expect(html).toContain("Enviar");
+    expect(html).toContain('data-icon="left"');
+    expect(html).toContain('data-icon="right"');
+    expect(html).not.toContain("animate-spin");
+    expect(html).not.toContain("opacity-0");
+    expect(html).not.toContain('aria-busy="true"');
+    expect(html).not.toContain('aria-hidden="true"');
+    expect(html).not.toMatch(/\sdisabled=""/);
+    expect(html).not.toContain("relative");
+    expect(html).toContain("px-4");
+  });
+
+  it("loading escala el spinner centrado por size y conserva dimensiones", () => {
+    const expected: Array<[NonNullable<Parameters<typeof Button>[0]>["size"], string]> = [
+      ["sm", "size-2.5"],
+      ["md", "size-3"],
+      ["lg", "size-4"],
+      ["icon", "size-4"],
+    ];
+    for (const [size, spinnerSize] of expected) {
+      const html = renderToStaticMarkup(
+        createElement(
+          Button,
+          { size, loading: true, "aria-label": size === "icon" ? "Guardar" : undefined },
+          size === "icon" ? createElement("span", { "data-icon": "save" }) : "Guardar",
+        ),
+      );
+      expect(html).toContain("disabled");
+      expect(html).toContain('aria-busy="true"');
+      expect(countOf(html, "animate-spin")).toBe(1);
+      const spinnerClass = html.match(/<svg[^>]*class="([^"]*)"/)?.[1] ?? "";
+      expect(spinnerClass).toContain("absolute");
+      expect(spinnerClass).toContain("inset-0");
+      expect(spinnerClass).toContain("m-auto");
+      expect(spinnerClass).toContain("animate-spin");
+      expect(spinnerClass.split(" ")).toContain(spinnerSize);
+      expect(html).toContain("opacity-0");
+    }
+  });
+
+  it("loading en size=icon oculta el contenido, conserva aria-label y dimensiones y centra el spinner size-4", () => {
     const iconOnly = renderToStaticMarkup(
       createElement(
         Button,
@@ -130,11 +200,31 @@ describe("Button components API", () => {
     expect(iconOnly).toContain('aria-label="Guardar"');
     expect(iconOnly).toContain("disabled");
     expect(iconOnly).toContain('aria-busy="true"');
-    expect(iconOnly).toContain("animate-spin");
-    expect(iconOnly).toContain("inset-0");
-    expect(iconOnly).toContain('data-icon="save"');
+    expect(countOf(iconOnly, "animate-spin")).toBe(1);
+    const iconSpinnerClass = iconOnly.match(/<svg[^>]*class="([^"]*)"/)?.[1] ?? "";
+    expect(iconSpinnerClass).toContain("absolute");
+    expect(iconSpinnerClass).toContain("inset-0");
+    expect(iconSpinnerClass).toContain("m-auto");
+    expect(iconSpinnerClass.split(" ")).toContain("size-4");
+    expect(iconOnly).toMatch(/<span[^>]*opacity-0[^>]*>[\s\S]*data-icon="save"[\s\S]*<\/span>/);
     expect(iconOnly).toContain("size-11");
     expect(iconOnly).toContain("p-0");
+  });
+
+  it("asChild con loading no renderiza el spinner y conserva el contenido visible", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        Button,
+        { asChild: true, loading: true },
+        createElement("a", { href: "/x" }, "Ir"),
+      ),
+    );
+    expect(html).not.toContain("animate-spin");
+    expect(html).not.toContain("<svg");
+    expect(html).not.toContain("opacity-0");
+    expect(html).toContain("Ir");
+    expect(html).toContain('aria-busy="true"');
+    expect(html).toContain('aria-disabled="true"');
   });
 
   it("exposes rounded variants resolved by tokens", () => {
