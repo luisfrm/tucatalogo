@@ -19,6 +19,7 @@ import { resolveSkeletonKind } from "~/lib/skeleton-routes";
 import { homeHref, panelHref } from "~/lib/urls";
 import type { ColorMode } from "@tucatalogo/types";
 
+import { PanelToaster } from "./panel-toaster";
 import { PanelAlert, StatusBadge } from "./panel-ui";
 
 /**
@@ -286,6 +287,7 @@ export function PanelShell({ store, user, mode, siteId, children }: PanelShellPr
           </main>
         </div>
       </div>
+      <PanelToaster />
     </div>
   );
 }

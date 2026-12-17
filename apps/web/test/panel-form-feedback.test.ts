@@ -36,6 +36,8 @@ vi.mock("@tucatalogo/ui", async (importOriginal) => {
 
 import { ProductForm } from "../app/components/panel/product-form";
 import { SettingsForm } from "../app/components/panel/settings-form";
+import productFormSource from "../app/components/panel/product-form.tsx?raw";
+import settingsFormSource from "../app/components/panel/settings-form.tsx?raw";
 
 const product = {
   id: "prod-1",
@@ -89,7 +91,7 @@ beforeEach(() => {
 });
 
 describe("feedback de formularios del panel sin copy duplicado", () => {
-  it("edición de producto muestra el error una sola vez (alerta inline + fieldErrors)", () => {
+  it("edición de producto muestra el error una sola vez (alerta inline + fieldErrors) y no dispara toast", () => {
     mocks.fetcherData = {
       ok: false,
       intent: "product-edit",
@@ -102,18 +104,22 @@ describe("feedback de formularios del panel sin copy duplicado", () => {
 
     expect(count(html, "Revisa los datos del formulario.")).toBe(1);
     expect(count(html, "Escribe el nombre del producto")).toBe(1);
+    // El aviso inline de PanelToast ya no existe: un único anuncio (PanelAlert/fieldErrors).
+    expect(html).not.toContain('aria-live="polite"');
   });
 
-  it("edición de producto muestra el éxito una sola vez por code", () => {
+  it("edición de producto no pinta el éxito inline: lo anuncia el toast de Sonner", () => {
     mocks.fetcherData = { ok: true, intent: "product-edit", code: "product-updated" };
 
     const html = renderProductEdit();
 
-    expect(count(html, "Producto actualizado.")).toBe(1);
+    expect(html).not.toContain("Producto actualizado.");
     expect(html).not.toContain("Revisa los datos del formulario.");
+    expect(productFormSource).toContain("suppressToast: showInlineError");
+    expect(productFormSource).not.toContain("PanelToast");
   });
 
-  it("ajustes muestra el error de save-store una sola vez (alerta inline + fieldErrors)", () => {
+  it("ajustes muestra el error de save-store una sola vez (alerta inline + fieldErrors) y no dispara toast", () => {
     mocks.fetcherData = {
       ok: false,
       intent: "save-store",
@@ -126,14 +132,17 @@ describe("feedback de formularios del panel sin copy duplicado", () => {
 
     expect(count(html, "Revisa los datos del formulario.")).toBe(1);
     expect(count(html, "La bio es demasiado larga")).toBe(1);
+    expect(html).not.toContain('aria-live="polite"');
   });
 
-  it("ajustes muestra el éxito una sola vez por code", () => {
+  it("ajustes no pinta el éxito inline: lo anuncia el toast de Sonner", () => {
     mocks.fetcherData = { ok: true, intent: "save-store", code: "store-saved" };
 
     const html = renderSettings();
 
-    expect(count(html, "Datos de la tienda guardados.")).toBe(1);
+    expect(html).not.toContain("Datos de la tienda guardados.");
     expect(html).not.toContain("Revisa los datos del formulario.");
+    expect(settingsFormSource).toContain("suppressToast: showInlineError");
+    expect(settingsFormSource).not.toContain("PanelToast");
   });
 });

@@ -21,7 +21,6 @@ import {
   PanelFlash,
   PanelPageHeader,
   PanelPagination,
-  PanelToast,
   StatusBadge,
 } from "~/components/panel/panel-ui";
 import {
@@ -219,7 +218,6 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
       />
 
       <PanelFlash message={flash} />
-      <PanelToast tone={feedback.tone} message={feedback.message} />
 
       <PanelCard as="div">
         <Form method="get" className="grid gap-3 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">

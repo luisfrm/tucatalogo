@@ -29,7 +29,6 @@ import {
   PanelEmpty,
   PanelFlash,
   PanelPageHeader,
-  PanelToast,
   StatusBadge,
 } from "~/components/panel/panel-ui";
 import {
@@ -379,7 +378,6 @@ function ImageRow({
           </div>
         </details>
       </div>
-      {feedback.message ? <PanelToast tone={feedback.tone} message={feedback.message} /> : null}
     </li>
   );
 }
@@ -420,7 +418,6 @@ export default function PanelProductEdit({ loaderData }: Route.ComponentProps) {
       />
 
       <PanelFlash message={loaderData.flash} />
-      <PanelToast tone={feedback.tone} message={feedback.message} />
 
       <PanelCard>
         <h2 className="font-heading text-base font-semibold">Datos del producto</h2>

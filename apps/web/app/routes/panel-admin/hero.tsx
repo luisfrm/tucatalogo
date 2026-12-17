@@ -21,7 +21,6 @@ import {
   PanelEmpty,
   PanelFlash,
   PanelPageHeader,
-  PanelToast,
   StatusBadge,
 } from "~/components/panel/panel-ui";
 import {
@@ -258,7 +257,7 @@ export async function action({ request }: Route.ActionArgs) {
 
 export default function PanelHero({ loaderData }: Route.ComponentProps) {
   const fetcher = useFetcher<PanelActionData>();
-  const feedback = useMutationFeedback(fetcher.data);
+  useMutationFeedback(fetcher.data);
   const pending = fetcher.state !== "idle";
   const canCreate = loaderData.items.length < loaderData.limit;
 
@@ -276,7 +275,6 @@ export default function PanelHero({ loaderData }: Route.ComponentProps) {
       />
 
       <PanelFlash message={loaderData.flash} />
-      <PanelToast tone={feedback.tone} message={feedback.message} />
 
       <PanelCard>
         <h2 className="font-heading text-base font-semibold">Añadir slide</h2>

@@ -26,7 +26,6 @@ import {
   PanelAlert,
   PanelCard,
   PanelPageHeader,
-  PanelToast,
   StatusBadge,
 } from "~/components/panel/panel-ui";
 import {
@@ -317,8 +316,6 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
           </p>
         }
       />
-
-      <PanelToast tone={feedback.tone} message={feedback.message} />
 
       <PanelCard>
         <h2 className="font-heading text-base font-semibold">Datos y apariencia</h2>

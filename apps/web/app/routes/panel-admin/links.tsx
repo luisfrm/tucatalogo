@@ -21,7 +21,6 @@ import {
   PanelEmpty,
   PanelFlash,
   PanelPageHeader,
-  PanelToast,
 } from "~/components/panel/panel-ui";
 import {
   CLEAR_LINK_PRESET,
@@ -191,7 +190,7 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
   const [activePreset, setActivePreset] = useState<LinkPresetId | null>(null);
   const [presetInput, setPresetInput] = useState("");
   const [presetErrorReason, setPresetErrorReason] = useState<string | null>(null);
-  const feedback = useMutationFeedback(fetcher.data);
+  useMutationFeedback(fetcher.data);
   const pending = fetcher.state !== "idle";
   const actionData = fetcher.data && !fetcher.data.ok ? fetcher.data : undefined;
   const actionIntent = actionData?.intent;
@@ -282,7 +281,6 @@ export default function PanelLinks({ loaderData }: Route.ComponentProps) {
       />
 
       <PanelFlash message={loaderData.flash} />
-      <PanelToast tone={feedback.tone} message={feedback.message} />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <PanelCard>

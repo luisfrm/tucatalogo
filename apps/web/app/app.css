@@ -29,6 +29,19 @@
   }
 
   /*
+   * Toasts del panel (#101): Sonner ya lo respeta, pero se refuerza aquí para
+   * que ninguna transición/animación se ejecute con reduced motion.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    [data-sonner-toaster],
+    [data-sonner-toast],
+    [data-sonner-toast] > * {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+
+  /*
    * La X nativa de WebKit en `type="search"` no se duplica: el buscador del
    * storefront trae su propio boton accesible para limpiar (#45).
    */

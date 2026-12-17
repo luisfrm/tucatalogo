@@ -1,5 +1,6 @@
 import { resolveErrorCopy, resolveSuccessCopy } from "@tucatalogo/shared";
 import { useEffect, useRef } from "react";
+import { toast } from "sonner";
 
 import { isCreateSuccess } from "./panel-form-reset";
 
@@ -78,6 +79,58 @@ export interface MutationFeedback {
   isInfrastructure: boolean;
 }
 
+export type PanelToastTone = "success" | "danger";
+
+/** Payload puro del toast de Sonner del panel (`tone`/`message`/`id` estable). */
+export interface PanelToastPayload {
+  tone: PanelToastTone;
+  message: string;
+  /** Id determinista por tono+texto: respuestas iguales se reemplazan sin apilar. */
+  id: string;
+}
+
+export function panelToastId(tone: PanelToastTone, message: string): string {
+  let hash = 0;
+  for (let index = 0; index < message.length; index += 1) {
+    hash = (hash * 31 + message.charCodeAt(index)) | 0;
+  }
+  return `panel-toast-${tone}-${(hash >>> 0).toString(36)}`;
+}
+
+/**
+ * Decide si una respuesta del panel debe anunciarse con un toast de Sonner.
+ * - Los `fieldErrors` de validación se quedan inline (`PanelAlert`/campos): sin toast.
+ * - `suppress` mantiene la supresión de product-form/settings-form con `showInlineError`.
+ * - El texto sale siempre del mapa único (`mutationFeedbackFor`), nunca de `data.message`.
+ */
+export function toastForFeedback(
+  feedback: MutationFeedback,
+  options: { suppress?: boolean } = {},
+): PanelToastPayload | null {
+  if (options.suppress) return null;
+  const message = feedback.message;
+  if (!message) return null;
+  if (Object.keys(feedback.fieldErrors).length > 0) return null;
+  return { tone: feedback.tone, message, id: panelToastId(feedback.tone, message) };
+}
+
+/** Lógica pura `{tone, message, id}` para una respuesta de action/fetcher. */
+export function panelToastFor(
+  data: PanelActionData | undefined,
+  options: UseMutationFeedbackOptions = {},
+): PanelToastPayload | null {
+  const feedback = mutationFeedbackFor(data, options);
+  return toastForFeedback(feedback, { suppress: options.suppressToast });
+}
+
+function firePanelToast(payload: PanelToastPayload): void {
+  if (payload.tone === "success") {
+    toast.success(payload.message, { id: payload.id });
+  } else {
+    toast.error(payload.message, { id: payload.id });
+  }
+}
+
 export interface UseMutationFeedbackOptions {
   /** Copy de éxito propio de la pantalla (tiene prioridad sobre el mapa). */
   successMessage?: string;
@@ -86,6 +139,8 @@ export interface UseMutationFeedbackOptions {
   /** Se llama una sola vez por respuesta (identidad de `data`). */
   onSuccess?: (data: PanelActionSuccess) => void;
   onError?: (data: PanelActionFailure) => void;
+  /** Suprime el toast cuando el error se pinta inline (p. ej. `showInlineError`). */
+  suppressToast?: boolean;
 }
 
 /** Deriva el feedback visible de una respuesta (sin usar `data.message`). */
@@ -113,9 +168,10 @@ export function mutationFeedbackFor(
 }
 
 /**
- * Deriva el aviso de una respuesta de action/fetcher y dispara callbacks una
- * sola vez por respuesta. El éxito/error se muestra una vez (no se duplica
- * por revalidaciones porque la identidad de `data` se conserva).
+ * Deriva el aviso de una respuesta de action/fetcher y dispara callbacks/toast
+ * una sola vez por respuesta. El éxito/error se muestra una vez (no se duplica
+ * por revalidaciones porque la identidad de `data` se conserva); el toast de
+ * Sonner usa un id estable por tono+texto para reemplazar en vez de apilar.
  */
 export function useMutationFeedback(
   data: PanelActionData | undefined,
@@ -130,6 +186,10 @@ export function useMutationFeedback(
     seen.current = data;
     if (data.ok) optionsRef.current.onSuccess?.(data);
     else optionsRef.current.onError?.(data);
+    const payload = toastForFeedback(mutationFeedbackFor(data, optionsRef.current), {
+      suppress: optionsRef.current.suppressToast,
+    });
+    if (payload) firePanelToast(payload);
   }, [data]);
 
   return mutationFeedbackFor(data, options);

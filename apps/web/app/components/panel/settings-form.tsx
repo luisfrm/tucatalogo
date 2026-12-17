@@ -21,7 +21,7 @@ import {
   type PanelActionData,
 } from "~/lib/panel-feedback";
 
-import { Field, PanelAlert, PanelToast } from "./panel-ui";
+import { Field, PanelAlert } from "./panel-ui";
 
 /**
  * Formulario de datos de la tienda. Es cliente solo por los controles
@@ -47,12 +47,12 @@ export function SettingsForm({
   themes: ThemeMetadata[];
 }) {
   const fetcher = useFetcher<PanelActionData>();
-  const feedback = useMutationFeedback(fetcher.data);
   const data = fetcher.data;
   const showFormError = data?.ok === false && data.intent === "save-store";
   const fieldErrors = showFormError ? data.fieldErrors ?? {} : {};
   const errorCopy = showFormError ? panelErrorCopy(data.code, data.reason) : null;
   const showInlineError = Boolean(showFormError && errorCopy);
+  useMutationFeedback(fetcher.data, { suppressToast: showInlineError });
   const pending = fetcher.state !== "idle";
   const [name, setName] = useState(store.name);
   const [themeId, setThemeId] = useState(store.themeId);
@@ -187,9 +187,6 @@ export function SettingsForm({
       <input type="hidden" name="phone" value={phoneSubmission} />
       <input type="hidden" name="whatsappNumber" value={whatsappSubmission} />
 
-      {feedback.message && !showInlineError ? (
-        <PanelToast tone={feedback.tone} message={feedback.message} />
-      ) : null}
       {showFormError && errorCopy ? (
         <PanelAlert tone="danger" title="No se guardaron los cambios">
           <p>{errorCopy}</p>

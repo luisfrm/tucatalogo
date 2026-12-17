@@ -17,7 +17,7 @@ import {
 } from "~/lib/panel-feedback";
 import { isCreateSuccess } from "~/lib/panel-form-reset";
 
-import { Field, FormError, PanelAlert, PanelToast } from "./panel-ui";
+import { Field, FormError, PanelAlert } from "./panel-ui";
 
 /**
  * Subida de imágenes con normalización **en el navegador** antes de enviar el
@@ -199,7 +199,6 @@ export function ProductImageUploader({
       </div>
 
       {error ? <FormError message={error} /> : null}
-      {feedback.message ? <PanelToast tone={feedback.tone} message={feedback.message} /> : null}
     </form>
   );
 }
@@ -312,7 +311,6 @@ export function LogoUploader({ currentLogoUrl }: { currentLogoUrl: string | null
 
       {error ? <FormError message={error} /> : null}
       {fieldError ? <FormError message={fieldError} /> : null}
-      {feedback.message ? <PanelToast tone={feedback.tone} message={feedback.message} /> : null}
     </form>
   );
 }
@@ -434,7 +432,7 @@ export function HeroCreateForm({
   defaults: { title: string; subtitle: string; ctaLabel: string; ctaUrl: string };
 }) {
   const fetcher = useFetcher<PanelActionData>();
-  const feedback = useMutationFeedback(fetcher.data);
+  useMutationFeedback(fetcher.data);
   const [title, setTitle] = useState(defaults.title);
   const [subtitle, setSubtitle] = useState(defaults.subtitle);
   const [ctaLabel, setCtaLabel] = useState(defaults.ctaLabel);
@@ -563,7 +561,6 @@ export function HeroCreateForm({
       </div>
 
       {hero.error ? <FormError message={hero.error} /> : null}
-      {feedback.message ? <PanelToast tone={feedback.tone} message={feedback.message} /> : null}
     </form>
   );
 }
@@ -571,7 +568,7 @@ export function HeroCreateForm({
 /** Reemplazo de las dos variantes de un slide existente. */
 export function HeroImagesForm({ slideId }: { slideId: string }) {
   const fetcher = useFetcher<PanelActionData>();
-  const feedback = useMutationFeedback(fetcher.data);
+  useMutationFeedback(fetcher.data);
   const hero = useHeroNormalization();
   const busy = hero.phase !== "idle" || fetcher.state !== "idle";
 
@@ -619,7 +616,6 @@ export function HeroImagesForm({ slideId }: { slideId: string }) {
         ) : null}
       </div>
       {hero.error ? <FormError message={hero.error} /> : null}
-      {feedback.message ? <PanelToast tone={feedback.tone} message={feedback.message} /> : null}
     </form>
   );
 }

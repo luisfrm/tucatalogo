@@ -354,7 +354,7 @@ describe("ProductForm — alta con imágenes por el mecanismo de datos del route
     expect(html).toContain('href="/panel-admin/productos/prod-1"');
   });
 
-  it("muestra el toast de éxito en alta y no la alerta de error", () => {
+  it("en alta el éxito se anuncia con toast de Sonner y no con alerta inline", () => {
     const html = renderToStaticMarkup(
       createElement(ProductForm as never, {
         mode: "create",
@@ -368,9 +368,11 @@ describe("ProductForm — alta con imágenes por el mecanismo de datos del route
       } as never),
     );
 
-    expect(html).toContain("Producto creado.");
+    expect(html).not.toContain("Producto creado.");
     expect(html).not.toContain("Ahora puedes añadir imágenes");
     expect(html).not.toContain("No se guardó el producto");
+    expect(formSource).not.toContain("PanelToast");
+    expect(formSource).toContain("suppressToast: showInlineError");
   });
 
   it("reconoce solo el éxito de creación para limpiar el formulario", () => {

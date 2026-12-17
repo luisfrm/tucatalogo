@@ -96,7 +96,19 @@ pantalla y tests de action con URLs limpias que no veían esas requests.
      mutaciones con fetcher no ensucian la URL.
    - Mutaciones que no navegan usan `useFetcher`/`fetcher.Form` (o
      `fetcher.submit` para multipart) y revalidación automática. El aviso único
-     por respuesta usa `useMutationFeedback` + `PanelToast` accesible (`role="status"`/`"alert"`).
+     por respuesta usa `useMutationFeedback`/`useLatestPanelFeedback` y un toast
+     de Sonner (`PanelToaster`, un solo `<Toaster />` montado en `PanelShell`,
+     solo panel, SSR-safe con `useState(false)` + `useEffect`, tokens del panel,
+     etiquetas en español, arriba-derecha, `z-[70]` sobre `Dialog` `z-50` y
+     `NavigationProgress` `z-[60]`, `prefers-reduced-motion` y `pointer-events`
+     normal). `panel-feedback.ts` expone la lógica pura `{tone,message,id}`:
+     `toast.success`/`toast.error` se disparan una vez por identidad de
+     respuesta con id estable por tono+texto (`visibleToasts={1}`, sin apilar);
+     los errores con `fieldErrors` y `PanelFlash` (`?ok=`) se quedan inline sin
+     toast, y `product-form`/`settings-form` suprimen el toast con
+     `showInlineError`. El markup inline `role="status"|"alert"` de `PanelToast`
+     desaparece de las rutas migradas: un único anuncio accesible por mutación
+     es la región live de Sonner.
      `useLatestPanelFeedback(actionData, fetcherData)` elige la respuesta más
      reciente entre `<Form>` y fetcher para que un error no quede tapado por un
      éxito previo ni al revés. En remontajes con ambos datos presentes gana
@@ -156,7 +168,7 @@ pantalla y tests de action con URLs limpias que no veían esas requests.
      `packages/ui` porque el hook usa `useNavigation`/`useLocation`.
    - Solo hay feedback con `state === "loading"` y (sin `formMethod`, GET, o
      `isRouteChange`): quedan fuera `submitting`, el POST same-route con
-     revalidación y `useFetcher` (mantienen el `Button loading`/`PanelToast`
+     revalidación y `useFetcher` (mantienen el `Button loading`/toast de Sonner
      existentes); un POST con redirect a otra ruta sí cuenta como cross-route.
      `targetPathname` solo es válido si `isNavigating`.
    - Anti-flicker de 120 ms: una navegación que resuelve antes nunca pinta
@@ -202,7 +214,7 @@ pantalla y tests de action con URLs limpias que no veían esas requests.
 - Cualquier código nuevo con un `code`/`reason` de error/éxito debe añadirlo
   al mapa único de `packages/shared/src/libs/error-copy.ts`; si un componente
   nuevo necesita feedback no navegante, debe usar
-  `useMutationFeedback`/`PanelToast` y fetcher, no `fetch` ni `window.location`.
+  `useMutationFeedback`/`PanelToaster` y fetcher, no `fetch` ni `window.location`.
 - `RouteErrorView` registra en cliente (el servidor ya registra 5xx/transporte
   con `requestId` en `fail`/logs del worker); 404 no genera log.
 - El guard es un test de higiene; cualquier excepción legítima futura debe
@@ -215,7 +227,10 @@ pantalla y tests de action con URLs limpias que no veían esas requests.
       `request.url`?
 - [ ] ¿Las actions devuelven `{ok:true,...}`/`{ok:false,code,fieldErrors?}` o
       `throw redirect(canónica)`? ¿Las mutaciones no navegantes usan
-      `useFetcher`/`fetcher.Form` + revalidación + aviso único sin `?ok=`?
+      `useFetcher`/`fetcher.Form` + revalidación + aviso único con toast de Sonner
+      sin `?ok=`, dejando inline `PanelFlash` y `fieldErrors`? ¿El `<Toaster />`
+      es único, SSR-safe, con tokens del panel, español, top-right, z-index sobre
+      overlays y reduced motion?
 - [ ] ¿El copy de error/éxito sale del mapa por `code`/`reason` (o
       `successMessage` explícito) y nunca de `error.message`/`data.message`?
 - [ ] ¿Los `fieldErrors` se pintan por campo y los 5xx/transporte se distinguen
