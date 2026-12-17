@@ -15,7 +15,7 @@ import {
 
 import { MEDIA_LIMITS } from "../constants/catalog";
 import { getClientIp } from "../libs/ip";
-import { readImageUpload, readMultipart } from "../libs/media";
+import { isFilePart, readImageUpload, readMultipart, readPngUpload } from "../libs/media";
 import { parseJsonBody } from "../libs/validate";
 import { dbFor } from "../middleware/session";
 import { sessionOwner, sessionStore, sessionStoreId } from "../middleware/store-context";
@@ -46,14 +46,34 @@ export const panelStoreRoutes = new Hono<AppEnv>()
     const updated = await updatePanelStore(c.env, dbFor(c), context(c), input);
     return c.json(panelStoreSchema.parse(updated));
   })
-  /** POST /panel/store/logo — multipart `logo` (WebP ≤ 2 MB, ≤ 1600 px). */
+  /** POST /panel/store/logo — multipart `logo` (WebP) + `favicon` (32x32 PNG) + optional `appleTouchIcon` (180x180 PNG). */
   .post("/logo", async (c) => {
     const body = await readMultipart(c);
-    const upload = await readImageUpload(body.logo, {
+    const logo = await readImageUpload(body.logo, {
       field: "logo",
       maxWidth: MEDIA_LIMITS.fullMaxWidth,
     });
-    const result = await uploadStoreLogo(c.env, dbFor(c), context(c), upload);
+    const favicon = await readPngUpload(body.favicon, {
+      field: "favicon",
+      exactWidth: MEDIA_LIMITS.faviconSize,
+      exactHeight: MEDIA_LIMITS.faviconSize,
+      maxBytes: MEDIA_LIMITS.faviconMaxBytes,
+    });
+    const appleTouchIcon =
+      body.appleTouchIcon !== undefined &&
+      (isFilePart(body.appleTouchIcon) || String(body.appleTouchIcon).trim() !== "")
+        ? await readPngUpload(body.appleTouchIcon, {
+            field: "appleTouchIcon",
+            exactWidth: MEDIA_LIMITS.appleTouchIconSize,
+            exactHeight: MEDIA_LIMITS.appleTouchIconSize,
+            maxBytes: MEDIA_LIMITS.appleTouchIconMaxBytes,
+          })
+        : undefined;
+    const result = await uploadStoreLogo(c.env, dbFor(c), context(c), {
+      logo,
+      favicon,
+      appleTouchIcon,
+    });
     return c.json(panelStoreLogoResponseSchema.parse(result), 201);
   })
   /** DELETE /panel/store/logo — removes the logo from R2 and clears `logo_key`. */

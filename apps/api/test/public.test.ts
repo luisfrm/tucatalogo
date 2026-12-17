@@ -43,7 +43,11 @@ describe("GET /public/:slug/store", () => {
       whatsappNumber: "584121234567",
     });
     const logo = await panelMultipart(fixture, "/panel/store/logo", logoForm());
-    const { logoUrl } = await readJson<{ logoUrl: string }>(logo);
+    const { logoUrl, faviconUrl, appleTouchIconUrl } = await readJson<{
+      logoUrl: string;
+      faviconUrl: string;
+      appleTouchIconUrl: string | null;
+    }>(logo);
 
     const response = await getJson(`/public/${fixture.slug}/store`);
     expect(response.status).toBe(200);
@@ -59,6 +63,8 @@ describe("GET /public/:slug/store", () => {
       phone: null,
       bio: null,
       logoUrl,
+      faviconUrl,
+      appleTouchIconUrl,
     });
     expect(body).not.toHaveProperty("primaryColor");
   });

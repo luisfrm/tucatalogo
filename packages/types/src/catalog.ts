@@ -146,6 +146,8 @@ export const publicStoreSchema = z.object({
   whatsappNumber: z.string().nullable(),
   whatsappMessageTemplate: z.string().nullable(),
   logoUrl: z.string().nullable(),
+  faviconUrl: z.string().nullable(),
+  appleTouchIconUrl: z.string().nullable(),
   updatedAt: z.string(),
 });
 export type PublicStore = z.infer<typeof publicStoreSchema>;
@@ -256,6 +258,10 @@ export const panelStoreSchema = z.object({
   whatsappMessageTemplate: z.string().nullable(),
   logoKey: z.string().nullable(),
   logoUrl: z.string().nullable(),
+  faviconKey: z.string().nullable(),
+  faviconUrl: z.string().nullable(),
+  appleTouchIconKey: z.string().nullable(),
+  appleTouchIconUrl: z.string().nullable(),
   plan: z.string(),
   owner: z.object({ id: z.string(), email: z.string(), name: z.string() }),
   createdAt: z.string(),
@@ -336,6 +342,10 @@ export type StoreLinkReorderInput = z.infer<typeof storeLinkReorderSchema>;
 export const panelStoreLogoResponseSchema = z.object({
   logoKey: z.string(),
   logoUrl: z.string(),
+  faviconKey: z.string(),
+  faviconUrl: z.string(),
+  appleTouchIconKey: z.string().nullable(),
+  appleTouchIconUrl: z.string().nullable(),
 });
 export type PanelStoreLogoResponse = z.infer<typeof panelStoreLogoResponseSchema>;
 

@@ -24,8 +24,9 @@ export async function storeMediaObject(
   env: Env,
   key: string,
   bytes: Uint8Array,
+  contentType: string = MEDIA_CONTENT_TYPE,
 ): Promise<void> {
-  await putMediaObject(env, key, bytes, MEDIA_CONTENT_TYPE, MEDIA_CACHE_CONTROL);
+  await putMediaObject(env, key, bytes, contentType, MEDIA_CACHE_CONTROL);
 }
 
 /** Borra un objeto; si R2 falla, la operación que lo pidió debe abortar. */

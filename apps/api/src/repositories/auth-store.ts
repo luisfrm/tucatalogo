@@ -32,6 +32,8 @@ export interface StoreRow {
   whatsappNumber: string | null;
   whatsappMessageTemplate: string | null;
   logoKey: string | null;
+  faviconKey: string | null;
+  appleTouchIconKey: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

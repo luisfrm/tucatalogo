@@ -40,8 +40,9 @@ Hono sobre Workers. ÚNICO worker con acceso a D1 y R2. Sin ruta pública: solo 
 
 ## Media (R2)
 - Entrada máx. **2 MB**, ya normalizada en el navegador a WebP full 1600 px + thumb 600 px. La api revalida magic bytes (WebP real), dimensiones y peso.
+- Logo de tienda (`POST /panel/store/logo`): exige `logo` (WebP ≤ 2 MB, ≤ 1600 px) junto con `favicon` (PNG 32×32 ≤ 64 KB) y opcionalmente `appleTouchIcon` (PNG 180×180 ≤ 256 KB), validados por magic bytes, dimensiones y peso; `DELETE /panel/store/logo` borra todos los objetos asociados de R2 y limpia las columnas en D1.
 - Topes: 8 imágenes por producto, 10 slides de hero.
-- Keys aleatorias por tienda, `Cache-Control` inmutable, `Content-Type` correcto al servir.
+- Keys aleatorias por tienda, `Cache-Control` inmutable, `Content-Type` correcto al servir (`image/webp` o `image/png`).
 - Si R2 falla → 5xx y **sin fila en D1**.
 
 ## Borrado de tienda
