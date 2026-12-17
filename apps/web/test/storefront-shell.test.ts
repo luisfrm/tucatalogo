@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import type { StoreSummary } from "../app/lib/store-context";
 import { StorefrontShell } from "../app/components/storefront-shell";
 import shellSource from "../app/components/storefront-shell.tsx?raw";
+import panelShellSource from "../app/components/panel/panel-shell.tsx?raw";
+import productGallerySource from "../app/components/product-gallery.tsx?raw";
 
 const baseStore: StoreSummary = {
   slug: "lushop",
@@ -63,6 +65,61 @@ describe("barra de contacto del StorefrontShell", () => {
     expect(html).toContain('aria-label="Contacto de la tienda"');
     expect(html).toContain("Av. Álvaro Obregón 185, Col. Roma Norte, CDMX");
     expect(html).toContain("+52 55 4820 9130");
+  });
+});
+
+describe("padding vertical de la barra de contacto y el header (#73)", () => {
+  const contactInnerClass =
+    "mx-auto flex w-full max-w-7xl items-center justify-between gap-2 px-4 py-3 text-xs text-text-muted sm:px-6";
+  const headerInnerClass =
+    "mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6";
+
+  function classTokensWithPy(html: string): string[] {
+    return [...html.matchAll(/class="([^"]*)"/g)]
+      .map((match) => match[1])
+      .filter((className) => /\bpy-/.test(className));
+  }
+
+  it("la barra de contacto usa py-3 sin variantes responsive y conserva el resto de clases", () => {
+    const html = renderShell({
+      ...baseStore,
+      address: "Calle 1",
+      phone: "+52 55 0000 0000",
+    });
+    expect(html).toContain(contactInnerClass);
+    expect(shellSource).toContain(contactInnerClass);
+    expect(shellSource).not.toContain("py-1.5");
+
+    const contactClasses = classTokensWithPy(html).filter((className) =>
+      className.includes("text-text-muted"),
+    );
+    expect(contactClasses).toContain(contactInnerClass);
+    for (const className of contactClasses) {
+      expect(className).not.toMatch(/\b(sm|md|lg):py-/);
+    }
+  });
+
+  it("el header usa py-3 sin variantes responsive y conserva el resto de clases", () => {
+    const html = renderShell(baseStore);
+    expect(html).toContain(headerInnerClass);
+    expect(shellSource).toContain(headerInnerClass);
+    expect(shellSource).not.toContain("py-2.5");
+
+    const headerClasses = classTokensWithPy(html).filter((className) =>
+      className.includes("gap-x-4"),
+    );
+    expect(headerClasses).toContain(headerInnerClass);
+    for (const className of headerClasses) {
+      expect(className).not.toMatch(/\b(sm|md|lg):py-/);
+    }
+  });
+
+  it("no quedan py-1.5 ni py-2.5 en storefront-shell y el panel conserva los suyos", () => {
+    expect(shellSource).not.toMatch(/\bpy-(1\.5|2\.5)\b/);
+    expect(panelShellSource).toContain(
+      "sticky top-0 z-30 border-b-[length:var(--border-width)] border-border bg-bg/95 px-4 py-2.5 backdrop-blur sm:px-6",
+    );
+    expect(productGallerySource.match(/px-3 py-1\.5 text-xs font-medium/g)).toHaveLength(2);
   });
 });
 
