@@ -2,7 +2,7 @@
 //
 //   node .factory/bin/agy-dev.mjs run    --tarea <t> --ronda <n> --ruta <carpeta> --texto <archivo> [--sin-esperar si]
 //   node .factory/bin/agy-dev.mjs wait   --tarea <t> --ronda <n> [--max <segundos>]
-//   node .factory/bin/agy-dev.mjs pr     --tarea <t> --base <rama> --title "<título>" --body-file <archivo>
+//   node .factory/bin/agy-dev.mjs pr     --tarea <t> --base <rama> --title "<título>" --body-file <archivo> [--aceptar <archivo,...>]
 //   node .factory/bin/agy-dev.mjs estado --tarea <t>
 //
 // run    lanza agy en la carpeta de la tarea (la principal o su worktree), espera a que termine y muestra su
@@ -15,6 +15,16 @@
 // estado muestra lo que se sabe de la tarea (carpeta, modelo, conversación, rondas).
 //
 // Se ejecuta siempre desde la carpeta principal del proyecto. Lo que guarda va a .factory/state/agy/.
+//
+// Sistemas operativos (el mismo script, sin configurar nada):
+//   Windows      agy se lanza con PowerShell (Start-Process, viene con Windows) en una consola oculta propia.
+//                Así sigue vivo si se corta la espera y sus comandos no abren ventanas. agy puede estar
+//                instalado como .exe, .cmd o .ps1 (se busca con where.exe).
+//   Linux/macOS  agy se lanza como proceso independiente (nueva sesión, sin terminal). No hay ventanas
+//                que ocultar. Solo hace falta `agy` en el PATH.
+//   En todos: la salida de agy va a archivos, la espera comprueba cada 5 s si el proceso sigue vivo, y
+//   las rutas guardadas son de esa PC (.factory/state/ no va a git), así que el repo sirve igual en
+//   cualquier sistema.
 // agy no obedece los permisos de opencode: configura los suyos (ver .factory/agy-permisos.json).
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -71,25 +81,47 @@ const files = (t, n) => ({
   log: path.join(STATE, `${t}-${n}.log`),
   pid: path.join(STATE, `${t}-${n}-pid.json`),
 });
+const dirtyFiles = (ruta) => git(ruta, "status", "--porcelain").stdout.split(/\r?\n/).filter(Boolean).map((l) => l.slice(3).replace(/^"|"$/g, ""));
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
 
 function worktrees() {
   return git(ROOT, "worktree", "list", "--porcelain").stdout.split(/\r?\n/).filter((l) => l.startsWith("worktree ")).map((l) => norm(l.slice(9)));
 }
 
-// Encuentra cómo lanzar agy (en Windows puede ser .exe, .cmd o .ps1).
-function agyCommand(args) {
-  if (process.platform !== "win32") return { file: "agy", args, shell: false };
+// Lanza agy como proceso independiente (sigue trabajando aunque se corte la espera) y devuelve su PID.
+// En Windows se lanza con Start-Process en una consola OCULTA propia: los comandos que agy ejecuta la
+// heredan y no abren ventanas de PowerShell. (Con un proceso "detached" sin consola, cada comando de agy
+// abría su propia ventana.)
+function winQuote(a) {
+  if (a && !/[\s"]/.test(a)) return a;
+  return `"${a.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, "$1$1")}"`;
+}
+function launchAgy(args, cwd, outFile, logFile) {
+  if (process.platform !== "win32") {
+    const out = fs.openSync(outFile, "w"), log = fs.openSync(logFile, "w");
+    const child = spawn("agy", args, { cwd, detached: true, stdio: ["ignore", out, log] });
+    child.on("error", (e) => fail(`no se pudo lanzar agy: ${e.message}`));
+    child.unref();
+    return child.pid;
+  }
   const w = spawnSync("where.exe", ["agy"], { encoding: "utf8" });
-  const found = (w.stdout || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  const found = (w.stdout || "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
   if (!found.length) fail("no encuentro agy en el PATH. Ábrelo una vez en una terminal para comprobar que funciona.");
-  const exe = found.find((f) => /\.exe$/i.test(f));
-  if (exe) return { file: exe, args, shell: false };
-  const cmdf = found.find((f) => /\.(cmd|bat)$/i.test(f));
-  if (cmdf) return { file: `"${cmdf}" ${args.map((a) => `"${a.replace(/"/g, '\\"')}"`).join(" ")}`, args: [], shell: true };
-  const ps = found.find((f) => /\.ps1$/i.test(f));
-  if (ps) return { file: "powershell.exe", args: ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps, ...args], shell: false };
-  return { file: found[0], args, shell: false };
+  let file = found.find((f) => /\.exe$/i.test(f)) || found.find((f) => /\.(cmd|bat)$/i.test(f));
+  let argLine = args.map(winQuote).join(" ");
+  if (!file) {
+    const ps = found.find((f) => /\.ps1$/i.test(f));
+    file = ps ? "powershell.exe" : found[0];
+    if (ps) argLine = `-NoProfile -ExecutionPolicy Bypass -File ${winQuote(ps)} ${argLine}`;
+  }
+  const lit = (x) => `'${String(x).replace(/'/g, "''")}'`;
+  const script = `$p = Start-Process -FilePath ${lit(file)} -ArgumentList ${lit(argLine)} -WorkingDirectory ${lit(cwd)} `
+    + `-WindowStyle Hidden -RedirectStandardOutput ${lit(outFile)} -RedirectStandardError ${lit(logFile)} -PassThru; $p.Id`;
+  const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand",
+    Buffer.from(script, "utf16le").toString("base64")], { encoding: "utf8", windowsHide: true });
+  const pid = Number((r.stdout || "").trim().split(/\r?\n/).pop());
+  if (r.status !== 0 || !pid) fail(`no se pudo lanzar agy:\n${(r.stderr || r.stdout || "").trim()}`);
+  return pid;
 }
 
 // ---------- run ----------
@@ -126,14 +158,10 @@ async function run() {
 
   const p = files(t, n);
   fs.mkdirSync(STATE, { recursive: true });
-  const out = fs.openSync(p.out, "w"), log = fs.openSync(p.log, "w");
-  const c = agyCommand(args);
-  const child = spawn(c.file, c.args, { cwd: ruta, detached: true, shell: c.shell, windowsHide: true, stdio: ["ignore", out, log] });
-  child.on("error", (e) => fail(`no se pudo lanzar agy: ${e.message}`));
+  if (n === 1) meta.ajenos = dirtyFiles(ruta); // lo que ya estaba sin commitear antes de agy (tuyo, no de la tarea)
+  const pid = launchAgy(args, ruta, p.out, p.log);
   await sleep(300);
-  if (!child.pid) fail("no se pudo lanzar agy.");
-  child.unref();
-  fs.writeFileSync(p.pid, JSON.stringify({ pid: child.pid, inicio: new Date().toISOString() }) + "\n");
+  fs.writeFileSync(p.pid, JSON.stringify({ pid, inicio: new Date().toISOString() }) + "\n");
   if (!meta.rondas.includes(n)) meta.rondas.push(n);
   writeMeta(t, meta);
   console.log(`LANZADO tarea ${t} ronda ${n} (modelo ${meta.modelo}, carpeta ${ruta}).`);
@@ -187,13 +215,20 @@ function pr() {
   const meta = readMeta(t);
   if (!meta) fail(`no sé en qué carpeta trabaja la tarea ${t}.`);
   if (!fs.existsSync(body)) fail(`no existe ${body}`);
-  if (["main", "master", PROD].includes(base)) fail(`no se crean PRs contra ${base}: esa la abre el dueño.`);
+  const forbidden = new Set(["main", "master", PROD]);
+  forbidden.delete(BASE); // la rama base del proyecto siempre se puede usar, aunque sea main o master
+  if (forbidden.has(base)) fail(`no se crean PRs contra ${base}: es una rama protegida distinta de la base (${BASE}).`);
   const ruta = meta.ruta;
   const rama = git(ruta, "branch", "--show-current").stdout.trim();
   if (!rama) fail("la carpeta de la tarea no está en ninguna rama.");
   if (PROTECTED.has(rama)) fail(`la tarea está en la rama protegida ${rama}: no hago push.`);
-  const dirty = git(ruta, "status", "--porcelain").stdout.trim();
-  if (dirty) fail(`agy dejó cambios sin commitear en ${ruta}:\n${dirty}`);
+  // Solo cuentan los cambios sin commitear que NO estaban antes de que agy empezara: esos son de agy.
+  // Los tuyos (los que ya había, o los que el dueño confirma con --aceptar) se ignoran: el push solo sube commits.
+  const aceptados = new Set([...(meta.ajenos || []), ...String(opt.aceptar || "").split(",").map((x) => x.trim()).filter(Boolean)]);
+  const nuevos = dirtyFiles(ruta).filter((f) => !aceptados.has(f));
+  if (nuevos.length) fail(`hay cambios sin commitear que no estaban antes de que agy empezara (pueden ser de agy):\n  ${nuevos.join("\n  ")}\n`
+    + `Si son de la tarea, que agy los commitee (ronda nueva). Si son del dueño y no de la tarea, repite con --aceptar ${nuevos.join(",")}`);
+  if (aceptados.size && dirtyFiles(ruta).length) console.log(`Ignoro cambios sin commitear que no son de la tarea: ${dirtyFiles(ruta).filter((f) => aceptados.has(f)).join(", ")}`);
   git(ruta, "fetch", "origin", base);
   const ahead = git(ruta, "rev-list", "--count", `origin/${base}..HEAD`);
   if (ahead.status === 0 && ahead.stdout.trim() === "0") fail(`la rama ${rama} no tiene commits nuevos respecto a origin/${base}.`);

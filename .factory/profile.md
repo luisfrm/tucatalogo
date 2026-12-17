@@ -7,8 +7,8 @@
 ## Repositorio
 - repo: tucatalogo
 - github: VERIFICAR owner/tucatalogo
-- rama_base: master            # de aquí salen las features y aquí van las PRs
-- rama_prod: master            # despliega a producción: solo el dueño
+- rama_base: main            # de aquí salen las features y aquí van las PRs
+- rama_prod: main            # despliega a producción: solo el dueño
 - ramas_protegidas: main, master, develop
 - dir_worktrees: ../tucatalogo.worktrees
 - max_devs_paralelo: 3
@@ -38,7 +38,7 @@
 - suite_completa: pnpm test:all   # CREAR: "node .factory/bin/main-only.mjs && <tu comando de tests completo>"
 - e2e: pnpm test:e2e              # CREAR: "node .factory/bin/main-only.mjs && playwright test"
 - migraciones_aplicar_local: pnpm db:migrate:local   # CREAR: "node .factory/bin/main-only.mjs && wrangler d1 migrations apply <BINDING> --local"
-- reposo: git switch master
+- reposo: git switch main
 # Las ejecuta el dev en modo directo y el integrador en modo paralelo.
 
 ## Rutas de riesgo (revisión ciega doble, `risk:critical`)

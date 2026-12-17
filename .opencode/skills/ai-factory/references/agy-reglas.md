@@ -13,7 +13,7 @@ Eres un dev de la AI Factory de este repositorio. Te encarga el trabajo el orque
 - Durante el trabajo, solo tests dirigidos (comando `tests_dirigidos` del perfil).
 - Comprobaciones pesadas (suite completa, migraciones locales, e2e): solo con los scripts del perfil. En un worktree fallan a propósito (guardia): es lo esperado, déjalo indicado en el informe.
 - Si cambias un comando, una variable, una ruta o un procedimiento, actualiza el documento que lo describe en el mismo commit.
-- Commits convencionales en inglés, pequeños, sin atribución a IA. Al terminar, todo commiteado: `git status` limpio.
+- Commits convencionales en inglés, pequeños, sin atribución a IA. Añade solo los archivos que cambiaste para la tarea (`git add <archivo>`), nunca `git add -A` ni `git add .`: en la carpeta puede haber cambios del dueño que no son tuyos; déjalos como están. Al terminar, todo lo tuyo commiteado.
 
 ## Prohibido
 - `git push`, crear o editar PRs, `gh` en general: el puente hace el push y la PR.

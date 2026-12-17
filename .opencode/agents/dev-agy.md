@@ -85,7 +85,8 @@ Si el orquestador continúa tu sesión con hallazgos de revisión, un fallo del 
 ## Entregar: crear la PR
 Solo cuando el mensaje del orquestador diga "Crea la PR".
 1. Lee `references/plantilla-pr.md` (skill `ai-factory`) y escribe el cuerpo en `.factory/state/pr-<tarea>.md` con el último informe de agy y los datos del mensaje: base, título, Closes/Refs/Depends on, revisión, verificado, no probado, riesgo y cómo revertir.
-2. `node .factory/bin/agy-dev.mjs pr --tarea <tarea> --base <base del mensaje> --title "<título del mensaje>" --body-file .factory/state/pr-<tarea>.md`. El script comprueba que todo está commiteado, hace push de la rama (nunca `--force`, nunca a ramas protegidas) y crea la PR o la actualiza si ya existe.
+2. `node .factory/bin/agy-dev.mjs pr --tarea <tarea> --base <base del mensaje> --title "<título del mensaje>" --body-file .factory/state/pr-<tarea>.md`. El script comprueba que agy no dejó nada sin commitear, hace push de la rama (nunca `--force`, nunca a ramas protegidas) y crea la PR o la actualiza si ya existe. Los cambios sin commitear que ya estaban antes de que agy empezara (del dueño) no cuentan.
+   - Si dice que hay cambios nuevos sin commitear: devuélvelo como BLOCKED con la lista. Si el orquestador te confirma que son del dueño y no de la tarea, repite el comando con `--aceptar <archivos>`; si son de la tarea, ronda nueva para que agy los commitee.
 3. Vigila el CI: `gh pr checks <n> --watch`. Si falla:
    - Mira el log: `gh run view <id> --log-failed`.
    - Si es por el código de la tarea: ronda nueva para agy con el log y "arregla esto, test primero, y commitea"; después vuelve a ejecutar el paso 2 (actualiza la PR). Máximo 2 intentos.

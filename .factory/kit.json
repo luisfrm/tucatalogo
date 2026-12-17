@@ -1,5 +1,5 @@
 {
-  "version": "0.5.0",
+  "version": "0.5.2",
   "frontend": [
     "react-router"
   ],
@@ -21,10 +21,11 @@
   "agy": "si",
   "name": "tucatalogo",
   "model": "opencode-go/deepseek-v4.1-flash#high",
-  "base": "master",
-  "prod": "master",
+  "base": "main",
+  "prod": "main",
   "agyModel": "gemini-pro-orchestrator-neon",
   "agentModels": {
+    "dev-agy": "opencode-go/deepseek-v4.1-flash",
     "dev-pro": "opencode-go/deepseek-v4.1-flash#high",
     "dev": "opencode-go/deepseek-v4.1-flash#high",
     "integrator": "opencode-go/deepseek-v4.1-flash#high",

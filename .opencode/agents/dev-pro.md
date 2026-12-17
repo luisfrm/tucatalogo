@@ -24,9 +24,8 @@ permissions:
   - { action: shell, resource: "gh pr edit *", effect: allow }
   - { action: shell, resource: "gh pr create*--head*", effect: deny }
   - { action: shell, resource: "gh pr create*-H *", effect: deny }
-  - { action: shell, resource: "gh pr*--base main*", effect: deny }
+  # PRs solo contra la rama base: el instalador bloquea aquí las demás ramas protegidas
   - { action: shell, resource: "gh pr*--base master*", effect: deny }
-  - { action: shell, resource: "gh pr*-B main*", effect: deny }
   - { action: shell, resource: "gh pr*-B master*", effect: deny }
   - { action: shell, resource: "*git worktree *", effect: deny }
   - { action: shell, resource: "*git rebase*", effect: deny }
@@ -79,7 +78,7 @@ En los dos modos, después:
 - Tus tests no dependen de `.dev.vars` ni de `.env`; no los leas.
 - Solo tocas lo que pide el encargo. Si su premisa es falsa o falta una decisión de producto, para y devuelve BLOCKED con la pregunta concreta.
 - Si cambias un comando, una variable, una ruta o un procedimiento, actualiza el doc que lo describe en el mismo commit.
-- Commits convencionales en inglés, sin atribución a IA. `git push -u origin <tu-rama>` y nada más.
+- Commits convencionales en inglés, sin atribución a IA. Añade solo los archivos de tu tarea (`git add <archivo>`), nunca `git add -A` ni `git add .`: en modo directo trabajas en la carpeta del dueño y puede haber cambios suyos; déjalos sin tocar y menciónalos en el informe. `git push -u origin <tu-rama>` y nada más.
 - Al terminar, guarda en Engram lo no obvio y verificado que descubriste (causa raíz, gotcha, convención), siguiendo `memoria-engram.md`: buscar antes, actualizar en vez de duplicar, `topic_key` `<área>/<tema>`. Nunca progreso, secretos ni datos reales.
 
 ## Prohibido (y está bloqueado)

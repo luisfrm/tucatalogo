@@ -1,5 +1,5 @@
 {
-  "_leeme": "Reglas recomendadas para agy cuando trabaja para la AI Factory (dev-agy). agy NO obedece los permisos de opencode. Copia el bloque permissions a C:\\Users\\<tu usuario>\\.gemini\\antigravity-cli\\settings.json (fusiónalo si ya tienes uno). Son globales: afectan a todo lo que hagas con agy. El orden de prioridad de agy es deny > ask > allow.",
+  "_leeme": "Reglas recomendadas para agy cuando trabaja para la AI Factory (dev-agy). agy NO obedece los permisos de opencode. Copia el bloque permissions a ~/.gemini/antigravity-cli/settings.json (Windows: C:\\Users\\<tu usuario>\\.gemini\\antigravity-cli\\settings.json; Linux/macOS: /home/<usuario> o /Users/<usuario>/.gemini/antigravity-cli/settings.json). Fusiónalo si ya tienes uno. Son globales: afectan a todo lo que hagas con agy. El orden de prioridad de agy es deny > ask > allow.",
   "permissions": {
     "deny": [
       "command(git push)",

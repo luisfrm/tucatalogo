@@ -16,6 +16,7 @@ permissions:
   - { action: shell, resource: "git log *", effect: allow }
   - { action: shell, resource: "git diff *", effect: allow }
   - { action: shell, resource: "git show *", effect: allow }
+  - { action: shell, resource: "git ls-files *", effect: allow }
   - { action: shell, resource: "git fetch *", effect: allow }
   - { action: shell, resource: "git branch *", effect: allow }
   - { action: shell, resource: "git merge-base *", effect: allow }

@@ -20,7 +20,7 @@ Una fábrica de desarrollo con agentes de opencode V2 sobre un repositorio git:
 | Rol | Lee |
 |---|---|
 | po | `references/plantilla-issue.md`, `references/tracker-github.md` |
-| orchestrator | `references/orquestacion.md` (entera), `references/plantilla-pr.md`, `references/tracker-github.md`, `references/registro.md` |
+| orchestrator | `references/orquestacion.md` (entera), `references/plantilla-pr.md`, `references/tracker-github.md`, `references/registro.md`; en `/auditar`, `references/estandar-proyecto.md` |
 | dev, dev-pro | `references/plantilla-informe.md`, `references/plantilla-pr.md` |
 | reviewer | `references/plantilla-revision.md` |
 | integrator | `references/plantilla-informe.md` |
