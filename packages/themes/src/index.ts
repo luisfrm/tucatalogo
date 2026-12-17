@@ -2,10 +2,11 @@ export { THEME_IDS } from "./ids";
 export type { ThemeId } from "./ids";
 
 export {
+  THEME_EXTRA_VAR_KEYS,
   THEME_TOKEN_KEYS,
   THEME_TOKEN_CSS_VARS,
 } from "./tokens";
-export type { ThemeTokenKey, ThemeTokens } from "./tokens";
+export type { ThemeExtraVarKey, ThemeTokenKey, ThemeTokens } from "./tokens";
 
 export { ThemeNotAvailableError, resolveThemeStyleVars } from "./types";
 export type {
@@ -13,6 +14,7 @@ export type {
   ThemeFontFamilies,
   ThemeMetadata,
   ThemeStyleVarValue,
+  ThemeStyleVars,
 } from "./types";
 
 export {
@@ -27,6 +29,7 @@ export {
 export type { ResolveThemeInput } from "./themes/index";
 
 export {
+  ADMIN_EXTRA_VAR_KEYS,
   ADMIN_SURFACES,
   PANEL_BASE_ACCENT,
   adminTheme,
@@ -34,9 +37,10 @@ export {
   commercialTheme,
   consoleExtraVars,
   consoleTheme,
+  resolveAdminExtraVars,
   resolveAdminTheme,
 } from "./themes/admin";
-export type { AdminSurface, AdminThemeInput } from "./themes/admin";
+export type { AdminExtraVarKey, AdminSurface, AdminThemeInput } from "./themes/admin";
 
 export {
   AA_TEXT,

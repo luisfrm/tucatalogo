@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { contrastRatio, InvalidColorError, isHexColor } from "../src/color";
-import { CONTRAST_RULES } from "./contrast-rules";
+import { CONTRAST_RULES, EXTRA_SURFACE_CONTRAST_RULES } from "./contrast-rules";
 import { THEME_TOKEN_KEYS } from "../src/tokens";
 import type { ThemeTokens } from "../src/tokens";
 import {
+  ADMIN_EXTRA_VAR_KEYS,
   ADMIN_SURFACES,
   PANEL_BASE_ACCENT,
   adminTheme,
@@ -12,8 +13,11 @@ import {
   commercialTheme,
   consoleExtraVars,
   consoleTheme,
+  resolveAdminExtraVars,
   resolveAdminTheme,
+  type AdminSurface,
 } from "../src/themes/admin";
+import { renderAdminCss } from "../src/injector";
 import { listImplementedThemes } from "../src/themes/index";
 
 const MODES = ["light", "dark"] as const;
@@ -170,24 +174,28 @@ describe("superficies de administración", () => {
     ).toEqual(adminTheme("#3F5568", "dark"));
   });
 
-  it("todas las superficies admin cumplen la lista canónica de contraste AA", () => {
-    const cases: Array<[string, ThemeTokens]> = [];
+  it("todas las superficies admin cumplen la lista canónica de contraste AA y ExtraVars", () => {
+    const cases: Array<[string, AdminSurface, typeof MODES[number], ThemeTokens]> = [];
     for (const mode of MODES) {
       cases.push([
         `panel-admin/base-neutra/${mode}`,
+        "panel-admin",
+        mode,
         adminTheme(PANEL_BASE_ACCENT[mode], mode),
       ]);
       for (const theme of listImplementedThemes()) {
         cases.push([
           `panel-admin/${theme.id}/${mode}`,
+          "panel-admin",
+          mode,
           adminTheme(theme.defaultPrimaryColor, mode),
         ]);
       }
-      cases.push([`console/${mode}`, consoleTheme(mode)]);
-      cases.push([`commercial/${mode}`, commercialTheme(mode)]);
+      cases.push([`console/${mode}`, "console", mode, consoleTheme(mode)]);
+      cases.push([`commercial/${mode}`, "commercial", mode, commercialTheme(mode)]);
     }
 
-    for (const [label, tokens] of cases) {
+    for (const [label, surface, mode, tokens] of cases) {
       for (const rule of CONTRAST_RULES) {
         const ratio = contrastRatio(tokens[rule.fg], tokens[rule.bg]);
         expect(
@@ -195,6 +203,64 @@ describe("superficies de administración", () => {
           `${label} · ${rule.label} (${rule.fg} sobre ${rule.bg}) = ${ratio}:1`,
         ).toBeGreaterThanOrEqual(rule.min);
       }
+
+      const extra = resolveAdminExtraVars(surface, mode);
+      for (const rule of EXTRA_SURFACE_CONTRAST_RULES) {
+        const background = extra[rule.bgVar];
+        expect(isHexColor(background ?? ""), `${label} ${rule.bgVar}`).toBe(true);
+        const ratio = contrastRatio(tokens[rule.fg], background!);
+        expect(
+          ratio,
+          `${label} · ${rule.label} (${rule.fg} sobre ${rule.bgVar}) = ${ratio}:1`,
+        ).toBeGreaterThanOrEqual(rule.min);
+      }
     }
+  });
+
+  it("renderAdminCss emite ExtraVars explícitas en todas las superficies y modos", () => {
+    expect(ADMIN_EXTRA_VAR_KEYS).toEqual([
+      "--font-mono",
+      "--radius-card",
+      "--radius-button",
+      "--radius-input",
+      "--radius-search",
+      "--color-surface-container",
+      "--color-surface-container-high",
+      "--font-heading-weight",
+      "--tracking-heading",
+    ]);
+
+    for (const mode of MODES) {
+      const panelCases = [PANEL_BASE_ACCENT[mode], ...listImplementedThemes().map((t) => t.defaultPrimaryColor)];
+      for (const primaryColor of panelCases) {
+        const css = renderAdminCss({ surface: "panel-admin", mode, primaryColor });
+        for (const key of ADMIN_EXTRA_VAR_KEYS) {
+          expect(css, `panel-admin/${mode}/${key}`).toContain(`  ${key}: `);
+        }
+      }
+
+      for (const surface of ["console", "commercial"] as const) {
+        const css = renderAdminCss({ surface, mode });
+        for (const key of ADMIN_EXTRA_VAR_KEYS) {
+          expect(css, `${surface}/${mode}/${key}`).toContain(`  ${key}: `);
+        }
+      }
+    }
+
+    const panelDark = renderAdminCss({
+      surface: "panel-admin",
+      mode: "dark",
+      primaryColor: PANEL_BASE_ACCENT.dark,
+    });
+    const panelDarkVars = resolveAdminExtraVars("panel-admin", "dark");
+    const panelLightVars = resolveAdminExtraVars("panel-admin", "light");
+    expect(panelDark).not.toContain("oklch(95.5%");
+    expect(panelDark).not.toContain("oklch(94%");
+    expect(panelDarkVars["--color-surface-container"]).not.toBe(
+      panelLightVars["--color-surface-container"],
+    );
+    expect(panelDarkVars["--color-surface-container-high"]).not.toBe(
+      panelLightVars["--color-surface-container-high"],
+    );
   });
 });

@@ -116,8 +116,12 @@ describe("emisor único por tema", () => {
         defaultPrimaryColor: rose.defaultPrimaryColor,
         colorProfile: rose.colorProfile,
         fonts: rose.fontFamilies,
+        fontSlugs: rose.fontSlugs,
         highlights: rose.metadata.highlights,
-        styleVars: { "--hero-overlay": "red;} body{display:none" },
+        styleVars: {
+          ...rose.styleVars,
+          "--hero-overlay": "red;} body{display:none",
+        },
         modes: rose.modes,
       }),
     ).toThrow(/no permitidos/);

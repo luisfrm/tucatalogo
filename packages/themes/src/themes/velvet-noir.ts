@@ -1,4 +1,3 @@
-import type { ThemeDefinition } from "../types";
 import { defineTheme } from "./define-theme";
 
 /**
@@ -6,13 +5,14 @@ import { defineTheme } from "./define-theme";
  * Radios pequeños, bordes definidos y display de alto contraste
  * (Playfair Display) con Montserrat en el cuerpo.
  */
-export const velvetNoirTheme: ThemeDefinition = defineTheme({
+export const velvetNoirTheme = defineTheme({
   id: "velvet-noir",
   name: "Velvet Noir",
   description: "Lujo nocturno con acentos dorados y alto contraste.",
   defaultPrimaryColor: "#DFB86C",
   defaultPreviewMode: "dark",
   fonts: { heading: "Playfair Display", body: "Montserrat" },
+  fontSlugs: ["playfair-display", "montserrat"] as const,
   highlights: ["Acentos dorados", "Modo oscuro glam", "Display de alto contraste"],
   styleVars: {
     "--font-heading-weight": "600",

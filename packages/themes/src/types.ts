@@ -1,8 +1,9 @@
 import type { ColorMode } from "@tucatalogo/types";
 
 import type { ThemeColorProfile } from "./color";
+import type { FontSlug } from "./font-catalog";
 import type { ThemeId } from "./ids";
-import type { ThemeTokens } from "./tokens";
+import type { ThemeExtraVarKey, ThemeTokens } from "./tokens";
 
 /** Familias tipográficas del tema (sin la pila de fallback). */
 export interface ThemeFontFamilies {
@@ -11,8 +12,8 @@ export interface ThemeFontFamilies {
 }
 
 /** Metadata que consume el picker del registro (PLAN §10.3). */
-export interface ThemeMetadata {
-  id: ThemeId;
+export interface ThemeMetadata<Id extends string = ThemeId> {
+  id: Id;
   name: string;
   description: string;
   /** Color de marca por defecto del tema, `#RRGGBB`. */
@@ -36,8 +37,11 @@ export interface ThemeMetadata {
  */
 export type ThemeStyleVarValue = string | Readonly<Record<ColorMode, string>>;
 
-export interface ThemeDefinition {
-  id: ThemeId;
+/** Closed ExtraVars map requiring every canonical key defined in `THEME_EXTRA_VAR_KEYS`. */
+export type ThemeStyleVars = Readonly<Record<ThemeExtraVarKey, ThemeStyleVarValue>>;
+
+export interface ThemeDefinition<Id extends string = ThemeId> {
+  id: Id;
   name: string;
   description: string;
   /** Color de marca del cliente (puede requerir ajuste OKLCH para AA). */
@@ -46,10 +50,12 @@ export interface ThemeDefinition {
   /** Perfil del motor OKLCH: cómo se deriva el primario del cliente. */
   colorProfile: ThemeColorProfile;
   fontFamilies: ThemeFontFamilies;
+  /** Self-hosted font slugs used by this theme, derived into `THEME_FONT_SLUGS`. */
+  fontSlugs: readonly FontSlug[];
   /** Variables CSS aditivas de personalidad (peso, tracking, radios de tarjeta/botón, fondo de home). */
-  styleVars: Readonly<Record<string, ThemeStyleVarValue>>;
+  styleVars: ThemeStyleVars;
   /** Metadata del picker derivada del tema (misma fuente de verdad). */
-  metadata: ThemeMetadata;
+  metadata: ThemeMetadata<Id>;
 }
 
 /** Resuelve las ExtraVars del tema para un modo concreto (sin defaults silenciosos). */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { contrastRatio } from "../src/color";
+import { THEME_IDS } from "../src/ids";
 import { emitThemeCss, themeExtraVars } from "../src/injector";
 import { THEME_TOKEN_KEYS } from "../src/tokens";
 import { defineTheme } from "../src/themes/define-theme";
@@ -41,8 +42,8 @@ describe("gradiente de fondo de la home por tema (#10)", () => {
     const gradients = listImplementedThemes().flatMap((theme) =>
       MODES.map((mode) => themeExtraVars(theme.id, mode)["--bg-home"]),
     );
-    expect(gradients).toHaveLength(10);
-    expect(new Set(gradients).size).toBe(10);
+    expect(gradients).toHaveLength(THEME_IDS.length * MODES.length);
+    expect(new Set(gradients).size).toBe(THEME_IDS.length * MODES.length);
   });
 
   it("texto, texto secundario y enlaces cumplen AA sobre todos los stops en los 10 pares", () => {
@@ -75,6 +76,7 @@ describe("gradiente de fondo de la home por tema (#10)", () => {
       defaultPrimaryColor: rose.defaultPrimaryColor,
       colorProfile: rose.colorProfile,
       fonts: rose.fontFamilies,
+      fontSlugs: rose.fontSlugs,
       highlights: rose.metadata.highlights,
       modes: rose.modes,
     };
@@ -82,7 +84,10 @@ describe("gradiente de fondo de la home por tema (#10)", () => {
     expect(() =>
       defineTheme({
         ...base,
-        styleVars: { "--bg-home": { light: "linear-gradient(red, blue)", dark: "" } },
+        styleVars: {
+          ...rose.styleVars,
+          "--bg-home": { light: "linear-gradient(red, blue)", dark: "" },
+        },
       }),
     ).toThrow(/sin valor|vacío/i);
 
@@ -90,6 +95,7 @@ describe("gradiente de fondo de la home por tema (#10)", () => {
       defineTheme({
         ...base,
         styleVars: {
+          ...rose.styleVars,
           "--bg-home": {
             light: "red;} body{display:none",
             dark: "linear-gradient(red, blue)",
