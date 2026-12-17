@@ -871,7 +871,7 @@ Variables aditivas de personalidad (`--font-mono`, `--radius-card`, `--radius-bu
 | --- | --- | --- | --- | --- |
 | **Rosé** (default) | `#321F1A` | Cálido y editorial, paleta y radios del layout vitrina | 4/12/16/9999 px; tarjeta 8 px, botón pill; sombras difusas | Fraunces (títulos) + Overpass (cuerpo/UI) + Azeret Mono (mono) |
 | **Nude Studio** | Neutros cálidos | Minimal, editorial, elegante | Finos, casi sin sombra | Serif elegante en títulos |
-| **Velvet Noir** | Oscuro con acentos dorados | Glam, nocturno | Pequeños, bordes definidos | Display de alto contraste |
+| **Velvet Noir** | `#000000` (preview oscuro) | Monocromo editorial, alto contraste | 0/4/8/9999 px; tarjeta/input 2 px, botón/buscador pill | Playfair Display (títulos) + Raleway (cuerpo/UI) + Spline Sans Mono (mono) |
 | **Sol de Verano** | Vivos y cálidos | Alegre, juvenil | Muy grandes | Sans amigable, redondeada |
 | **Urban Slate** | Grises + azul pizarra | Masculino, sobrio | Mínimos, esquinas rectas | Sans geométrica, condensada en títulos |
 
@@ -940,7 +940,7 @@ Reglas transversales del storefront:
 - `font-display: swap`; preload solo de las variantes del primer viewport (las familias del tema activo).
 - Licencias OFL/compatibles documentadas junto a los archivos.
 - La selección final de familias se hace con `ui-ux-pro-max` y se cierra en F0/F4.
-- **Enmienda (decisión del dueño, issue #6):** Rosé usa las 3 familias del layout vitrina — Fraunces (títulos), Overpass (cuerpo/UI) y Azeret Mono (mono) —; la regla de máximo 2 familias queda en suspenso para Rosé y sigue vigente para los otros 4 temas (`--font-mono` de sistema). La marca (commercial/console) mantiene Fraunces + Figtree.
+- **Enmienda (decisión del dueño, issue #6):** Rosé usa las 3 familias del layout vitrina — Fraunces (títulos), Overpass (cuerpo/UI) y Azeret Mono (mono) — y Velvet Noir usa las 3 familias de los mockups velvet — Playfair Display (títulos), Raleway (cuerpo/UI) y Spline Sans Mono (mono) —; la regla de máximo 2 familias sigue vigente para los otros 3 temas (`--font-mono` de sistema). La marca (commercial/console) mantiene Fraunces + Figtree.
 
 ---
 

@@ -32,11 +32,13 @@ describe("fuentes self-hosted", () => {
     }
   });
 
-  it("Rosé usa 3 familias por decisión del dueño; el resto, como máximo 2", () => {
+  it("Rosé y Velvet Noir usan 3 familias; el resto, como máximo 2", () => {
     for (const themeId of THEME_IDS) {
       const slugs = THEME_FONT_SLUGS[themeId];
       if (themeId === "rose") {
         expect(slugs).toEqual(["fraunces", "overpass", "azeret-mono"]);
+      } else if (themeId === "velvet-noir") {
+        expect(slugs).toEqual(["playfair-display", "raleway", "spline-sans-mono"]);
       } else {
         expect(slugs).toHaveLength(2);
         expect(new Set(slugs).size).toBeLessThanOrEqual(2);
@@ -63,6 +65,15 @@ describe("fuentes self-hosted", () => {
     expect(css).toContain(`${FONT_BASE_PATH}/azeret-mono-latin.woff2`);
   });
 
+  it("emite Raleway y Spline Sans Mono con font-display: swap", () => {
+    const css = renderFontFaceCss({ families: ["raleway", "spline-sans-mono"] });
+    expect(css).toContain('font-family: "Raleway";');
+    expect(css).toContain('font-family: "Spline Sans Mono";');
+    expect(css).toContain("font-display: swap");
+    expect(css).toContain(`${FONT_BASE_PATH}/raleway-latin.woff2`);
+    expect(css).toContain(`${FONT_BASE_PATH}/spline-sans-mono-latin.woff2`);
+  });
+
   it("emite @font-face con font-display: swap y la ruta de assets", () => {
     const css = renderFontFaceCss({ families: ["fraunces", "figtree"] });
     expect(css).toContain('font-family: "Fraunces";');
@@ -86,6 +97,7 @@ describe("fuentes self-hosted", () => {
 
   it("deduplica familias y devuelve una sola entrada para Urban Slate", () => {
     expect(themeFontFiles("rose")).toHaveLength(3);
+    expect(themeFontFiles("velvet-noir")).toHaveLength(3);
     const urban = themeFontFiles("urban-slate");
     expect(urban).toHaveLength(1);
     expect(urban[0]?.family).toBe("Outfit");
@@ -99,14 +111,13 @@ describe("fuentes self-hosted", () => {
   });
 
   it("precarga solo las familias del tema activo", () => {
-    expect(themePreloadLinks("velvet-noir")).toContain(
-      'href="/fonts/playfair-display-latin.woff2"',
-    );
-    expect(themePreloadLinks("velvet-noir")).toContain(
-      'href="/fonts/montserrat-latin.woff2"',
-    );
-    expect(themePreloadLinks("velvet-noir")).not.toContain("fredoka");
-    expect(themePreloadLinks("velvet-noir")).toContain('crossorigin="anonymous"');
+    const velvetLinks = themePreloadLinks("velvet-noir");
+    expect(velvetLinks).toContain('href="/fonts/playfair-display-latin.woff2"');
+    expect(velvetLinks).toContain('href="/fonts/raleway-latin.woff2"');
+    expect(velvetLinks).toContain('href="/fonts/spline-sans-mono-latin.woff2"');
+    expect(velvetLinks).not.toContain("montserrat");
+    expect(velvetLinks).not.toContain("fredoka");
+    expect(velvetLinks).toContain('crossorigin="anonymous"');
   });
 
   it("registra la sustitución de marca con métricas derivadas de la webfont", () => {
