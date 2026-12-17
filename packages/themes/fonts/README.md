@@ -8,13 +8,13 @@ Nunca se carga Google Fonts en runtime: se sirven desde este directorio.
 | --- | --- | --- | --- | --- |
 | `rose` | Fraunces (`100 900`) | Overpass (`400 700`) | Azeret Mono (`400 500`) | `fraunces-latin.woff2`, `overpass-latin.woff2`, `azeret-mono-latin.woff2` |
 | `nude-studio` | Cormorant Garamond (`300 700`) | Inter (`100 900`) | sistema | `cormorant-garamond-latin.woff2`, `inter-latin.woff2` |
-| `velvet-noir` | Playfair Display (`400 900`) | Montserrat (`100 900`) | sistema | `playfair-display-latin.woff2`, `montserrat-latin.woff2` |
+| `velvet-noir` | Playfair Display (`400 900`) | Raleway (`400 700`) | Spline Sans Mono (`400 500`) | `playfair-display-latin.woff2`, `raleway-latin.woff2`, `spline-sans-mono-latin.woff2` |
 | `sol-de-verano` | Fredoka (`300 700`) | Nunito (`200 900`) | sistema | `fredoka-latin.woff2`, `nunito-latin.woff2` |
 | `urban-slate` | Outfit (`100 900`) | Outfit | sistema | `outfit-latin.woff2` |
 
-Total: 11 ficheros, ~407 KB. Rosé carga 3 familias (excepción decidida por el
-dueño en el issue #6); el resto, como máximo dos (Urban Slate, una). Figtree
-sigue disponible para la marca (commercial/console).
+Total: 12 ficheros, ~452 KB. Rosé y Velvet Noir cargan 3 familias; los otros 3
+temas, como máximo dos (Urban Slate, una). Figtree sigue disponible para la
+marca (commercial/console).
 
 ## Licencias
 
@@ -34,8 +34,8 @@ familia está en `licenses/<slug>-OFL.txt`, descargado del repositorio oficial
    `@tucatalogo/themes/fonts/<fichero>.woff2?url` (export `./fonts/*`).
 3. `themePreloadLinks(themeId)` devuelve los `<link rel="preload">` de las
    familias del tema (PLAN §9.6: solo lo que se usa en el primer viewport; 3 en
-   Rosé).
-4. Los `@font-face` de las **11** familias se pueden emitir una vez en un CSS
+   Rosé y Velvet Noir).
+4. Los `@font-face` de las **12** familias se pueden emitir una vez en un CSS
    global; el navegador solo descarga las que la página usa. Para el storefront,
    limitar a las del tema con `families` evita cualquier descarga extra.
 
@@ -86,6 +86,6 @@ pintado con Georgia de forma permanente en esa misma conexión.
 3. Apuntarla en `THEME_FONT_SLUGS` del tema y actualizar `fontFamilies` y los
    tokens `fontHeading` / `fontBody` de `src/themes/<tema>.ts`.
 
-Los tests de `test/fonts.test.ts` verifican que Rosé declare 3 familias,
-el resto como máximo dos, que todas existan en el registro y que el CSS lleve
-`font-display: swap` y la licencia.
+Los tests de `test/fonts.test.ts` verifican que Rosé y Velvet Noir declaren 3
+familias, el resto como máximo dos, que todas existan en el registro y que el
+CSS lleve `font-display: swap` y la licencia.

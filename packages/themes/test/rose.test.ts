@@ -117,11 +117,13 @@ describe("tema Rosé (paleta y tipografía del layout vitrina)", () => {
     );
   });
 
-  it("los otros 4 temas mantienen su stack mono de sistema y no cargan Azeret Mono", () => {
+  it("los otros 3 temas mantienen su stack mono de sistema y ninguno distinto de Rosé carga Azeret Mono ni Overpass", () => {
     for (const id of THEME_IDS) {
       const theme = getTheme(id);
       if (id === "rose") continue;
-      expect(theme.styleVars["--font-mono"], id).toBe(SYSTEM_MONO);
+      if (id !== "velvet-noir") {
+        expect(theme.styleVars["--font-mono"], id).toBe(SYSTEM_MONO);
+      }
       const slugs = themeFontFiles(id).map((font) => font.slug);
       expect(slugs, id).not.toContain("azeret-mono");
       expect(slugs, id).not.toContain("overpass");

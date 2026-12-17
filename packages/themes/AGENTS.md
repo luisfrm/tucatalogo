@@ -3,7 +3,7 @@
 Tokens, fuentes, metadata del picker y motor OKLCH. Lo consumen `apps/web` y `apps/commercial`.
 
 ## Temas de tienda (claro + oscuro)
-- **Rosé** (`#321F1A`, por defecto): paleta, tipografía y radios del layout vitrina (`layouts/vitrina/*.html`). **Nude Studio**: neutros cálidos, serif elegante. **Velvet Noir**: oscuro-glam con acentos dorados. **Sol de Verano**: vivo, radios grandes. **Urban Slate**: gris/pizarra, radios mínimos.
+- **Rosé** (`#321F1A`, por defecto): paleta, tipografía y radios del layout vitrina (`layouts/vitrina/*.html`). **Nude Studio**: neutros cálidos, serif elegante. **Velvet Noir** (`#000000`, preview oscuro): monocromo editorial en blanco y negro de alto contraste. **Sol de Verano**: vivo, radios grandes. **Urban Slate**: gris/pizarra, radios mínimos.
 - Mismo layout y grilla en todos; cambian paleta, tipografías, radios, bordes, sombras, botones y tarjetas.
 - Todos definen el mismo set de tokens semánticos (`--color-*`, `--font-*`, `--radius-*`, `--border-width`, `--shadow-*`). Ninguna variante usa hex directos.
 - El color lo lleva el tema y no es customizable por tienda (decisión del dueño, issue #6); `store.primary_color` legado no se lee.
@@ -26,6 +26,6 @@ Tokens, fuentes, metadata del picker y motor OKLCH. Lo consumen `apps/web` y `ap
 
 ## Reglas
 - Contraste verificado por script con **una única lista canónica** de reglas AA en todos los pares tema/modo (`THEME_IDS` × claro/oscuro) y en las superficies admin (`panel-admin` con los acentos de `THEME_IDS` y `PANEL_BASE_ACCENT`, `console` y `commercial`) en claro y oscuro, incluyendo el borde de foco `--color-primary` (≥3:1 sobre `surface` y `bg`). La misma lista incluye las reglas de la home linktree (`text`, `textMuted` y `primary` sobre todos los stops hex de `--bg-home`) y las de las superficies ExtraVar (`text` y `textMuted` sobre `--color-surface-container` y `--color-surface-container-high`) tanto en temas de tienda como en las tres superficies admin claro/oscuro.
-- Fuentes: **3 familias autorizadas para Rosé por decisión del dueño** (issue #6): Fraunces (títulos), Overpass (cuerpo/UI) y Azeret Mono (mono), `font-display: swap`, preload solo de lo que se usa en el primer viewport. El resto de temas mantiene máximo 2 familias y su `--font-mono` de sistema. La marca (commercial/console) mantiene Fraunces + Figtree.
+- Fuentes: **Rosé** (Fraunces, Overpass y Azeret Mono) y **Velvet Noir** (Playfair Display, Raleway y Spline Sans Mono) cargan 3 familias, `font-display: swap`, preload solo de lo que se usa en el primer viewport. Los otros 3 temas mantienen máximo 2 familias y su `--font-mono` de sistema. La marca (commercial/console) mantiene Fraunces + Figtree.
 - Ningún componente de `packages/ui` ni de las apps introduce hex directos de temas; los swatches del picker salen de la metadata.
 - Afina los temas con la skill `ui-ux-pro-max` (verificada en `skills-lock.json`).

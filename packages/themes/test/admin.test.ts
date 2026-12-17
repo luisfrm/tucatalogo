@@ -91,7 +91,7 @@ describe("superficies de administración", () => {
     expect(tokens.fontHeading).toContain("system-ui");
     expect(tokens.fontBody).toContain("system-ui");
     expect(tokens.fontHeading).not.toMatch(
-      /Fraunces|Overpass|Azeret|Playfair|Fredoka|Outfit/,
+      /Fraunces|Overpass|Azeret|Playfair|Raleway|Spline|Fredoka|Outfit/,
     );
   });
 
