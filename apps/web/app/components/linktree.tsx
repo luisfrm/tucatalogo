@@ -51,7 +51,7 @@ export function Linktree({ store, links, siteId }: LinktreeProps) {
             alt=""
             width={96}
             height={96}
-            className="size-24 shrink-0 rounded-full border-[length:var(--border-width)] border-border object-cover shadow-[var(--shadow-md)]"
+            className="size-24 shrink-0 rounded-full object-cover shadow-[var(--shadow-md)]"
           />
         ) : null}
 

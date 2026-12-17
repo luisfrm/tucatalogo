@@ -197,7 +197,7 @@ export function StorefrontShell({
                   alt=""
                   width={40}
                   height={40}
-                  className="size-9 shrink-0 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border object-cover sm:size-10"
+                  className="size-9 shrink-0 rounded-[var(--radius-md)] object-cover sm:size-10"
                 />
               ) : null}
               <span className="truncate font-heading text-lg font-semibold leading-tight tracking-[var(--tracking-heading,normal)]">
@@ -276,7 +276,7 @@ export function StorefrontShell({
                   alt=""
                   width={40}
                   height={40}
-                  className="size-10 shrink-0 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border object-cover"
+                  className="size-10 shrink-0 rounded-[var(--radius-md)] object-cover"
                 />
               ) : null}
               <p className="font-heading text-base font-semibold text-text">{store.name}</p>
