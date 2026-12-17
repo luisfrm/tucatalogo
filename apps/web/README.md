@@ -204,8 +204,8 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   120 ms (`DEFAULT_NAVIGATION_DELAY_MS`), SSR-safe y sin duración mínima; no se
   reinicia si cambia el destino a mitad de la navegación.
 - `resolveNavigationFlags` excluye `submitting`, el POST same-route con
-  revalidación y `useFetcher` (esos flujos mantienen el `Button loading`/
-  `PanelToast`). Incluye GET cross-route y same-route y el POST que redirige a
+  revalidación y `useFetcher` (esos flujos mantienen el `Button loading`/toast de
+  Sonner). Incluye GET cross-route y same-route y el POST que redirige a
   otra ruta.
 - Cross-route: `NavigationPendingContent` muestra el skeleton del pathname
   destino (catálogo, producto, listado/formulario/dashboard del panel o genérico
@@ -258,11 +258,20 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   (guard `test/navigation-hygiene.test.ts`).
 - Actions del panel: `{ok:true,...}`/`{ok:false,code,fieldErrors?}` o
   `redirect` canónico; mutaciones no navegantes con `useFetcher`/`fetcher.Form`,
-  revalidación y aviso único (`PanelToast` + `useMutationFeedback` /
-  `useLatestPanelFeedback`) sin `?ok=` en la URL. Copy en español por
+  revalidación y aviso único con toast de Sonner (`useMutationFeedback` /
+  `useLatestPanelFeedback` y un solo `PanelToaster` montado en `PanelShell`) sin
+  `?ok=` en la URL. `PanelFlash` (`?ok=`) y la validación inline
+  (`PanelAlert`/`fieldErrors`) se quedan inline; los errores con `fieldErrors`
+  no disparan toast cuando la pantalla pinta esos campos (`fieldErrorsPainted`;
+  los consumidores que no los pintan pasan `false` para no suprimir el toast) y
+  `product-form`/`settings-form` lo suprimen con `showInlineError`. El toaster es SSR-safe (`useState(false)` + `useEffect`),
+  solo panel, con tokens del panel, etiquetas en español, arriba-derecha,
+  `z-[70]` sobre `Dialog` (`z-50`) y `NavigationProgress` (`z-[60]`),
+  `prefers-reduced-motion` y `pointer-events` normal; ids estables por
+  tono+texto y `visibleToasts={1}` evitan apilado. Copy en español por
   `code`/`reason` desde el mapa único de `@tucatalogo/shared`
-  (`src/libs/error-copy.ts`); `app/lib/panel-feedback.ts` conserva hooks y
-  contrato (nunca `error.message` crudo).
+  (`src/libs/error-copy.ts`); `app/lib/panel-feedback.ts` conserva hooks,
+  contrato y lógica pura `{tone,message,id}` (nunca `error.message` crudo).
 - `ErrorBoundary` común `RouteErrorView`: copy fijo 404/503/genérico y
   diagnóstico (con `requestId`) solo en logs; 404 sin log. Tests de actions con
   `actionRequest` de `@tucatalogo/shared/testing`.

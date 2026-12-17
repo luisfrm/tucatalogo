@@ -2,12 +2,17 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import panelFeedbackSource from "../app/lib/panel-feedback.ts?raw";
+
 import {
   isInfrastructureFailure,
   mutationFeedbackFor,
   panelErrorCopy,
   panelSuccessCopy,
+  panelToastFor,
+  panelToastId,
   selectLatestFeedbackSource,
+  toastForFeedback,
   useMutationFeedback,
   type PanelActionData,
 } from "../app/lib/panel-feedback";
@@ -133,6 +138,88 @@ describe("copy de feedback del panel por code", () => {
     reverse = selectLatestFeedbackSource(reverse, secondActionError, fetcherSuccess);
     expect(reverse.data).toBe(secondActionError);
     expect(mutationFeedbackFor(reverse.data).tone).toBe("danger");
+  });
+});
+
+describe("toast de Sonner del panel (#101)", () => {
+  it("éxito por code dispara toast.success con el copy del mapa y un id estable", () => {
+    const toast = panelToastFor({ ok: true, code: "product-created" });
+
+    expect(toast).toMatchObject({ tone: "success", message: "Producto creado." });
+    expect(toast?.id).toBeTruthy();
+    expect(panelToastFor({ ok: true, code: "product-created" })?.id).toBe(toast?.id);
+    expect(panelToastFor({ ok: true, code: "product-updated" })?.id).not.toBe(toast?.id);
+  });
+
+  it("dos respuestas consecutivas con el mismo texto comparten id (se reemplazan, sin apilado)", () => {
+    const first = panelToastFor({ ok: true, code: "product-status" });
+    const second = panelToastFor({ ok: true, code: "product-status" });
+
+    expect(first).toEqual(second);
+    expect(panelToastId("success", "Visibilidad del producto actualizada.")).toBe(first?.id);
+  });
+
+  it("error sin fieldErrors muestra toast.error con panelErrorCopy y nunca data.message", () => {
+    const toast = panelToastFor({
+      ok: false,
+      code: "SERVICE_UNAVAILABLE",
+      status: 503,
+      message: "mensaje crudo del servidor",
+    } as PanelActionData);
+
+    expect(toast).toMatchObject({
+      tone: "danger",
+      message: panelErrorCopy("SERVICE_UNAVAILABLE"),
+    });
+    expect(toast?.message).not.toContain("mensaje crudo");
+  });
+
+  it("error de validación con fieldErrors NO dispara toast (sigue inline)", () => {
+    expect(
+      panelToastFor({
+        ok: false,
+        code: "VALIDATION_ERROR",
+        status: 400,
+        fieldErrors: { slug: "Ese slug ya está ocupado." },
+      }),
+    ).toBeNull();
+  });
+
+  it("si el consumidor no pinta fieldErrors, el toast no se suprime", () => {
+    const data: PanelActionData = {
+      ok: false,
+      intent: "create-hero",
+      code: "HERO_CTA_INCOMPLETE",
+      status: 400,
+      fieldErrors: { ctaUrl: "El botón necesita texto y enlace, o ninguno de los dos." },
+    };
+    expect(panelToastFor(data)).toBeNull();
+    expect(panelToastFor(data, { fieldErrorsPainted: false })).toMatchObject({
+      tone: "danger",
+      message: panelErrorCopy("HERO_CTA_INCOMPLETE"),
+    });
+  });
+
+  it("respeta la supresión (product-form/settings-form con showInlineError)", () => {
+    const success = mutationFeedbackFor({ ok: true, code: "store-saved" });
+    expect(toastForFeedback(success)).toMatchObject({ tone: "success", message: "Datos de la tienda guardados." });
+    expect(toastForFeedback(success, { suppress: true })).toBeNull();
+    expect(panelToastFor({ ok: true, code: "store-saved" }, { suppressToast: true })).toBeNull();
+  });
+
+  it("sin respuesta o sin copy no hay toast", () => {
+    expect(panelToastFor(undefined)).toBeNull();
+    expect(panelToastFor({ ok: true, message: "crudo" })).toBeNull();
+  });
+
+  it("el disparo usa toast.success/toast.error de Sonner y se hace una vez por respuesta", () => {
+    expect(panelFeedbackSource).toContain('from "sonner"');
+    expect(panelFeedbackSource).toContain("toast.success(");
+    expect(panelFeedbackSource).toContain("toast.error(");
+    expect(panelFeedbackSource).toContain("data === seen.current");
+    expect(panelFeedbackSource).toContain("suppressToast");
+    expect(panelFeedbackSource).not.toContain("export function PanelToast");
+    expect(panelFeedbackSource).not.toContain("<PanelToast");
   });
 });
 

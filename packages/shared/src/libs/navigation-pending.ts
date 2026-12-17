@@ -20,7 +20,7 @@ export interface NavigationFlags {
  * Decide si una navegación merece feedback (#32).
  *
  * - `submitting` y el POST same-route (revalidación) no disparan barra/skeleton:
- *   el feedback lo da el `Button loading`/`PanelToast`.
+ *   el feedback lo da el `Button loading`/toast de Sonner.
  * - GET (o Link/useNavigate sin formMethod) cross-route y same-route sí.
  * - POST que redirige a otra ruta también (isRouteChange).
  * - `showPending` solo se enciende cuando `isNavigating` y el delay venció;

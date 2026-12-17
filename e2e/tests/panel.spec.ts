@@ -142,7 +142,7 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
       await page.locator("#product-image-file").setInputFiles(fixture);
       await page.locator("#product-image-alt").fill(`Sandalias de prueba ${index}`);
       await page.getByRole("button", { name: "Subir imagen", exact: true }).click();
-      await expect(page.getByRole("status").filter({ hasText: "Imagen añadida" })).toBeVisible({
+      await expect(page.getByText(/Imagen añadida/)).toBeVisible({
         timeout: 60_000,
       });
       // Alta de imagen: se limpian archivo, preview y el alt vuelve al nombre del producto.
@@ -166,7 +166,7 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await page.locator("#product-image-file").setInputFiles(secondFixture);
     await page.locator("#product-image-alt").fill("Producto dos");
     await page.getByRole("button", { name: "Subir imagen", exact: true }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Imagen añadida" })).toBeVisible({
+    await expect(page.getByText(/Imagen añadida/)).toBeVisible({
       timeout: 60_000,
     });
   });
@@ -267,7 +267,7 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
       await page.locator("#hero-title").fill(`Colección E2E ${index}`);
       await page.locator("#hero-subtitle").fill("Sandalias hechas a mano");
       await page.getByRole("button", { name: "Añadir slide" }).click();
-      await expect(page.getByRole("status").filter({ hasText: "Slide añadido" })).toBeVisible({
+      await expect(page.getByText(/Slide añadido al hero/)).toBeVisible({
         timeout: 60_000,
       });
       // Alta de slide: textos vacíos, inputs file nativos limpios y sin previews.

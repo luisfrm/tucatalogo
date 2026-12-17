@@ -239,36 +239,6 @@ export function PanelFlash({ message }: { message: string | null }) {
   );
 }
 
-/** Aviso accesible único por respuesta de una mutación (toast inline). */
-export function PanelToast({
-  tone = "success",
-  message,
-}: {
-  tone?: "success" | "danger";
-  message: string | null;
-}) {
-  if (!message) return null;
-  return (
-    <div
-      role={tone === "danger" ? "alert" : "status"}
-      aria-live="polite"
-      className={cn(
-        "rounded-[var(--radius-md)] border-[length:var(--border-width)] bg-surface px-3 py-2 text-sm text-text",
-        tone === "danger" ? "border-danger/50" : "border-success/50",
-      )}
-    >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "mr-1.5 inline-block size-2 rounded-full align-middle",
-          tone === "danger" ? "bg-danger" : "bg-success",
-        )}
-      />
-      {message}
-    </div>
-  );
-}
-
 export function PanelPagination({
   page,
   pageSize,

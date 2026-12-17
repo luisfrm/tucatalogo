@@ -18,7 +18,7 @@ import {
 } from "~/lib/panel-feedback";
 import { formatStorePrice } from "~/lib/price";
 
-import { Field, PanelAlert, PanelToast } from "./panel-ui";
+import { Field, PanelAlert } from "./panel-ui";
 
 export interface ProductCreateFormResetSetters<T extends { previewUrl: string }> {
   setName: (value: string) => void;
@@ -114,7 +114,18 @@ export function ProductForm({
   const navigation = useNavigation();
   const editFetcher = useFetcher<PanelActionData>();
   const activeActionData = mode === "edit" ? editFetcher.data : actionData;
-  const feedback = useMutationFeedback(activeActionData);
+  const showError =
+    activeActionData &&
+    activeActionData.ok === false &&
+    activeActionData.intent === `product-${mode}`;
+  const fieldErrors = showError ? activeActionData.fieldErrors ?? {} : {};
+  const actionError = showError
+    ? panelErrorCopy(activeActionData.code, activeActionData.reason)
+    : null;
+  const showInlineError = Boolean(showError && actionError);
+  useMutationFeedback(activeActionData, {
+    suppressToast: showInlineError,
+  });
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(product?.name ?? "");
   const [slug, setSlug] = useState(product?.slug ?? "");
@@ -258,15 +269,6 @@ export function ProductForm({
     [price, currencyOrDefault],
   );
   const effectiveSlug = slugTouched ? slug : slugifyCatalogName(name);
-  const showError =
-    activeActionData &&
-    activeActionData.ok === false &&
-    activeActionData.intent === `product-${mode}`;
-  const fieldErrors = showError ? activeActionData.fieldErrors ?? {} : {};
-  const actionError = showError
-    ? panelErrorCopy(activeActionData.code, activeActionData.reason)
-    : null;
-  const showInlineError = Boolean(showError && actionError);
   const clientPriceError =
     !parsedPrice.ok &&
     shouldShowPriceClientError({
@@ -286,9 +288,6 @@ export function ProductForm({
   };
   const formContent = (
     <>
-      {feedback.message && !showInlineError ? (
-        <PanelToast tone={feedback.tone} message={feedback.message} />
-      ) : null}
       <input type="hidden" name="intent" value={mode === "create" ? "create" : "update"} />
 
       {showError && actionError ? (

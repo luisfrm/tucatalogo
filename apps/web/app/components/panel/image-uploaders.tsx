@@ -17,7 +17,7 @@ import {
 } from "~/lib/panel-feedback";
 import { isCreateSuccess } from "~/lib/panel-form-reset";
 
-import { Field, FormError, PanelAlert, PanelToast } from "./panel-ui";
+import { Field, FormError, PanelAlert } from "./panel-ui";
 
 /**
  * Subida de imágenes con normalización **en el navegador** antes de enviar el
@@ -57,7 +57,11 @@ export function ProductImageUploader({
   maxImages: number;
 }) {
   const fetcher = useFetcher<PanelActionData>();
-  const feedback = useMutationFeedback(fetcher.data);
+  const rawFieldErrors =
+    fetcher.data && !fetcher.data.ok ? fetcher.data.fieldErrors ?? {} : {};
+  const feedback = useMutationFeedback(fetcher.data, {
+    fieldErrorsPainted: Object.keys(rawFieldErrors).every((key) => key === "alt"),
+  });
   const inputRef = useRef<HTMLInputElement>(null);
   const initialAltRef = useRef(productName);
   const [file, setFile] = useState<File | null>(null);
@@ -199,14 +203,18 @@ export function ProductImageUploader({
       </div>
 
       {error ? <FormError message={error} /> : null}
-      {feedback.message ? <PanelToast tone={feedback.tone} message={feedback.message} /> : null}
     </form>
   );
 }
 
 export function LogoUploader({ currentLogoUrl }: { currentLogoUrl: string | null }) {
   const fetcher = useFetcher<PanelActionData>();
-  const feedback = useMutationFeedback(fetcher.data);
+  const rawFieldErrors =
+    fetcher.data && !fetcher.data.ok ? fetcher.data.fieldErrors ?? {} : {};
+  const logoFieldKeys = new Set(["logo", "favicon", "appleTouchIcon"]);
+  const feedback = useMutationFeedback(fetcher.data, {
+    fieldErrorsPainted: Object.keys(rawFieldErrors).every((key) => logoFieldKeys.has(key)),
+  });
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [phase, setPhase] = useState<"idle" | "optimizing" | "uploading">("idle");
@@ -255,11 +263,6 @@ export function LogoUploader({ currentLogoUrl }: { currentLogoUrl: string | null
       setPhase("idle");
     }
   }
-
-  const fieldError =
-    feedback.fieldErrors.logo ??
-    feedback.fieldErrors.favicon ??
-    feedback.fieldErrors.appleTouchIcon;
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3" encType="multipart/form-data">
@@ -311,8 +314,9 @@ export function LogoUploader({ currentLogoUrl }: { currentLogoUrl: string | null
       </div>
 
       {error ? <FormError message={error} /> : null}
-      {fieldError ? <FormError message={fieldError} /> : null}
-      {feedback.message ? <PanelToast tone={feedback.tone} message={feedback.message} /> : null}
+      {Object.entries(feedback.fieldErrors).map(([field, message]) => (
+        <FormError key={field} message={message} />
+      ))}
     </form>
   );
 }
@@ -434,7 +438,15 @@ export function HeroCreateForm({
   defaults: { title: string; subtitle: string; ctaLabel: string; ctaUrl: string };
 }) {
   const fetcher = useFetcher<PanelActionData>();
-  const feedback = useMutationFeedback(fetcher.data);
+  const rawFieldErrors =
+    fetcher.data && !fetcher.data.ok ? fetcher.data.fieldErrors ?? {} : {};
+  const heroCreateFieldKeys = new Set(["title", "subtitle", "ctaLabel", "ctaUrl"]);
+  const feedback = useMutationFeedback(fetcher.data, {
+    fieldErrorsPainted: Object.keys(rawFieldErrors).every((key) =>
+      heroCreateFieldKeys.has(key),
+    ),
+  });
+  const fieldErrors = feedback.fieldErrors;
   const [title, setTitle] = useState(defaults.title);
   const [subtitle, setSubtitle] = useState(defaults.subtitle);
   const [ctaLabel, setCtaLabel] = useState(defaults.ctaLabel);
@@ -490,35 +502,50 @@ export function HeroCreateForm({
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field id="hero-title" label="Título" hint="Máximo 120 caracteres.">
+        <Field id="hero-title" label="Título" hint="Máximo 120 caracteres." error={fieldErrors.title}>
           <input
             id="hero-title"
             name="title"
             value={title}
             maxLength={120}
             disabled={busy}
+            aria-invalid={Boolean(fieldErrors.title) || undefined}
+            aria-describedby={fieldErrors.title ? "hero-title-error" : "hero-title-hint"}
             onChange={(event) => setTitle(event.currentTarget.value)}
             className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
           />
         </Field>
-        <Field id="hero-subtitle" label="Subtítulo" hint="Máximo 200 caracteres.">
+        <Field id="hero-subtitle" label="Subtítulo" hint="Máximo 200 caracteres." error={fieldErrors.subtitle}>
           <input
             id="hero-subtitle"
             name="subtitle"
             value={subtitle}
             maxLength={200}
             disabled={busy}
+            aria-invalid={Boolean(fieldErrors.subtitle) || undefined}
+            aria-describedby={
+              fieldErrors.subtitle ? "hero-subtitle-error" : "hero-subtitle-hint"
+            }
             onChange={(event) => setSubtitle(event.currentTarget.value)}
             className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
           />
         </Field>
-        <Field id="hero-cta-label" label="Texto del botón" hint="Si lo dejas vacío, no hay botón.">
+        <Field
+          id="hero-cta-label"
+          label="Texto del botón"
+          hint="Si lo dejas vacío, no hay botón."
+          error={fieldErrors.ctaLabel}
+        >
           <input
             id="hero-cta-label"
             name="ctaLabel"
             value={ctaLabel}
             maxLength={40}
             disabled={busy}
+            aria-invalid={Boolean(fieldErrors.ctaLabel) || undefined}
+            aria-describedby={
+              fieldErrors.ctaLabel ? "hero-cta-label-error" : "hero-cta-label-hint"
+            }
             onChange={(event) => setCtaLabel(event.currentTarget.value)}
             className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
           />
@@ -527,6 +554,7 @@ export function HeroCreateForm({
           id="hero-cta-url"
           label="Enlace del botón"
           hint="https://… o una ruta interna que empiece por /."
+          error={fieldErrors.ctaUrl}
         >
           <input
             id="hero-cta-url"
@@ -534,6 +562,10 @@ export function HeroCreateForm({
             value={ctaUrl}
             maxLength={500}
             disabled={busy}
+            aria-invalid={Boolean(fieldErrors.ctaUrl) || undefined}
+            aria-describedby={
+              fieldErrors.ctaUrl ? "hero-cta-url-error" : "hero-cta-url-hint"
+            }
             onChange={(event) => setCtaUrl(event.currentTarget.value)}
             className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
           />
@@ -563,7 +595,6 @@ export function HeroCreateForm({
       </div>
 
       {hero.error ? <FormError message={hero.error} /> : null}
-      {feedback.message ? <PanelToast tone={feedback.tone} message={feedback.message} /> : null}
     </form>
   );
 }
@@ -571,7 +602,7 @@ export function HeroCreateForm({
 /** Reemplazo de las dos variantes de un slide existente. */
 export function HeroImagesForm({ slideId }: { slideId: string }) {
   const fetcher = useFetcher<PanelActionData>();
-  const feedback = useMutationFeedback(fetcher.data);
+  useMutationFeedback(fetcher.data, { fieldErrorsPainted: false });
   const hero = useHeroNormalization();
   const busy = hero.phase !== "idle" || fetcher.state !== "idle";
 
@@ -619,7 +650,6 @@ export function HeroImagesForm({ slideId }: { slideId: string }) {
         ) : null}
       </div>
       {hero.error ? <FormError message={hero.error} /> : null}
-      {feedback.message ? <PanelToast tone={feedback.tone} message={feedback.message} /> : null}
     </form>
   );
 }

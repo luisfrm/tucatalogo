@@ -29,7 +29,6 @@ import {
   PanelEmpty,
   PanelFlash,
   PanelPageHeader,
-  PanelToast,
   StatusBadge,
 } from "~/components/panel/panel-ui";
 import {
@@ -280,7 +279,11 @@ function ImageRow({
   pending: boolean;
 }) {
   const fetcher = useFetcher<PanelActionData>();
-  const feedback = useMutationFeedback(fetcher.data);
+  const rawFieldErrors =
+    fetcher.data && !fetcher.data.ok ? fetcher.data.fieldErrors ?? {} : {};
+  const feedback = useMutationFeedback(fetcher.data, {
+    fieldErrorsPainted: Object.keys(rawFieldErrors).every((key) => key === "alt"),
+  });
   const pendingAction = pending || fetcher.state !== "idle";
   return (
     <li className="flex flex-col gap-2 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border bg-surface p-2">
@@ -379,7 +382,6 @@ function ImageRow({
           </div>
         </details>
       </div>
-      {feedback.message ? <PanelToast tone={feedback.tone} message={feedback.message} /> : null}
     </li>
   );
 }
@@ -388,7 +390,10 @@ export default function PanelProductEdit({ loaderData }: Route.ComponentProps) {
   const actionData = useActionData<typeof action>() as PanelActionData | undefined;
   const navigation = useNavigation();
   const fetcher = useFetcher<PanelActionData>();
-  const feedback = useLatestPanelFeedback(actionData, fetcher.data);
+  // Los `fieldErrors` de la página solo se pintan en sr-only; si llegan, el toast no se suprime.
+  const feedback = useLatestPanelFeedback(actionData, fetcher.data, {
+    fieldErrorsPainted: false,
+  });
   const product = loaderData.product;
   const images = product.images;
   const pending = navigation.state === "submitting" || fetcher.state !== "idle";
@@ -420,7 +425,6 @@ export default function PanelProductEdit({ loaderData }: Route.ComponentProps) {
       />
 
       <PanelFlash message={loaderData.flash} />
-      <PanelToast tone={feedback.tone} message={feedback.message} />
 
       <PanelCard>
         <h2 className="font-heading text-base font-semibold">Datos del producto</h2>
