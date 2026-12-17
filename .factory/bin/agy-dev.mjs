@@ -2,7 +2,7 @@
 //
 //   node .factory/bin/agy-dev.mjs run    --tarea <t> --ronda <n> --ruta <carpeta> --texto <archivo> [--sin-esperar si]
 //   node .factory/bin/agy-dev.mjs wait   --tarea <t> --ronda <n> [--max <segundos>]
-//   node .factory/bin/agy-dev.mjs pr     --tarea <t> --base <rama> --title "<título>" --body-file <archivo> [--aceptar <archivo,...>]
+//   node .factory/bin/agy-dev.mjs pr     --tarea <t> --base <rama> --title "<título>" --body-file <archivo> [--aceptar <archivo,...>] [--metricas <archivo>]
 //   node .factory/bin/agy-dev.mjs estado --tarea <t>
 //
 // run    lanza agy en la carpeta de la tarea (la principal o su worktree), espera a que termine y muestra su
@@ -239,15 +239,35 @@ function pr() {
   const view = gh("pr", "view", rama, "--json", "number,url,state");
   let info = null;
   try { info = view.status === 0 ? JSON.parse(view.stdout) : null; } catch { info = null; }
+  let number;
   if (info && info.state === "OPEN") {
     const e = gh("pr", "edit", String(info.number), "--title", title, "--body-file", body);
     if (e.status !== 0) fail(`no se pudo actualizar la PR #${info.number}:\n${(e.stderr || e.stdout).trim()}`);
     console.log(`PR actualizada: ${info.url}`);
-    return;
+    number = info.number;
+  } else {
+    const c = gh("pr", "create", "--base", base, "--title", title, "--body-file", body);
+    if (c.status !== 0) fail(`no se pudo crear la PR:\n${(c.stderr || c.stdout).trim()}`);
+    const url = c.stdout.trim().split(/\r?\n/).pop();
+    console.log(`PR creada: ${url}`);
+    number = Number((url.match(/\/pull\/(\d+)/) || [])[1]);
   }
-  const c = gh("pr", "create", "--base", base, "--title", title, "--body-file", body);
-  if (c.status !== 0) fail(`no se pudo crear la PR:\n${(c.stderr || c.stdout).trim()}`);
-  console.log(`PR creada: ${c.stdout.trim().split(/\r?\n/).pop()}`);
+  if (opt.metricas) publishMetrics(t, meta, number, path.resolve(ROOT, opt.metricas), gh);
+}
+
+// Comentario de métricas: el bloque que dio el orquestador, con los tokens de agy sumados. Una sola vez por PR.
+function publishMetrics(t, meta, number, file, gh) {
+  if (!number) { console.log("Aviso: no sé el número de la PR; no publico las métricas."); return; }
+  if (meta.metricas_publicadas === number) { console.log("Las métricas de esta PR ya estaban publicadas."); return; }
+  if (!fs.existsSync(file)) fail(`no existe ${file}`);
+  let tokens = 0;
+  for (const r of meta.rondas) { try { tokens += JSON.parse(fs.readFileSync(files(t, r).out, "utf8").trim().split(/\r?\n/).pop()).usage?.total_tokens || 0; } catch { /* ronda sin respuesta */ } }
+  const text = fs.readFileSync(file, "utf8").replace(/"tokens":\s*null/, `"tokens":${tokens || "null"}`);
+  fs.writeFileSync(file, text);
+  const r = gh("pr", "comment", String(number), "--body-file", file);
+  if (r.status !== 0) { console.log(`Aviso: no se pudieron publicar las métricas:\n${(r.stderr || r.stdout).trim()}`); return; }
+  meta.metricas_publicadas = number; writeMeta(t, meta);
+  console.log(`Métricas publicadas en la PR #${number}${tokens ? ` (tokens de agy: ${tokens})` : ""}.`);
 }
 
 // ---------- estado ----------

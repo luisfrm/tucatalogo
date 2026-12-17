@@ -56,7 +56,13 @@ La carpeta principal es un recurso único: solo la usa una sesión a la vez (dev
 2. **Directo:** comprueba que la carpeta principal está libre (`sesiones.md`) y limpia (`git status --porcelain` vacío); si no, pregunta al dueño. Luego `git switch -c <rama> <base>`.
    **Paralelo:** `git worktree add -b <rama> <dir_worktrees>/<tarea>-<slug> <base>`; comprueba con `git -C <ruta> branch --show-current`. `<dir_worktrees>` es el del perfil y está **fuera del proyecto**. Nunca crees un worktree dentro del proyecto (ni en `.factory/`): el IDE, vitest, eslint y la búsqueda lo verían como código. Si crearlo fuera falla o te pide un permiso que no tienes, para y dímelo; no pruebes otra ruta.
 3. Escribe `.factory/state/dispatch/<tarea>.md` con `plantilla-encargo.md` (modo, ruta, rama, base y entrega).
-4. Agente: `dev` por defecto; `dev-pro` si cruza varios módulos, es `risk:critical` o `dev` falló dos rondas.
+4. Agente, con `.factory/reparto.md`:
+   - Si el dueño lo indicó (`--dev`, `--pro`, `--agy` o "que lo haga X"), ese, sin más.
+   - Si no, calcula el nivel de complejidad con las señales de `reparto.md` y el mapa de `explore`, y aplica sus reglas fijas y sus niveles. Nunca eliges `dev-agy` solo: si el nivel lo sugiere, propónlo en una línea y espera respuesta.
+   - Si el issue tiene etiqueta `complejidad:*` y tu cálculo da otro nivel, cambia la etiqueta (`gh issue edit <n> --remove-label … --add-label …`) y dilo.
+   - Di siempre por qué: `#21 → dev-pro (media: esquema + 2 áreas)`.
+   - Sin `reparto.md`: `dev` por defecto; `dev-pro` si cruza varios módulos, es `risk:critical` o `dev` falló dos rondas.
+   - Anota el modelo exacto del agente (`references/metricas.md`) en el encargo y en su fila de `sesiones.md`.
    `dev-agy` solo si el dueño lo pide (`--agy`) o acepta tu propuesta para una tarea muy pesada. Mismo encargo y mismo flujo; tarda más.
 5. Lanza el subagente con el CONTENIDO COMPLETO del encargo como prompt.
 6. Anota en `sesiones.md` (una fila por sesión, ver `registro.md`) y en el issue: `factory:in-progress` y un comentario con modo, rama y entrega.
@@ -81,7 +87,8 @@ La carpeta principal es un recurso único: solo la usa una sesión a la vez (dev
 
 ## 5. Verificación antes de entregar
 
-- **Directo:** el dev ya ejecutó suite, migraciones locales y e2e. Compruébalo en su informe; si faltan, continúa su sesión para que los ejecute.
+- **Directo:** el dev ya ejecutó suite, migraciones locales y e2e. Compruébalo en su informe; si faltan, continúa su sesión para que los ejecute. Con `dev-agy`, si el informe de agy no las trae o salieron bloqueadas, no se las pidas al puente (no ejecuta nada): lanza `integrator` en modo **verificar** con la rama, en la carpeta principal.
+- **Nunca las ejecutas tú.**
 - **Paralelo, entrega `por-tarea` o `sin-pr`:** con la carpeta principal libre, lanza `integrator` en modo **verificar** con la rama (o varias, que verifica una por una). Si es una tarea apilada, verifica la previa primero.
 - **Entrega `una-pr` (cualquier modo):** cuando todas las tareas de la entrega tengan `APTO`, lanza `integrator` en modo **unir** con la rama de entrega, la base y las ramas EN ORDEN (schema y contrato primero).
 - Resultado del integrador:
@@ -95,13 +102,13 @@ La carpeta principal es un recurso único: solo la usa una sesión a la vez (dev
 
 **`por-tarea`:** continúa la sesión del dev (mismo `sessionID`) con este mensaje:
 
-> Crea la PR. Base: `<rama destino o rama de la tarea previa>`. Título: `<tipo>(<ámbito>): <descripción> (#<issue>)`. Closes #<issue>. Refs: <…>. Depends on: <#PR previa o nada>. Revisión: <revisor(es), rondas y qué se corrigió>. Verificado: <lo que ejecutaste tú, el dev o el integrador, con resultados>. No probado: <…>. Riesgo: <Bajo|Medio|Alto y por qué>. Cómo revertir: <lo que sepas: migraciones, flags, datos>.
+> Crea la PR. Base: `<rama destino o rama de la tarea previa>`. Título: `<tipo>(<ámbito>): <descripción> (#<issue>)`. Closes #<issue>. Refs: <…>. Depends on: <#PR previa o nada>. Revisión: <revisor(es), rondas y qué se corrigió>. Verificado: <lo que ejecutaste tú, el dev o el integrador, con resultados>. No probado: <…>. Riesgo: <Bajo|Medio|Alto y por qué>. Cómo revertir: <lo que sepas: migraciones, flags, datos>. Métricas (publícalas tal cual como comentario de la PR): <bloque de `references/metricas.md` relleno>.
 
-El dev crea la PR, vigila el CI hasta que termina (y corrige si falla por su código) y devuelve la URL con el resultado del CI.
+El dev crea la PR, publica el comentario de métricas, vigila el CI hasta que termina (y corrige si falla por su código) y devuelve la URL con el resultado del CI.
 
-**`una-pr`:** escribe tú el cuerpo con `plantilla-pr.md` en `.factory/state/pr-entrega-<slug>.md` (un `Closes` por issue, `Refs` a la épica) y crea la PR: `gh pr create --base <rama destino> --head <rama de entrega> --title "<título>" --body-file .factory/state/pr-entrega-<slug>.md`. Anota `entrega-<slug>` como una tarea más en `sesiones.md` (agente `orchestrator`, estado `pr-abierta (#n)`) para limpiarla al mergear. Comprueba el CI una vez con `gh pr checks <n>`; si falla, decide a qué dev devolverlo (continúa su sesión con el log: `gh run view <id> --log-failed`).
+**`una-pr`:** escribe tú el cuerpo con `plantilla-pr.md` en `.factory/state/pr-entrega-<slug>.md` (un `Closes` por issue, `Refs` a la épica) y crea la PR: `gh pr create --base <rama destino> --head <rama de entrega> --title "<título>" --body-file .factory/state/pr-entrega-<slug>.md`. Publica un comentario de métricas por cada tarea incluida (`references/metricas.md`). Anota `entrega-<slug>` como una tarea más en `sesiones.md` (agente `orchestrator`, estado `pr-abierta (#n)`) para limpiarla al mergear. Comprueba el CI una vez con `gh pr checks <n>`; si falla, decide a qué dev devolverlo (continúa su sesión con el log: `gh run view <id> --log-failed`).
 
-**`sin-pr`:** dale al dueño la lista de ramas con su sha, revisión y verificación.
+**`sin-pr`:** dale al dueño la lista de ramas con su sha, revisión y verificación, y deja el comentario de métricas de cada tarea en su issue (`gh issue comment`).
 
 En todos los casos, `factory:pr-open` (o comentario con las ramas si es `sin-pr`) y aviso al dueño según el CI:
 - CI en verde o sin CI: "PR lista para merge: <url>".

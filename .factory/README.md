@@ -7,7 +7,8 @@ Este repo trae su propia fábrica de agentes para opencode V2. Todo está en el 
 | Ruta | Qué es | ¿Lo editas? |
 |---|---|---|
 | `.opencode/agents/` | Agentes: `po`, `orchestrator`, `dev`, `dev-pro`, `reviewer`, `integrator` | No. Son genéricos, iguales en todos los proyectos |
-| `.opencode/commands/` | `/story`, `/feature`, `/status`, `/auditar` | No |
+| `.opencode/commands/` | `/story`, `/feature`, `/status`, `/auditar`, `/reparto`, `/versus`, `/audit-agents-perform` | No |
+| `.factory/reparto.md` | Señales de complejidad y qué agente toca en cada nivel (lo leen el PO y el orquestador) | Sí |
 | `.opencode/skills/ai-factory/` | Proceso y plantillas (encargo, informe, revisión, issue, PR) | No |
 | `opencode.jsonc` | Agente por defecto, políticas duras, bloqueos de devs, modelos, memoria (Engram) | Sí: modelos y bloqueos |
 | `AGENTS.md` (raíz) | Reglas del producto y la arquitectura de ESTE proyecto | Sí |
@@ -15,6 +16,7 @@ Este repo trae su propia fábrica de agentes para opencode V2. Todo está en el 
 | `.factory/profile.md` | Ramas, comandos, rutas de riesgo y recursos compartidos de este proyecto | Sí |
 | `.factory/bin/main-only.mjs` | Guardia: los scripts pesados fallan dentro de un worktree | No |
 | `.factory/bin/clean-task.mjs` | Limpia una tarea cerrada: su worktree, sus archivos de `.factory/state/` y sus filas | No |
+| `.factory/bin/metricas.mjs` | Informe de rendimiento de agentes y modelos a partir de los comentarios de métricas en GitHub | No |
 | `.factory/bin/agy-dev.mjs` | Puente con Antigravity CLI para `dev-agy`: lanza agy, espera, hace push y crea la PR | No |
 | `.factory/agy-permisos.json` | Permisos recomendados para agy (cópialos a tu configuración de agy) | Sí |
 | `.factory/DRILL.md` | Simulacro para comprobar que todo funciona | No |
@@ -44,6 +46,11 @@ Los agentes no llevan nada del proyecto. Lo del proyecto va en `AGENTS.md`, en l
 /feature --base release/2.1 21         PRs contra otra rama
 /status                                estado y lo que espera de ti
 /auditar                               revisa el proyecto contra el estándar de la fábrica y te propone ajustes
+/reparto                               adapta .factory/reparto.md (complejidad → agente) a este proyecto
+/feature --pro 21                      fuerza el agente (--dev, --pro, --agy); sin opción elige con reparto.md
+/audit-agents-perform                  qué agente y modelo trabaja mejor según complejidad, tipo y riesgo
+/versus dev,dev-pro 21                 la misma tarea a varios agentes, revisión ciega y comparación
+/versus dev,dev-agy --sintetica ui     igual, con una tarea inventada por el orquestador (no se entrega)
 ```
 
 Tú apruebas los issues, haces todos los merges en GitHub y pasas a producción.
@@ -57,6 +64,12 @@ Tú apruebas los issues, haces todos los merges en GitHub y pasas a producción.
 5. Abre una terminal en la carpeta del repo, ejecuta `opencode`, pulsa `Ctrl+X` y luego `A`: deben salir `orchestrator` y `po`. Pregúntale al orquestador "¿qué subagentes puedes lanzar?": debe nombrar `dev`, `dev-pro`, `reviewer` e `integrator`.
 
 `.factory/state/` no está en git (es el estado de trabajo de cada PC). En un clon nuevo no existe: el orquestador lo crea la primera vez que lo abres.
+
+## Reparto y métricas
+
+- **Complejidad:** el PO pone en cada issue `**Complejidad:**` y la etiqueta `complejidad:baja|media|alta`, calculadas con `.factory/reparto.md`. El orquestador lo recalcula al planificar, elige el agente con ese archivo y te dice por qué. Tú siempre puedes forzarlo (`--dev`, `--pro`, `--agy`).
+- **Registro:** quien crea cada PR deja un comentario de métricas (agente y modelo exactos, revisor, rondas, hallazgos, duración). Queda en GitHub aunque cambies los modelos de los agentes.
+- **`/audit-agents-perform`** cuenta esos comentarios y lo que sale de GitHub (CI, merge, reverts, bugs posteriores) y propone cambios para `reparto.md`. **`/versus`** compara agentes en la misma tarea. Los dos cargan la skill `factory-versus`, que no se usa en el flujo normal.
 
 ## Qué se guarda en local y cuándo se borra
 

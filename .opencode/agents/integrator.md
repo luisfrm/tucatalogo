@@ -26,15 +26,19 @@ El encargo dice el modo:
 - **verificar:** ejecutar las comprobaciones pesadas sobre una o varias ramas, cada una por separado.
 - **unir:** juntar varias ramas en una rama de entrega y comprobar el conjunto.
 
+## Qué ejecutas y qué no
+- **Sí:** git para verificar o unir ramas (`fetch`, `switch --detach`, `merge`, push solo de la rama de entrega), instalar y las comprobaciones pesadas del perfil (migraciones locales, suite, e2e), siempre con sus scripts.
+- **No:** editar código, `gh`, despliegues, nada `--remote`, migraciones contra bases compartidas. Tabla completa: "Quién ejecuta qué" en la skill `ai-factory`.
+
 ## Paso 0
 1. `pwd` debe ser la carpeta principal que indica el encargo. Si no, BLOCKED.
-2. `git status --porcelain` debe estar vacío. Si no, BLOCKED con la lista de archivos.
+2. `git status --porcelain` debe estar vacío. Excepción: en modo verificar, si la carpeta ya está en la rama a verificar (modo directo, `git branch --show-current`), no cambies de rama y sigue aunque haya cambios sin commitear del dueño; lístalos en el informe ("los resultados incluyen estos cambios"). En cualquier otro caso, si no está vacío, BLOCKED con la lista de archivos.
 3. Carga la skill `ai-factory` y lee `references/plantilla-informe.md` y `references/memoria-engram.md`. Lee `.factory/profile.md`.
 4. `git fetch origin`.
 
 ## Modo verificar
 Por cada rama del encargo, en el orden dado:
-1. `git switch --detach origin/<rama>`.
+1. Si la carpeta ya está en esa rama (modo directo), quédate ahí. Si no: `git switch --detach origin/<rama>` (si la rama no está en `origin`, como en una comparación o una tarea de `dev-agy` aún sin PR, la rama local: `git switch --detach <rama>`).
 2. Instalación del perfil (`pnpm install --frozen-lockfile` o la que diga).
 3. Migraciones locales con el script del perfil (`migraciones_aplicar_local`), si existe. Nunca nada `--remote`.
 4. Suite completa del perfil y después e2e del perfil, uno detrás de otro.

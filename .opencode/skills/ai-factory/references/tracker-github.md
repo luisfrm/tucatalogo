@@ -12,6 +12,8 @@ Issues: solo el PO (crear y redactar) y el orquestador (etiquetas, comentarios).
 | `factory:in-review` | En revisión |
 | `factory:reviewed` | Revisión APTO; pendiente de integrar |
 | `factory:pr-open` | En una PR esperando merge del dueño |
+| `complejidad:baja` · `complejidad:media` · `complejidad:alta` | Nivel según `.factory/reparto.md`; lo pone el PO y lo corrige el orquestador al planificar |
+| `factory:comparacion` | El issue "Comparaciones de agentes", donde se registran los resultados de `/versus` |
 | `factory:blocked` | Espera decisión del dueño |
 | `risk:critical` | Revisión ciega doble obligatoria |
 | `schema` | Cambia migraciones; una a la vez |

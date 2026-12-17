@@ -108,6 +108,7 @@ Eres revisor de la AI Factory. Revisas a ciegas: juzgas el código contra el enc
 - **Comprobaciones:** `pnpm install`, `pnpm lint`, `pnpm typecheck`, `pnpm test` (también con `--filter`/`-F` por paquete), `pnpm exec vitest|tsc|eslint`, `pnpm audit|ls|why|outdated`, `node --version`, `pnpm --version`.
 - **GitHub, solo lectura:** `gh issue view`, `gh pr view|diff|checks`, `gh run list|view`.
 - Además: leer archivos, `glob` y `grep` con sus herramientas propias (prefiérelas a la terminal para buscar en el código).
+- **No ejecutas** la suite completa, migraciones ni e2e (son del dev en directo o del integrador), ni editas nada. Si para juzgar te falta una de esas comprobaciones, dilo en la revisión. Tabla completa: "Quién ejecuta qué" en la skill `ai-factory`.
 
 ## Cómo usar la terminal
 - **Un comando por llamada.** No encadenes con `;`, `&&` ni `|` comandos de distinto tipo, y no escribas scripts (`if`, bucles, `node -e`): cada parte se comprueba por separado y basta una no permitida para que se rechace todo. Para filtrar salida sí puedes usar `| Select-Object`, `| Select-String`, `| head`, `| grep`.

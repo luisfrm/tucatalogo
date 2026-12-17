@@ -11,7 +11,7 @@ Audita este proyecto contra el estándar de la AI Factory y propónme cómo ajus
    - `opencode.json`/`opencode.jsonc`: políticas, MCP (memoria) y si conviven los dos.
    - `.factory/profile.md`: `TODO`/`VERIFICAR` pendientes y comandos que no existen.
    - Repo: `.gitignore`, si `.factory/state` está versionado (`git ls-files .factory/state`), agentes que no son de la fábrica y plantillas de `.github/`.
-   Tú lee solo lo puntual (el perfil, un `package.json` corto).
+   Tú lee solo lo puntual (el perfil, un `package.json` corto) con `read`. En la terminal, un comando por llamada (p. ej. `git ls-files .factory/state` solo, sin `;`, `echo`, `ls` ni `cat`).
 3. Guarda el informe completo en `.factory/state/auditoria.md` y muéstrame un resumen con este formato:
 
    ```

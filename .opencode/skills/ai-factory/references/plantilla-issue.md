@@ -6,6 +6,7 @@
 
 ```markdown
 **Épica:** E<nn> — <nombre de la épica>
+**Complejidad:** <baja | media | alta> (<señales de `.factory/reparto.md` que suman>)
 
 ## Contexto
 
@@ -32,6 +33,7 @@
 
 ```markdown
 **Épica:** E<nn> — <nombre de la épica>
+**Complejidad:** <baja | media | alta> (<señales de `.factory/reparto.md` que suman>)
 
 ## Contexto
 
@@ -125,5 +127,6 @@ Seguimiento de #<issue> tras <trabajo o rama de la que sale>.
 - **Criterios de aceptación:** cada uno verificable por un test o una comprobación concreta, con datos si aplica (entradas y resultado esperado). Incluye al menos un caso negativo (entrada inválida, sin permiso, otro tenant/tienda) cuando tenga sentido.
 - **Evidencia:** obligatoria. Sección de `PLAN.md`, documento, log o issue. Sin evidencia no hay issue: pregunta al dueño.
 - **Tamaño:** un Requerimiento o Bug debe caber en una tarea de un dev. Si no cabe, conviértelo en una Épica con varios issues.
-- **Etiquetas al crear:** `factory:draft` + `risk:critical` si toca una ruta de riesgo del perfil + `schema` / `contract` si toca recursos compartidos. Las dependencias entre issues, en el Contexto ("Depende de #n").
+- **Complejidad:** calcula el nivel con las señales y los niveles de `.factory/reparto.md` y escríbelo en la línea `**Complejidad:**` con las señales que suman. Añade la etiqueta `complejidad:<nivel>`; si la etiqueta no existe en el repo, deja solo la línea y avísalo. Si no existe `.factory/reparto.md`, quita la línea.
+- **Etiquetas al crear:** `factory:draft` + `complejidad:<nivel>` + `risk:critical` si toca una ruta de riesgo del perfil + `schema` / `contract` si toca recursos compartidos. Las dependencias entre issues, en el Contexto ("Depende de #n").
 - Sin datos reales ni secretos. Quita los textos `<...>` y las líneas que no apliquen.

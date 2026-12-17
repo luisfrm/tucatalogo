@@ -5,13 +5,14 @@ Solo lo escribe el orquestador. Solo tiene las **tareas vivas**: una fila por se
 ```markdown
 | tarea | agente | sessionID | rama | worktree | ronda | estado | actualizado |
 |---|---|---|---|---|---|---|---|
-| 12 | dev | ses_xxx | feat/12-logo | C:\…\proyecto.worktrees\12-logo | 3 | pr-abierta (#34) | 2026-12-15 12:20 |
-| 12 | reviewer | ses_yyy | feat/12-logo | C:\…\proyecto.worktrees\12-logo | 2 | terminada (APTO) | 2026-12-15 11:40 |
-| 20 | dev | ses_aaa | feat/20-precios | principal | 1 | en curso | 2026-12-15 11:10 |
-| fix-login | dev | ses_bbb | fix/fix-login | principal | 1 | esperando dueño | 2026-12-15 11:30 |
+| 12 | dev · opencode-go/deepseek-v4.1-flash#high | ses_xxx | feat/12-logo | C:\…\proyecto.worktrees\12-logo | 3 | pr-abierta (#34) | 2026-12-15 12:20 |
+| 12 | reviewer · <modelo> | ses_yyy | feat/12-logo | C:\…\proyecto.worktrees\12-logo | 2 | terminada (APTO) | 2026-12-15 11:40 |
+| 20 | dev-pro · <modelo> | ses_aaa | feat/20-precios | principal | 1 | en curso | 2026-12-15 11:10 |
+| fix-login | dev · <modelo> | ses_bbb | fix/fix-login | principal | 1 | esperando dueño | 2026-12-15 11:30 |
 ```
 
 - `tarea`: número del issue, o un slug que empieza por letra si no hay issue.
+- `agente`: `<agente> · <modelo exacto>`, anotado al lanzarlo (ver `references/metricas.md`): si después cambias el modelo del agente, las métricas siguen siendo correctas.
 - `worktree`: ruta absoluta del worktree (modo paralelo) o `principal` (modo directo).
 - Estados: `en curso`, `pendiente`, `en espera`, `esperando dueño`, `bloqueada`, `terminada (<resultado>)`, `pr-abierta (#n)`, `entregada (sin PR)`.
 

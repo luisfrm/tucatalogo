@@ -26,7 +26,7 @@ if (path.resolve(gd) !== path.resolve(cd)) fail("ejecútalo en la carpeta princi
 const ROOT = top.stdout.trim();
 const STATE = path.join(ROOT, ".factory", "state");
 const SES = path.join(STATE, "sesiones.md");
-const DIRS = ["dispatch", "reports", "reviews", "stories", "agy"];
+const DIRS = ["dispatch", "reports", "reviews", "stories", "agy", "comparaciones"];
 const KEY = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const norm = (p) => { const r = path.resolve(p); return process.platform === "win32" ? r.toLowerCase() : r; };
@@ -75,8 +75,7 @@ function taskFiles(t) {
     if (!fs.existsSync(dir)) continue;
     for (const f of fs.readdirSync(dir)) if (re.test(f)) out.push(path.join(dir, f));
   }
-  const pr = path.join(STATE, `pr-${t}.md`);
-  if (fs.existsSync(pr)) out.push(pr);
+  for (const f of [`pr-${t}.md`, `metricas-${t}.md`]) if (fs.existsSync(path.join(STATE, f))) out.push(path.join(STATE, f));
   return out;
 }
 
@@ -90,8 +89,8 @@ function orphanFiles(withStories) {
     if (!fs.existsSync(dir)) continue;
     for (const f of fs.readdirSync(dir)) {
       const full = path.join(dir, f);
-      if (!fs.statSync(full).isFile() || !/\.(md|json|log)$/.test(f) || (d === "." && !f.startsWith("pr-"))) continue;
-      const key = (d === "." ? f.slice(3) : f).replace(/\.(md|json|log)$/, "").replace(/-\d+(-[a-z0-9]+)?$/, "");
+      if (!fs.statSync(full).isFile() || !/\.(md|json|log)$/.test(f) || (d === "." && !/^(pr|metricas)-/.test(f))) continue;
+      const key = (d === "." ? f.replace(/^(pr|metricas)-/, "") : f).replace(/\.(md|json|log)$/, "").replace(/-\d+(-[a-z0-9]+)?$/, "");
       if (d === "stories" ? withStories : !live.has(key)) orphans.push(full);
     }
   }

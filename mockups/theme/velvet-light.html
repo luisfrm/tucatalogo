@@ -1,0 +1,646 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ENGÉ — Catálogo de Maquillaje</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#1B1B1B',
+        'success': '#2E6F40',
+        'warning': '#9A5B13',
+        'light-primary': '#000000',
+        'light-on-primary': '#E2E2E2',
+        'light-primary-container': '#3B3B3B',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#5E5E5E',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D4D4D4',
+        'light-on-secondary-container': '#1B1B1B',
+        'light-tertiary': '#3B3B3B',
+        'light-on-tertiary': '#E2E2E2',
+        'light-tertiary-container': '#747474',
+        'light-on-tertiary-container': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#410002',
+        'light-background': '#F9F9F9',
+        'light-on-background': '#1B1B1B',
+        'light-surface': '#F9F9F9',
+        'light-surface-dim': '#DADADA',
+        'light-surface-bright': '#F9F9F9',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F3F3',
+        'light-surface-container': '#EEEEEE',
+        'light-surface-container-high': '#E8E8E8',
+        'light-surface-container-highest': '#E2E2E2',
+        'light-on-surface': '#1B1B1B',
+        'light-surface-variant': '#E2E2E2',
+        'light-on-surface-variant': '#474747',
+        'light-outline': '#777777',
+        'light-outline-variant': '#C6C6C6',
+        'light-inverse-surface': '#303030',
+        'light-inverse-on-surface': '#F1F1F1',
+        'light-inverse-primary': '#C6C6C6',
+        'dark-primary': '#FFFFFF',
+        'dark-on-primary': '#1B1B1B',
+        'dark-primary-container': '#D4D4D4',
+        'dark-on-primary-container': '#000000',
+        'dark-secondary': '#C6C6C6',
+        'dark-on-secondary': '#1B1B1B',
+        'dark-secondary-container': '#474747',
+        'dark-on-secondary-container': '#E2E2E2',
+        'dark-tertiary': '#E2E2E2',
+        'dark-on-tertiary': '#1B1B1B',
+        'dark-tertiary-container': '#919191',
+        'dark-on-tertiary-container': '#000000',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#131313',
+        'dark-on-background': '#E2E2E2',
+        'dark-surface': '#131313',
+        'dark-surface-dim': '#131313',
+        'dark-surface-bright': '#393939',
+        'dark-surface-container-lowest': '#0E0E0E',
+        'dark-surface-container-low': '#1B1B1B',
+        'dark-surface-container': '#1F1F1F',
+        'dark-surface-container-high': '#2A2A2A',
+        'dark-surface-container-highest': '#353535',
+        'dark-on-surface': '#E2E2E2',
+        'dark-surface-variant': '#474747',
+        'dark-on-surface-variant': '#C6C6C6',
+        'dark-outline': '#919191',
+        'dark-outline-variant': '#474747',
+        'dark-inverse-surface': '#E2E2E2',
+        'dark-inverse-on-surface': '#303030',
+        'dark-inverse-primary': '#5E5E5E',
+      },
+      borderRadius: {
+        'sm': '0px',
+        'DEFAULT': '2px',
+        'md': '4px',
+        'lg': '8px',
+        'xl': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Playfair Display"', 'sans-serif'],
+        'headline': ['"Playfair Display"', 'sans-serif'],
+        'title': ['"Raleway"', 'sans-serif'],
+        'body': ['"Raleway"', 'sans-serif'],
+        'label': ['"Raleway"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '54px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '500' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.6px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&amp;family=Raleway:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased pb-24">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Secondary Top Utility Bar: Store Address & Phone -->
+    <div class="bg-light-surface-container-low border-b border-light-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-lg py-gutter-xs flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-lg text-light-on-surface-variant">
+          <span class="inline-flex items-center gap-gutter-xs font-body text-body-sm">
+            <span class="material-symbols-outlined text-[16px] text-light-secondary" aria-hidden="true">location_on</span>
+            <span data-design-text-token="body-sm">Av. Álvaro Obregón 185, Col. Roma Norte, CDMX</span>
+          </span>
+          <span class="inline-flex items-center gap-gutter-xs font-body text-body-sm">
+            <span class="material-symbols-outlined text-[16px] text-light-secondary" aria-hidden="true">call</span>
+            <span data-design-text-token="body-sm" class="tabular-nums">+52 55 4820 9130</span>
+          </span>
+        </div>
+        <span data-design-text-token="label-md" class="font-label text-label-md text-light-secondary">
+          Envío gratis desde $999 MXN
+        </span>
+      </div>
+    </div>
+
+    <!-- Main Store Header -->
+    <header class="sticky top-0 z-30 bg-light-surface border-b border-light-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-lg">
+        <!-- Brand: Logo + Store Name -->
+        <a href="#catalogo" class="flex items-center gap-gutter-sm shrink-0">
+          <img src="data:image/png;base64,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" alt="Logotipo de ENGÉ" class="w-12 h-12 rounded object-cover border border-light-outline-variant">
+          <div class="flex flex-col">
+            <span data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface tracking-tight">ENGÉ</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-secondary">All you need · Maquillaje</span>
+          </div>
+        </a>
+
+        <!-- Search Bar -->
+        <div class="flex-1 max-w-md">
+          <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="search" class="relative flex items-center w-full">
+            <span class="sr-only font-label text-label-md" data-design-text-token="label-md">Buscar productos en el catálogo</span>
+            <span aria-hidden="true" class="material-symbols-outlined text-[18px] text-light-on-surface-variant absolute left-3 pointer-events-none">search</span>
+            <input id="search-input" type="search" placeholder="Buscar labial, base, paleta, brochas..." class="w-full pl-10 pr-gutter-md py-gutter-sm rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+          </label>
+        </div>
+
+        <!-- Secondary Nav & Bag -->
+        <nav aria-label="Navegación principal" class="flex items-center gap-gutter-md shrink-0">
+          <a href="#catalogo" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface hover:text-light-secondary transition-colors duration-state-change">Catálogo</a>
+          <a href="#contacto" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">Sucursal</a>
+          <button id="bag-button" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm min-h-[40px] rounded-full bg-light-surface-container-low text-light-on-surface border border-light-outline-variant font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-high">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">shopping_bag</span>
+            <span data-design-text-token="label-lg">Bolso (<span id="bag-count" class="tabular-nums">0</span>)</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Main Content: Catalog First -->
+    <main id="catalogo" class="flex-1 max-w-7xl w-full mx-auto px-gutter-lg py-gutter-xl">
+
+      <!-- Compact Catalog Header -->
+      <section class="mb-gutter-lg pb-gutter-lg border-b border-light-outline-variant flex flex-wrap items-end justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs max-w-2xl">
+          <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface text-balance">
+            Catálogo de Maquillaje
+          </h1>
+          <p data-component-id="typography-body" data-component-type="typography" data-component-variant="body" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+            Fórmulas de alta pigmentación y tonos curados para rostro, labios, ojos y aplicación profesional.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-gutter-md">
+          <span id="results-count" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">6 productos</span>
+          <label class="flex items-center gap-gutter-sm">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Ordenar:</span>
+            <select id="sort-select" class="rounded-full bg-light-surface-container-lowest border border-light-outline-variant px-gutter-md py-gutter-xs text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+              <option value="featured">Destacados</option>
+              <option value="price-asc">Menor precio</option>
+              <option value="price-desc">Mayor precio</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <!-- Catalog Workspace: Left Filters Sidebar + Product Grid -->
+      <div class="grid grid-cols-12 gap-gutter-xl items-start">
+
+        <!-- Product Filters Sidebar (3 cols) -->
+        <aside aria-label="Filtros de producto" class="col-span-3 bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-lg sticky top-24">
+          <div class="flex items-center justify-between">
+            <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface">Filtros</h2>
+            <button id="clear-filters" type="button" class="font-label text-label-md text-light-secondary hover:text-light-primary underline">
+              <span data-design-text-token="label-md">Limpiar</span>
+            </button>
+          </div>
+
+          <!-- Filter: Category -->
+          <div class="flex flex-col gap-gutter-sm">
+            <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Categoría</h3>
+            <div class="flex flex-wrap gap-gutter-xs" id="category-filters">
+              <button data-component-id="chip-filter-selected" data-component-type="chip" data-component-variant="filter" aria-pressed="true" data-cat="all" type="button" class="cat-chip inline-flex items-center px-gutter-md py-gutter-xs min-h-8 rounded-full bg-light-primary text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+                <span data-design-text-token="label-md">Todos</span>
+              </button>
+              <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="false" data-cat="Labios" type="button" class="cat-chip inline-flex items-center px-gutter-md py-gutter-xs min-h-8 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-md hover:bg-light-surface-container-high transition-colors duration-state-change">
+                <span data-design-text-token="label-md">Labios</span>
+              </button>
+              <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="false" data-cat="Rostro" type="button" class="cat-chip inline-flex items-center px-gutter-md py-gutter-xs min-h-8 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-md hover:bg-light-surface-container-high transition-colors duration-state-change">
+                <span data-design-text-token="label-md">Rostro</span>
+              </button>
+              <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="false" data-cat="Ojos" type="button" class="cat-chip inline-flex items-center px-gutter-md py-gutter-xs min-h-8 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-md hover:bg-light-surface-container-high transition-colors duration-state-change">
+                <span data-design-text-token="label-md">Ojos</span>
+              </button>
+              <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="false" data-cat="Mejillas" type="button" class="cat-chip inline-flex items-center px-gutter-md py-gutter-xs min-h-8 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-md hover:bg-light-surface-container-high transition-colors duration-state-change">
+                <span data-design-text-token="label-md">Mejillas</span>
+              </button>
+              <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="false" data-cat="Brochas" type="button" class="cat-chip inline-flex items-center px-gutter-md py-gutter-xs min-h-8 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-md hover:bg-light-surface-container-high transition-colors duration-state-change">
+                <span data-design-text-token="label-md">Brochas</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Filter: Finish -->
+          <div class="flex flex-col gap-gutter-sm pt-gutter-md border-t border-light-outline-variant">
+            <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Acabado</h3>
+            <div class="flex flex-col gap-gutter-xs">
+              <label class="inline-flex items-center gap-gutter-sm cursor-pointer">
+                <input type="checkbox" value="Mate" class="finish-check rounded-sm border-light-outline text-light-primary focus:ring-light-primary">
+                <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Mate aterciopelado</span>
+              </label>
+              <label class="inline-flex items-center gap-gutter-sm cursor-pointer">
+                <input type="checkbox" value="Luminoso" class="finish-check rounded-sm border-light-outline text-light-primary focus:ring-light-primary">
+                <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Luminoso / Satinado</span>
+              </label>
+              <label class="inline-flex items-center gap-gutter-sm cursor-pointer">
+                <input type="checkbox" value="Natural" class="finish-check rounded-sm border-light-outline text-light-primary focus:ring-light-primary">
+                <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Natural / Vegano</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Filter: Price Range -->
+          <div class="flex flex-col gap-gutter-sm pt-gutter-md border-t border-light-outline-variant">
+            <label for="max-price-input" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Precio máximo</label>
+            <div class="relative flex items-center w-full">
+              <span aria-hidden="true" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant absolute left-3 pointer-events-none">$</span>
+              <input id="max-price-input" type="number" min="0" step="10" inputmode="numeric" placeholder="Ej. 500" aria-describedby="max-price-hint" class="w-full pl-7 pr-12 py-gutter-xs min-h-10 rounded bg-light-surface-container-lowest border border-light-outline-variant text-body-md text-light-on-surface placeholder:text-light-on-surface-variant tabular-nums focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+              <span aria-hidden="true" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant absolute right-3 pointer-events-none">MXN</span>
+            </div>
+            <span id="max-price-hint" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Deja vacío para ver cualquier precio.</span>
+          </div>
+        </aside>
+
+        <!-- Product Grid (9 cols -> 3 columns) -->
+        <section aria-label="Productos de maquillaje" class="col-span-9">
+          <div id="product-grid" class="grid grid-cols-3 gap-gutter-lg items-stretch">
+
+            <!-- Product 1 -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" data-category="Labios" data-finish="Mate" data-price="380" data-name="Labial Velvet Terracota" class="product-card h-full flex flex-col justify-between bg-light-surface-container-lowest border border-light-outline-variant rounded overflow-hidden transition-colors duration-state-change hover:border-light-primary">
+              <div>
+                <div class="aspect-[4/5] w-full bg-light-surface-container overflow-hidden">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrCQbev_eu4xNU82wImAoLZCncDQNIV8Q8W7UJ6hSNO3AuCfZFg8Ry78FBsJF9gzHrV_tHGOa8NYybkPUEHtWtEIFnsV3Tg4P-4wsqIG_JH-b8w4n-6s79H7woBCNcIg5iBcjQLkekdXnXbbLCj0YjvoIqdJpmcPC_zawF5mivlnusagf5CRhfAwxC_iZ274MahHX1h94ZlHkFPXunLvaE257biW9fRE9_fiUWSOInHaAX09u0lQqQ" alt="Labial Velvet Terracota en tubo oro rosa" class="w-full h-full object-cover">
+                </div>
+                <div class="p-gutter-md flex flex-col gap-gutter-xs">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-light-secondary">Labios · Mate</span>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface text-pretty">Labial Velvet Terracota</h3>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Tono 04 Canela Rosa · 3.8 g</p>
+                </div>
+              </div>
+              <footer class="px-gutter-md pb-gutter-md pt-gutter-xs flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-light-primary tabular-nums">$380 MXN</span>
+                <button type="button" class="add-to-bag inline-flex items-center justify-center px-gutter-md py-gutter-xs min-h-[36px] rounded-full bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors duration-state-change">
+                  <span data-design-text-token="label-md">Agregar</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- Product 2 -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" data-category="Rostro" data-finish="Luminoso" data-price="640" data-name="Base Sérum Luminosa FPS 25" class="product-card h-full flex flex-col justify-between bg-light-surface-container-lowest border border-light-outline-variant rounded overflow-hidden transition-colors duration-state-change hover:border-light-primary">
+              <div>
+                <div class="aspect-[4/5] w-full bg-light-surface-container overflow-hidden">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrC7g7JYV9etaSp_C22tvcRn5doxz_5SHnD-QCDbM1JplAtxnBJu-MyqbV2lcf9OstRIyZcnxg-7Td8AJ3s5Tm4ZdygFds35Q5N5hPCY1ykhmC6Fp1wwtSbQRjyp3cfXE2u667r0w5YtLeKe7o6JT4N-S3JE-zsXSHHKS03hs9ZrVzD66UEIBIWqOKAg-87TFxC5uzn_T_4byMQ2VzPlhDl3cnoR_T2nj5M9oHZROc6k1nShDpc74eI2-w" alt="Base Sérum Luminosa en frasco de vidrio" class="w-full h-full object-cover">
+                </div>
+                <div class="p-gutter-md flex flex-col gap-gutter-xs">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-light-secondary">Rostro · Luminoso</span>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface text-pretty">Base Sérum Luminosa FPS 25</h3>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Tono 03 Arena Cálida · 30 ml</p>
+                </div>
+              </div>
+              <footer class="px-gutter-md pb-gutter-md pt-gutter-xs flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-light-primary tabular-nums">$640 MXN</span>
+                <button type="button" class="add-to-bag inline-flex items-center justify-center px-gutter-md py-gutter-xs min-h-[36px] rounded-full bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors duration-state-change">
+                  <span data-design-text-token="label-md">Agregar</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- Product 3 -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" data-category="Ojos" data-finish="Luminoso" data-price="790" data-name="Paleta Sombras Espresso &amp; Oro" class="product-card h-full flex flex-col justify-between bg-light-surface-container-lowest border border-light-outline-variant rounded overflow-hidden transition-colors duration-state-change hover:border-light-primary">
+              <div>
+                <div class="aspect-[4/5] w-full bg-light-surface-container overflow-hidden">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrD8xmWF7NZ8bZ523dOlEImdApcyrwh2uUpq3htzERDqC4xM8EJJneyTkNGSVKOArROzVIIGNxsLJf3KiHxJX1H-QwcUYfYiT2Fj1nI-r4zn0Bts0vubUIVCadaqTmUyTdIE64oUL7zx-LgUCKo8XCsttrTeE4sIQ10Jjew2RGsZJJPpAb5CXWR7RyNgJRJwLrOHOMoKNm_9RX-QkW8JaHAFWyqhh_sdbOGgB6KjiMbs1lTVNZ53" alt="Paleta de 9 sombras en tonos bronce y espresso" class="w-full h-full object-cover">
+                </div>
+                <div class="p-gutter-md flex flex-col gap-gutter-xs">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-light-secondary">Ojos · Luminoso</span>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface text-pretty">Paleta Sombras Espresso &amp; Oro</h3>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">9 tonos mate y shimmer · 12 g</p>
+                </div>
+              </div>
+              <footer class="px-gutter-md pb-gutter-md pt-gutter-xs flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-light-primary tabular-nums">$790 MXN</span>
+                <button type="button" class="add-to-bag inline-flex items-center justify-center px-gutter-md py-gutter-xs min-h-[36px] rounded-full bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors duration-state-change">
+                  <span data-design-text-token="label-md">Agregar</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- Product 4 -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" data-category="Mejillas" data-finish="Luminoso" data-price="420" data-name="Rubor en Crema Pétalo" class="product-card h-full flex flex-col justify-between bg-light-surface-container-lowest border border-light-outline-variant rounded overflow-hidden transition-colors duration-state-change hover:border-light-primary">
+              <div>
+                <div class="aspect-[4/5] w-full bg-light-surface-container overflow-hidden">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrBEt0Jh60Cy6YxLaS6K3WbLICrd-OVk5qTS_mw-mCDqbCZ3G5CB1R1B2rCRgYshwEEEScDIGdBymoBZZHK7CsHFsDJzkBI8JC1NizZKOWS19_vkl7uhgKWzWGBnoynjk8nRR6k_rO7CdTC1T-J73W1UkH28fP65JyUnJLILTgPjFNCIzlFd3ShWfqKV8_TC-whJxC-17movlohxmsB70dTpZSZlXj_rvru-JQDznHYwv8Y8Rw" alt="Rubor compacto en crema tono rosa empolvado" class="w-full h-full object-cover">
+                </div>
+                <div class="p-gutter-md flex flex-col gap-gutter-xs">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-light-secondary">Mejillas · Luminoso</span>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface text-pretty">Rubor en Crema Pétalo</h3>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Tono Rosa Antiguo · 6 g</p>
+                </div>
+              </div>
+              <footer class="px-gutter-md pb-gutter-md pt-gutter-xs flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-light-primary tabular-nums">$420 MXN</span>
+                <button type="button" class="add-to-bag inline-flex items-center justify-center px-gutter-md py-gutter-xs min-h-[36px] rounded-full bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors duration-state-change">
+                  <span data-design-text-token="label-md">Agregar</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- Product 5 -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" data-category="Ojos" data-finish="Natural" data-price="350" data-name="Máscara Alargadora Cacao" class="product-card h-full flex flex-col justify-between bg-light-surface-container-lowest border border-light-outline-variant rounded overflow-hidden transition-colors duration-state-change hover:border-light-primary">
+              <div>
+                <div class="aspect-[4/5] w-full bg-light-surface-container overflow-hidden">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrD08z70xNuDf91EaTkoOCOB8mQHO5aJ8XhGN-pVzG_gS6-Ay7IQGghyMp9F_u4O0-seSldKNO27ey0qAvGiMU_lJZ_Uw2zEzJk2hrK3nJVgE2UJB53NSKIkBxrHECNTp5Wpi4ZXMQdk6uV6cSA-qjKuPh0ctOI11NSbfVNzpei6jE6EBApmnlLFZFjWlJjzmbOfyorUFojqcsWm5Qhuz7cu0BaiF1yYiavgmo64CDTXp9vKN8YK" alt="Máscara de pestañas alargadora color cacao" class="w-full h-full object-cover">
+                </div>
+                <div class="p-gutter-md flex flex-col gap-gutter-xs">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-light-secondary">Ojos · Natural</span>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface text-pretty">Máscara Alargadora Cacao</h3>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Resistente al agua · 10 ml</p>
+                </div>
+              </div>
+              <footer class="px-gutter-md pb-gutter-md pt-gutter-xs flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-light-primary tabular-nums">$350 MXN</span>
+                <button type="button" class="add-to-bag inline-flex items-center justify-center px-gutter-md py-gutter-xs min-h-[36px] rounded-full bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors duration-state-change">
+                  <span data-design-text-token="label-md">Agregar</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- Product 6 -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" data-category="Brochas" data-finish="Natural" data-price="680" data-name="Set 3 Brochas Esenciales" class="product-card h-full flex flex-col justify-between bg-light-surface-container-lowest border border-light-outline-variant rounded overflow-hidden transition-colors duration-state-change hover:border-light-primary">
+              <div>
+                <div class="aspect-[4/5] w-full bg-light-surface-container overflow-hidden">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrD7RqxedzAnOtiVTI4PMQFft6dbdbR1IT-kdVJ1U6ieE-9Q_q1wcUBIkjrWD00v_fbXVPS6synIJeG9fUIzXUpOjZCPJMhy-VcQFnYFfoWEMmDbmqbEeljx5PJZubzQr25r9SdlyNK3zzhdw0UBowOfa9BtqIJP__hKK0A27e7wuJVS7lLsso2CsuFLfgTHJhorRgyyF9H-q6yWkPLfJGc3A6KPejgGbbQbq4vBvNtg2Zyj1zBL" alt="Set de tres brochas veganas con mango espresso" class="w-full h-full object-cover">
+                </div>
+                <div class="p-gutter-md flex flex-col gap-gutter-xs">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-light-secondary">Brochas · Natural</span>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface text-pretty">Set 3 Brochas Esenciales</h3>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Fibra sintética vegana</p>
+                </div>
+              </div>
+              <footer class="px-gutter-md pb-gutter-md pt-gutter-xs flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-light-primary tabular-nums">$680 MXN</span>
+                <button type="button" class="add-to-bag inline-flex items-center justify-center px-gutter-md py-gutter-xs min-h-[36px] rounded-full bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors duration-state-change">
+                  <span data-design-text-token="label-md">Agregar</span>
+                </button>
+              </footer>
+            </article>
+
+          </div>
+
+          <!-- Empty filter state -->
+          <div id="empty-state" hidden class="p-gutter-xl text-center bg-light-surface-container-low border border-light-outline-variant rounded-md">
+            <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface mb-gutter-xs">No encontramos productos con esos filtros</p>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant mb-gutter-md">Prueba ajustando la categoría o el rango de precio.</p>
+            <button id="empty-clear" type="button" class="inline-flex items-center px-gutter-lg py-gutter-sm rounded-full bg-light-primary text-light-on-primary font-label text-label-md">
+              <span data-design-text-token="label-md">Ver todo el catálogo</span>
+            </button>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+    <!-- Store Footer -->
+    <footer id="contacto" class="bg-light-surface-container-low border-t border-light-outline-variant mt-section pb-24">
+      <div class="max-w-7xl mx-auto px-gutter-lg py-gutter-xl grid grid-cols-12 gap-gutter-xl">
+        <!-- Brand & Store Info -->
+        <div class="col-span-5 flex flex-col gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm">
+            <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJYAAACWCAIAAACzY+a1AAAAA3NCSVQICAjb4U/gAAAAvXpUWHRSYXcgcHJvZmlsZSB0eXBlIEFQUDEAABiVfU9RDsIwCP3vKXaEB7SsPU5jNrPEqNn9P6Qp0zVRHynQF+BBuC73Zd8u03N/rNttCVMDAyGWWLgCyOgQgBjUovkOj0KWWRNm/3OPWvKMeKqrGJCsQkVpttcbmit9Tjxkhc1sRsU3bbQlTxpFj31/8Gnkq+/EqLHdwM7n426HJhUhUVVhyxqSspDlbHkR/DcX6br8uS+x9Wbnxrvp3WcIL/XfVg50NzrIAAAgAElEQVR4nO1ceZAU5fn+enr6mJ57dpdrOXQ3XIbgBhEwEApXLUSiQTECscKdKGoUC0yMwRhAzBpkiWLUIFIaxcQS5PAgICLh8EYxsThWDMuyy+7OztHTPX3MTM/074/H7dqf7KyswWhX9fMHBUNP99fv8733+w0lSRJxYGe4vukFOPhv4VBoezgU2h4OhbaHQ6Ht4VBoezgU2h4OhbaHQ6Ht4VBoezgU2h4OhbaHQ6Ht4VBoezgU2h4OhbaHQ6Ht4VBoezgU2h4OhbaHQ6Ht4VBoezgU2h4OhbaHQ6Ht4VBoezgU2h4OhbaHQ6Ht4VBoezgU2h4OhbaHQ6Ht4VBoezgU2h4OhbaHQ6Ht4VBoezgU2h4OhbaHQ6Ht4VBoezgU2h4OhbaHQ6Ht4VBoezgU2h7u7n6BoqivYx0WTNPs1vXdXU937/8VQNN0LpcrFAo8zxcKhVwu53K5AoFAIpEghHg8nlwuh78QQmKxmNfrpSjKMAyGYdxud6FQIITk8/mzfFy3KXTQNQzDyOfzDMO4XC4QybIsy7K6rguCoCiKJEklJSVut3v//v1bt25taWlZtWpVKBQqFAoulyuVSpWWluq6fvZP7DaF/4Nd3C1829bDsqxpmqZp5nK5fD5PUVQ+n9d1XVVVnucjkQhFUW+99dZDDz20fft2mqb/8Y9/hEKhbDZrmiY0T1EU0h3r4vjCcwyXy1UoFKBGgiC43W6YzZKSEoZhXn755auuumrs2LGbN2+eNGnSP//5z3Hjxmma5na7YULBMb5ylqCc3+Y+t3C73TCkpmmm0+lCoRAIBHieb2pqWrVq1erVq/1+/9KlS6+//nq/3+/xeNra2gKBACGEpmmXy5XNZl0uF0VRZ29duk3h1224vu7w5OsOxyiKymazDMPAEZaWlqqqunfv3mnTpkmSVFFRsWTJkjlz5hBCQB4ISyQSUNlkMslxHM/zZx/OOBSeY0CBaJqmado0zYaGhg0bNjz11FM//OEPJ0+efNlll/l8Pl3XWZalaVpVVZqm8/m83+83TTOTyfA8TwjRNI1hmLN8ohORnmMg8szn89lsNhqNvvvuuwMHDvzggw969eplGIZpmrquZ7NZiqI4jhMEoVAoIPzJ5/OIZkH/2T+xqBYqiuLz+dxut67r+Xye53me5ymKcrlcuq5D02maTqVSwWCQEFIoFCiK6rjHsbJiD7buQwjJZDKmaSIKYBiGpulMJoM8ied5Kzrv9D65XM7j8Xg8nnw+D6OE6JwQomkax3Eul8swjFwuZxiGYRgcx+GJ8D00TbMsK8uyz+dTVZUQwrJsoVDIZDIul8vj8SDCNAzD7Xbj7QqFQjKZ5Hk+k8l4vd5MJpPL5TiO8/l8WKSiKH6/P5PJUBTFsizWaRgGpGeJCPIB5ZYYRVHkeR5c4kpLqtbTz5bCfD7Psmwul8vlcoFAwDTNd955Z8eOHSUlJblczu/3p9NphmEEQXC5XLFYLJ1Ou9qBh4G/YiymUikEaV6vt2fPngMHDvz+97+fz+fz+byiKBzHQXAIz9xuN1jpdCvs3bv30KFDeC74RijPcVyhUEgkEgzDXH311aNGjZJlGZ9ns1nIHeYLDozjOFDOcRxN021tbXV1dalUKhaL0TTt9Xp9Pl8gEIhEIn379uV5Hj4vk8mk02lZlo8fPx6JRLBjIAGO40RRRHYB6efzedM0XS4XkkW3283zfC6XM00TRrW8vHzAgAGaplly+1IKixpSPMDaO7qut7S0HDly5ODBg6lUSpIkl8sFySKA/tWvfmU9FdK0vEIx0b/++utvv/22YRgej0fX9auuumru3LlTpkxBUIdFa5rm9Xq70GaWZUVR3L17d1NT07Fjx/CGyKwzmYzP5wuHw5WVlZWVlUOGDDFNE/x5PB6KojKZDEQpCAJ8TzQafe+993bv3v3BBx9QFDVo0KBIJOLz+dLp9OnTpw8ePHjkyBG/319aWjpkyJBhw4ZVVVVNmDChd+/esiwfPHhwxYoV6XQaXtCS9UUXXVRVVVVWVgaBKIrS2tp68uTJhoaGeDxeKBQMw8AjCCGDBg3av38/jBP5/567qBCkIojFYqqqZjIZURTj8biqqjDWp06dqq2thTlCiahXr147d+7EvrYs+5cC+/Gzzz675ZZbEFUzDMOy7OLFi7GpJUnSNC2TySQSCWyaTiHLMvQ1Go3W1NRgYaFQiOM4iqJqampgpaEruq6nUqlMJtPc3JzJZDKZTDQaxf9++OGHixcvLisr4zhuypQpGzdubGpqymaz+DoeYZrmnj17xo4dC5MAI7lp0yZd15PJZDabffnll30+3+fK4XYTQi688MI9e/YUCgVN0zoKJ5VKffbZZ4cOHVq4cOHAgQOtu7nd7j179pimeeZrAmdKoCiFqqqm02lFUVRVlSQpHo8nEgnIKx6PX3LJJRA6IeTKK6/M5XKJREIURcgaTxJFEfR3ClEUGxsb4/G4YRgbNmzo0aMHISQSiXi93okTJ4qiqKqqqqqyLGMzFVtnOp3GU3K5XGNj45gxYywJjh07tqGhIZvNxmIxLAZfiUajsixDGwzDOHbs2Ny5cyH6q6+++qOPPoKU0+l0a2uroih4RCqVUhTFNM2WlpaFCxcSQgRBuPDCC1tbWyHxlpYW0zTnzJkDMrxeL8uyN910UzabTSaTuI8kSalUKpVKpdNpbFDTNI8ePfr73/8elsDlcs2YMSOfz3fB2RdQtDqjKAq0CnvHyjc1TYtEIhUVFVgoRVEVFRWwqF9w19B9dxFQFNW7d28EBdXV1ffddx+8uqZpO3bsuP766w3D0HU9l8sJgmAYRrF1wm0g7CovL+/VqxdFUfhKeXl5v379EMXAssE1hEIhK5Rft27dmDFj1q9fT9P0o48+umXLlqqqqlgsFovFTNOEhYcxd7vdqqrG43Ge51evXn3llVeqqnrvvff26NGjtbXV4/GgqDZy5EhYPPjXnj17MgyTTCYRoZimCReD8ncmk2loaBg8ePB99933wgsvDBw4sFAovP/++42NjdYLfiH8OVMCRSkUBIGmacRyNE17PB7YqLa2NkJIv379IBSGYYLBINYHWE/CWotRaJpmLBZD3FFSUjJ37twLLrgAYZjH49m1a9esWbMEQeA4zjAMTdOKrTMYDKIhIIoiIaR///4IaHmeLy8vx15EYInPIVCPx5NMJm+77bZbb701mUz27Nlz27ZtyLij0ajb7YZSMgwTCoUYhmltbSWEBAKBfD5fKBSy2eySJUuGDRt28cUXE0JYls1kMsFgENcjIIIvzGazhJBIJAKBIAyGMuTz+VwuV1paCjX90Y9+tHbt2qFDhx4/fvzDDz88M7wvJoGiFOq6bhgGTdPIJTRNU1U1l8uVlZVh16OOl81mUeKDsn5+U5cLyQ12faeAWHVdx811Xff5fJWVlYQQ6Ny+fftWr16NmoUgCMXWCbsELgkh2HZer1fXdXgjRJ7ZbJamaYZhVFUtKytraGiYPn36+vXrXS6X1+t9+umnx48fn06nk8kk7qMoChpAqVSKoqhQKJTP5xH+gImKiopnn322f//+sizjfSVJQgCPjAimSxAE1MwszmDbEJRCd5EpptPpsWPHrl271uVyPfHEE52+bPe0EL0riAApIMuyDMNA6JZ6YVtBHRmGgS1FmKrrusfjgeB4noc+EULy+bzb7YZCgHsEt263e9u2bRMmTMDmiMViDzzwwFtvvWVVHQkhUF/DMCyhIC2BYcTuwcZyu90w9cFgMJ1OB4NBWZZVVS0pKWloaJg0adLHH3+MBOnBBx+88sorJUnieR5JgsvlYhgGCoeI2ip3YWvCtH7nO9+RJAkbOpPJIMpFiEcIyWQy+AvLsshZ6XZYWgimTdPs2bNnoVCIx+Pjxo17/vnnd+zYgVwIKRDS5WJMdbtTAV20gk+8J2QHpimK0nUd6iuKIk3T6XQa4R/HcRArzEunWL58eb9+/Qgh8Ge33norNkc2m1UUxTAMmES8fBdVDCRhVsc1nU6zLFtSUiKK4i9/+csTJ07QNB2Px6dNmzZ79myoWqew5G5lSt2qQX8pYKjgUwRBEEVx4sSJCxcufPjhh2maDgQCiqJgoxuG0Wl9o9sU+v1+aBvUy3o9SArJVj6fFwQBVgLe1Ov1YgUoc1g1izNxySWXLFu2jBDCsqymaYcOHaqpqREEAc4GpRAUUGiaLlayIYRYgRhUVtd1v9+vadqDDz74yiuvaJqmaZogCHfffXfXeWcmk0G+hE1DCIGl6a7cigHM4Y3wuFAotGDBAp7nZVmGSYCEUSA78w7dXgr2IJ4Hb4fPEWQifQRhiqJ4vd677rpr8+bNmqbRNI1qSD6fRymrUyiKMnv27BkzZoiiCAN77733Hj58uKysDG9CCIHthbPperV4fxQkGYZ5/fXXa2trPR4PwzCGYdxyyy1VVVX19fVdbCmPx8PzPAod1ruffRvhS4GGFJQbZrOtrW3AgAG33347FJRlWUQPmqZ12kfsNoW4CzQAmQ3+RAKAkpthGIlEQtM0nud3796dTCax06GgLMsiuO0U+Xw+nU6vXLmyvLwcHs4wDOhlOp3meR6BJZxi1xSCPLTu/H6/KIpr165FDx2f/OIXv5Bl2ePxoO7cKSA+BNuFDuiu3IqB47h9+/Y1NjbCQZB23+n1ehFkQBGRtnXqEb+KFiKWgXAJIYFAgOM41JpR/qYoqry8vLS0tL6+vqmpCYKG+8RSujBcgUBAVdXy8vJFixbB1QeDwRdeeGH79u2hUIgQkkqloPqoLn7pgi2a33jjjR07dmAzGYZRXV09cOBATdMQSnTxvh3/0vHPcwKfz/f000+juwSRYj4KJWiQR9N0NptlWRZFuC++YHcfCdoQboG2VCp14sSJVCqVTCZjsVgymdQ0rbm5+bnnnps/fz4KkrA/Viehi/ujTRqLxebNm1ddXe33+5Ez1NTUoNwM34YYr4utgCsJIah6J5PJZ555plAooIbOsuxPfvITdDkQZxW7D8p+CJ4hze42g7rGgQMH9uzZ4/f7sVSEu6ZpfsEXwhd06gu73S+03hYbRJKkV155JZvNtra2UhQFt6/rekNDw6lTpyBiK9iBWK1mUKeQZblQKHi9Xo/Hs3DhwjfffJMQwrLs3r17t2/fPmvWrLKyMuxQRVEEQSg27IVnIRXjOC6RSOzcuRPOWNf1kpKSH/zgByiBIiMqths+/fRTJFSwNMiOEGZ3V3SdoqamJplMUu09MrfbDYVjWVZRFIZhoKAURSUSiUAgcKbh6TaF8OQMw8BME0KmTZtWU1OTSCTQr8nlckjL3nrrrccff3zv3r1W9wDZsSAI6OR1en90uBAETpo0aebMmU899RT+a/ny5RMnTkR7y+v1KoqSSqWK3QdroGlaUZSSkpJ169Z1DMqHDx9eVlaGXe/z+WRZJoSg4ffpp5++8cYbu3fvPnz4sCiKqEYBvXr1Gjp06PDhw8ePHz9q1KhIJMLzfHNzM5qFqqoGAgG4K2hqPp9HXUmSJL/fj00syzLP8+FwOBaLrVmz5tVXXw2Hw4gk0K9AII3EDNsLT7cGUP9bCouB53kIN5fLhUIhj8fz4x//eNiwYaNGjVIUBavHgvL5vMfjKWZOYTTQ9dZ1ff78+Zs2bZIkiWGYkydPrlu3bsmSJadPnw4EAm63G0QWWxJ0HY4TNWhCCMqegwYNEgRBau+VQrF27ty5devWEydO9OzZc9SoUddeey20NpFINDc379279913333zzTcPHDjw8MMPDxo0aNasWVdfffX3vvc9XddFUezVqxd0muM4tJRZlg0Gg5qm9e/fH9kUIcTr9aqqunXr1ieeeGLXrl3QtkAgQFEU2MVWO3t3e84oRC0GuymXy8EIDB069Pzzz4fsQCFiEJ7ni+UVpmlyHBeLxVAVGzNmzLx581atWsVxnKZpTz755PTp088777xEIsHzvJXSdApQyHFcKpWqq6tDcKTreqFQqKioQFNe07T6+vrW1tbnnntu8ODBs2bNGjJkSDgctnw2wkIUB2Kx2Pbt21966aVdu3bV1dUtWbJk9erVd9xxx6xZs/r163fq1Kl+/fqhwIbxJ0LI22+/DZOLZlM8Hq+rqzt69CgquiiuImNBkEXa07ZvgEJUp5CBut1uWZZR9hwzZkxJSYk1KknTtK7rsix3ERGoqoptiFGMRYsWbdq06eTJkzRNNzQ01NbWPvbYY0gDRFHs4lVhypBp/ec//7ESc0JI//79CSEoNbS1tTU1NS1fvhx+zjRNRVHQBkLiq6qq3+83DKO0tHT06NHjxo1rampavHjxZ599FovFli5d+vLLL69du3b48OF4LkYaYCG8Xu+wYcPQkec4Lp/PV1dX67p+7NixXbt2/fvf/yaEuN1uTdPQ48R7dat0cM4oRJpomiZ8Lwo3uVzu/vvvJ4TA/6H+C49djELUi0OhEIq/hmH07t375ptvvvvuu5HJbNiwYebMmWPGjInFYpiv6XpVEFAsFsMn8OV+vx+G2uv1Dh48eNCgQaiPwDYg/LMMr6Zpsiz36NFDkqSpU6eKonjXXXft3Llz6dKla9eu5Tjuvffemzp16j333DN37lzYQ9LeTB0xYsS0adPwaMQpVkBQX1+/Zs0abEcMl8ALdreGd84KRUgYMHOALYziQiQSQSMQFhL5aRf9P7TxcKtCoSAIQjwenz9/flVVFaInSZKwLXie93q9XSwJ4rDGIKj2eRbolrXZsSRLm62aO1xyOp3GTA1q5X379hVF8be//e1VV121aNGijRs3ovB06tSp2267bdWqVaNHj0a/RRRFhM2ZTKatrS2RSGQyGTRps9msKIolJSUPPPDAtddeC87QQmBZtutkqRPJn/2lXQOsoE0BFcQ/UdG2msa42Crnnwn4S1VVYZNN08xmsyUlJbfeeitSe7/f/+qrr77wwgt4VhdLsobArDEtq4QLS24Nq6XTabhw5CFWfZUQgukvnucVRYECEUIEQTh27NiNN954zTXXbNq0yev14lDE0qVLGxsbV61aVVZWZi2D4ziMOaGui4IZ1pbNZm+55Zbzzz/fall8hTL6OaMQtCHTgvhQ01NVFYkqzCAaY10sES1Z+Hae5zVNC4fDsizPnj17wIAB1uZ48MEH0bvoYknYN7AH6AQRQvB1CAsdMUEQevfuTdqzeEgWb4HKMiw2eEKRD7lvMplMpVJTpkxZv359nz59EMqNHz++srLy17/+NWkfkMxms2iYEEKgbZjJwBrGjRv33e9+FzMSmIr7n1JoVZsQtsHxIG2gKAr1TORt6HRTFIWk1fqiVU/CC8NVYNsSQqxEEzQ88sgjHo9HFEWv1/vRRx/V1NREIhGEDJbjtEbfCCFerxexcd++fcvLyzFRAAuJo36GYWBsF2NnFrUwpFgSWvCIrSiK8vl8oARvjUMR11133cqVK+EmTNO89NJL582bN3/+fEyZWgYJRSUEBNYmSyaTK1eu7N27N4SmaRpWBTeP10FchtjiHFP43wChKepJ1pbsYsAiGo2OGjXq5z//OSFEURSWZZ955plXXnmlT58+6XTa7/dboTnOeuFbED1N04MHDwY3sHhHjx7FfDPKkl+hbA27h20hy/LkyZNXrFihqir2009/+tPa2toePXokk0nU5buQg8/nEwQBDhtvYe1djLyg5VusEPhNHk6zOsDwBFDBYhcjBvnNb34DtgzDaGlpefjhh5PJJBJqbHZ0TTHViAIN9m91dTW8LGzU/v37sYE6ZhpfAYVCIRwO53K5YDC4YMGCqVOnYlLtjTfeePzxx//617/26dMnm82WlpYWu4PL5fL7/V6vF2bM8kewW2iaYocFAoFOt8I3SSEyMGsSDglJsYvhJ3ieR8MIsyf79u2rqalBBgYNxiSLpmmIpHBb0zSrq6t79OhhGcxPPvnkxIkTyBws/9pdIBqCB21ubhYEYcWKFRdeeCEhxDCMpUuXxmKxO++8MxqNdn3/jt0bBGimaUKhMfvq8/lc7efWzvz6N0YhCiUwoQh2EJ0Xux7+QxTF6dOn33jjjQh2MpnMI488smHDBhQ8MR6AgUSEdoQQjuOSyWRlZeU111xD2tvFuq7v2rULPqZbpRALVgMhkUgg1k0mk4MHD/7Tn/7k9/uhUnPmzDly5Ejfvn1bWlqK3QeRDiw/nCVSZ0EQEASgMELa+xidrKS7Sz9XyGaz4XAYx0eszlEXhhTV10AgIEnSH/7wh4qKCkmSEFUuW7Zs+/bt5eXlcBhwJNbEFE69uFyuOXPm4HAITdNer3fLli3gD96xu+unKAomBK40Eolks1lJkiZMmLB8+XJCCAqn1113XTQa7dWrV7H7oEJkNXAwEgCvgY5NW1sbWkBWdPNFyXR36ecQhmFs2bIlkUigJ97F9AOAWa5MJtOnT59HHnmkT58+MCwtLS3z58/fv3+/aZotLS0oGZP2QgxOVmiaNmLEiAULFiBwyOfzBw8e3LJlC7zjV6DQmsrB71VYc2yxWOyOO+6YOHFiKBQKBoN1dXXz5s2Lx+Nd3MeaaSPtHXXLkL733nt1dXVIiFFNPfMO3xiFHo/n8OHDc+bMaWtrQwyNnKnY9YZhoC6F6dPJkyfffvvtmLPK5XKnT5+eOXPm4cOHL774YvQfrDgQzSYcX7rpppvC4TBmLxRF+fvf/4451a8wzmSaJkaEQB5U3+/38zwvSdLmzZvPP//8VCrl9/tfe+21hx56qItboZ+MnWQ1ajweT2trKwKijhW7M1F06Va9Dje1/gljDc/k8XgikQja4hg37RjgwR9Avax+PbYYhjbvv//+oUOHjh49OpVKWckWy7KwbAheUB+whkhhu2RZNgzjzjvvXLx4saqqaMbW19dPnDjxL3/5CypVkALeBd0uWZZLS0tffPFFy8Bu3br1qaeeikQisiwjq7Ne01o/rBnGutBmwSdmh7lnVVWRB2P+GNPizz333IgRI3DnlStXPvnkk2jmqKqKF0RVD/Truo7CHsoRDMN4PJ7FixdfccUVlZWV2CXWvOfZUojCIN0+k2+9WCQSwQhaOByWJAmlP2uowgIyWYqivF6vKIqommK8AJM1n3zyya5duyZMmGCaZi6XC4fDhUJBFEUEjYVCwe/34yQmugSFQgGTZ9lsFq0+l8u1YsWKm266CUwTQlpaWurq6nD8kWVZSZIwaYgOADqal1xyyZNPPkkIQal96dKl+/fvR7CKbWTVJTDHjDEWjuOwQhhnTKVafW+kQ5IkQVyo1AwZMuTZZ58dMmSIpml+v3/RokWPPvooxuHR0kmn09AQOD9EA7Isp1IpQRBuuOEGhmGmT58ejUYhcKrDnPFZUYjDRFgf6nugqq2tDQcGrBKzVV6x+Ot4H1RPcIfTp0+b7dPDc+bMURTl9ttvV1UVImhqakI1xxp/jkQiDMPE43G3281xHF6j0D7NDhafeOKJn/3sZ5aHw4CJLMsokmHsX5IkECnLcnNz88yZM2FCcWhy3rx5J06cQDyCs81er1eWZVEUkTbgT0z+Y9YLRgJREp4IDUZnCs0KBKhbt2696KKLcIp42bJl06dPr6urw68keL1eDLZjg5qmqWlar169BEGYMWNGNBp9/PHHJUlCOQkBWve0kBCCChkOVwiCgCAeil9fX9/Y2AjbYpFqAYWGQvtxOphfxJN+v9/tdi9YsOCDDz4YP348Ojher7e+vl6SpObmZlT3PR4PjrfhMDd0GjkDxoJBdjKZTCQSa9asWb16NQ6yIGEIBoMsy7a0tMDuybKM9ojH48F89LRp0/bs2XPZZZflcrnjx4+PGzfu3XffZRimb9++iqI0NzezLIvJK5RGaZr2+/1tbW2xWAwWJRQKwbihDoxiG85htba2QnSpVKqiouK1116bMmUKGr/btm274YYb1q9fDwcRCAQgW4/HEwwGS0pKNm7cOGnSpOPHj7/00kuoRCIphF/ovHpV7NRaLBZTFAVnKuPxOFok8HY7d+7EqUa0eUeMGHH69GlVVdERtE61I91BlQGkmqbZ0NBw/fXXw+c988wz+C9RFB944AFBEGbPng2jjXgPB/sURYnH4zg3CvXSdR3HGVVVxdicaZqHDh26/PLLO75aKBR69dVXzXY0NzeLohiLxdA91zQtmUzW1NRUVFTA99xzzz2Yz9B1HackcVwyHo8j1l2+fDmMOe4/ZMgQLAyLsa7HztN1va2tLZ1O48TdY489hgM3sFIjR46sra3duXPnv/71r+bm5o8++mjNmjUjRoygKOrmm29OJBKo+kKb4/E4jh8lk8kzmSp61t4wDOgWJsBomj558uThw4f37du3bdu248ePd7z4iiuuqK2tdbUDH0JwMF8ul+vkyZMbN2588cUXEWsEg8GPP/740KFDbW1tBw8e/Nvf/oZZpssvv3zq1KklJSWXXXYZoiS6/bAZJsRhynBaE7semyMYDJqmuWnTpvXr17/99tuo/Q8aNOiaa66pqqq64IILKisr4RSj0WgoFAqHwyjPNjQ0bNmy5fnnn0cP/dprr505c2ZVVVUwGMSvMKCmum7dunXr1um6jknXkSNHVldX/+53v0NWjrzIiolQusOkHYYBCCHHjh1bt27d5s2bT506BQOGjU4IwbjNyJEj//jHP1566aXRaBQCxI5Baxrx7ZmV7qIUqqqKyAVF5Gw2++yzz9bW1jIMgxY2Yic4/Gg0et5553WMYqxkC9ckEgns67KyMnQbJk+efO+99y5btmz37t1w76hUxWIxl8vVr1+/P//5zwMGDJAkCbVNaygIT0TLBkfJA4EATt7gFw0URTl69Oj7779/5MiRAwcOSJLUp0+fG264YcaMGT6fD6zjdxMwdlYoFEKhkCiKx44d27Nnz4EDBxobGzmOwyl7a/8lk8lIJDJy5MjRo0dfcMEFQ4cORYbT2tqK5hHMD46cIW/BYS4UAXf3WfgAAAITSURBVGDnOY6rr68/cODAO++8c/jwYUzyhcPhqqqq6667bvjw4Ri9Qd0qGAyiSo7IA8XSMws0RSnEAI+VriHehYdDginLciAQSCaTPXr0wHluKwOh2n/xAsDRJKg1+ojw4eFwGJNC6CmiJI+NDH8DiSDecbWfnCLt/QeMyWYymUgkAtON4BsMdbR4CHwYhoFaIL/EmAV+mAVxCtV+jgkH/Nva2mRZDofD2JTl5eWIqNExwK+LwEhYw8E4yG6VUTArhPdFPCmKoiAIeDoWDwVF8IUvZrNZVEc9Hg+SN7fbjWGcTqszzm+wfQ5rMsPagh3/NM/AORzo/i/h/BLi5+hWpfsrN6e+Djg/4PX/0JGbYoXT7g5GfN1wtPBzdCxKnMmQ9UlH6/otgaOFn+ML/HWhZ98q/ohD4Zmw7OS3ylp2AYfCz2FFnvhnF46w6wv+93B8YVf4Ak/fNhMKOFr4Ob7QBOg0bPn2aF5HOFpoezgU2h4OhbaHQ6Ht4VBoezgU2h4OhbaHQ6Ht4VBoezgU2h4OhbaHQ6Ht4VBoezgU2h4OhbaHQ6Ht4VBoezgU2h4OhbaHQ6Ht4VBoezgU2h4OhbaHQ6Ht4VBoezgU2h4OhbaHQ6Ht4VBoezgU2h4OhbaHQ6Ht4VBoezgU2h4OhbaHQ6Ht4VBoezgU2h4OhbaHQ6Ht4VBoezgU2h4OhbaHQ6Ht4VBoe/wfMMf7UMsevIoAAAAASUVORK5CYII=" alt="Logotipo ENGÉ" class="w-12 h-12 rounded object-cover border border-light-outline-variant">
+            <div>
+              <p data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface">ENGÉ</p>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-secondary">All you need · Tienda de Maquillaje</p>
+            </div>
+          </div>
+          <div class="flex flex-col gap-gutter-xs text-light-on-surface-variant">
+            <p data-design-text-token="body-md" class="font-body text-body-md flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-[18px] text-light-secondary" aria-hidden="true">location_on</span>
+              Av. Álvaro Obregón 185, Col. Roma Norte, Cuauhtémoc, 06700 CDMX
+            </p>
+            <p data-design-text-token="body-md" class="font-body text-body-md flex items-center gap-gutter-xs tabular-nums">
+              <span class="material-symbols-outlined text-[18px] text-light-secondary" aria-hidden="true">call</span>
+              +52 55 4820 9130
+            </p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-[18px] text-light-secondary" aria-hidden="true">schedule</span>
+              Lunes a sábado · 10:00 a 20:00 h
+            </p>
+          </div>
+        </div>
+
+        <!-- Catalog Links -->
+        <div class="col-span-3 flex flex-col gap-gutter-sm">
+          <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Catálogo</h3>
+          <ul class="flex flex-col gap-gutter-xs text-light-on-surface-variant font-body text-body-md">
+            <li><a href="#catalogo" class="hover:text-light-primary">Labios</a></li>
+            <li><a href="#catalogo" class="hover:text-light-primary">Rostro</a></li>
+            <li><a href="#catalogo" class="hover:text-light-primary">Ojos</a></li>
+            <li><a href="#catalogo" class="hover:text-light-primary">Mejillas y Brochas</a></li>
+          </ul>
+        </div>
+
+        <!-- Newsletter / Quick Info -->
+        <div class="col-span-4 flex flex-col gap-gutter-sm">
+          <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Novedades de temporada</h3>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">
+            Entérate de nuevos tonos y reposiciones en tienda.
+          </p>
+          <form class="flex items-center gap-gutter-xs" onsubmit="event.preventDefault();">
+            <input type="email" placeholder="tu@correo.com" aria-label="Correo electrónico" class="flex-1 px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+            <button type="submit" class="px-gutter-md py-gutter-xs min-h-10 rounded-full bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container">
+              <span data-design-text-token="label-md">Unirme</span>
+            </button>
+          </form>
+        </div>
+      </div>
+      <div class="max-w-7xl mx-auto px-gutter-lg pt-gutter-md border-t border-light-outline-variant flex items-center justify-between text-light-on-surface-variant font-body text-body-sm">
+        <span data-design-text-token="body-sm">© 2026 ENGÉ. Todos los derechos reservados.</span>
+        <span data-design-text-token="body-sm">Precios en MXN · IVA incluido</span>
+      </div>
+    </footer>
+
+    <!-- Floating Bottom-Right Widgets: WhatsApp, Instagram, Chatbot -->
+    <div aria-label="Canales de atención rápida" class="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-gutter-sm">
+      <!-- Chatbot Mini Panel (toggled) -->
+      <div id="chatbot-panel" hidden class="w-72 bg-light-surface-container-lowest border border-light-outline-variant rounded-md shadow-lg p-gutter-md flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between pb-gutter-xs border-b border-light-outline-variant">
+          <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Asistente ENGÉ</span>
+          <button id="chatbot-close" type="button" aria-label="Cerrar chatbot" class="w-7 h-7 rounded-full inline-flex items-center justify-center hover:bg-light-surface-container-high">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">
+          Hola, ¿buscas ayuda para elegir tu tono de base o labial?
+        </p>
+      </div>
+
+      <!-- Widget Buttons Dock -->
+      <div class="flex items-center gap-gutter-xs p-gutter-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant shadow-md">
+        <!-- WhatsApp -->
+        <a href="https://wa.me/525548209130" target="_blank" rel="noopener noreferrer" aria-label="Escribir por WhatsApp" title="WhatsApp" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs min-h-10 rounded-full bg-light-surface-container-low text-light-on-surface hover:bg-light-secondary-container hover:text-light-on-secondary-container transition-colors duration-state-change">
+          <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.76 14.07c-.24.68-1.41 1.3-1.95 1.38-.5.07-1.13.1-1.82-.12-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.94-4.36-.14-.19-1.18-1.57-1.18-3s.75-2.13 1.01-2.42c.27-.29.58-.36.77-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2 .89 2.15.07.15.12.32.02.51-.1.19-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.75 1.24 1.62 2.01 1.11.99 2.05 1.3 2.34 1.45.29.15.46.12.63-.07.17-.19.72-.84.92-1.13.19-.29.39-.24.65-.15.27.1 1.69.8 1.98.94.29.15.48.22.55.34.07.12.07.7-.17 1.38z"></path></svg>
+          <span data-design-text-token="label-md" class="font-label text-label-md">WhatsApp</span>
+        </a>
+
+        <!-- Instagram (IG) -->
+        <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" aria-label="Seguir en Instagram" title="Instagram" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs min-h-10 rounded-full bg-light-surface-container-low text-light-on-surface hover:bg-light-secondary-container hover:text-light-on-secondary-container transition-colors duration-state-change">
+          <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3z"></path></svg>
+          <span data-design-text-token="label-md" class="font-label text-label-md">IG</span>
+        </a>
+
+        <!-- Chatbot -->
+        <button id="chatbot-toggle" type="button" aria-label="Abrir Chatbot" aria-expanded="false" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs min-h-10 rounded-full bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chat_bubble</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Chatbot</span>
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      var activeCategory = 'all';
+      var searchInput = document.getElementById('search-input');
+      var sortSelect = document.getElementById('sort-select');
+      var grid = document.getElementById('product-grid');
+      var cards = Array.prototype.slice.call(document.querySelectorAll('.product-card'));
+      var resultsCount = document.getElementById('results-count');
+      var emptyState = document.getElementById('empty-state');
+      var catChips = document.querySelectorAll('.cat-chip');
+      var finishChecks = document.querySelectorAll('.finish-check');
+      var maxPriceInput = document.getElementById('max-price-input');
+      var bagCountEl = document.getElementById('bag-count');
+      var bagCount = 0;
+
+      function applyFilters() {
+        var query = (searchInput.value || '').toLowerCase().trim();
+        var selectedFinishes = [];
+        finishChecks.forEach(function (c) { if (c.checked) selectedFinishes.push(c.value); });
+        var rawMax = (maxPriceInput.value || '').trim();
+        var maxPrice = rawMax === '' ? null : Number(rawMax);
+
+        var visible = [];
+        cards.forEach(function (card) {
+          var cat = card.getAttribute('data-category');
+          var finish = card.getAttribute('data-finish');
+          var price = Number(card.getAttribute('data-price'));
+          var name = (card.getAttribute('data-name') || '').toLowerCase();
+
+          var okCat = activeCategory === 'all' || cat === activeCategory;
+          var okFinish = selectedFinishes.length === 0 || selectedFinishes.indexOf(finish) !== -1;
+          var okPrice = maxPrice === null || isNaN(maxPrice) || price <= maxPrice;
+          var okQuery = !query || name.indexOf(query) !== -1 || cat.toLowerCase().indexOf(query) !== -1;
+
+          var show = okCat && okFinish && okPrice && okQuery;
+          card.hidden = !show;
+          if (show) visible.push(card);
+        });
+
+        var sortMode = sortSelect.value;
+        if (sortMode === 'price-asc') {
+          visible.sort(function (a, b) { return Number(a.getAttribute('data-price')) - Number(b.getAttribute('data-price')); });
+        } else if (sortMode === 'price-desc') {
+          visible.sort(function (a, b) { return Number(b.getAttribute('data-price')) - Number(a.getAttribute('data-price')); });
+        }
+        visible.forEach(function (card) { grid.appendChild(card); });
+
+        resultsCount.textContent = visible.length + (visible.length === 1 ? ' producto' : ' productos');
+        emptyState.hidden = visible.length > 0;
+      }
+
+      catChips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          activeCategory = chip.getAttribute('data-cat');
+          catChips.forEach(function (c) {
+            var isSelected = c === chip;
+            c.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+            c.className = isSelected
+              ? 'cat-chip inline-flex items-center px-gutter-md py-gutter-xs min-h-8 rounded-full bg-light-primary text-light-on-primary font-label text-label-md transition-colors duration-state-change'
+              : 'cat-chip inline-flex items-center px-gutter-md py-gutter-xs min-h-8 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-md hover:bg-light-surface-container-high transition-colors duration-state-change';
+          });
+          applyFilters();
+        });
+      });
+
+      function resetAll() {
+        activeCategory = 'all';
+        searchInput.value = '';
+        finishChecks.forEach(function (c) { c.checked = false; });
+        maxPriceInput.value = '';
+        catChips[0].click();
+      }
+
+      document.getElementById('clear-filters').addEventListener('click', resetAll);
+      document.getElementById('empty-clear').addEventListener('click', resetAll);
+      searchInput.addEventListener('input', applyFilters);
+      sortSelect.addEventListener('change', applyFilters);
+      finishChecks.forEach(function (c) { c.addEventListener('change', applyFilters); });
+      maxPriceInput.addEventListener('input', applyFilters);
+
+      document.querySelectorAll('.add-to-bag').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          bagCount += 1;
+          bagCountEl.textContent = String(bagCount);
+        });
+      });
+
+      var chatToggle = document.getElementById('chatbot-toggle');
+      var chatPanel = document.getElementById('chatbot-panel');
+      var chatClose = document.getElementById('chatbot-close');
+      chatToggle.addEventListener('click', function () {
+        var nextHidden = !chatPanel.hidden;
+        chatPanel.hidden = nextHidden;
+        chatToggle.setAttribute('aria-expanded', nextHidden ? 'false' : 'true');
+      });
+      chatClose.addEventListener('click', function () {
+        chatPanel.hidden = true;
+        chatToggle.setAttribute('aria-expanded', 'false');
+      });
+    })();
+  </script>
+
+
+</body></html>

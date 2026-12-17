@@ -75,5 +75,5 @@ Entrega `por-tarea`: el dev de la tarea, con su informe y los datos que le pasa 
 - **No probado:** lo que los informes marcan como INFERIDO o no verificable.
 - **Riesgo:** Alto si toca una ruta de riesgo del perfil (`risk:critical`) o migraciones; Medio si cambia un contrato compartido; Bajo en el resto.
 - **Cómo revertir:** siempre. Si hay migraciones, explica si son compatibles hacia atrás (el revert del código basta) o qué hay que hacer con el esquema y los datos. Si hay feature flag, di cuál apagar.
-- Sin atribución a IA. Sin secretos ni datos reales.
+- Sin atribución a IA en el cuerpo ni en los commits (qué agente y modelo la hizo queda en el comentario de métricas que deja el orquestador). Sin secretos ni datos reales.
 - Quita los textos `<...>` y las secciones que no apliquen; no dejes huecos sin rellenar.
