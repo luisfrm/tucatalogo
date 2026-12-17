@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
 import { getTableConfig } from "drizzle-orm/sqlite-core";
@@ -36,6 +37,8 @@ const TABLES = {
   product_image: schema.productImages,
   hero_slide: schema.heroSlides,
   store_link: schema.storeLinks,
+  store_members: schema.storeMembers,
+  store_invitations: schema.storeInvitations,
   slug_reservation: schema.slugReservations,
   audit_log: schema.auditLogs,
   rate_limit_counter: schema.rateLimitCounters,
@@ -51,6 +54,16 @@ const migrationFiles = readdirSync(migrationsDir)
 const migrationSql = migrationFiles
   .map((file) => readFileSync(join(migrationsDir, file), "utf8"))
   .join("\n");
+const migrationEntries = migrationFiles.map((file) => ({
+  file,
+  statements: readFileSync(join(migrationsDir, file), "utf8")
+    .split("--> statement-breakpoint")
+    .map((statement) => statement.trim())
+    .filter((statement) => statement.length > 0),
+}));
+const membershipMigration = migrationEntries.find((entry) =>
+  entry.statements.some((statement) => statement.includes("CREATE TABLE `store_members`")),
+);
 
 function indexByName(table: SQLiteTable, name: string) {
   return tableConfig(table).indexes.find((index) => index.config.name === name);
@@ -102,8 +115,8 @@ describe("estructura de packages/db", () => {
     expect(existsSync(join(packageDir, "drizzle.config.ts"))).toBe(true);
   });
 
-  it("declara las 17 tablas de PLAN §6 más store_link y el contador de rate limit", () => {
-    expect(Object.keys(TABLES)).toHaveLength(19);
+  it("declara las 21 tablas: PLAN §6 más store_link, rate limit, store_members y store_invitations", () => {
+    expect(Object.keys(TABLES)).toHaveLength(21);
     for (const [name, table] of Object.entries(TABLES)) {
       expect(tableName(table)).toBe(name);
     }
@@ -215,6 +228,19 @@ const EXPECTED_COLUMNS: Record<keyof typeof TABLES, string[]> = {
     "updated_at",
   ],
   store_link: ["id", "store_id", "label", "url", "sort_order", "created_at", "updated_at"],
+  store_members: ["id", "store_id", "user_id", "role", "created_at", "updated_at"],
+  store_invitations: [
+    "id",
+    "store_id",
+    "email",
+    "role",
+    "token_hash",
+    "status",
+    "expires_at",
+    "invited_by",
+    "created_at",
+    "accepted_at",
+  ],
   slug_reservation: ["id", "slug", "store_id", "reason", "reserved_until", "created_at"],
   audit_log: [
     "id",
@@ -294,6 +320,35 @@ describe("unicidad", () => {
       'CREATE UNIQUE INDEX `product_store_slug_uq` ON `product` (`store_id`,`slug`) WHERE "product"."is_deleted" = 0;',
     );
   });
+
+  it("store_members: membresía única por tienda y cuenta, user_id único y owner único parcial", () => {
+    expectUnique(schema.storeMembers, ["store_id", "user_id"]);
+    expectUnique(schema.storeMembers, ["user_id"]);
+
+    const ownerIndex = indexByName(schema.storeMembers, "store_members_owner_uq");
+    expect(ownerIndex).toBeDefined();
+    expect(ownerIndex?.config.unique).toBe(true);
+    expect(indexColumnNames(schema.storeMembers, "store_members_owner_uq")).toEqual(["store_id"]);
+    expect(ownerIndex?.config.where).toBeDefined();
+    expect(migrationSql).toContain(
+      'CREATE UNIQUE INDEX `store_members_owner_uq` ON `store_members` (`store_id`) WHERE "store_members"."role" = \'owner\';',
+    );
+  });
+
+  it("store_invitations: una sola invitación pending por (store_id, email)", () => {
+    const index = indexByName(schema.storeInvitations, "store_invitations_pending_uq");
+
+    expect(index).toBeDefined();
+    expect(index?.config.unique).toBe(true);
+    expect(indexColumnNames(schema.storeInvitations, "store_invitations_pending_uq")).toEqual([
+      "store_id",
+      "email",
+    ]);
+    expect(index?.config.where).toBeDefined();
+    expect(migrationSql).toContain(
+      'CREATE UNIQUE INDEX `store_invitations_pending_uq` ON `store_invitations` (`store_id`,`email`) WHERE "store_invitations"."status" = \'pending\';',
+    );
+  });
 });
 
 describe("checks", () => {
@@ -338,6 +393,25 @@ describe("checks", () => {
   it("ninguna columna declara DEFAULT en DDL (el service asigna estado y configuración)", () => {
     expect(migrationSql).not.toMatch(/\bDEFAULT\b/i);
   });
+
+  it("acota roles de membresía e invitación y estados de invitación", () => {
+    expect(tableConfig(schema.storeMembers).checks.map((check) => check.name)).toEqual([
+      "store_members_role_ck",
+    ]);
+    expect(migrationSql).toContain(
+      "CHECK(\"store_members\".\"role\" in ('owner','editor','reader'))",
+    );
+
+    const invitationChecks = tableConfig(schema.storeInvitations).checks.map((check) => check.name);
+    expect(invitationChecks).toHaveLength(2);
+    expect(invitationChecks).toEqual(
+      expect.arrayContaining(["store_invitations_role_ck", "store_invitations_status_ck"]),
+    );
+    expect(migrationSql).toContain("CHECK(\"store_invitations\".\"role\" in ('editor','reader'))");
+    expect(migrationSql).toContain(
+      "CHECK(\"store_invitations\".\"status\" in ('pending','accepted','expired','revoked'))",
+    );
+  });
 });
 
 describe("índices de listado", () => {
@@ -349,6 +423,9 @@ describe("índices de listado", () => {
     [schema.storeLinks, "store_link_store_sort_idx", ["store_id", "sort_order"]],
     [schema.signupIntents, "signup_intent_email_idx", ["email"]],
     [schema.signupIntents, "signup_intent_expires_at_idx", ["expires_at"]],
+    [schema.storeMembers, "store_members_store_id_idx", ["store_id"]],
+    [schema.storeInvitations, "store_invitations_store_id_idx", ["store_id"]],
+    [schema.storeInvitations, "store_invitations_expires_at_idx", ["expires_at"]],
     [schema.slugReservations, "slug_reservation_reserved_until_idx", ["reserved_until"]],
   ];
 
@@ -454,6 +531,34 @@ describe("claves foráneas", () => {
     expect(foreignKeysOf(schema.slugReservations)).toEqual([]);
     expect(foreignKeysOf(schema.auditLogs)).toEqual([]);
   });
+
+  it("store_members: cascade con la tienda y sin cascade con el usuario", () => {
+    expect(foreignKeysOf(schema.storeMembers)).toHaveLength(2);
+    expect(foreignKeysOf(schema.storeMembers)).toContainEqual({
+      column: "store_id",
+      table: "store",
+      onDelete: "cascade",
+    });
+    expect(foreignKeysOf(schema.storeMembers)).toContainEqual({
+      column: "user_id",
+      table: "store_users",
+      onDelete: "no action",
+    });
+  });
+
+  it("store_invitations: cascade con la tienda; invited_by sin cascade", () => {
+    expect(foreignKeysOf(schema.storeInvitations)).toHaveLength(2);
+    expect(foreignKeysOf(schema.storeInvitations)).toContainEqual({
+      column: "store_id",
+      table: "store",
+      onDelete: "cascade",
+    });
+    expect(foreignKeysOf(schema.storeInvitations)).toContainEqual({
+      column: "invited_by",
+      table: "store_users",
+      onDelete: "no action",
+    });
+  });
 });
 
 describe("migraciones y seeds", () => {
@@ -462,7 +567,7 @@ describe("migraciones y seeds", () => {
     expect(existsSync(join(migrationsDir, "meta", "_journal.json"))).toBe(true);
   });
 
-  it("la migración crea las 17 tablas", () => {
+  it("la migración crea todas las tablas", () => {
     for (const name of Object.keys(TABLES)) {
       expect(migrationSql).toContain(`CREATE TABLE \`${name}\``);
     }
@@ -479,5 +584,153 @@ describe("migraciones y seeds", () => {
       const sql = readFileSync(join(seedsDir, file), "utf8");
       expect(sql).not.toMatch(/INSERT\s+INTO\s+`?(admin_users|store_users)`?/i);
     }
+  });
+});
+
+/**
+ * Prueba de ejecución real del SQL de las migraciones en SQLite (mismo motor
+ * que D1): backfill de owners, constraints negativas e idempotencia. Se aplican
+ * las migraciones previas, se insertan fixtures de dos tiendas con owner y se
+ * aplica la migración de membresías.
+ */
+describe("migración de store_members y store_invitations sobre datos existentes", () => {
+  type MemberRow = { store_id: string; user_id: string; role: string; created_at: number; updated_at: number };
+
+  function applyStatements(db: DatabaseSync, statements: string[]) {
+    for (const statement of statements) db.exec(statement);
+  }
+
+  function databaseBeforeMembership() {
+    const db = new DatabaseSync(":memory:");
+    db.exec("PRAGMA foreign_keys = ON;");
+    for (const entry of migrationEntries) {
+      if (entry === membershipMigration) break;
+      applyStatements(db, entry.statements);
+    }
+    db.exec(`
+      INSERT INTO store_users (id, email, email_verified, name, image, created_at, updated_at) VALUES
+        ('user-a', 'a@example.test', 0, 'A', NULL, 1000, 1000),
+        ('user-b', 'b@example.test', 0, 'B', NULL, 2000, 2000),
+        ('user-c', 'c@example.test', 0, 'C', NULL, 3000, 3000);
+      INSERT INTO store (id, owner_id, slug, name, status, suspended_by, suspended_reason, suspended_at, theme_id, primary_color, color_mode_default, currency, plan, whatsapp_number, whatsapp_message_template, logo_key, favicon_key, apple_touch_icon_key, address, phone, bio, created_at, updated_at) VALUES
+        ('store-a', 'user-a', 'store-a', 'Store A', 'active', NULL, NULL, NULL, 'tema', '#000000', 'light', 'USD', 'free', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1111, 1111),
+        ('store-b', 'user-b', 'store-b', 'Store B', 'active', NULL, NULL, NULL, 'tema', '#000000', 'light', 'USD', 'free', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2222, 2222);
+    `);
+    return db;
+  }
+
+  function migratedDatabase() {
+    const db = databaseBeforeMembership();
+    if (!membershipMigration) {
+      throw new Error("No hay migración que cree store_members");
+    }
+    applyStatements(db, membershipMigration.statements);
+    return db;
+  }
+
+  const insertMember = (id: string, storeId: string, userId: string, role: string) =>
+    `INSERT INTO store_members (id, store_id, user_id, role, created_at, updated_at)
+     VALUES ('${id}', '${storeId}', '${userId}', '${role}', 1, 1)`;
+
+  const insertInvitation = (id: string, storeId: string, email: string, role: string, status: string, acceptedAt: string) =>
+    `INSERT INTO store_invitations (id, store_id, email, role, token_hash, status, expires_at, invited_by, created_at, accepted_at)
+     VALUES ('${id}', '${storeId}', '${email}', '${role}', 'hash-${id}', '${status}', 9999, 'user-a', 1, ${acceptedAt})`;
+
+  it("hace backfill de cada tienda existente con su owner", () => {
+    expect(membershipMigration).toBeDefined();
+    const db = migratedDatabase();
+    const rows = db
+      .prepare("SELECT store_id, user_id, role, created_at, updated_at FROM store_members ORDER BY store_id")
+      .all() as unknown as MemberRow[];
+
+    expect(rows.map((row) => ({ ...row }))).toEqual([
+      { store_id: "store-a", user_id: "user-a", role: "owner", created_at: 1111, updated_at: 1111 },
+      { store_id: "store-b", user_id: "user-b", role: "owner", created_at: 2222, updated_at: 2222 },
+    ]);
+  });
+
+  it("el backfill es idempotente al reejecutar su INSERT OR IGNORE", () => {
+    const db = migratedDatabase();
+    const backfill = membershipMigration?.statements.find((statement) =>
+      /INSERT\s+OR\s+IGNORE\s+INTO\s+`store_members`/i.test(statement),
+    );
+    expect(backfill).toBeDefined();
+    expect(() => db.exec(backfill as string)).not.toThrow();
+    const row = db.prepare("SELECT COUNT(*) AS count FROM store_members").get() as unknown as {
+      count: number;
+    };
+    expect(row.count).toBe(2);
+  });
+
+  it("falla un segundo owner de la misma tienda por el índice parcial y un user_id repetido en otra tienda", () => {
+    const db = migratedDatabase();
+    // user-c es nuevo: el único conflicto posible es el owner único parcial de store-a.
+    expect(() => db.exec(insertMember("member-x", "store-a", "user-c", "owner"))).toThrow(
+      /UNIQUE constraint failed: store_members\.store_id/,
+    );
+    // user-b ya es miembro de store-b: choca con UNIQUE(user_id).
+    expect(() => db.exec(insertMember("member-y", "store-a", "user-b", "editor"))).toThrow(
+      /UNIQUE constraint failed: store_members\.user_id/,
+    );
+    // Un editor nuevo entra sin problema; repetir (store_id, user_id) falla.
+    expect(() => db.exec(insertMember("member-z", "store-a", "user-c", "editor"))).not.toThrow();
+    expect(() => db.exec(insertMember("member-w", "store-a", "user-a", "editor"))).toThrow(
+      /UNIQUE constraint failed/,
+    );
+  });
+
+  it("rechaza roles y estados fuera del CHECK", () => {
+    const db = migratedDatabase();
+    expect(() => db.exec(insertMember("member-bad", "store-a", "user-c", "admin"))).toThrow(
+      /CHECK constraint failed/,
+    );
+    expect(() =>
+      db.exec(insertInvitation("inv-owner", "store-a", "x@example.test", "owner", "pending", "NULL")),
+    ).toThrow(/CHECK constraint failed/);
+    expect(() =>
+      db.exec(insertInvitation("inv-status", "store-a", "x@example.test", "reader", "cancelled", "NULL")),
+    ).toThrow(/CHECK constraint failed/);
+  });
+
+  it("impide dos invitaciones pending por (store_id, email) y permite otras tiendas o estados", () => {
+    const db = migratedDatabase();
+    expect(() =>
+      db.exec(insertInvitation("inv-1", "store-a", "editor@example.test", "editor", "accepted", "2")),
+    ).not.toThrow();
+    expect(() =>
+      db.exec(insertInvitation("inv-2", "store-a", "editor@example.test", "reader", "revoked", "NULL")),
+    ).not.toThrow();
+    expect(() =>
+      db.exec(insertInvitation("inv-3", "store-a", "editor@example.test", "editor", "pending", "NULL")),
+    ).not.toThrow();
+    expect(() =>
+      db.exec(insertInvitation("inv-4", "store-a", "editor@example.test", "reader", "pending", "NULL")),
+    ).toThrow(/UNIQUE constraint failed: store_invitations\.store_id/);
+    expect(() =>
+      db.exec(insertInvitation("inv-5", "store-b", "editor@example.test", "reader", "pending", "NULL")),
+    ).not.toThrow();
+  });
+
+  it("cascade al borrar la tienda y sin cascade al borrar un usuario miembro", () => {
+    const db = migratedDatabase();
+    db.exec(insertMember("member-c", "store-a", "user-c", "editor"));
+    db.exec(insertInvitation("inv-1", "store-a", "editor@example.test", "editor", "pending", "NULL"));
+
+    // user-c es miembro: la FK sin cascade impide borrar la cuenta huérfana.
+    expect(() => db.exec("DELETE FROM store_users WHERE id = 'user-c'")).toThrow(
+      /FOREIGN KEY constraint failed/,
+    );
+    db.exec("DELETE FROM store_members WHERE id = 'member-c'");
+    expect(() => db.exec("DELETE FROM store_users WHERE id = 'user-c'")).not.toThrow();
+
+    db.exec("DELETE FROM store WHERE id = 'store-a'");
+    const members = db
+      .prepare("SELECT COUNT(*) AS count FROM store_members WHERE store_id = 'store-a'")
+      .get() as unknown as { count: number };
+    const invitations = db
+      .prepare("SELECT COUNT(*) AS count FROM store_invitations WHERE store_id = 'store-a'")
+      .get() as unknown as { count: number };
+    expect(members.count).toBe(0);
+    expect(invitations.count).toBe(0);
   });
 });

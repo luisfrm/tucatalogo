@@ -371,6 +371,39 @@ Enlaces ordenables de la home linktree (issue #9).
 
 Sin `is_active`: si el dueño no quiere un enlace, lo borra. Tope de 10 enlaces por tienda validado en el service (`400 LINK_LIMIT_REACHED`). Los enlaces se borran con la tienda (FK cascade y borrado explícito en el batch D1).
 
+### 6.5.2 `store_members`
+
+Membresía por tienda (E03, issue #82): el rol vive aquí, no en `store_users`.
+
+| Campo | Tipo | Notas |
+| --- | --- | --- |
+| `id` | text PK | — |
+| `store_id` | text not null | FK → `store` (cascade) |
+| `user_id` | text not null | FK → `store_users.id` sin cascade; `UNIQUE(user_id)` (una cuenta = una tienda) |
+| `role` | text not null | `owner` \| `editor` \| `reader` (check) |
+| `created_at`, `updated_at` | integer not null | — |
+
+`UNIQUE(store_id, user_id)`; owner único por tienda con índice único parcial `(store_id) WHERE role = 'owner'`; índice por `store_id`. Backfill de `store.owner_id` en la migración.
+
+### 6.5.3 `store_invitations`
+
+Invitación por email a una tienda (E03, issue #82), enlace de 48 h y un solo uso.
+
+| Campo | Tipo | Notas |
+| --- | --- | --- |
+| `id` | text PK | — |
+| `store_id` | text not null | FK → `store` (cascade) |
+| `email` | text not null | Normalizado a minúsculas por el service |
+| `role` | text not null | `editor` \| `reader` (check; sin `owner`) |
+| `token_hash` | text not null | Hash del token del enlace, nunca el token en claro |
+| `status` | text not null | `pending` \| `accepted` \| `expired` \| `revoked` (check) |
+| `expires_at` | integer not null | — |
+| `invited_by` | text not null | FK → `store_users.id` sin cascade |
+| `created_at` | integer not null | — |
+| `accepted_at` | integer null | — |
+
+Índice único parcial `(store_id, email) WHERE status = 'pending'`; índices por `store_id` y `expires_at`.
+
 ### 6.6 `category`
 
 | Campo | Tipo | Notas |
