@@ -50,12 +50,17 @@ return response;
 
 - `MEDIA_BASE_URL` (sin barra final) es la **única** fuente de URLs:
   `<MEDIA_BASE_URL>/<key>`. Falta o mal formada → 503 `MEDIA_BASE_URL_MISSING`.
-- Keys: `stores/<storeId>/...` (productos, hero, logo). Son inmutables y se
-  sirven con `Cache-Control: public, max-age=31536000, immutable`.
-- Entrada: WebP real (se valida por magic bytes), **≤ 2 MB** por objeto.
-  - Logo y full de producto/hero: ancho ≤ 1600 px.
-  - Thumb de producto: ancho ≤ 600 px.
-  - Topes: 8 imágenes por producto, 10 slides por hero.
+- Keys: `stores/<storeId>/...` (productos, hero, logo y favicons). Son inmutables
+  y se sirven con `Cache-Control: public, max-age=31536000, immutable` y
+  `Content-Type` acorde al formato (`image/webp` o `image/png`).
+- Entrada (ambos formatos validados por magic bytes, no por cabecera):
+  - WebP real (`image/webp`), **≤ 2 MB** por objeto:
+    - Logo y full de producto/hero: ancho ≤ 1600 px.
+    - Thumb de producto: ancho ≤ 600 px.
+    - Topes: 8 imágenes por producto, 10 slides por hero.
+  - PNG real (`image/png`) para favicons derivados del logo:
+    - `favicon` (obligatorio con el logo): exactamente **32×32 px**, **≤ 64 KB**.
+    - `appleTouchIcon` (opcional): exactamente **180×180 px**, **≤ 256 KB**.
 - Un fallo de R2 al subir o borrar es `502 STORAGE_ERROR` y **no** se escribe D1.
 - `GET /media/*` solo existe en `local`/`development` (sirve keys bajo `stores/`
   para `MEDIA_BASE_URL=http://127.0.0.1:9797/media`). En producción → 404.
@@ -85,6 +90,8 @@ PublicStore = {
   whatsappNumber: string | null,
   whatsappMessageTemplate: string | null,
   logoUrl: string | null,
+  faviconUrl: string | null,
+  appleTouchIconUrl: string | null,
   updatedAt: string // ISO
 }
 
@@ -137,7 +144,8 @@ devolviendo `status`, `suspendedBy` y `suspendedReason` para el banner.
 | --- | --- | --- | --- |
 | GET | `/panel/store` | — | `PanelStore` |
 | PATCH | `/panel/store` | `{ name?, themeId?, address?: string\|null, phone?: string\|null, bio?: string\|null, colorModeDefault?, currency?, whatsappNumber?: string\|null, whatsappMessageTemplate?: string\|null }` (objeto estricto) | `PanelStore` |
-| POST | `/panel/store/logo` | multipart `logo` | `201 { logoKey, logoUrl }` |
+| POST | `/panel/store/logo` | multipart `logo` (WebP ≤ 2 MB, ancho ≤ 1600 px) + `favicon` (PNG 32×32 ≤ 64 KB) + `appleTouchIcon?` (PNG 180×180 ≤ 256 KB) | `201 { logoKey, logoUrl, faviconKey, faviconUrl, appleTouchIconKey, appleTouchIconUrl }` |
+| DELETE | `/panel/store/logo` | — | `PanelStore` |
 | POST | `/panel/store/suspend` | `{ reason? }` | `PanelStore` |
 | POST | `/panel/store/reactivate` | — | `PanelStore` |
 | DELETE | `/panel/store` | `{ password, confirmSlug }` | `204` |
@@ -154,6 +162,8 @@ PanelStore = {
   colorModeDefault, currency,
   whatsappNumber, whatsappMessageTemplate,
   logoKey, logoUrl,
+  faviconKey, faviconUrl,
+  appleTouchIconKey, appleTouchIconUrl,
   plan,
   owner: { id, email, name },
   createdAt, updatedAt
@@ -169,6 +179,10 @@ Reglas:
   rechazan con `400 VALIDATION_ERROR` (objeto estricto).
 - El dueño solo reactiva si `suspendedBy = "owner"`; si es `"admin"` → `403
   STORE_SUSPENDED_BY_ADMIN` (igual al intentar suspender).
+- `POST /panel/store/logo` exige `logo` y `favicon`; `appleTouchIcon` es opcional
+  (omitido, string vacío o `File` con `size === 0` se tratan como ausente y
+  guardan `null`). Al subir se borran los objetos previos en R2 y `DELETE
+  /panel/store/logo` elimina logo y favicons de R2 y limpia las tres columnas.
 - `DELETE` reautentica con Better Auth (`verifyPassword`, sin crear sesión),
   exige el slug exacto (`400 CONFIRM_SLUG_MISMATCH`), borra **R2 primero** y
   después D1 en un batch: hijos (incluidos `store_link`) → `store` →

@@ -59,16 +59,19 @@ export const panelStoreRoutes = new Hono<AppEnv>()
       exactHeight: MEDIA_LIMITS.faviconSize,
       maxBytes: MEDIA_LIMITS.faviconMaxBytes,
     });
-    const appleTouchIcon =
+    const hasAppleTouchIcon =
       body.appleTouchIcon !== undefined &&
-      (isFilePart(body.appleTouchIcon) || String(body.appleTouchIcon).trim() !== "")
-        ? await readPngUpload(body.appleTouchIcon, {
-            field: "appleTouchIcon",
-            exactWidth: MEDIA_LIMITS.appleTouchIconSize,
-            exactHeight: MEDIA_LIMITS.appleTouchIconSize,
-            maxBytes: MEDIA_LIMITS.appleTouchIconMaxBytes,
-          })
-        : undefined;
+      (isFilePart(body.appleTouchIcon)
+        ? body.appleTouchIcon.size > 0
+        : String(body.appleTouchIcon).trim() !== "");
+    const appleTouchIcon = hasAppleTouchIcon
+      ? await readPngUpload(body.appleTouchIcon, {
+          field: "appleTouchIcon",
+          exactWidth: MEDIA_LIMITS.appleTouchIconSize,
+          exactHeight: MEDIA_LIMITS.appleTouchIconSize,
+          maxBytes: MEDIA_LIMITS.appleTouchIconMaxBytes,
+        })
+      : undefined;
     const result = await uploadStoreLogo(c.env, dbFor(c), context(c), {
       logo,
       favicon,
@@ -76,7 +79,7 @@ export const panelStoreRoutes = new Hono<AppEnv>()
     });
     return c.json(panelStoreLogoResponseSchema.parse(result), 201);
   })
-  /** DELETE /panel/store/logo — removes the logo from R2 and clears `logo_key`. */
+  /** DELETE /panel/store/logo — removes the logo and derived favicons from R2 and clears `logo_key`, `favicon_key`, and `apple_touch_icon_key`. */
   .delete("/logo", async (c) => {
     const store = await deleteStoreLogo(c.env, dbFor(c), context(c));
     return c.json(panelStoreSchema.parse(store));

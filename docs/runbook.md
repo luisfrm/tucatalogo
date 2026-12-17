@@ -329,8 +329,10 @@ eliminada o slug inválido: la respuesta no revela el motivo. Diagnóstico:
    WebP sea real y el ancho (full ≤ 1600 px, thumb ≤ 600 px).
 
 5. Keys esperadas: `stores/<storeId>/products/<productId>/<uuid>-full.webp` y
-   `-thumb.webp`; hero `-desktop.webp` / `-mobile.webp`; logo
-   `stores/<storeId>/logo/<uuid>.webp`. Son inmutables.
+   `-thumb.webp`; hero `-desktop.webp` / `-mobile.webp`; logo y favicons
+   `stores/<storeId>/logo/<uuid>.webp`,
+   `stores/<storeId>/logo/<uuid>-favicon-32.png` y
+   `stores/<storeId>/logo/<uuid>-apple-touch-180.png`. Son inmutables.
 
 ## 8. Rate limits
 

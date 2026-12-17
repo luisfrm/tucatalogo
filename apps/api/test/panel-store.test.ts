@@ -322,6 +322,45 @@ describe("POST /panel/store/logo", () => {
     const bucketList = await testEnv.MEDIA_BUCKET.list({ prefix: `stores/${fixture.storeId}/` });
     expect(bucketList.objects).toHaveLength(0);
   });
+
+  it("trata un File vacío (size 0) en appleTouchIcon como ausente y sube el logo y favicon", async () => {
+    const fixture = await createStore();
+
+    const response = await panelMultipart(
+      fixture,
+      "/panel/store/logo",
+      logoForm(800, 400, { appleTouchIcon: new File([], "empty.png", { type: "application/octet-stream" }) }),
+    );
+    expect(response.status).toBe(201);
+    const body = await readJson<{
+      logoKey: string;
+      logoUrl: string;
+      faviconKey: string;
+      faviconUrl: string;
+      appleTouchIconKey: string | null;
+      appleTouchIconUrl: string | null;
+    }>(response);
+
+    expect(body.logoKey.startsWith(`stores/${fixture.storeId}/logo/`)).toBe(true);
+    expect(body.faviconKey.startsWith(`stores/${fixture.storeId}/logo/`)).toBe(true);
+    expect(body.appleTouchIconKey).toBeNull();
+    expect(body.appleTouchIconUrl).toBeNull();
+    expect(await testEnv.MEDIA_BUCKET.get(body.logoKey)).toBeTruthy();
+    expect(await testEnv.MEDIA_BUCKET.get(body.faviconKey)).toBeTruthy();
+
+    const store = await readJson<{
+      logoKey: string | null;
+      faviconKey: string | null;
+      appleTouchIconKey: string | null;
+      appleTouchIconUrl: string | null;
+    }>(await panelRequest(fixture, "GET", "/panel/store"));
+    expect(store).toMatchObject({
+      logoKey: body.logoKey,
+      faviconKey: body.faviconKey,
+      appleTouchIconKey: null,
+      appleTouchIconUrl: null,
+    });
+  });
 });
 
 describe("suspensión y reactivación", () => {
