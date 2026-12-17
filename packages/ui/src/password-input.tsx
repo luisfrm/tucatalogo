@@ -57,9 +57,9 @@ export function PasswordInput({
         aria-label={isVisible ? "Ocultar contraseña" : "Mostrar contraseña"}
         aria-pressed={isVisible}
         className={cn(
-          "absolute top-1/2 right-1.5 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-muted)] transition-colors",
+          "absolute top-1/2 right-1.5 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border-2 border-transparent text-[var(--color-text-muted)] transition-colors",
           "hover:bg-[var(--color-surface-2)] hover:text-[var(--color-text)]",
-          "focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:outline-none",
+          "focus-visible:border-[var(--color-primary)] focus-visible:outline-none",
           "disabled:cursor-not-allowed disabled:opacity-50",
         )}
       >

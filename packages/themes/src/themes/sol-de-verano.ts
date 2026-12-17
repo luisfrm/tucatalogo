@@ -1,16 +1,16 @@
-import type { ThemeDefinition } from "../types";
 import { defineTheme } from "./define-theme";
 
 /**
  * Sol de Verano (PLAN §10.3): vivo, cálido y alegre.
  * Radios muy grandes, botones pill y sans amigable y redondeada (Fredoka + Nunito).
  */
-export const solDeVeranoTheme: ThemeDefinition = defineTheme({
+export const solDeVeranoTheme = defineTheme({
   id: "sol-de-verano",
   name: "Sol de Verano",
   description: "Vivo y soleado, con radios amplios y tipografía amigable.",
   defaultPrimaryColor: "#C44214",
   fonts: { heading: "Fredoka", body: "Nunito" },
+  fontSlugs: ["fredoka", "nunito"] as const,
   highlights: ["Radios amplios", "Coral y laguna", "Sans redondeada"],
   styleVars: {
     "--font-heading-weight": "600",

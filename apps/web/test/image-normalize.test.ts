@@ -1,11 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  APPLE_TOUCH_ICON_SIZE,
+  FAVICON_SIZE,
   IMAGE_INPUT_MAX_BYTES,
   ImageNormalizationError,
+  computeContainRect,
   computeCoverCrop,
   computeFitSize,
   formatBytes,
+  normalizeLogo,
   validateSourceImage,
 } from "../app/lib/image-normalize";
 
@@ -84,5 +88,85 @@ describe("tamaño legible", () => {
     expect(formatBytes(512)).toBe("512 B");
     expect(formatBytes(2048)).toBe("2 KB");
     expect(formatBytes(2 * 1024 * 1024)).toBe("2.0 MB");
+  });
+});
+
+describe("favicon derivado del logo", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("computeContainRect centra manteniendo proporción en cuadrado 32×32 y 180×180", () => {
+    expect(computeContainRect(512, 512, FAVICON_SIZE)).toEqual({
+      dx: 0,
+      dy: 0,
+      dw: 32,
+      dh: 32,
+    });
+    expect(computeContainRect(800, 400, FAVICON_SIZE)).toEqual({
+      dx: 0,
+      dy: 8,
+      dw: 32,
+      dh: 16,
+    });
+    expect(computeContainRect(400, 800, APPLE_TOUCH_ICON_SIZE)).toEqual({
+      dx: 45,
+      dy: 0,
+      dw: 90,
+      dh: 180,
+    });
+    expect(() => computeContainRect(0, 100, FAVICON_SIZE)).toThrow(ImageNormalizationError);
+    expect(() => computeContainRect(100, 100, 0)).toThrow(ImageNormalizationError);
+  });
+
+  it("normalizeLogo genera WebP del logo + PNG 32×32 y 180×180 desde el mismo bitmap", async () => {
+    const closeSpy = vi.fn();
+    const createBitmapSpy = vi.fn(async () => ({
+      width: 800,
+      height: 400,
+      close: closeSpy,
+    }));
+
+    class FakeOffscreenCanvas {
+      width: number;
+      height: number;
+      constructor(width: number, height: number) {
+        this.width = width;
+        this.height = height;
+      }
+      getContext() {
+        return {
+          imageSmoothingEnabled: false,
+          imageSmoothingQuality: "low",
+          clearRect: vi.fn(),
+          drawImage: vi.fn(),
+        };
+      }
+      async convertToBlob(options: { type: string }) {
+        return new Blob([new Uint8Array([1, 2, 3, 4])], { type: options.type });
+      }
+    }
+
+    vi.stubGlobal("createImageBitmap", createBitmapSpy);
+    vi.stubGlobal("OffscreenCanvas", FakeOffscreenCanvas);
+    vi.stubGlobal("document", {
+      createElement: () => ({
+        width: 0,
+        height: 0,
+        toDataURL: () => "data:image/webp;base64,AA==",
+      }),
+    });
+
+    const sourceFile = new File([new Uint8Array([9, 8, 7])], "logo.png", { type: "image/png" });
+    const result = await normalizeLogo(sourceFile);
+
+    expect(createBitmapSpy).toHaveBeenCalledTimes(1);
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+    expect(result.logo).toMatchObject({ width: 800, height: 400 });
+    expect(result.logo.blob.type).toBe("image/webp");
+    expect(result.favicon).toMatchObject({ width: 32, height: 32 });
+    expect(result.favicon.blob.type).toBe("image/png");
+    expect(result.appleTouchIcon).toMatchObject({ width: 180, height: 180 });
+    expect(result.appleTouchIcon.blob.type).toBe("image/png");
   });
 });

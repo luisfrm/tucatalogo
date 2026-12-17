@@ -72,7 +72,7 @@ export function HeroCarousel({ slides, siteId }: HeroCarouselProps) {
     return (
       <section
         aria-label="Destacado de la tienda"
-        className="overflow-hidden rounded-[var(--radius-card,var(--radius-lg))] border-[length:var(--border-width)] border-border bg-surface shadow-sm"
+        className="overflow-hidden rounded-[var(--radius-card)] border-[length:var(--border-width)] border-border bg-surface shadow-sm"
       >
         <div className="aspect-[4/5] w-full overflow-hidden bg-surface-2 sm:aspect-[16/7]">
           <HeroImage slide={current} priority />
@@ -100,7 +100,7 @@ export function HeroCarousel({ slides, siteId }: HeroCarouselProps) {
     <section
       aria-roledescription="carrusel"
       aria-label="Destacados de la tienda"
-      className="overflow-hidden rounded-[var(--radius-card,var(--radius-lg))] border-[length:var(--border-width)] border-border bg-surface shadow-sm"
+      className="overflow-hidden rounded-[var(--radius-card)] border-[length:var(--border-width)] border-border bg-surface shadow-sm"
       onPointerDown={(e) => {
         pointerStartX.current = e.clientX;
       }}

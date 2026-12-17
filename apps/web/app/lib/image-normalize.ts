@@ -23,6 +23,10 @@ export const HERO_MOBILE_HEIGHT = 1200;
 export const HERO_IMAGE_QUALITY = 0.88;
 
 export const LOGO_MAX_WIDTH = 1600;
+export const FAVICON_SIZE = 32;
+export const APPLE_TOUCH_ICON_SIZE = 180;
+export const FAVICON_MAX_BYTES = 64 * 1024;
+export const APPLE_TOUCH_ICON_MAX_BYTES = 256 * 1024;
 
 export class ImageNormalizationError extends Error {
   constructor(message: string) {
@@ -42,9 +46,50 @@ export interface NormalizedImage {
   height: number;
 }
 
+export interface NormalizedLogoBundle {
+  logo: NormalizedImage;
+  favicon: NormalizedImage;
+  appleTouchIcon: NormalizedImage;
+}
+
+export interface ContainRect {
+  dx: number;
+  dy: number;
+  dw: number;
+  dh: number;
+}
+
 export interface FitSize {
   width: number;
   height: number;
+}
+
+/** Computes a centered contain rectangle inside a square icon canvas. */
+export function computeContainRect(
+  sourceWidth: number,
+  sourceHeight: number,
+  targetSize: number,
+): ContainRect {
+  if (
+    !Number.isFinite(sourceWidth) ||
+    !Number.isFinite(sourceHeight) ||
+    sourceWidth <= 0 ||
+    sourceHeight <= 0 ||
+    !Number.isFinite(targetSize) ||
+    targetSize <= 0
+  ) {
+    throw new ImageNormalizationError("La imagen no tiene dimensiones válidas.");
+  }
+
+  const scale = Math.min(targetSize / sourceWidth, targetSize / sourceHeight);
+  const dw = Math.max(1, Math.round(sourceWidth * scale));
+  const dh = Math.max(1, Math.round(sourceHeight * scale));
+  return {
+    dx: Math.round((targetSize - dw) / 2),
+    dy: Math.round((targetSize - dh) / 2),
+    dw,
+    dh,
+  };
 }
 
 /** Valida el archivo elegido sin leerlo. Devuelve el mensaje de error o `null`. */
@@ -113,12 +158,13 @@ export function computeCoverCrop(
   };
 }
 
-function canvasToWebp(
+function canvasToBlob(
   canvas: HTMLCanvasElement | OffscreenCanvas,
-  quality: number,
+  type: "image/webp" | "image/png",
+  quality?: number,
 ): Promise<Blob> {
   if ("convertToBlob" in canvas) {
-    return canvas.convertToBlob({ type: "image/webp", quality });
+    return canvas.convertToBlob(quality !== undefined ? { type, quality } : { type });
   }
 
   return new Promise((resolve, reject) => {
@@ -127,10 +173,21 @@ function canvasToWebp(
         if (blob) resolve(blob);
         else reject(new ImageNormalizationError("No pudimos codificar la imagen."));
       },
-      "image/webp",
+      type,
       quality,
     );
   });
+}
+
+function canvasToWebp(
+  canvas: HTMLCanvasElement | OffscreenCanvas,
+  quality: number,
+): Promise<Blob> {
+  return canvasToBlob(canvas, "image/webp", quality);
+}
+
+function canvasToPng(canvas: HTMLCanvasElement | OffscreenCanvas): Promise<Blob> {
+  return canvasToBlob(canvas, "image/png");
 }
 
 function createCanvas(width: number, height: number): HTMLCanvasElement | OffscreenCanvas {
@@ -187,7 +244,7 @@ async function loadBitmap(file: File): Promise<ImageBitmap | HTMLImageElement> {
 }
 
 function sourceSize(source: ImageBitmap | HTMLImageElement): { width: number; height: number } {
-  if (source instanceof HTMLImageElement) {
+  if (typeof HTMLImageElement !== "undefined" && source instanceof HTMLImageElement) {
     return { width: source.naturalWidth, height: source.naturalHeight };
   }
   return { width: source.width, height: source.height };
@@ -303,8 +360,112 @@ export async function normalizeHeroMobile(file: File): Promise<NormalizedImage> 
   });
 }
 
-export async function normalizeLogo(file: File): Promise<NormalizedImage> {
-  return normalizeImage(file, { mode: "fit", maxWidth: LOGO_MAX_WIDTH, quality: 0.9 });
+async function renderPngSquareIcon(
+  source: ImageBitmap | HTMLImageElement,
+  sourceWidth: number,
+  sourceHeight: number,
+  targetSize: number,
+  maxBytes: number,
+): Promise<NormalizedImage> {
+  const rect = computeContainRect(sourceWidth, sourceHeight, targetSize);
+  const canvas = createCanvas(targetSize, targetSize);
+  const context = canvas.getContext("2d");
+  if (!context) throw new ImageNormalizationError("No pudimos preparar el lienzo de la imagen.");
+
+  context.clearRect(0, 0, targetSize, targetSize);
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(
+    source,
+    0,
+    0,
+    sourceWidth,
+    sourceHeight,
+    rect.dx,
+    rect.dy,
+    rect.dw,
+    rect.dh,
+  );
+
+  const blob = await canvasToPng(canvas);
+  if (blob.type !== "image/png") {
+    throw new ImageNormalizationError("El navegador no pudo generar el favicon en PNG.");
+  }
+  if (blob.size > maxBytes) {
+    throw new ImageNormalizationError(
+      "El favicon generado supera el tamaño máximo permitido. Prueba con una imagen más simple.",
+    );
+  }
+  return { blob, width: targetSize, height: targetSize };
+}
+
+/**
+ * Normalizes the store logo (WebP) and derives 32x32 PNG favicon and 180x180 PNG
+ * apple-touch-icon from the same decoded bitmap.
+ */
+export async function normalizeLogo(file: File): Promise<NormalizedLogoBundle> {
+  const invalid = validateSourceImage(file);
+  if (invalid) throw new ImageNormalizationError(invalid);
+
+  if (!supportsWebpEncoding()) {
+    throw new ImageNormalizationError(
+      "Tu navegador no puede generar WebP. Actualízalo para subir imágenes; no aceptamos otro formato.",
+    );
+  }
+
+  const source = await loadBitmap(file);
+  try {
+    const { width: sourceWidth, height: sourceHeight } = sourceSize(source);
+    const fit = computeFitSize(sourceWidth, sourceHeight, LOGO_MAX_WIDTH);
+    const logoCanvas = createCanvas(fit.width, fit.height);
+    const logoContext = logoCanvas.getContext("2d");
+    if (!logoContext) throw new ImageNormalizationError("No pudimos preparar el lienzo de la imagen.");
+
+    logoContext.imageSmoothingEnabled = true;
+    logoContext.imageSmoothingQuality = "high";
+    logoContext.drawImage(
+      source,
+      0,
+      0,
+      sourceWidth,
+      sourceHeight,
+      0,
+      0,
+      fit.width,
+      fit.height,
+    );
+
+    const logoBlob = await canvasToWebp(logoCanvas, 0.9);
+    if (logoBlob.type !== "image/webp") {
+      throw new ImageNormalizationError(
+        "El navegador devolvió otro formato. No subimos imágenes que no sean WebP.",
+      );
+    }
+    if (logoBlob.size > IMAGE_INPUT_MAX_BYTES) {
+      throw new ImageNormalizationError(
+        "La imagen sigue superando los 2 MB después de optimizarla. Prueba con otra.",
+      );
+    }
+
+    const [favicon, appleTouchIcon] = await Promise.all([
+      renderPngSquareIcon(source, sourceWidth, sourceHeight, FAVICON_SIZE, FAVICON_MAX_BYTES),
+      renderPngSquareIcon(
+        source,
+        sourceWidth,
+        sourceHeight,
+        APPLE_TOUCH_ICON_SIZE,
+        APPLE_TOUCH_ICON_MAX_BYTES,
+      ),
+    ]);
+
+    return {
+      logo: { blob: logoBlob, width: fit.width, height: fit.height },
+      favicon,
+      appleTouchIcon,
+    };
+  } finally {
+    if ("close" in source && typeof source.close === "function") source.close();
+  }
 }
 
 export function formatBytes(bytes: number): string {

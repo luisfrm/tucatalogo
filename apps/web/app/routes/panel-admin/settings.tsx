@@ -30,6 +30,10 @@ import {
   StatusBadge,
 } from "~/components/panel/panel-ui";
 import {
+  APPLE_TOUCH_ICON_MAX_BYTES,
+  FAVICON_MAX_BYTES,
+} from "~/lib/image-normalize";
+import {
   IMAGE_INPUT_MAX_BYTES,
   type PanelActionData,
 } from "~/lib/panel";
@@ -154,8 +158,48 @@ export async function action({ request }: Route.ActionArgs) {
       return validationFailure(intent, "IMAGE_TOO_LARGE");
     }
 
+    const favicon = form.get("favicon");
+    if (!(favicon instanceof File) || favicon.size === 0) {
+      return validationFailure(intent, "VALIDATION_ERROR", {
+        favicon: panelErrorCopy("VALIDATION_ERROR", "FAVICON_MISSING"),
+      });
+    }
+    if (favicon.type !== "image/png") {
+      return validationFailure(intent, "VALIDATION_ERROR", {
+        favicon: panelErrorCopy("VALIDATION_ERROR", "FAVICON_TYPE_INVALID"),
+      });
+    }
+    if (favicon.size > FAVICON_MAX_BYTES) {
+      return validationFailure(intent, "VALIDATION_ERROR", {
+        favicon: panelErrorCopy("VALIDATION_ERROR", "FAVICON_TOO_LARGE"),
+      });
+    }
+
+    const appleTouchIcon = form.get("appleTouchIcon");
+    if (appleTouchIcon !== null && appleTouchIcon !== "") {
+      if (!(appleTouchIcon instanceof File) || appleTouchIcon.size === 0) {
+        return validationFailure(intent, "VALIDATION_ERROR", {
+          appleTouchIcon: panelErrorCopy("VALIDATION_ERROR", "FAVICON_MISSING"),
+        });
+      }
+      if (appleTouchIcon.type !== "image/png") {
+        return validationFailure(intent, "VALIDATION_ERROR", {
+          appleTouchIcon: panelErrorCopy("VALIDATION_ERROR", "FAVICON_TYPE_INVALID"),
+        });
+      }
+      if (appleTouchIcon.size > APPLE_TOUCH_ICON_MAX_BYTES) {
+        return validationFailure(intent, "VALIDATION_ERROR", {
+          appleTouchIcon: panelErrorCopy("VALIDATION_ERROR", "FAVICON_TOO_LARGE"),
+        });
+      }
+    }
+
     const upload = new FormData();
     upload.set("logo", logo, "logo.webp");
+    upload.set("favicon", favicon, "favicon-32.png");
+    if (appleTouchIcon instanceof File) {
+      upload.set("appleTouchIcon", appleTouchIcon, "apple-touch-icon-180.png");
+    }
     try {
       const result = await uploadStoreLogo(context.runtime.api, apiContext, upload);
       return data({
@@ -163,6 +207,7 @@ export async function action({ request }: Route.ActionArgs) {
         intent,
         code: "logo-updated",
         logoUrl: result.logoUrl,
+        faviconUrl: result.faviconUrl,
       });
     } catch (error) {
       return failure(intent, error);
@@ -291,7 +336,7 @@ export default function PanelSettings({ loaderData }: Route.ComponentProps) {
           <div>
             <h2 className="font-heading text-base font-semibold">Logo</h2>
             <p className="mt-1 text-sm text-text-muted">
-              Se muestra en la cabecera de la tienda. Se normaliza a WebP en el navegador.
+              Se muestra en la cabecera de la tienda y como favicon. Se normaliza en el navegador.
             </p>
           </div>
           {store.logoUrl ? (

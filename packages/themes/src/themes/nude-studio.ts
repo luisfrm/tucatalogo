@@ -1,4 +1,3 @@
-import type { ThemeDefinition } from "../types";
 import { defineTheme } from "./define-theme";
 
 /**
@@ -6,12 +5,13 @@ import { defineTheme } from "./define-theme";
  * Bordes finos, casi sin sombra; serif editorial (Cormorant Garamond) en
  * títulos con Inter en el cuerpo.
  */
-export const nudeStudioTheme: ThemeDefinition = defineTheme({
+export const nudeStudioTheme = defineTheme({
   id: "nude-studio",
   name: "Nude Studio",
   description: "Neutros cálidos, editorial minimalista y elegante.",
   defaultPrimaryColor: "#78573E",
   fonts: { heading: "Cormorant Garamond", body: "Inter" },
+  fontSlugs: ["cormorant-garamond", "inter"] as const,
   highlights: ["Bordes finos", "Estética editorial", "Serif de moda"],
   styleVars: {
     "--font-heading-weight": "500",

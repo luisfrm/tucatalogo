@@ -48,12 +48,12 @@ function DefaultThemePreview() {
           Nuevo
         </span>
       </div>
-      <div className="flex items-center justify-between gap-2 rounded-[var(--radius-card,var(--radius-lg))] border-[length:var(--border-width)] border-border bg-surface p-2 shadow-[var(--shadow-sm)]">
+      <div className="flex items-center justify-between gap-2 rounded-[var(--radius-card)] border-[length:var(--border-width)] border-border bg-surface p-2 shadow-[var(--shadow-sm)]">
         <span className="flex flex-col gap-1">
           <span className="h-2 w-16 rounded-full bg-text" />
           <span className="h-1.5 w-10 rounded-full bg-text-muted" />
         </span>
-        <span className="rounded-[var(--radius-button,var(--radius-md))] bg-primary px-2 py-1 text-[10px] font-semibold text-on-primary">
+        <span className="rounded-[var(--radius-button)] bg-primary px-2 py-1 text-[10px] font-semibold text-on-primary">
           Comprar
         </span>
       </div>

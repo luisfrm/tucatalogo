@@ -129,6 +129,18 @@ export const ERROR_COPY: Readonly<Record<string, ErrorCopyEntry>> = {
   IMAGE_LIMIT_REACHED: {
     web: "Ya alcanzaste el máximo de imágenes.",
   },
+  FAVICON_TYPE_INVALID: {
+    web: "El favicon debe llegar en formato PNG.",
+  },
+  FAVICON_MISSING: {
+    web: "Falta el favicon generado a partir del logo.",
+  },
+  FAVICON_TOO_LARGE: {
+    web: "El favicon supera el tamaño máximo permitido.",
+  },
+  FAVICON_DIMENSIONS_INVALID: {
+    web: "Las dimensiones del favicon no son válidas.",
+  },
   HERO_LIMIT_REACHED: {
     web: "Alcanzaste el máximo de slides.",
   },

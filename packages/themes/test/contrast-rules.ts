@@ -32,6 +32,9 @@ export const CONTRAST_RULES: Array<{
   { label: "texto sobre botón danger", fg: "textInverse", bg: "danger", min: 4.5 },
   { label: "foco sobre fondo", fg: "ring", bg: "bg", min: 3 },
   { label: "foco sobre superficie", fg: "ring", bg: "surface", min: 3 },
+  // Input/Select/Textarea focus uses --color-primary border (>= 2px) against control background.
+  { label: "borde de foco de control sobre superficie", fg: "primary", bg: "surface", min: 3 },
+  { label: "borde de foco de control sobre fondo", fg: "primary", bg: "bg", min: 3 },
   { label: "borde fuerte de control", fg: "borderStrong", bg: "surface", min: 3 },
   { label: "borde divisorio visible", fg: "border", bg: "surface", min: 1.2 },
 ];

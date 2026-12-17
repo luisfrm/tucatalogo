@@ -15,7 +15,7 @@ describe("GET /media/* (dev-only)", () => {
   it("sirve el objeto de R2 con su Content-Type y cache inmutable", async () => {
     const fixture = await createStore();
     const logo = await panelMultipart(fixture, "/panel/store/logo", logoForm());
-    const { logoKey } = await readJson<{ logoKey: string }>(logo);
+    const { logoKey, faviconKey } = await readJson<{ logoKey: string; faviconKey: string }>(logo);
 
     const response = await api(`/${"media"}/${logoKey}`);
     expect(response.status).toBe(200);
@@ -26,6 +26,11 @@ describe("GET /media/* (dev-only)", () => {
     const bytes = new Uint8Array(await response.arrayBuffer());
     expect(bytes.byteLength).toBeGreaterThan(20);
     expect(String.fromCharCode(...bytes.slice(0, 4))).toBe("RIFF");
+
+    const faviconResponse = await api(`/${"media"}/${faviconKey}`);
+    expect(faviconResponse.status).toBe(200);
+    expect(faviconResponse.headers.get("content-type")).toBe("image/png");
+    expect(faviconResponse.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
   });
 
   it("404 para keys inexistentes y rutas fuera de stores/", async () => {

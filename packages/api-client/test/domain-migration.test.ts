@@ -4,10 +4,12 @@ import type { PanelStore, PublicStore } from "@tucatalogo/types";
 
 import { createApiClient, type ApiClient } from "../src/client";
 import {
+  deleteStoreLogo,
   getPanelProduct,
   getPublicStore,
   updatePanelStore,
   uploadPanelProductImage,
+  uploadStoreLogo,
 } from "../src/domain";
 
 interface Captured {
@@ -59,6 +61,8 @@ const publicStore: PublicStore = {
   whatsappNumber: null,
   whatsappMessageTemplate: null,
   logoUrl: null,
+  faviconUrl: null,
+  appleTouchIconUrl: null,
   updatedAt: "2026-01-01T00:00:00.000Z",
 };
 
@@ -80,6 +84,10 @@ const panelStore: PanelStore = {
   whatsappMessageTemplate: null,
   logoKey: null,
   logoUrl: null,
+  faviconKey: null,
+  faviconUrl: null,
+  appleTouchIconKey: null,
+  appleTouchIconUrl: null,
   plan: "free",
   owner: { id: "owner-1", email: "owner@example.test", name: "Owner" },
   createdAt: "2026-01-01T00:00:00.000Z",
@@ -178,5 +186,37 @@ describe("dominio migrado al motor createServerApi", () => {
     expect(call.method).toBe("POST");
     expect(call.headers.get("content-type")).toBeNull();
     expect(call.body).toBeInstanceOf(FormData);
+  });
+
+  it("uploadStoreLogo y deleteStoreLogo cubren y validan el favicon en la salida", async () => {
+    const logoPayload = {
+      logoKey: "stores/store-1/logo/a.webp",
+      logoUrl: "https://bucket.example/stores/store-1/logo/a.webp",
+      faviconKey: "stores/store-1/logo/b.png",
+      faviconUrl: "https://bucket.example/stores/store-1/logo/b.png",
+      appleTouchIconKey: "stores/store-1/logo/c.png",
+      appleTouchIconUrl: "https://bucket.example/stores/store-1/logo/c.png",
+    };
+    const { api, calls } = stubApi([
+      jsonResponse(logoPayload, 201),
+      jsonResponse(panelStore),
+      jsonResponse({ logoKey: "a", logoUrl: "u" }, 201),
+    ]);
+
+    const form = new FormData();
+    form.set("logo", new File([Uint8Array.from([1])], "logo.webp", { type: "image/webp" }));
+    form.set("favicon", new File([Uint8Array.from([2])], "favicon.png", { type: "image/png" }));
+
+    const uploaded = await uploadStoreLogo(api, { cookie: "c=1", storeSlug: "lushop" }, form);
+    expect(uploaded).toEqual(logoPayload);
+    expect(calls[0]?.url).toBe("http://127.0.0.1:9797/panel/store/logo");
+
+    const deleted = await deleteStoreLogo(api, { cookie: "c=1", storeSlug: "lushop" });
+    expect(deleted).toEqual(panelStore);
+    expect(calls[1]?.method).toBe("DELETE");
+
+    await expect(
+      uploadStoreLogo(api, { cookie: "c=1", storeSlug: "lushop" }, form),
+    ).rejects.toThrow();
   });
 });

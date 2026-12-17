@@ -47,6 +47,16 @@ function readUint32LE(bytes: Uint8Array, offset: number): number {
   ) >>> 0;
 }
 
+function readUint32BE(bytes: Uint8Array, offset: number): number {
+  return (
+    (((bytes[offset] ?? 0) << 24) |
+      ((bytes[offset + 1] ?? 0) << 16) |
+      ((bytes[offset + 2] ?? 0) << 8) |
+      (bytes[offset + 3] ?? 0)) >>>
+    0
+  );
+}
+
 function ascii(bytes: Uint8Array, offset: number, length: number): string {
   let out = "";
   for (let index = 0; index < length; index += 1) {
@@ -169,6 +179,67 @@ export async function readImageUpload(
   return { bytes: buffer, size: buffer.byteLength, ...dimensions };
 }
 
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
+
+/** Parses PNG width/height from the IHDR chunk, or returns null on invalid header. */
+export function readPngSize(bytes: Uint8Array): ImageSize | null {
+  if (bytes.length < 33) return null;
+  for (let index = 0; index < PNG_SIGNATURE.length; index += 1) {
+    if (bytes[index] !== PNG_SIGNATURE[index]) return null;
+  }
+  const ihdrLength = readUint32BE(bytes, 8);
+  if (ihdrLength !== 13 || ascii(bytes, 12, 4) !== "IHDR") return null;
+
+  const width = readUint32BE(bytes, 16);
+  const height = readUint32BE(bytes, 20);
+  if (width === 0 || height === 0) return null;
+  return { width, height };
+}
+
+/** Validates a derived PNG favicon/touch-icon upload (magic bytes, size cap, exact dimensions). */
+export function assertPngImage(
+  bytes: Uint8Array,
+  options: { field: string; exactWidth: number; exactHeight: number; maxBytes: number },
+): ImageSize {
+  if (bytes.byteLength === 0) {
+    throw invalid(CATALOG_REASONS.faviconMissing, CATALOG_MESSAGES.faviconMissing, options.field);
+  }
+  if (bytes.byteLength > options.maxBytes) {
+    throw invalid(CATALOG_REASONS.faviconTooLarge, CATALOG_MESSAGES.faviconTooLarge, options.field);
+  }
+
+  const size = readPngSize(bytes);
+  if (!size) {
+    throw invalid(CATALOG_REASONS.faviconType, CATALOG_MESSAGES.faviconType, options.field);
+  }
+  if (size.width !== options.exactWidth || size.height !== options.exactHeight) {
+    throw invalid(
+      CATALOG_REASONS.faviconDimensions,
+      `${CATALOG_MESSAGES.faviconDimensions} Debe ser ${options.exactWidth}×${options.exactHeight} px.`,
+      options.field,
+    );
+  }
+  return size;
+}
+
+/** Reads and validates a PNG file part from `multipart/form-data`. */
+export async function readPngUpload(
+  part: unknown,
+  options: { field: string; exactWidth: number; exactHeight: number; maxBytes: number },
+): Promise<ImageUpload> {
+  if (!isFilePart(part)) {
+    throw invalid(CATALOG_REASONS.faviconMissing, CATALOG_MESSAGES.faviconMissing, options.field);
+  }
+
+  if (part.size > options.maxBytes) {
+    throw invalid(CATALOG_REASONS.faviconTooLarge, CATALOG_MESSAGES.faviconTooLarge, options.field);
+  }
+
+  const buffer = new Uint8Array(await part.arrayBuffer());
+  const dimensions = assertPngImage(buffer, options);
+  return { bytes: buffer, size: buffer.byteLength, ...dimensions };
+}
+
 /** Campos de texto de un `multipart/form-data` (sin los ficheros). */
 export function textFields(body: Record<string, string | File>): Record<string, string | undefined> {
   const fields: Record<string, string | undefined> = {};
@@ -266,6 +337,16 @@ export function heroImageObjects(
 /** Objeto del logo de la tienda. */
 export function storeLogoObject(storeId: string): string {
   return `stores/${storeId}/logo/${crypto.randomUUID()}.webp`;
+}
+
+/** R2 object key for the 32x32 PNG store favicon. */
+export function storeFaviconObject(storeId: string): string {
+  return `stores/${storeId}/logo/${crypto.randomUUID()}-favicon-32.png`;
+}
+
+/** R2 object key for the 180x180 PNG store apple-touch-icon. */
+export function storeAppleTouchIconObject(storeId: string): string {
+  return `stores/${storeId}/logo/${crypto.randomUUID()}-apple-touch-180.png`;
 }
 
 /**

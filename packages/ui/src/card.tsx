@@ -8,7 +8,7 @@ import { cn } from "./cn";
  */
 export const cardVariants = cva(
   [
-    "rounded-[var(--radius-card,var(--radius-lg))]",
+    "rounded-[var(--radius-card)]",
     "border-[length:var(--border-width)] border-[var(--color-border)]",
     "bg-[var(--color-surface)] text-[var(--color-text)]",
     "shadow-[var(--shadow-sm)]",

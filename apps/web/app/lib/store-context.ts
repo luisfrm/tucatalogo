@@ -14,11 +14,18 @@ export interface StoreSummary {
   slug: string;
   name: string;
   logoUrl: string | null;
+  faviconUrl: string | null;
+  appleTouchIconUrl: string | null;
   currency: Currency;
   hasWhatsapp: boolean;
   address: string | null;
   phone: string | null;
   bio: string | null;
+}
+
+export interface StoreFaviconHead {
+  iconUrl: string | null;
+  appleTouchIconUrl: string | null;
 }
 
 export interface StorefrontThemeHead {
@@ -41,6 +48,8 @@ export interface RootData {
   /** `?siteId` de la request (solo dev/local); se propaga en los enlaces. */
   siteId: string | null;
   store: StoreSummary | null;
+  /** Store favicon resolved server-side for both storefront and `/panel-admin`. */
+  favicon: StoreFaviconHead;
   /** Categorías activas de la tienda (solo en `storefront`). */
   categories: PublicCategory[];
   mode: ColorMode;

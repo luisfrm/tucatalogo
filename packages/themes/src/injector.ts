@@ -10,7 +10,11 @@ import type { ThemeId } from "./ids";
 import { THEME_TOKEN_CSS_VARS, THEME_TOKEN_KEYS, type ThemeTokens } from "./tokens";
 import { resolveThemeStyleVars } from "./types";
 import { getTheme, resolveThemeTokens } from "./themes/index";
-import { resolveAdminTheme, type AdminSurface } from "./themes/admin";
+import {
+  resolveAdminExtraVars,
+  resolveAdminTheme,
+  type AdminSurface,
+} from "./themes/admin";
 
 /**
  * Emisión SSR del tema (PLAN §10.5): CSS variables antes del primer pintado.
@@ -276,11 +280,15 @@ export function renderAdminCss(input: AdminRenderInput): string {
     mode,
     primaryColor: input.primaryColor,
   });
+  const mergedExtraVars: ExtraVars = {
+    ...resolveAdminExtraVars(input.surface, mode),
+    ...input.extraVars,
+  };
   return renderTokensCss(
     surfaceSelector(input.surface, mode),
     tokens,
     mode,
-    input.extraVars,
+    mergedExtraVars,
   );
 }
 

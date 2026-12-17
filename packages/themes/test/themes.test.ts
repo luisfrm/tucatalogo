@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import { contrastRatio, hexToOklch, isHexColor } from "../src/color";
+import { THEME_FONTS, THEME_FONT_SLUGS } from "../src/fonts";
 import { THEME_IDS } from "../src/ids";
 import { themeExtraVars } from "../src/injector";
 import { CONTRAST_RULES, EXTRA_SURFACE_CONTRAST_RULES } from "./contrast-rules";
-import { THEME_TOKEN_CSS_VARS, THEME_TOKEN_KEYS } from "../src/tokens";
+import {
+  THEME_EXTRA_VAR_KEYS,
+  THEME_TOKEN_CSS_VARS,
+  THEME_TOKEN_KEYS,
+} from "../src/tokens";
+import { defineTheme } from "../src/themes/define-theme";
 import {
   IMPLEMENTED_THEME_IDS,
   getTheme,
@@ -18,10 +24,24 @@ import { ThemeNotAvailableError } from "../src/types";
 
 const MODES = ["light", "dark"] as const;
 
+declare global {
+  interface ImportMeta {
+    glob(
+      pattern: string | string[],
+      options?: { eager?: boolean; query?: string; import?: string },
+    ): Record<string, unknown>;
+  }
+}
+
+const FONT_ASSETS = import.meta.glob([
+  "../fonts/*.woff2",
+  "../fonts/licenses/*.txt",
+]);
+
 describe("los 5 temas de tienda", () => {
   it("están todos implementados y en orden", () => {
     expect(IMPLEMENTED_THEME_IDS).toEqual([...THEME_IDS]);
-    expect(listImplementedThemes()).toHaveLength(5);
+    expect(listImplementedThemes()).toHaveLength(THEME_IDS.length);
     for (const id of THEME_IDS) {
       expect(isThemeImplemented(id)).toBe(true);
       expect(getTheme(id).id).toBe(id);
@@ -122,25 +142,94 @@ describe("los 5 temas de tienda", () => {
         t.accent,
       ].join("|");
     });
-    expect(new Set(signatures).size).toBe(5);
+    expect(new Set(signatures).size).toBe(THEME_IDS.length);
   });
 
-  it("define las ExtraVars de superficies y radios en los 5 temas x 2 modos", () => {
-    for (const theme of listImplementedThemes()) {
+  it("define las 11 ExtraVars canónicas en todos los temas x 2 modos y rechaza contratos incompletos", () => {
+    expect(THEME_EXTRA_VAR_KEYS).toEqual([
+      "--font-mono",
+      "--radius-card",
+      "--radius-button",
+      "--radius-input",
+      "--radius-search",
+      "--color-surface-container",
+      "--color-surface-container-high",
+      "--font-heading-weight",
+      "--tracking-heading",
+      "--hero-overlay",
+      "--bg-home",
+    ]);
+
+    for (const id of THEME_IDS) {
       for (const mode of MODES) {
-        const vars = themeExtraVars(theme.id, mode);
-        for (const name of [
-          "--color-surface-container",
-          "--color-surface-container-high",
-          "--radius-input",
-          "--radius-search",
-        ]) {
-          expect(vars[name], `${theme.id}/${mode}/${name}`).toBeTruthy();
+        const vars = themeExtraVars(id, mode);
+        expect(Object.keys(vars).sort()).toEqual([...THEME_EXTRA_VAR_KEYS].sort());
+        for (const name of THEME_EXTRA_VAR_KEYS) {
+          expect(vars[name]?.trim(), `${id}/${mode}/${name}`).toBeTruthy();
         }
-        expect(isHexColor(vars["--color-surface-container"]!), `${theme.id}/${mode}`).toBe(true);
-        expect(isHexColor(vars["--color-surface-container-high"]!), `${theme.id}/${mode}`).toBe(true);
+        expect(isHexColor(vars["--color-surface-container"]!), `${id}/${mode}`).toBe(true);
+        expect(isHexColor(vars["--color-surface-container-high"]!), `${id}/${mode}`).toBe(true);
         expect(vars["--radius-input"]).toMatch(/^(\d*\.?\d+)(px|rem)$/);
         expect(vars["--radius-search"]).toMatch(/^(\d*\.?\d+)(px|rem)$/);
+      }
+    }
+
+    const rose = getTheme("rose");
+    const baseInput = {
+      id: "rose" as const,
+      name: rose.name,
+      description: rose.description,
+      defaultPrimaryColor: rose.defaultPrimaryColor,
+      colorProfile: rose.colorProfile,
+      fonts: rose.fontFamilies,
+      fontSlugs: rose.fontSlugs,
+      highlights: rose.metadata.highlights,
+      modes: rose.modes,
+    };
+
+    const { "--radius-card": _omitted, ...missingOne } = rose.styleVars;
+    expect(() =>
+      defineTheme({
+        ...baseInput,
+        styleVars: missingOne as typeof rose.styleVars,
+      }),
+    ).toThrow(/ExtraVar/);
+
+    expect(() =>
+      defineTheme({
+        ...baseInput,
+        styleVars: {
+          ...rose.styleVars,
+          "--radius-card": "",
+        },
+      }),
+    ).toThrow(/ExtraVar/);
+
+    expect(() =>
+      defineTheme({
+        ...baseInput,
+        styleVars: {
+          ...rose.styleVars,
+          "--unknown-extra-var": "1px",
+        } as typeof rose.styleVars,
+      }),
+    ).toThrow(/ExtraVar/);
+  });
+
+  it("manifiesto único: cada id enlaza definición, slugs de fuente y archivos woff2", () => {
+    for (const id of THEME_IDS) {
+      const theme = getTheme(id);
+      expect(theme.id).toBe(id);
+      expect(THEME_FONT_SLUGS[id]).toEqual(theme.fontSlugs);
+      expect(theme.fontSlugs.length).toBeGreaterThan(0);
+      for (const slug of theme.fontSlugs) {
+        const font = THEME_FONTS[slug];
+        expect(font, `${id}/${slug}`).toBeDefined();
+        expect(FONT_ASSETS[`../fonts/${font.file}`], `${id}/${font.file}`).toBeDefined();
+        expect(
+          FONT_ASSETS[`../fonts/${font.licenseFile}`],
+          `${id}/${font.licenseFile}`,
+        ).toBeDefined();
       }
     }
   });
@@ -190,7 +279,7 @@ describe("los 5 temas de tienda", () => {
 
   it("expone metadata completa para el picker", () => {
     const metadata = listThemeMetadata();
-    expect(metadata).toHaveLength(5);
+    expect(metadata).toHaveLength(THEME_IDS.length);
     for (const entry of metadata) {
       expect(entry.id).toBe(themeMetadata(entry.id).id);
       expect(entry.name.length).toBeGreaterThan(0);

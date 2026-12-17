@@ -5,23 +5,15 @@ import { THEME_IDS, type ThemeId } from "../ids";
 import type { ThemeTokens } from "../tokens";
 import type { ThemeDefinition, ThemeMetadata } from "../types";
 import { ThemeNotAvailableError } from "../types";
-import { nudeStudioTheme } from "./nude-studio";
-import { roseTheme } from "./rose";
-import { solDeVeranoTheme } from "./sol-de-verano";
-import { urbanSlateTheme } from "./urban-slate";
-import { velvetNoirTheme } from "./velvet-noir";
+import { THEME_MANIFEST } from "./manifest";
 
 /**
- * Registro de los 5 temas de tienda (PLAN §10.3). Está completo: no existe
- * ningún tema "pendiente" ni se cae a un default si el id no aparece.
+ * Store theme registry derived from `THEME_MANIFEST` (PLAN §10.3).
+ * Never falls back to a default theme if an id is unknown.
  */
-const REGISTRY: Record<ThemeId, ThemeDefinition> = {
-  rose: roseTheme,
-  "nude-studio": nudeStudioTheme,
-  "velvet-noir": velvetNoirTheme,
-  "sol-de-verano": solDeVeranoTheme,
-  "urban-slate": urbanSlateTheme,
-};
+const REGISTRY = Object.fromEntries(
+  THEME_MANIFEST.map((theme) => [theme.id, theme]),
+) as Record<ThemeId, ThemeDefinition>;
 
 export const IMPLEMENTED_THEME_IDS: ThemeId[] = [...THEME_IDS];
 

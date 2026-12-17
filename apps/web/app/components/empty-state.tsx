@@ -13,7 +13,7 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-[var(--radius-card,var(--radius-md))] border-[length:var(--border-width)] border-border bg-surface px-6 py-10 text-center">
+    <div className="rounded-[var(--radius-card)] border-[length:var(--border-width)] border-border bg-surface px-6 py-10 text-center">
       <p className="font-body text-lg font-semibold">{title}</p>
       {description ? <p className="mx-auto mt-1 max-w-md text-sm text-text-muted">{description}</p> : null}
       {action ? <div className="mt-4 flex justify-center">{action}</div> : null}

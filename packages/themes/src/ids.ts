@@ -1,13 +1,9 @@
-/**
- * IDs oficiales del MVP (PLAN §10.3). Los 5 temas están implementados en
- * `themes/`; `getTheme` nunca cae a un default aunque el id llegue corrupto.
- */
-export const THEME_IDS = [
-  "rose",
-  "nude-studio",
-  "velvet-noir",
-  "sol-de-verano",
-  "urban-slate",
-] as const;
+import { THEME_MANIFEST } from "./themes/manifest";
 
-export type ThemeId = (typeof THEME_IDS)[number];
+/**
+ * Official MVP theme IDs derived from `THEME_MANIFEST` (PLAN §10.3).
+ * `getTheme` never falls back to a default when an id is unknown.
+ */
+export type ThemeId = (typeof THEME_MANIFEST)[number]["id"];
+
+export const THEME_IDS = THEME_MANIFEST.map((theme) => theme.id) as readonly ThemeId[];

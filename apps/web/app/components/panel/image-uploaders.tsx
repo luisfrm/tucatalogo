@@ -168,7 +168,7 @@ export function ProductImageUploader({
             maxLength={180}
             disabled={busy}
             onChange={(event) => setAlt(event.currentTarget.value)}
-            className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-[var(--color-ring)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+            className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
           />
         </Field>
       </div>
@@ -239,10 +239,15 @@ export function LogoUploader({ currentLogoUrl }: { currentLogoUrl: string | null
 
     setPhase("optimizing");
     try {
-      const logo = await normalizeLogo(file);
+      const { logo, favicon, appleTouchIcon } = await normalizeLogo(file);
       const form = new FormData();
       form.set("intent", "upload-logo");
       form.set("logo", new File([logo.blob], "logo.webp", { type: "image/webp" }));
+      form.set("favicon", new File([favicon.blob], "favicon-32.png", { type: "image/png" }));
+      form.set(
+        "appleTouchIcon",
+        new File([appleTouchIcon.blob], "apple-touch-icon-180.png", { type: "image/png" }),
+      );
       setPhase("uploading");
       fetcher.submit(form, { method: "post", encType: "multipart/form-data" });
     } catch (cause) {
@@ -250,6 +255,11 @@ export function LogoUploader({ currentLogoUrl }: { currentLogoUrl: string | null
       setPhase("idle");
     }
   }
+
+  const fieldError =
+    feedback.fieldErrors.logo ??
+    feedback.fieldErrors.favicon ??
+    feedback.fieldErrors.appleTouchIcon;
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3" encType="multipart/form-data">
@@ -269,7 +279,9 @@ export function LogoUploader({ currentLogoUrl }: { currentLogoUrl: string | null
         )}
         <div className="min-w-0">
           <p className="text-sm font-medium">Logo de la tienda</p>
-          <p className="text-xs text-text-muted">WebP cuadrado-ish, máximo 1600 px y 2 MB.</p>
+          <p className="text-xs text-text-muted">
+            WebP cuadrado-ish, máximo 1600 px y 2 MB. También genera el favicon de tu tienda.
+          </p>
         </div>
       </div>
 
@@ -299,6 +311,7 @@ export function LogoUploader({ currentLogoUrl }: { currentLogoUrl: string | null
       </div>
 
       {error ? <FormError message={error} /> : null}
+      {fieldError ? <FormError message={fieldError} /> : null}
       {feedback.message ? <PanelToast tone={feedback.tone} message={feedback.message} /> : null}
     </form>
   );
@@ -485,7 +498,7 @@ export function HeroCreateForm({
             maxLength={120}
             disabled={busy}
             onChange={(event) => setTitle(event.currentTarget.value)}
-            className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-[var(--color-ring)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+            className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
           />
         </Field>
         <Field id="hero-subtitle" label="Subtítulo" hint="Máximo 200 caracteres.">
@@ -496,7 +509,7 @@ export function HeroCreateForm({
             maxLength={200}
             disabled={busy}
             onChange={(event) => setSubtitle(event.currentTarget.value)}
-            className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-[var(--color-ring)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+            className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
           />
         </Field>
         <Field id="hero-cta-label" label="Texto del botón" hint="Si lo dejas vacío, no hay botón.">
@@ -507,7 +520,7 @@ export function HeroCreateForm({
             maxLength={40}
             disabled={busy}
             onChange={(event) => setCtaLabel(event.currentTarget.value)}
-            className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-[var(--color-ring)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+            className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
           />
         </Field>
         <Field
@@ -522,7 +535,7 @@ export function HeroCreateForm({
             maxLength={500}
             disabled={busy}
             onChange={(event) => setCtaUrl(event.currentTarget.value)}
-            className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-[var(--color-ring)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+            className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
           />
         </Field>
       </div>

@@ -27,6 +27,12 @@ export const MEDIA_LIMITS = {
   productImages: 8,
   /** Slides de hero por tienda. */
   heroSlides: 10,
+  /** Store 32x32 PNG favicon dimensions and size cap (64 KB). */
+  faviconSize: 32,
+  faviconMaxBytes: 64 * 1024,
+  /** Store 180x180 PNG apple-touch-icon dimensions and size cap (256 KB). */
+  appleTouchIconSize: 180,
+  appleTouchIconMaxBytes: 256 * 1024,
 } as const;
 
 /** Enlaces por tienda en la home linktree (issue #9). Regla del service. */
@@ -34,6 +40,9 @@ export const STORE_LINKS_LIMIT = 10;
 
 /** Un solo MIME admitido: WebP real (magic bytes, no `Content-Type`). */
 export const MEDIA_CONTENT_TYPE = "image/webp";
+
+/** PNG MIME type for derived store favicons and apple-touch-icons. */
+export const MEDIA_PNG_CONTENT_TYPE = "image/png";
 
 /** Keys inmutables: caché de un año (PLAN §8.5). */
 export const MEDIA_CACHE_CONTROL = "public, max-age=31536000, immutable";
@@ -82,6 +91,10 @@ export const CATALOG_REASONS = {
   imageTooLarge: "IMAGE_TOO_LARGE",
   imageDimensions: "IMAGE_DIMENSIONS_INVALID",
   imageMissing: "IMAGE_MISSING",
+  faviconType: "FAVICON_TYPE_INVALID",
+  faviconTooLarge: "FAVICON_TOO_LARGE",
+  faviconDimensions: "FAVICON_DIMENSIONS_INVALID",
+  faviconMissing: "FAVICON_MISSING",
   reorderMismatch: "REORDER_MISMATCH",
   confirmSlugMismatch: "CONFIRM_SLUG_MISMATCH",
   invalidPassword: "INVALID_PASSWORD",
@@ -113,6 +126,10 @@ export const CATALOG_MESSAGES = {
   imageTooLarge: "La imagen supera el máximo de 2 MB.",
   imageDimensions: "Las dimensiones de la imagen no son válidas.",
   imageMissing: "Falta una de las imágenes obligatorias.",
+  faviconType: "El favicon debe ser PNG.",
+  faviconTooLarge: "El favicon supera el tamaño máximo permitido.",
+  faviconDimensions: "Las dimensiones del favicon no son válidas.",
+  faviconMissing: "Falta el favicon de la tienda.",
   reorderMismatch: "El orden enviado no coincide con los elementos de la tienda.",
   confirmSlugMismatch: "El identificador no coincide con el de la tienda.",
   invalidPassword: "La contraseña no es correcta.",

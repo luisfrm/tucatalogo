@@ -61,15 +61,26 @@ export async function updateStoreSettings(
   return rows[0] ?? null;
 }
 
-export async function updateStoreLogoKey(
+export interface StoreLogoKeys {
+  logoKey: string | null;
+  faviconKey: string | null;
+  appleTouchIconKey: string | null;
+}
+
+export async function updateStoreLogoKeys(
   db: Database,
   storeId: string,
-  logoKey: string | null,
+  keys: StoreLogoKeys,
   now: Date,
 ): Promise<Store | null> {
   const rows = await db
     .update(stores)
-    .set({ logoKey, updatedAt: now })
+    .set({
+      logoKey: keys.logoKey,
+      faviconKey: keys.faviconKey,
+      appleTouchIconKey: keys.appleTouchIconKey,
+      updatedAt: now,
+    })
     .where(eq(stores.id, storeId))
     .returning();
   return rows[0] ?? null;

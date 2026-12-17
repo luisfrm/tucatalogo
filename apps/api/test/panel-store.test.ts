@@ -12,7 +12,7 @@ import {
   resetAdminRealm,
 } from "./fixtures";
 import { api, getJson, hasCookie } from "./helpers";
-import { logoForm, pngBytes, webpImage } from "./webp";
+import { logoForm, pngBytes, pngImage, webpImage } from "./webp";
 
 beforeEach(async () => {
   await resetAdminRealm();
@@ -35,6 +35,8 @@ describe("GET/PATCH /panel/store", () => {
       bio: string | null;
       owner: { email: string };
       logoUrl: string | null;
+      faviconUrl: string | null;
+      appleTouchIconUrl: string | null;
     }>(response);
 
     expect(body).toMatchObject({
@@ -47,6 +49,8 @@ describe("GET/PATCH /panel/store", () => {
       phone: null,
       bio: null,
       logoUrl: null,
+      faviconUrl: null,
+      appleTouchIconUrl: null,
     });
     expect(body).not.toHaveProperty("primaryColor");
     expect(body.owner.email).toBe(fixture.email);
@@ -117,24 +121,79 @@ describe("GET/PATCH /panel/store", () => {
 });
 
 describe("POST /panel/store/logo", () => {
-  it("sube el logo a R2 con cache inmutable y devuelve la URL", async () => {
+  it("sube el logo y los favicons a R2 con cache inmutable y devuelve las URLs", async () => {
     const fixture = await createStore();
 
     const response = await panelMultipart(fixture, "/panel/store/logo", logoForm());
     expect(response.status).toBe(201);
-    const body = await readJson<{ logoKey: string; logoUrl: string }>(response);
+    const body = await readJson<{
+      logoKey: string;
+      logoUrl: string;
+      faviconKey: string;
+      faviconUrl: string;
+      appleTouchIconKey: string | null;
+      appleTouchIconUrl: string | null;
+    }>(response);
 
     expect(body.logoKey.startsWith(`stores/${fixture.storeId}/logo/`)).toBe(true);
     expect(body.logoKey.endsWith(".webp")).toBe(true);
     expect(body.logoUrl).toBe(`http://127.0.0.1:9797/media/${body.logoKey}`);
+    expect(body.faviconKey.startsWith(`stores/${fixture.storeId}/logo/`)).toBe(true);
+    expect(body.faviconKey.endsWith(".png")).toBe(true);
+    expect(body.faviconUrl).toBe(`http://127.0.0.1:9797/media/${body.faviconKey}`);
+    expect(body.appleTouchIconKey?.endsWith(".png")).toBe(true);
+    expect(body.appleTouchIconUrl).toBe(`http://127.0.0.1:9797/media/${body.appleTouchIconKey}`);
 
     const object = await testEnv.MEDIA_BUCKET.get(body.logoKey);
     expect(object).toBeTruthy();
     expect(object?.httpMetadata?.contentType).toBe("image/webp");
     expect(object?.httpMetadata?.cacheControl).toContain("immutable");
 
+    const faviconObj = await testEnv.MEDIA_BUCKET.get(body.faviconKey);
+    expect(faviconObj).toBeTruthy();
+    expect(faviconObj?.httpMetadata?.contentType).toBe("image/png");
+    expect(faviconObj?.httpMetadata?.cacheControl).toContain("immutable");
+
+    const touchObj = await testEnv.MEDIA_BUCKET.get(body.appleTouchIconKey!);
+    expect(touchObj).toBeTruthy();
+    expect(touchObj?.httpMetadata?.contentType).toBe("image/png");
+
     const store = await panelRequest(fixture, "GET", "/panel/store");
-    expect(await readJson(store)).toMatchObject({ logoKey: body.logoKey, logoUrl: body.logoUrl });
+    expect(await readJson(store)).toMatchObject({
+      logoKey: body.logoKey,
+      logoUrl: body.logoUrl,
+      faviconKey: body.faviconKey,
+      faviconUrl: body.faviconUrl,
+      appleTouchIconKey: body.appleTouchIconKey,
+      appleTouchIconUrl: body.appleTouchIconUrl,
+    });
+
+    // Re-uploading replaces and cleans up previous R2 objects.
+    const second = await panelMultipart(fixture, "/panel/store/logo", logoForm());
+    expect(second.status).toBe(201);
+    const secondBody = await readJson<{
+      logoKey: string;
+      faviconKey: string;
+      appleTouchIconKey: string;
+    }>(second);
+    expect(await testEnv.MEDIA_BUCKET.get(body.logoKey)).toBeFalsy();
+    expect(await testEnv.MEDIA_BUCKET.get(body.faviconKey)).toBeFalsy();
+    expect(await testEnv.MEDIA_BUCKET.get(body.appleTouchIconKey!)).toBeFalsy();
+
+    // DELETE /panel/store/logo removes logo + favicons from R2 and clears D1.
+    const deleted = await panelRequest(fixture, "DELETE", "/panel/store/logo");
+    expect(deleted.status).toBe(200);
+    expect(await readJson(deleted)).toMatchObject({
+      logoKey: null,
+      logoUrl: null,
+      faviconKey: null,
+      faviconUrl: null,
+      appleTouchIconKey: null,
+      appleTouchIconUrl: null,
+    });
+    expect(await testEnv.MEDIA_BUCKET.get(secondBody.logoKey)).toBeFalsy();
+    expect(await testEnv.MEDIA_BUCKET.get(secondBody.faviconKey)).toBeFalsy();
+    expect(await testEnv.MEDIA_BUCKET.get(secondBody.appleTouchIconKey)).toBeFalsy();
   });
 
   it("rechaza MIME/magic inválido, exceso de peso y ancho mayor de 1600", async () => {
@@ -142,6 +201,7 @@ describe("POST /panel/store/logo", () => {
 
     const notWebp = new FormData();
     notWebp.append("logo", new File([pngBytes()], "logo.png", { type: "image/png" }));
+    notWebp.append("favicon", new File([pngImage(32, 32)], "favicon-32.png", { type: "image/png" }));
     const invalid = await panelMultipart(fixture, "/panel/store/logo", notWebp);
     expect(invalid.status).toBe(400);
     expect(await readJson(invalid)).toMatchObject({
@@ -155,6 +215,7 @@ describe("POST /panel/store/logo", () => {
         type: "image/webp",
       }),
     );
+    tooLarge.append("favicon", new File([pngImage(32, 32)], "favicon-32.png", { type: "image/png" }));
     expect((await panelMultipart(fixture, "/panel/store/logo", tooLarge)).status).toBe(400);
 
     expect(
@@ -166,6 +227,138 @@ describe("POST /panel/store/logo", () => {
     expect(missing.status).toBe(400);
     expect(await readJson(missing)).toMatchObject({
       error: { reason: "IMAGE_MISSING" },
+    });
+  });
+
+  it("rechaza favicon faltante o inválido con 400 VALIDATION_ERROR sin guardar logo a medias", async () => {
+    const fixture = await createStore();
+
+    const missingFavicon = await panelMultipart(
+      fixture,
+      "/panel/store/logo",
+      logoForm(800, 400, { favicon: null, appleTouchIcon: null }),
+    );
+    expect(missingFavicon.status).toBe(400);
+    expect(await readJson(missingFavicon)).toMatchObject({
+      error: {
+        code: "VALIDATION_ERROR",
+        reason: "FAVICON_MISSING",
+        details: [{ path: "favicon" }],
+      },
+    });
+
+    const invalidFaviconType = await panelMultipart(
+      fixture,
+      "/panel/store/logo",
+      logoForm(800, 400, {
+        favicon: new File([webpImage(32, 32)], "favicon.webp", { type: "image/webp" }),
+      }),
+    );
+    expect(invalidFaviconType.status).toBe(400);
+    expect(await readJson(invalidFaviconType)).toMatchObject({
+      error: {
+        code: "VALIDATION_ERROR",
+        reason: "FAVICON_TYPE_INVALID",
+        details: [{ path: "favicon" }],
+      },
+    });
+
+    const tooLargeFavicon = await panelMultipart(
+      fixture,
+      "/panel/store/logo",
+      logoForm(800, 400, {
+        favicon: new File([pngImage(32, 32, { padToBytes: 64 * 1024 + 1 })], "favicon.png", {
+          type: "image/png",
+        }),
+      }),
+    );
+    expect(tooLargeFavicon.status).toBe(400);
+    expect(await readJson(tooLargeFavicon)).toMatchObject({
+      error: {
+        code: "VALIDATION_ERROR",
+        reason: "FAVICON_TOO_LARGE",
+        details: [{ path: "favicon" }],
+      },
+    });
+
+    const wrongFaviconSize = await panelMultipart(
+      fixture,
+      "/panel/store/logo",
+      logoForm(800, 400, {
+        favicon: new File([pngImage(64, 64)], "favicon.png", { type: "image/png" }),
+      }),
+    );
+    expect(wrongFaviconSize.status).toBe(400);
+    expect(await readJson(wrongFaviconSize)).toMatchObject({
+      error: {
+        code: "VALIDATION_ERROR",
+        reason: "FAVICON_DIMENSIONS_INVALID",
+        details: [{ path: "favicon" }],
+      },
+    });
+
+    const badTouchIcon = await panelMultipart(
+      fixture,
+      "/panel/store/logo",
+      logoForm(800, 400, {
+        appleTouchIcon: new File([pngImage(90, 90)], "touch.png", { type: "image/png" }),
+      }),
+    );
+    expect(badTouchIcon.status).toBe(400);
+    expect(await readJson(badTouchIcon)).toMatchObject({
+      error: {
+        code: "VALIDATION_ERROR",
+        reason: "FAVICON_DIMENSIONS_INVALID",
+        details: [{ path: "appleTouchIcon" }],
+      },
+    });
+
+    // No partial logo or R2 objects persisted after failed uploads.
+    const store = await readJson<{ logoKey: string | null; faviconKey: string | null }>(
+      await panelRequest(fixture, "GET", "/panel/store"),
+    );
+    expect(store.logoKey).toBeNull();
+    expect(store.faviconKey).toBeNull();
+    const bucketList = await testEnv.MEDIA_BUCKET.list({ prefix: `stores/${fixture.storeId}/` });
+    expect(bucketList.objects).toHaveLength(0);
+  });
+
+  it("trata un File vacío (size 0) en appleTouchIcon como ausente y sube el logo y favicon", async () => {
+    const fixture = await createStore();
+
+    const response = await panelMultipart(
+      fixture,
+      "/panel/store/logo",
+      logoForm(800, 400, { appleTouchIcon: new File([], "empty.png", { type: "application/octet-stream" }) }),
+    );
+    expect(response.status).toBe(201);
+    const body = await readJson<{
+      logoKey: string;
+      logoUrl: string;
+      faviconKey: string;
+      faviconUrl: string;
+      appleTouchIconKey: string | null;
+      appleTouchIconUrl: string | null;
+    }>(response);
+
+    expect(body.logoKey.startsWith(`stores/${fixture.storeId}/logo/`)).toBe(true);
+    expect(body.faviconKey.startsWith(`stores/${fixture.storeId}/logo/`)).toBe(true);
+    expect(body.appleTouchIconKey).toBeNull();
+    expect(body.appleTouchIconUrl).toBeNull();
+    expect(await testEnv.MEDIA_BUCKET.get(body.logoKey)).toBeTruthy();
+    expect(await testEnv.MEDIA_BUCKET.get(body.faviconKey)).toBeTruthy();
+
+    const store = await readJson<{
+      logoKey: string | null;
+      faviconKey: string | null;
+      appleTouchIconKey: string | null;
+      appleTouchIconUrl: string | null;
+    }>(await panelRequest(fixture, "GET", "/panel/store"));
+    expect(store).toMatchObject({
+      logoKey: body.logoKey,
+      faviconKey: body.faviconKey,
+      appleTouchIconKey: null,
+      appleTouchIconUrl: null,
     });
   });
 });
@@ -268,8 +461,9 @@ describe("DELETE /panel/store", () => {
   it("borra R2, D1 y la cuenta, reserva el slug 90 días y deja audit", async () => {
     const fixture = await createStore();
     const logo = await panelMultipart(fixture, "/panel/store/logo", logoForm());
-    const { logoKey } = await readJson<{ logoKey: string }>(logo);
+    const { logoKey, faviconKey } = await readJson<{ logoKey: string; faviconKey: string }>(logo);
     expect(await testEnv.MEDIA_BUCKET.get(logoKey)).toBeTruthy();
+    expect(await testEnv.MEDIA_BUCKET.get(faviconKey)).toBeTruthy();
 
     const deleted = await panelRequest(fixture, "DELETE", "/panel/store", {
       password: STORE_PASSWORD,
@@ -278,6 +472,7 @@ describe("DELETE /panel/store", () => {
     expect(deleted.status).toBe(204);
 
     expect(await testEnv.MEDIA_BUCKET.get(logoKey)).toBeFalsy();
+    expect(await testEnv.MEDIA_BUCKET.get(faviconKey)).toBeFalsy();
 
     const storeCount = await testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store WHERE id = ?")
       .bind(fixture.storeId)

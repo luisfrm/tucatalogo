@@ -52,6 +52,8 @@ const baseStore: StoreSummary = {
   slug: "lushop",
   name: "LuShop",
   logoUrl: null,
+  faviconUrl: null,
+  appleTouchIconUrl: null,
   currency: "USD",
   hasWhatsapp: true,
   address: null,
@@ -393,9 +395,9 @@ describe("filtros, precio máximo y cards (#24)", () => {
     expect(html).not.toContain("scale-[1.03]");
     expect(html).not.toContain("uppercase");
     expect(html).toContain("hover:border-primary");
-    expect(html).toContain("rounded-[var(--radius-card,var(--radius-lg))]");
+    expect(html).toContain("rounded-[var(--radius-card)]");
     expect(html).toMatch(
-      /overflow-hidden rounded-\[var\(--radius-card,var\(--radius-lg\)\)\] bg-surface-container/,
+      /overflow-hidden rounded-\[var\(--radius-card\)\] bg-surface-container/,
     );
     expect(html).toContain("font-body");
     expect(html).not.toContain("font-heading");

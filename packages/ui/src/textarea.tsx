@@ -14,12 +14,10 @@ export const textareaVariants = cva(
     "placeholder:text-[var(--color-text-muted)]",
     "transition-[border-color,box-shadow] duration-150 ease-out",
     "hover:border-[var(--color-text-muted)]",
-    "focus-visible:border-[var(--color-ring)] focus-visible:outline-none",
-    "focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]",
+    "focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none",
     "disabled:cursor-not-allowed disabled:bg-[var(--color-surface-2)] disabled:opacity-60",
     "aria-[invalid=true]:border-[var(--color-danger)]",
     "aria-[invalid=true]:focus-visible:border-[var(--color-danger)]",
-    "aria-[invalid=true]:focus-visible:ring-[var(--color-danger)]",
   ].join(" "),
 );
 

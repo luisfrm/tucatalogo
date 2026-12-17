@@ -17,6 +17,111 @@ export type AdminSurface = (typeof ADMIN_SURFACES)[number];
 
 const SYSTEM_SANS =
   'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+const SYSTEM_MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+
+/**
+ * Canonical ExtraVars emitted by every admin surface in both light and dark modes
+ * so shared UI components never fall back to static `:root`/`@theme` light colors.
+ */
+export const ADMIN_EXTRA_VAR_KEYS = [
+  "--font-mono",
+  "--radius-card",
+  "--radius-button",
+  "--radius-input",
+  "--radius-search",
+  "--color-surface-container",
+  "--color-surface-container-high",
+  "--font-heading-weight",
+  "--tracking-heading",
+] as const;
+
+export type AdminExtraVarKey = (typeof ADMIN_EXTRA_VAR_KEYS)[number];
+
+const ADMIN_SURFACE_EXTRA_VARS: Record<
+  AdminSurface,
+  Record<ColorMode, Record<AdminExtraVarKey, string>>
+> = {
+  "panel-admin": {
+    light: {
+      "--font-mono": SYSTEM_MONO,
+      "--radius-card": "0.75rem",
+      "--radius-button": "0.5rem",
+      "--radius-input": "0.5rem",
+      "--radius-search": "0.5rem",
+      "--color-surface-container": "#F1F2F4",
+      "--color-surface-container-high": "#E8EAEE",
+      "--font-heading-weight": "600",
+      "--tracking-heading": "-0.02em",
+    },
+    dark: {
+      "--font-mono": SYSTEM_MONO,
+      "--radius-card": "0.75rem",
+      "--radius-button": "0.5rem",
+      "--radius-input": "0.5rem",
+      "--radius-search": "0.5rem",
+      "--color-surface-container": "#1D2127",
+      "--color-surface-container-high": "#252A32",
+      "--font-heading-weight": "600",
+      "--tracking-heading": "-0.02em",
+    },
+  },
+  console: {
+    light: {
+      "--font-mono": SYSTEM_MONO,
+      "--radius-card": "1rem",
+      "--radius-button": "0.625rem",
+      "--radius-input": "0.625rem",
+      "--radius-search": "0.625rem",
+      "--color-surface-container": "#F3EEEA",
+      "--color-surface-container-high": "#EBE4DF",
+      "--font-heading-weight": "600",
+      "--tracking-heading": "-0.02em",
+    },
+    dark: {
+      "--font-mono": SYSTEM_MONO,
+      "--radius-card": "1rem",
+      "--radius-button": "0.625rem",
+      "--radius-input": "0.625rem",
+      "--radius-search": "0.625rem",
+      "--color-surface-container": "#261E21",
+      "--color-surface-container-high": "#31272B",
+      "--font-heading-weight": "600",
+      "--tracking-heading": "-0.02em",
+    },
+  },
+  commercial: {
+    light: {
+      "--font-mono": SYSTEM_MONO,
+      "--radius-card": "1rem",
+      "--radius-button": "0.625rem",
+      "--radius-input": "0.625rem",
+      "--radius-search": "0.625rem",
+      "--color-surface-container": "#F9EAE6",
+      "--color-surface-container-high": "#F5DFDC",
+      "--font-heading-weight": "600",
+      "--tracking-heading": "-0.02em",
+    },
+    dark: {
+      "--font-mono": SYSTEM_MONO,
+      "--radius-card": "1rem",
+      "--radius-button": "0.625rem",
+      "--radius-input": "0.625rem",
+      "--radius-search": "0.625rem",
+      "--color-surface-container": "#271A20",
+      "--color-surface-container-high": "#33232A",
+      "--font-heading-weight": "600",
+      "--tracking-heading": "-0.02em",
+    },
+  },
+};
+
+/** Returns explicit ExtraVars for an admin surface and color mode (copy). */
+export function resolveAdminExtraVars(
+  surface: AdminSurface,
+  mode: ColorMode = "light",
+): Record<string, string> {
+  return { ...ADMIN_SURFACE_EXTRA_VARS[surface][mode] };
+}
 
 /* ------------------------------------------------------------------ *
  * Identidad de marca compartida: commercial + console

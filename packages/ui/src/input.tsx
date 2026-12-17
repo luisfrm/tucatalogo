@@ -9,13 +9,13 @@ import {
 import { cn } from "./cn";
 
 /**
- * Input con tokens semánticos y estados completos:
- * reposo, hover, foco (`--color-ring`), inválido (`--color-danger`) y
- * deshabilitado. 44px de alto mínimo en móvil y 16px de tipografía para evitar
- * el auto-zoom de iOS.
+ * Input with semantic tokens and full interaction states:
+ * idle, hover, focus (`--color-primary` border), invalid (`--color-danger`),
+ * and disabled. 44px minimum height on mobile and 16px font size to avoid
+ * iOS Safari auto-zoom.
  *
- * `variant="search"` usa `--radius-search` (buscador del navbar y Filtros);
- * el resto y los grupos `[input][button]` usan `--radius-input`.
+ * `variant="search"` uses `--radius-search` (navbar search and Filtros);
+ * other variants and `[input][button]` groups use `--radius-input`.
  */
 export const inputVariants = cva(
   [
@@ -25,36 +25,33 @@ export const inputVariants = cva(
     "placeholder:text-[var(--color-text-muted)]",
     "transition-[border-color,box-shadow] duration-150 ease-out",
     "hover:border-[var(--color-text-muted)]",
-    "focus-visible:outline-none focus-visible:ring-2",
+    "focus-visible:border-2 focus-visible:outline-none",
     "disabled:cursor-not-allowed disabled:bg-[var(--color-surface-2)] disabled:opacity-60",
     "aria-[invalid=true]:border-[var(--color-danger)]",
     "aria-[invalid=true]:focus-visible:border-[var(--color-danger)]",
-    "aria-[invalid=true]:focus-visible:ring-[var(--color-danger)]",
   ].join(" "),
   {
     variants: {
-      // Radio y borde van juntos por variante para que el output crudo no
-      // mezcle utilidades en conflicto (p. ej. `subtle` no arrastra border-strong).
+      // Radius and border stay paired per variant so raw output has no conflicting utilities.
       variant: {
         default:
-          "rounded-[var(--radius-input,var(--radius-md))] border-[var(--color-border-strong)]",
+          "rounded-[var(--radius-input)] border-[var(--color-border-strong)]",
         search:
-          "rounded-[var(--radius-search,var(--radius-md))] border-[var(--color-border-strong)]",
+          "rounded-[var(--radius-search)] border-[var(--color-border-strong)]",
         subtle:
-          "rounded-[var(--radius-input,var(--radius-md))] border-[var(--color-border)]",
+          "rounded-[var(--radius-input)] border-[var(--color-border)]",
       },
       size: {
-        // 16px en móvil: iOS hace zoom al enfocar un control con `font-size`
-        // menor de 16px. Desde 640px vuelve a la escala de escritorio.
+        // 16px on mobile avoids iOS Safari auto-zoom on focus.
         sm: "h-11 px-3 text-base sm:h-9 sm:text-sm",
         md: "h-11 px-3 text-base sm:h-10 sm:text-sm",
         lg: "h-12 px-4 text-base",
       },
       state: {
         default:
-          "focus-visible:border-[var(--color-ring)] focus-visible:ring-[var(--color-ring)]",
+          "focus-visible:border-[var(--color-primary)]",
         invalid:
-          "focus-visible:border-[var(--color-danger)] focus-visible:ring-[var(--color-danger)]",
+          "focus-visible:border-[var(--color-danger)]",
       },
     },
     defaultVariants: {

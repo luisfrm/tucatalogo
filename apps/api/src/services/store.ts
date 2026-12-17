@@ -25,19 +25,25 @@ import {
   AUDIT_ACTIONS,
   CATALOG_MESSAGES,
   CATALOG_REASONS,
+  MEDIA_CONTENT_TYPE,
+  MEDIA_PNG_CONTENT_TYPE,
   SLUG_QUARANTINE_DAYS,
 } from "../constants/catalog";
 import type { Env } from "../env";
 import { AppError } from "../errors";
 import type { ImageUpload } from "../libs/media";
-import { storeLogoObject } from "../libs/media";
+import {
+  storeAppleTouchIconObject,
+  storeFaviconObject,
+  storeLogoObject,
+} from "../libs/media";
 import {
   deleteStoreRows,
   getStoreById,
   getStoreBySlug,
   getStoreOwnerEmail,
   getStoreWithOwner,
-  updateStoreLogoKey,
+  updateStoreLogoKeys,
   updateStoreSettings,
   updateStoreSuspension,
 } from "../repositories/store";
@@ -125,6 +131,8 @@ export function toPublicStore(env: Env, store: Store): PublicStore {
     whatsappNumber: store.whatsappNumber,
     whatsappMessageTemplate: store.whatsappMessageTemplate,
     logoUrl: toMediaUrl(env, store.logoKey),
+    faviconUrl: toMediaUrl(env, store.faviconKey),
+    appleTouchIconUrl: toMediaUrl(env, store.appleTouchIconKey),
     updatedAt: store.updatedAt.toISOString(),
   };
 }
@@ -175,6 +183,10 @@ export function toPanelStore(env: Env, store: Store, owner: StoreOwner): PanelSt
     whatsappMessageTemplate: store.whatsappMessageTemplate,
     logoKey: store.logoKey,
     logoUrl: toMediaUrl(env, store.logoKey),
+    faviconKey: store.faviconKey,
+    faviconUrl: toMediaUrl(env, store.faviconKey),
+    appleTouchIconKey: store.appleTouchIconKey,
+    appleTouchIconUrl: toMediaUrl(env, store.appleTouchIconKey),
     plan: store.plan,
     owner: { id: owner.id, email: owner.email, name: owner.name },
     createdAt: store.createdAt.toISOString(),
@@ -242,41 +254,105 @@ export async function updatePanelStore(
   return toPanelStore(env, updated, context.owner);
 }
 
-/** `POST /panel/store/logo`: sube a R2 y actualiza `logo_key`. */
+export interface StoreLogoUploads {
+  logo: ImageUpload;
+  favicon: ImageUpload;
+  appleTouchIcon?: ImageUpload;
+}
+
+function nonNullKeys(keys: ReadonlyArray<string | null | undefined>): string[] {
+  return keys.filter((key): key is string => Boolean(key));
+}
+
+/** Uploads the store logo and derived PNG favicons to R2 and updates D1 atomically. */
 export async function uploadStoreLogo(
   env: Env,
   db: Database,
   context: StoreContext,
-  upload: ImageUpload,
+  uploads: StoreLogoUploads,
 ): Promise<PanelStoreLogoResponse> {
-  const key = storeLogoObject(context.store.id);
-  await storeMediaObject(env, key, upload.bytes);
+  const logoKey = storeLogoObject(context.store.id);
+  const faviconKey = storeFaviconObject(context.store.id);
+  const appleTouchIconKey = uploads.appleTouchIcon
+    ? storeAppleTouchIconObject(context.store.id)
+    : null;
 
-  const updated = await updateStoreLogoKey(db, context.store.id, key, new Date());
+  const uploadedKeys: string[] = [];
+  try {
+    await storeMediaObject(env, logoKey, uploads.logo.bytes, MEDIA_CONTENT_TYPE);
+    uploadedKeys.push(logoKey);
+    await storeMediaObject(env, faviconKey, uploads.favicon.bytes, MEDIA_PNG_CONTENT_TYPE);
+    uploadedKeys.push(faviconKey);
+    if (appleTouchIconKey && uploads.appleTouchIcon) {
+      await storeMediaObject(
+        env,
+        appleTouchIconKey,
+        uploads.appleTouchIcon.bytes,
+        MEDIA_PNG_CONTENT_TYPE,
+      );
+      uploadedKeys.push(appleTouchIconKey);
+    }
+  } catch (error) {
+    await removeMediaObjects(env, uploadedKeys);
+    throw error;
+  }
+
+  const updated = await updateStoreLogoKeys(
+    db,
+    context.store.id,
+    { logoKey, faviconKey, appleTouchIconKey },
+    new Date(),
+  );
   if (!updated) {
-    await removeMediaObjects(env, [key]);
+    await removeMediaObjects(env, uploadedKeys);
     throw new AppError("INTERNAL", "No pudimos guardar el logo.");
   }
 
-  if (context.store.logoKey && context.store.logoKey !== key) {
-    await removeMediaObjects(env, [context.store.logoKey]);
+  const previousKeys = nonNullKeys([
+    context.store.logoKey,
+    context.store.faviconKey,
+    context.store.appleTouchIconKey,
+  ]).filter((key) => !uploadedKeys.includes(key));
+  if (previousKeys.length > 0) {
+    await removeMediaObjects(env, previousKeys);
   }
 
-  const url = toMediaUrl(env, key);
-  if (!url) throw new AppError("INTERNAL", "No pudimos construir la URL del logo.");
-  return { logoKey: key, logoUrl: url };
+  const logoUrl = toMediaUrl(env, logoKey);
+  const faviconUrl = toMediaUrl(env, faviconKey);
+  const appleTouchIconUrl = toMediaUrl(env, appleTouchIconKey);
+  if (!logoUrl || !faviconUrl) {
+    throw new AppError("INTERNAL", "No pudimos construir la URL del logo.");
+  }
+  return {
+    logoKey,
+    logoUrl,
+    faviconKey,
+    faviconUrl,
+    appleTouchIconKey,
+    appleTouchIconUrl,
+  };
 }
 
-/** Delete the store logo from R2 strictly before clearing `logo_key` in D1. */
+/** Delete the store logo and derived favicons from R2 strictly before clearing D1 keys. */
 export async function deleteStoreLogo(
   env: Env,
   db: Database,
   context: StoreContext,
 ): Promise<PanelStore> {
-  if (context.store.logoKey) {
-    await removeMediaObjects(env, [context.store.logoKey]);
+  const keys = nonNullKeys([
+    context.store.logoKey,
+    context.store.faviconKey,
+    context.store.appleTouchIconKey,
+  ]);
+  if (keys.length > 0) {
+    await removeMediaObjects(env, keys);
   }
-  const updated = await updateStoreLogoKey(db, context.store.id, null, new Date());
+  const updated = await updateStoreLogoKeys(
+    db,
+    context.store.id,
+    { logoKey: null, faviconKey: null, appleTouchIconKey: null },
+    new Date(),
+  );
   if (!updated) {
     throw new AppError("NOT_FOUND", CATALOG_MESSAGES.storeNotFound);
   }

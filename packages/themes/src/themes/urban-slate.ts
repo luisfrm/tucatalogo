@@ -1,4 +1,3 @@
-import type { ThemeDefinition } from "../types";
 import { defineTheme } from "./define-theme";
 
 /**
@@ -6,12 +5,13 @@ import { defineTheme } from "./define-theme";
  * Radios mínimos, bordes definidos de 1.5px y sans geométrica (Outfit) en toda
  * la jerarquía.
  */
-export const urbanSlateTheme: ThemeDefinition = defineTheme({
+export const urbanSlateTheme = defineTheme({
   id: "urban-slate",
   name: "Urban Slate",
   description: "Piedra fría y azul pizarra, sobrio y arquitectónico.",
   defaultPrimaryColor: "#2D4A68",
   fonts: { heading: "Outfit", body: "Outfit" },
+  fontSlugs: ["outfit", "outfit"] as const,
   highlights: ["Esquinas rectas", "Bordes definidos", "Sans geométrica"],
   styleVars: {
     "--font-heading-weight": "700",

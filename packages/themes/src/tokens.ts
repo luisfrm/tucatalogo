@@ -84,3 +84,23 @@ export const THEME_TOKEN_CSS_VARS: Record<ThemeTokenKey, string> = {
   shadowMd: "--shadow-md",
   shadowLg: "--shadow-lg",
 };
+
+/**
+ * Canonical ExtraVars required by every store theme in both light and dark modes.
+ * Kept additive to the 31-token contract so components can reference these tokens directly.
+ */
+export const THEME_EXTRA_VAR_KEYS = [
+  "--font-mono",
+  "--radius-card",
+  "--radius-button",
+  "--radius-input",
+  "--radius-search",
+  "--color-surface-container",
+  "--color-surface-container-high",
+  "--font-heading-weight",
+  "--tracking-heading",
+  "--hero-overlay",
+  "--bg-home",
+] as const;
+
+export type ThemeExtraVarKey = (typeof THEME_EXTRA_VAR_KEYS)[number];

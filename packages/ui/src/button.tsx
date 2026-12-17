@@ -59,7 +59,7 @@ export const buttonVariants = cva(
         icon: "size-11 p-0 sm:size-10",
       },
       rounded: {
-        default: "rounded-[var(--radius-button,var(--radius-md))]",
+        default: "rounded-[var(--radius-button)]",
         full: "rounded-full",
         md: "rounded-[var(--radius-md)]",
         lg: "rounded-[var(--radius-lg)]",

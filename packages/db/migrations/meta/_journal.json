@@ -22,6 +22,13 @@
       "when": 1797365746609,
       "tag": "0002_fluffy_solo",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797474527295,
+      "tag": "0003_nice_nicolaos",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,7 @@ import {
   httpStatusForErrorCode,
   panelStoreLinkListSchema,
   panelStoreLinkSchema,
+  panelStoreLogoResponseSchema,
   panelStoreSchema,
   panelStoreUpdateSchema,
   publicProductsQuerySchema,
@@ -73,11 +74,19 @@ describe("store schemas", () => {
       whatsappNumber: null,
       whatsappMessageTemplate: null,
       logoUrl: null,
+      faviconUrl: null,
+      appleTouchIconUrl: null,
       updatedAt: "2026-01-01T00:00:00.000Z",
       primaryColor: "#112233",
     });
     expect(publicResult).not.toHaveProperty("primaryColor");
-    expect(publicResult).toMatchObject({ address: null, phone: null, bio: null });
+    expect(publicResult).toMatchObject({
+      address: null,
+      phone: null,
+      bio: null,
+      faviconUrl: null,
+      appleTouchIconUrl: null,
+    });
 
     const panelResult = panelStoreSchema.parse({
       ...base,
@@ -92,6 +101,10 @@ describe("store schemas", () => {
       whatsappMessageTemplate: null,
       logoKey: null,
       logoUrl: null,
+      faviconKey: null,
+      faviconUrl: null,
+      appleTouchIconKey: null,
+      appleTouchIconUrl: null,
       plan: "free",
       owner: { id: "owner-1", email: "owner@example.test", name: "Dueña" },
       createdAt: "2026-01-01T00:00:00.000Z",
@@ -99,6 +112,28 @@ describe("store schemas", () => {
       primaryColor: "#112233",
     });
     expect(panelResult).not.toHaveProperty("primaryColor");
+    expect(panelResult).toMatchObject({
+      faviconKey: null,
+      faviconUrl: null,
+      appleTouchIconKey: null,
+      appleTouchIconUrl: null,
+    });
+
+    const logoResponse = panelStoreLogoResponseSchema.parse({
+      logoKey: "stores/store-1/logo/a.webp",
+      logoUrl: "https://bucket.example/stores/store-1/logo/a.webp",
+      faviconKey: "stores/store-1/logo/b-favicon-32.png",
+      faviconUrl: "https://bucket.example/stores/store-1/logo/b-favicon-32.png",
+      appleTouchIconKey: "stores/store-1/logo/c-apple-touch-180.png",
+      appleTouchIconUrl: "https://bucket.example/stores/store-1/logo/c-apple-touch-180.png",
+    });
+    expect(logoResponse.faviconKey).toBe("stores/store-1/logo/b-favicon-32.png");
+    expect(
+      panelStoreLogoResponseSchema.safeParse({
+        logoKey: "k",
+        logoUrl: "u",
+      }).success,
+    ).toBe(false);
 
     const consoleResult = consoleStoreDetailSchema.parse({
       id: "store-1",

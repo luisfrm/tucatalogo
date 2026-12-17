@@ -1,4 +1,3 @@
-import type { ThemeDefinition } from "../types";
 import { defineTheme } from "./define-theme";
 
 /**
@@ -6,12 +5,13 @@ import { defineTheme } from "./define-theme";
  * vitrina (`layouts/vitrina/*.html`, líneas 1-155). Cálido, editorial y
  * redondeado: Fraunces (títulos), Overpass (cuerpo/UI) y Azeret Mono (datos).
  */
-export const roseTheme: ThemeDefinition = defineTheme({
+export const roseTheme = defineTheme({
   id: "rose",
   name: "Rosé",
   description: "Cálido y editorial, con la paleta y tipografía del diseño aprobado. Tema por defecto.",
   defaultPrimaryColor: "#321F1A",
   fonts: { heading: "Fraunces", body: "Overpass" },
+  fontSlugs: ["fraunces", "overpass", "azeret-mono"] as const,
   highlights: ["Paleta cálida", "Botones pill", "Fraunces + Overpass"],
   styleVars: {
     "--font-heading-weight": "600",

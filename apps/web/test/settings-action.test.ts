@@ -17,7 +17,14 @@ const mocks = vi.hoisted(() => ({
   deleteStoreLogo: vi.fn(async () => ({})),
   reactivatePanelStore: vi.fn(async () => ({})),
   suspendPanelStore: vi.fn(async () => ({})),
-  uploadStoreLogo: vi.fn(async () => ({ logoKey: "k", logoUrl: "https://cdn/logo.webp" })),
+  uploadStoreLogo: vi.fn(async () => ({
+    logoKey: "k",
+    logoUrl: "https://cdn/logo.webp",
+    faviconKey: "f",
+    faviconUrl: "https://cdn/favicon-32.png",
+    appleTouchIconKey: "t",
+    appleTouchIconUrl: "https://cdn/apple-touch-icon-180.png",
+  })),
   readStoreSession: vi.fn(),
   getPanelStore: vi.fn(),
 }));
@@ -83,6 +90,7 @@ interface DataView {
   reason?: string;
   fieldErrors?: Record<string, string>;
   logoUrl?: string;
+  faviconUrl?: string;
 }
 
 function actionData(result: unknown): DataView | undefined {
@@ -252,20 +260,34 @@ describe("action de /panel-admin/settings con Request .data", () => {
     });
   });
 
-  it("sube el logo (multipart) y devuelve code logo-updated; falta archivo → IMAGE_MISSING", async () => {
+  it("sube el logo + favicon (multipart) y devuelve code logo-updated; rechaza favicon inválido sin llamar al API", async () => {
     const form = new FormData();
     form.set("intent", "upload-logo");
     form.set("logo", new File([Uint8Array.from([1, 2, 3])], "logo.webp", { type: "image/webp" }));
+    form.set(
+      "favicon",
+      new File([Uint8Array.from([4, 5, 6])], "favicon-32.png", { type: "image/png" }),
+    );
+    form.set(
+      "appleTouchIcon",
+      new File([Uint8Array.from([7, 8, 9])], "apple-touch-icon-180.png", { type: "image/png" }),
+    );
     const uploaded = await action({
       request: actionRequest(DATA_URL, { method: "POST", body: form }),
       params: {},
       context: {},
     } as never);
+    expect(mocks.uploadStoreLogo).toHaveBeenCalledTimes(1);
+    const sentForm = (mocks.uploadStoreLogo.mock.calls[0] as unknown[])[2] as FormData;
+    expect(sentForm.get("logo")).toBeInstanceOf(File);
+    expect(sentForm.get("favicon")).toBeInstanceOf(File);
+    expect(sentForm.get("appleTouchIcon")).toBeInstanceOf(File);
     expect(actionData(uploaded)).toMatchObject({
       ok: true,
       intent: "upload-logo",
       code: "logo-updated",
       logoUrl: "https://cdn/logo.webp",
+      faviconUrl: "https://cdn/favicon-32.png",
     });
 
     const missing = await action({
@@ -275,6 +297,88 @@ describe("action de /panel-admin/settings con Request .data", () => {
     } as never);
     expect(actionStatus(missing)).toBe(400);
     expect(actionData(missing)).toMatchObject({ ok: false, code: "IMAGE_MISSING" });
+
+    mocks.uploadStoreLogo.mockClear();
+
+    const missingFavicon = new FormData();
+    missingFavicon.set("intent", "upload-logo");
+    missingFavicon.set(
+      "logo",
+      new File([Uint8Array.from([1, 2, 3])], "logo.webp", { type: "image/webp" }),
+    );
+    const missingFaviconRes = await action({
+      request: actionRequest(DATA_URL, { method: "POST", body: missingFavicon }),
+      params: {},
+      context: {},
+    } as never);
+    expect(mocks.uploadStoreLogo).not.toHaveBeenCalled();
+    expect(actionStatus(missingFaviconRes)).toBe(400);
+    expect(actionData(missingFaviconRes)).toMatchObject({
+      ok: false,
+      code: "VALIDATION_ERROR",
+    });
+    expect(actionData(missingFaviconRes)?.fieldErrors?.favicon).toBeTruthy();
+
+    const wrongFaviconType = new FormData();
+    wrongFaviconType.set("intent", "upload-logo");
+    wrongFaviconType.set(
+      "logo",
+      new File([Uint8Array.from([1, 2, 3])], "logo.webp", { type: "image/webp" }),
+    );
+    wrongFaviconType.set(
+      "favicon",
+      new File([Uint8Array.from([1, 2, 3])], "favicon.webp", { type: "image/webp" }),
+    );
+    const wrongFaviconRes = await action({
+      request: actionRequest(DATA_URL, { method: "POST", body: wrongFaviconType }),
+      params: {},
+      context: {},
+    } as never);
+    expect(mocks.uploadStoreLogo).not.toHaveBeenCalled();
+    expect(actionStatus(wrongFaviconRes)).toBe(400);
+    expect(actionData(wrongFaviconRes)?.fieldErrors?.favicon).toContain("PNG");
+
+    const hugeFavicon = new FormData();
+    hugeFavicon.set("intent", "upload-logo");
+    hugeFavicon.set(
+      "logo",
+      new File([Uint8Array.from([1, 2, 3])], "logo.webp", { type: "image/webp" }),
+    );
+    hugeFavicon.set(
+      "favicon",
+      new File([new Uint8Array(64 * 1024 + 1)], "favicon.png", { type: "image/png" }),
+    );
+    const hugeFaviconRes = await action({
+      request: actionRequest(DATA_URL, { method: "POST", body: hugeFavicon }),
+      params: {},
+      context: {},
+    } as never);
+    expect(mocks.uploadStoreLogo).not.toHaveBeenCalled();
+    expect(actionStatus(hugeFaviconRes)).toBe(400);
+    expect(actionData(hugeFaviconRes)?.fieldErrors?.favicon).toBeTruthy();
+
+    const badTouchIcon = new FormData();
+    badTouchIcon.set("intent", "upload-logo");
+    badTouchIcon.set(
+      "logo",
+      new File([Uint8Array.from([1, 2, 3])], "logo.webp", { type: "image/webp" }),
+    );
+    badTouchIcon.set(
+      "favicon",
+      new File([Uint8Array.from([4, 5, 6])], "favicon.png", { type: "image/png" }),
+    );
+    badTouchIcon.set(
+      "appleTouchIcon",
+      new File([Uint8Array.from([1, 2, 3])], "touch.webp", { type: "image/webp" }),
+    );
+    const badTouchRes = await action({
+      request: actionRequest(DATA_URL, { method: "POST", body: badTouchIcon }),
+      params: {},
+      context: {},
+    } as never);
+    expect(mocks.uploadStoreLogo).not.toHaveBeenCalled();
+    expect(actionStatus(badTouchRes)).toBe(400);
+    expect(actionData(badTouchRes)?.fieldErrors?.appleTouchIcon).toBeTruthy();
   });
 
   it("borra el logo con confirmación y devuelve code logo-deleted", async () => {

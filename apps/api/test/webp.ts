@@ -53,6 +53,45 @@ export function pngBytes(): Uint8Array {
   return bytes;
 }
 
+function uint32BE(value: number): number[] {
+  return [
+    (value >>> 24) & 0xff,
+    (value >>> 16) & 0xff,
+    (value >>> 8) & 0xff,
+    value & 0xff,
+  ];
+}
+
+/** Valid minimal PNG signature + IHDR chunk for API dimension/size validation tests. */
+export function pngImage(
+  width = 32,
+  height = 32,
+  options: { padToBytes?: number } = {},
+): Uint8Array {
+  const ihdrData = [
+    ...uint32BE(width),
+    ...uint32BE(height),
+    8, // bit depth
+    6, // RGBA
+    0, // compression
+    0, // filter
+    0, // interlace
+  ];
+  const bytes = [
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ...uint32BE(ihdrData.length),
+    ...ascii("IHDR"),
+    ...ihdrData,
+    0, 0, 0, 0, // CRC placeholder (API inspects signature + IHDR dimensions)
+    ...uint32BE(0),
+    ...ascii("IEND"),
+    0xae, 0x42, 0x60, 0x82,
+  ];
+  const result = new Uint8Array(Math.max(bytes.length, options.padToBytes ?? 0));
+  result.set(bytes, 0);
+  return result;
+}
+
 /** FormData de una imagen de producto (full + thumb + alt). */
 export function productImageForm(
   options: { fullWidth?: number; thumbWidth?: number; alt?: string; full?: Uint8Array } = {},
@@ -80,9 +119,29 @@ export function heroForm(fields: Record<string, string> = {}): FormData {
   return form;
 }
 
-/** FormData del logo de la tienda. */
-export function logoForm(width = 800, height = 400): FormData {
+/** FormData for store logo upload (WebP logo + PNG 32x32 favicon + PNG 180x180 apple-touch-icon). */
+export function logoForm(
+  width = 800,
+  height = 400,
+  options: {
+    favicon?: File | null;
+    appleTouchIcon?: File | null;
+  } = {},
+): FormData {
   const form = new FormData();
   form.append("logo", new File([webpImage(width, height)], "logo.webp", { type: "image/webp" }));
+  if (options.favicon !== null) {
+    form.append(
+      "favicon",
+      options.favicon ?? new File([pngImage(32, 32)], "favicon-32.png", { type: "image/png" }),
+    );
+  }
+  if (options.appleTouchIcon !== null) {
+    form.append(
+      "appleTouchIcon",
+      options.appleTouchIcon ??
+        new File([pngImage(180, 180)], "apple-touch-icon-180.png", { type: "image/png" }),
+    );
+  }
   return form;
 }
