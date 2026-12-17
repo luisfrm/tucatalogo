@@ -179,8 +179,8 @@ export default function ResetPassword() {
             }
           />
 
-          <Button type="submit" fullWidth disabled={busy}>
-            {busy ? "Guardando…" : "Guardar contraseña"}
+          <Button type="submit" fullWidth loading={busy}>
+            Guardar contraseña
           </Button>
         </Form>
       )}

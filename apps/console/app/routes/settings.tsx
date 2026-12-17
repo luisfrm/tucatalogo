@@ -311,9 +311,9 @@ export default function ConsoleSettings() {
                       type="submit"
                       variant="danger"
                       size="sm"
-                      disabled={busyIntent === "disable"}
+                      loading={busyIntent === "disable"}
                     >
-                      {busyIntent === "disable" ? "Desactivando…" : "Desactivar 2FA"}
+                      Desactivar 2FA
                     </Button>
                   </div>
                 </Form>
@@ -365,8 +365,8 @@ export default function ConsoleSettings() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <Button type="submit" disabled={busyIntent === "confirm"}>
-                      {busyIntent === "confirm" ? "Verificando…" : "Confirmar y activar 2FA"}
+                    <Button type="submit" loading={busyIntent === "confirm"}>
+                      Confirmar y activar 2FA
                     </Button>
                     <Button
                       type="button"
@@ -407,8 +407,8 @@ export default function ConsoleSettings() {
                 </div>
 
                 <div>
-                  <Button type="submit" disabled={busyIntent === "enable"}>
-                    {busyIntent === "enable" ? "Generando QR…" : "Configurar autenticador"}
+                  <Button type="submit" loading={busyIntent === "enable"}>
+                    Configurar autenticador
                   </Button>
                 </div>
               </Form>

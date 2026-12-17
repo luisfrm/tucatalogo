@@ -124,8 +124,8 @@ export default function ForgotPassword() {
             error={actionData && !actionData.ok ? actionData.errors?.email : undefined}
           />
 
-          <Button type="submit" fullWidth disabled={busy}>
-            {busy ? "Enviando…" : "Enviar enlace"}
+          <Button type="submit" fullWidth loading={busy}>
+            Enviar enlace
           </Button>
 
           <p className="text-xs text-text-muted">

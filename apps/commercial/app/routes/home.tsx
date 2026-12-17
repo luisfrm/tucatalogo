@@ -219,21 +219,22 @@ function PreviewToggle<T extends string>({
       {options.map((option) => {
         const selected = value === option.value;
         return (
-          <button
+          <Button
             key={option.value}
             type="button"
             aria-pressed={selected}
             onClick={() => onChange(option.value)}
+            variant="ghost"
+            size="sm"
             className={cn(
-              "inline-flex min-h-10 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] px-3 py-1.5 text-sm font-medium transition-colors",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]",
+              "h-auto min-h-10 rounded-[var(--radius-sm)] px-3 py-1.5 text-sm font-medium sm:h-auto",
               selected
-                ? "bg-[var(--color-surface)] text-[var(--color-text)] shadow-[var(--shadow-sm)]"
-                : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
+                ? "bg-[var(--color-surface)] text-[var(--color-text)] shadow-[var(--shadow-sm)] hover:bg-[var(--color-surface)]"
+                : "text-[var(--color-text-muted)] hover:bg-transparent hover:text-[var(--color-text)]",
             )}
           >
             {option.label}
-          </button>
+          </Button>
         );
       })}
     </div>
@@ -260,17 +261,20 @@ function HeroPreview({ themes }: { themes: ThemeMetadata[] }) {
             {themes.map((t) => {
               const isSelected = t.id === activeTheme?.id;
               return (
-                <button
+                <Button
                   key={t.id}
                   type="button"
                   onClick={() => handleSelectTheme(t)}
                   aria-pressed={isSelected}
-                  className={[
-                    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                  variant={isSelected ? "subtle" : "secondary"}
+                  size="sm"
+                  rounded="full"
+                  className={cn(
+                    "h-auto min-h-0 gap-1.5 border px-2.5 py-1 text-[11px] font-medium sm:h-auto",
                     isSelected
-                      ? "border-primary bg-primary-subtle text-primary"
-                      : "border-border bg-surface text-text-muted hover:border-border-strong hover:text-text",
-                  ].join(" ")}
+                      ? "border-primary bg-primary-subtle text-primary hover:bg-primary-subtle"
+                      : "border-border bg-surface text-text-muted hover:border-border-strong hover:bg-surface hover:text-text",
+                  )}
                 >
                   <span
                     aria-hidden="true"
@@ -278,18 +282,21 @@ function HeroPreview({ themes }: { themes: ThemeMetadata[] }) {
                     style={{ backgroundColor: t.swatches[0] }}
                   />
                   <span>{t.name}</span>
-                </button>
+                </Button>
               );
             })}
           </div>
 
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
+            rounded="full"
             onClick={() => setMode((m) => (m === "light" ? "dark" : "light"))}
-            className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] font-medium text-text-muted transition-colors hover:border-border-strong hover:text-text"
+            className="h-auto min-h-0 gap-1 border-border bg-surface px-2.5 py-1 text-[11px] font-medium text-text-muted hover:border-border-strong hover:bg-surface hover:text-text sm:h-auto"
           >
             <span>{mode === "dark" ? "Modo oscuro" : "Modo claro"}</span>
-          </button>
+          </Button>
         </div>
 
         {/* Product-like device frame with the theme's own surface & shadow */}
@@ -368,18 +375,21 @@ function InteractiveThemeShowcase({ themes }: { themes: ThemeMetadata[] }) {
           {themes.map((theme) => {
             const active = theme.id === activeTheme.id;
             return (
-              <button
+              <Button
                 key={theme.id}
                 type="button"
                 role="tab"
                 aria-selected={active}
                 onClick={() => handleSelect(theme)}
-                className={[
-                  "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-all",
+                variant={active ? "primary" : "secondary"}
+                size="sm"
+                rounded="full"
+                className={cn(
+                  "h-auto min-h-0 gap-2 border px-4 py-2 text-sm font-medium sm:h-auto",
                   active
-                    ? "border-primary bg-primary text-on-primary shadow-sm"
-                    : "border-border bg-surface text-text hover:border-border-strong",
-                ].join(" ")}
+                    ? "border-primary bg-primary text-on-primary shadow-sm hover:bg-primary"
+                    : "border-border bg-surface text-text hover:border-border-strong hover:bg-surface",
+                )}
               >
                 <span
                   aria-hidden="true"
@@ -387,7 +397,7 @@ function InteractiveThemeShowcase({ themes }: { themes: ThemeMetadata[] }) {
                   style={{ backgroundColor: theme.swatches[0] }}
                 />
                 <span>{theme.name}</span>
-              </button>
+              </Button>
             );
           })}
         </div>
