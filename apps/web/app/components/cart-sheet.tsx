@@ -8,6 +8,7 @@ import {
 } from "@tabler/icons-react";
 import { buildCartWhatsappUrl, formatPriceMinor } from "@tucatalogo/shared";
 import {
+  Badge,
   Button,
   Dialog,
   DialogClose,
@@ -16,9 +17,18 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@tucatalogo/ui";
-import { Link } from "react-router";
-import { useCallback } from "react";
+import { Link, useFetcher } from "react-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import {
+  applyCartReconciliation,
+  cartItemStatusLabel,
+  isCartItemAvailable,
+  parseCartCheckResponse,
+  selectAvailableCartItems,
+  type CartAvailabilityMap,
+  type CartReconcileStatus,
+} from "~/lib/cart-reconcile";
 import {
   CART_QTY_MAX,
   CART_QTY_MIN,
@@ -26,10 +36,11 @@ import {
   selectTotalUnits,
   useCart,
   type CartItem,
+  type UseCartResult,
 } from "~/lib/cart-store";
 import { closeCartSheet, setCartSheetOpen, useCartSheetOpen } from "~/lib/cart-ui";
 import type { StoreSummary } from "~/lib/store-context";
-import { catalogHref } from "~/lib/urls";
+import { cartCheckHref, catalogHref } from "~/lib/urls";
 
 import { CartFabButton } from "./cart-fab";
 
@@ -44,6 +55,9 @@ export interface CartSheetContentProps {
   items: readonly CartItem[];
   store: StoreSummary;
   siteId: string | null;
+  availability?: CartAvailabilityMap;
+  reconcileStatus?: CartReconcileStatus;
+  onRetryReconcile?: () => void;
   onIncrement: (id: string) => void;
   onDecrement: (id: string) => void;
   onRemove: (id: string) => void;
@@ -63,19 +77,24 @@ export function CartSheetContent({
   items,
   store,
   siteId,
+  availability = {},
+  reconcileStatus = "idle",
+  onRetryReconcile,
   onIncrement,
   onDecrement,
   onRemove,
   onClose,
 }: CartSheetContentProps) {
-  const totalUnits = selectTotalUnits(items);
-  const totalMinor = selectTotalMinor(items);
+  const availableItems = selectAvailableCartItems(items, availability);
+  const totalUnits = selectTotalUnits(availableItems);
+  const totalMinor = selectTotalMinor(availableItems);
   const totalLabel = formatPriceMinor(totalMinor, store.currency, "es");
+  const hasWhatsappNumber = Boolean(store.whatsappNumber?.replace(/\D/g, ""));
 
   const whatsappUrl = buildCartWhatsappUrl({
     storeName: store.name,
     whatsappNumber: store.whatsappNumber,
-    items: items.map((item) => ({
+    items: availableItems.map((item) => ({
       qty: item.qty,
       name: item.name,
       priceMinor: item.priceMinor,
@@ -111,6 +130,34 @@ export function CartSheetContent({
       </DialogDescription>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+        {items.length > 0 && reconcileStatus === "checking" ? (
+          <p
+            role="status"
+            aria-live="polite"
+            className="mb-3 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border bg-surface-2 px-3 py-2 font-body text-xs text-text-muted"
+          >
+            Comprobando disponibilidad…
+          </p>
+        ) : null}
+
+        {items.length > 0 && reconcileStatus === "error" ? (
+          <div
+            role="alert"
+            className="mb-3 flex items-center justify-between gap-2 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-[var(--color-warning)]/50 bg-surface-2 px-3 py-2 font-body text-xs text-text"
+          >
+            <span>No pudimos verificar la disponibilidad.</span>
+            {onRetryReconcile ? (
+              <button
+                type="button"
+                onClick={onRetryReconcile}
+                className="shrink-0 cursor-pointer font-semibold text-primary underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+              >
+                Reintentar
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
         {items.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 px-4 py-8 text-center">
             <IconShoppingBag aria-hidden="true" focusable="false" className="size-10 text-text-muted" />
@@ -128,12 +175,18 @@ export function CartSheetContent({
           <ul className="flex flex-col gap-3">
             {items.map((item) => {
               const linePrice = formatPriceMinor(item.priceMinor, item.currency, "es");
+              const itemStatus = availability[item.id];
+              const unavailable = !isCartItemAvailable(item.id, availability);
+              const statusLabel = cartItemStatusLabel(itemStatus);
+
               return (
                 <li
                   key={item.id}
                   className="flex gap-3 rounded-[var(--radius-lg)] border-[length:var(--border-width)] border-border bg-surface-2 p-3"
                 >
-                  <div className="size-16 shrink-0 overflow-hidden rounded-[var(--radius-md)] bg-surface-container">
+                  <div
+                    className={`size-16 shrink-0 overflow-hidden rounded-[var(--radius-md)] bg-surface-container ${unavailable ? "opacity-60" : ""}`}
+                  >
                     {item.image ? (
                       <img
                         src={item.image}
@@ -151,18 +204,33 @@ export function CartSheetContent({
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 font-body text-sm leading-snug font-semibold text-text">
+                    <p
+                      className={`line-clamp-2 font-body text-sm leading-snug font-semibold text-text ${unavailable ? "opacity-60" : ""}`}
+                    >
                       {item.name}
                     </p>
-                    <p className="mt-1 font-body text-sm font-semibold text-price tabular-nums">
+                    {statusLabel ? (
+                      <Badge
+                        variant={itemStatus === "deleted" ? "danger" : "warning"}
+                        data-cart-item-status={itemStatus}
+                        className="mt-1"
+                      >
+                        {statusLabel}
+                      </Badge>
+                    ) : null}
+                    <p
+                      className={`mt-1 font-body text-sm font-semibold text-price tabular-nums ${unavailable ? "opacity-60" : ""}`}
+                    >
                       {linePrice}
                     </p>
                     <div className="mt-2 flex items-center gap-2">
                       <button
                         type="button"
                         aria-label={`Disminuir cantidad de ${item.name}`}
-                        disabled={item.qty <= CART_QTY_MIN}
-                        onClick={() => onDecrement(item.id)}
+                        disabled={unavailable || item.qty <= CART_QTY_MIN}
+                        onClick={() => {
+                          if (!unavailable) onDecrement(item.id);
+                        }}
                         className={STEPPER_BUTTON_CLASSES}
                       >
                         <IconMinus
@@ -183,8 +251,10 @@ export function CartSheetContent({
                       <button
                         type="button"
                         aria-label={`Aumentar cantidad de ${item.name}`}
-                        disabled={item.qty >= CART_QTY_MAX}
-                        onClick={() => onIncrement(item.id)}
+                        disabled={unavailable || item.qty >= CART_QTY_MAX}
+                        onClick={() => {
+                          if (!unavailable) onIncrement(item.id);
+                        }}
                         className={STEPPER_BUTTON_CLASSES}
                       >
                         <IconPlus
@@ -234,6 +304,15 @@ export function CartSheetContent({
                   Continuar
                 </a>
               </Button>
+            ) : hasWhatsappNumber ? (
+              <Button type="button" variant="whatsapp" size="lg" fullWidth disabled>
+                <IconBrandWhatsapp
+                  aria-hidden="true"
+                  focusable="false"
+                  className="size-5"
+                />
+                Continuar
+              </Button>
             ) : null}
           </>
         ) : null}
@@ -249,6 +328,103 @@ export function CartSheetContent({
         </Button>
       </footer>
     </>
+  );
+}
+
+/**
+ * Mounted only inside the open `DialogContent` so `useFetcher` is never
+ * invoked during closed SSR renders (preserving router-less SSR compatibility).
+ */
+function OpenCartSheet({
+  open,
+  cart,
+  store,
+  siteId,
+  onClose,
+}: {
+  open: boolean;
+  cart: UseCartResult;
+  store: StoreSummary;
+  siteId: string | null;
+  onClose: () => void;
+}) {
+  const fetcher = useFetcher<unknown>();
+  const { load: fetcherLoad } = fetcher;
+  const [availability, setAvailability] = useState<CartAvailabilityMap>({});
+  const [reconcileStatus, setReconcileStatus] = useState<CartReconcileStatus>("idle");
+  const cartItemsRef = useRef(cart.items);
+  cartItemsRef.current = cart.items;
+  const pendingCheckRef = useRef<"idle" | "queued" | "loading">("idle");
+  const checkedOpenRef = useRef(false);
+
+  const loadReconciliation = useCallback(
+    (ids: readonly string[]) => {
+      if (ids.length === 0) {
+        pendingCheckRef.current = "idle";
+        setAvailability({});
+        setReconcileStatus("idle");
+        return;
+      }
+      pendingCheckRef.current = "queued";
+      setReconcileStatus("checking");
+      fetcherLoad(cartCheckHref(ids, { siteId }));
+    },
+    [fetcherLoad, siteId],
+  );
+
+  // Trigger a single availability check each time the sheet transitions to open.
+  useEffect(() => {
+    if (!open) {
+      checkedOpenRef.current = false;
+      return;
+    }
+    if (checkedOpenRef.current) return;
+    checkedOpenRef.current = true;
+    loadReconciliation(cartItemsRef.current.map((item) => item.id));
+  }, [open, loadReconciliation]);
+
+  // Apply reconciliation results once the fetcher completes its in-flight load.
+  useEffect(() => {
+    if (fetcher.state === "loading") {
+      if (pendingCheckRef.current === "queued") {
+        pendingCheckRef.current = "loading";
+      }
+      return;
+    }
+
+    if (fetcher.state === "idle" && pendingCheckRef.current === "loading") {
+      pendingCheckRef.current = "idle";
+      const parsed = parseCartCheckResponse(fetcher.data);
+      if (!parsed) {
+        setReconcileStatus("error");
+        return;
+      }
+      const outcome = applyCartReconciliation(cartItemsRef.current, parsed);
+      setAvailability(outcome.availability);
+      if (outcome.refreshes.length > 0) {
+        cart.refreshItems(outcome.refreshes);
+      }
+      setReconcileStatus("ready");
+    }
+  }, [fetcher.state, fetcher.data, cart.refreshItems]);
+
+  const handleRetry = useCallback(() => {
+    loadReconciliation(cartItemsRef.current.map((item) => item.id));
+  }, [loadReconciliation]);
+
+  return (
+    <CartSheetContent
+      items={cart.items}
+      store={store}
+      siteId={siteId}
+      availability={availability}
+      reconcileStatus={reconcileStatus}
+      onRetryReconcile={handleRetry}
+      onIncrement={cart.increment}
+      onDecrement={cart.decrement}
+      onRemove={cart.removeItem}
+      onClose={onClose}
+    />
   );
 }
 
@@ -278,13 +454,12 @@ export function StorefrontCart({ store, siteId }: StorefrontCartProps) {
         side="right"
         className="w-full max-w-sm gap-0 p-0 [&>button]:hidden data-[state=open]:animate-modal-dialog-in data-[state=closed]:animate-modal-dialog-out motion-reduce:animate-none!"
       >
-        <CartSheetContent
-          items={cart.items}
+        <OpenCartSheet
+          key={store.slug}
+          open={open}
+          cart={cart}
           store={store}
           siteId={siteId}
-          onIncrement={cart.increment}
-          onDecrement={cart.decrement}
-          onRemove={cart.removeItem}
           onClose={handleClose}
         />
       </DialogContent>

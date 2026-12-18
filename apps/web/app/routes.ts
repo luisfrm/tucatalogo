@@ -10,6 +10,7 @@ export default [
   route("catalogo", "routes/catalogo.tsx"),
   route("productos", "routes/products-legacy.ts"),
   route("producto/:slug", "routes/product.tsx"),
+  route("cart-check", "routes/cart-check.ts"),
   route("color-mode", "routes/color-mode.ts"),
   route("sitemap.xml", "routes/sitemap.ts"),
   route("robots.txt", "routes/robots.ts"),

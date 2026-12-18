@@ -5,6 +5,7 @@ import { buildCartWhatsappUrl, formatPriceMinor } from "@tucatalogo/shared";
 import { Dialog } from "@tucatalogo/ui";
 import { describe, expect, it, vi } from "vitest";
 
+import type { CartAvailabilityMap, CartReconcileStatus } from "../app/lib/cart-reconcile";
 import type { CartItem } from "../app/lib/cart-store";
 import { decrementCartItem, removeCartItem } from "../app/lib/cart-store";
 import type { StoreSummary } from "../app/lib/store-context";
@@ -52,6 +53,9 @@ function renderSheet(overrides: {
   items?: readonly CartItem[];
   store?: StoreSummary;
   siteId?: string | null;
+  availability?: CartAvailabilityMap;
+  reconcileStatus?: CartReconcileStatus;
+  onRetryReconcile?: () => void;
 } = {}): string {
   const element = createElement(
     Dialog,
@@ -60,6 +64,9 @@ function renderSheet(overrides: {
       items: overrides.items ?? [sandalia, bolso],
       store: overrides.store ?? baseStore,
       siteId: overrides.siteId === undefined ? "luna" : overrides.siteId,
+      availability: overrides.availability,
+      reconcileStatus: overrides.reconcileStatus,
+      onRetryReconcile: overrides.onRetryReconcile ?? noop,
       onIncrement: noop,
       onDecrement: noop,
       onRemove: noop,
@@ -229,5 +236,159 @@ describe("higiene visual y de tokens de la hoja (#94)", () => {
     expect(cartSheetSource).not.toMatch(/Opci[oó]n de entrega/i);
     expect(cartSheetSource).not.toContain("fetch(");
     expect(cartSheetSource).not.toContain("window.location");
+  });
+});
+
+describe("reconciliación del carrito al abrir la hoja (#95)", () => {
+  const missingItem: CartItem = {
+    id: "prod-ajeno",
+    slug: "producto-ajeno",
+    name: "Producto ajeno",
+    priceMinor: 900,
+    currency: "USD",
+    image: null,
+    qty: 3,
+  };
+
+  it("marca items inactive como «No disponible» y deshabilita su stepper manteniendo la papelera", () => {
+    const html = renderSheet({
+      items: [sandalia, bolso],
+      availability: {
+        [sandalia.id]: "active",
+        [bolso.id]: "inactive",
+      },
+    });
+
+    expect(html).toContain('data-cart-item-status="inactive"');
+    expect(html).toContain("No disponible");
+    expect(html).toContain("Bolso negro");
+
+    const plusBolso = buttonTag(html, "Aumentar cantidad de Bolso negro");
+    const minusBolso = buttonTag(html, "Disminuir cantidad de Bolso negro");
+    const trashBolso = buttonTag(html, "Quitar Bolso negro del carrito");
+    expect(plusBolso).toContain('disabled=""');
+    expect(minusBolso).toContain('disabled=""');
+    expect(trashBolso).not.toContain('disabled=""');
+
+    const plusSandalia = buttonTag(html, "Aumentar cantidad de Sandalia roja");
+    expect(plusSandalia).not.toContain('disabled=""');
+  });
+
+  it("marca items deleted (incluidos inexistentes o ajenos) como «Producto eliminado» sin poder sumar", () => {
+    const html = renderSheet({
+      items: [sandalia, missingItem],
+      availability: {
+        [sandalia.id]: "active",
+        [missingItem.id]: "deleted",
+      },
+    });
+
+    expect(html).toContain('data-cart-item-status="deleted"');
+    expect(html).toContain("Producto eliminado");
+    expect(html).toContain("Producto ajeno");
+
+    const plusMissing = buttonTag(html, "Aumentar cantidad de Producto ajeno");
+    const minusMissing = buttonTag(html, "Disminuir cantidad de Producto ajeno");
+    const trashMissing = buttonTag(html, "Quitar Producto ajeno del carrito");
+    expect(plusMissing).toContain('disabled=""');
+    expect(minusMissing).toContain('disabled=""');
+    expect(trashMissing).not.toContain('disabled=""');
+  });
+
+  it("excluye items inactive y deleted del total y del mensaje de WhatsApp", () => {
+    const html = renderSheet({
+      items: [sandalia, bolso, missingItem],
+      availability: {
+        [sandalia.id]: "active",
+        [bolso.id]: "inactive",
+        [missingItem.id]: "deleted",
+      },
+    });
+
+    const activeTotal = formatPriceMinor(sandalia.priceMinor * sandalia.qty, "USD", "es");
+    const expectedUrl = buildCartWhatsappUrl({
+      storeName: baseStore.name,
+      whatsappNumber: baseStore.whatsappNumber,
+      items: [
+        {
+          qty: sandalia.qty,
+          name: sandalia.name,
+          priceMinor: sandalia.priceMinor,
+          currency: sandalia.currency,
+        },
+      ],
+    });
+
+    expect(html).toContain("2 artículos");
+    expect(html).toContain(activeTotal);
+    expect(html).toContain(`href="${expectedUrl}"`);
+    expect(html).not.toContain(encodeURIComponent(bolso.name));
+    expect(html).not.toContain(encodeURIComponent(missingItem.name));
+  });
+
+  it("con 0 items disponibles y whatsappNumber deshabilita «Continuar» y no genera wa.me", () => {
+    const html = renderSheet({
+      items: [bolso, missingItem],
+      availability: {
+        [bolso.id]: "inactive",
+        [missingItem.id]: "deleted",
+      },
+    });
+
+    const zeroTotal = formatPriceMinor(0, "USD", "es");
+    expect(html).toContain("0 artículos");
+    expect(html).toContain(zeroTotal);
+    expect(html).not.toContain("wa.me");
+    expect(html).toContain("Continuar");
+    const continueButton = html.match(/<button[^>]*disabled=""[^>]*>[\s\S]*?Continuar<\/button>/)?.[0] ?? "";
+    expect(continueButton).toContain("Continuar");
+    expect(continueButton).toContain('disabled=""');
+  });
+
+  it("con 0 items disponibles y sin whatsappNumber sigue sin pintar «Continuar»", () => {
+    const html = renderSheet({
+      items: [bolso],
+      store: { ...baseStore, hasWhatsapp: false, whatsappNumber: null },
+      availability: { [bolso.id]: "inactive" },
+    });
+
+    expect(html).not.toContain("Continuar");
+    expect(html).not.toContain("wa.me");
+  });
+
+  it("ante fallo de reconciliación mantiene la hoja usable con el snapshot local y ofrece reintentar", () => {
+    const html = renderSheet({
+      items: [sandalia, bolso],
+      reconcileStatus: "error",
+    });
+
+    const snapshotTotal = formatPriceMinor(sandalia.priceMinor * sandalia.qty + bolso.priceMinor, "USD", "es");
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("No pudimos verificar la disponibilidad");
+    expect(html).toContain("Reintentar");
+    expect(html).toContain(snapshotTotal);
+    expect(html).toContain("wa.me");
+  });
+
+  it("en estado checking muestra aviso discreto sin bloquear la hoja", () => {
+    const html = renderSheet({
+      items: [sandalia],
+      reconcileStatus: "checking",
+    });
+
+    expect(html).toContain('role="status"');
+    expect(html).toContain("Comprobando disponibilidad");
+    expect(html).toContain("Sandalia roja");
+    expect(html).toContain("wa.me");
+  });
+
+  it("dispara la reconciliación al abrir vía useFetcher + cartCheckHref sin polling ni fetch()", () => {
+    expect(cartSheetSource).toContain("useFetcher");
+    expect(cartSheetSource).toContain("cartCheckHref(");
+    expect(cartSheetSource).toContain("parseCartCheckResponse(");
+    expect(cartSheetSource).toContain("applyCartReconciliation(");
+    expect(cartSheetSource).toContain("refreshItems(");
+    expect(cartSheetSource).not.toContain("setInterval");
+    expect(cartSheetSource).not.toContain("fetch(");
   });
 });

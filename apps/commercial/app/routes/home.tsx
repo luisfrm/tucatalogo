@@ -38,7 +38,7 @@ export function meta(_: Route.MetaArgs) {
 const FEATURED_BENEFIT = {
   icon: "whatsapp",
   title: "Pedidos directo a WhatsApp",
-  text: "Cada producto abre el chat con el mensaje ya escrito: producto, precio y nombre de la tienda. Sin carrito, sin pasarela y sin comisiones por pedido.",
+  text: "Tus clientes pueden pedir un producto directo o armar su pedido desde el catálogo y enviarlo a tu WhatsApp con el detalle y el total ya escritos. Sin pasarela de pago y sin comisiones por pedido.",
 } as const;
 
 const BENEFITS = [
@@ -598,8 +598,8 @@ export default function Home() {
                 Todo lo que necesitas para vender, sin lo que no vas a usar
               </h2>
               <p className="mt-4 text-base leading-relaxed text-text-muted">
-                Sin carrito, sin pasarela de pago y sin comisiones por pedido. Tu
-                catálogo muestra, tu WhatsApp cierra la venta.
+                Sin pasarela de pago y sin comisiones por pedido. Tus clientes
+                arman su pedido en el catálogo y tu WhatsApp cierra la venta.
               </p>
             </div>
 

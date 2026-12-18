@@ -57,7 +57,7 @@ packages/config      tsconfig, eslint, tailwind
 12. Logs con `requestId`. Nunca contraseñas, OTP, tokens, cookies, email ni IP en claro. Secretos nunca en el repo ni en `wrangler.jsonc`.
 13. Slugs reservados: `www, api, panel, admin, console, app, mail, static, media, assets, cdn, commercial, tucatalogo, console-tucatalogo, tucatalogo-bucket`.
 14. Interfaz y correos **solo en español**. Código, nombres y commits en inglés.
-15. Fuera del MVP (van al backlog de Fase 2, aunque parezcan baratos): Stripe/tiers, límites de seats por plan (V1), traspaso de propiedad y cuentas multi-tienda (V2), variantes, Cloudflare Images, dominios propios, carrito, analítica, i18n, impersonación, gestión de admins, Workers Rate Limiting binding.
+15. Fuera del MVP (van al backlog de Fase 2, aunque parezcan baratos): Stripe/tiers, límites de seats por plan (V1), traspaso de propiedad y cuentas multi-tienda (V2), variantes, stock, opciones de entrega y checkout configurable (el carrito client-side con pedido por WhatsApp y reconciliación al abrir la hoja sí forma parte del MVP), Cloudflare Images, dominios propios, analítica, i18n, impersonación, gestión de admins, Workers Rate Limiting binding.
 
 ## Entornos e infraestructura
 

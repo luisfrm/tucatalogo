@@ -33,6 +33,15 @@ export interface CartItem {
 
 export type CartItemInput = Omit<CartItem, "qty">;
 
+/** Fresh catalog fields applied to an active cart item during reconciliation. */
+export interface CartItemRefresh {
+  id: string;
+  name: string;
+  priceMinor: number;
+  currency: Currency;
+  image: string | null;
+}
+
 export interface CartTotals {
   totalUnits: number;
   totalMinor: number;
@@ -64,6 +73,7 @@ export interface CartStore {
   increment(id: string): void;
   decrement(id: string): void;
   removeItem(id: string): void;
+  refreshItems(updates: readonly CartItemRefresh[]): void;
   clear(): void;
 }
 
@@ -233,6 +243,70 @@ export function removeCartItem(
   return next.length === 0 ? EMPTY_ITEMS : next;
 }
 
+function normalizeRefreshEntry(entry: CartItemRefresh): CartItemRefresh | null {
+  if (!isNonEmptyString(entry.id)) return null;
+  if (!isNonEmptyString(entry.name)) return null;
+  if (
+    typeof entry.priceMinor !== "number" ||
+    !Number.isSafeInteger(entry.priceMinor) ||
+    entry.priceMinor < 0
+  ) {
+    return null;
+  }
+  if (!isCurrency(entry.currency)) return null;
+  if (entry.image !== null && typeof entry.image !== "string") return null;
+
+  return {
+    id: entry.id,
+    name: entry.name,
+    priceMinor: entry.priceMinor,
+    currency: entry.currency,
+    image: entry.image,
+  };
+}
+
+/**
+ * Applies fresh catalog snapshots to matching active items while preserving `id`,
+ * `slug`, and `qty`. Returns the original array reference if nothing changed.
+ */
+export function refreshCartItems(
+  items: readonly CartItem[],
+  updates: readonly CartItemRefresh[],
+): readonly CartItem[] {
+  if (items.length === 0 || updates.length === 0) return items;
+
+  const updatesById = new Map<string, CartItemRefresh>();
+  for (const raw of updates) {
+    const valid = normalizeRefreshEntry(raw);
+    if (valid) updatesById.set(valid.id, valid);
+  }
+  if (updatesById.size === 0) return items;
+
+  let changed = false;
+  const next = items.map((item) => {
+    const fresh = updatesById.get(item.id);
+    if (!fresh) return item;
+    if (
+      item.name === fresh.name &&
+      item.priceMinor === fresh.priceMinor &&
+      item.currency === fresh.currency &&
+      item.image === fresh.image
+    ) {
+      return item;
+    }
+    changed = true;
+    return {
+      ...item,
+      name: fresh.name,
+      priceMinor: fresh.priceMinor,
+      currency: fresh.currency,
+      image: fresh.image,
+    };
+  });
+
+  return changed ? next : items;
+}
+
 function getBrowserStorage(): CartStorage | null {
   if (typeof window === "undefined") return null;
   try {
@@ -346,6 +420,9 @@ export function createCartStore(
     removeItem(id) {
       updateItems(removeCartItem(items, id), true);
     },
+    refreshItems(updates) {
+      updateItems(refreshCartItems(items, updates), true);
+    },
     clear() {
       if (items === EMPTY_ITEMS) {
         persistItems(EMPTY_ITEMS);
@@ -387,6 +464,7 @@ export interface UseCartResult extends CartSnapshot {
   increment(id: string): void;
   decrement(id: string): void;
   removeItem(id: string): void;
+  refreshItems(updates: readonly CartItemRefresh[]): void;
   clear(): void;
 }
 
@@ -423,6 +501,10 @@ export function useCart(slug: string): UseCartResult {
     (id: string) => getDefaultCartStore(slug).removeItem(id),
     [slug],
   );
+  const refreshItems = useCallback(
+    (updates: readonly CartItemRefresh[]) => getDefaultCartStore(slug).refreshItems(updates),
+    [slug],
+  );
   const clear = useCallback(() => getDefaultCartStore(slug).clear(), [slug]);
 
   return {
@@ -433,6 +515,7 @@ export function useCart(slug: string): UseCartResult {
     increment,
     decrement,
     removeItem,
+    refreshItems,
     clear,
   };
 }
