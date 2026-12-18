@@ -20,7 +20,7 @@ Hono sobre Workers. ÚNICO worker con acceso a D1 y R2. Sin ruta pública: solo 
 - `/media/*`: **solo dev/local**, sirve objetos de R2 para `MEDIA_BASE_URL=http://127.0.0.1:9797/media`. En prod no se monta.
 
 ## Auth: dos reinos
-- `store` (dueños) y `console` (admins) son dos instancias Better Auth **separadas**: tablas `store_*` / `admin_*`, secretos `BETTER_AUTH_SECRET_STORE` / `BETTER_AUTH_SECRET_CONSOLE` (solo en api), base paths `/auth/store/*` y `/auth/console/*`.
+- `store` (miembros de tienda: `owner|editor|reader` vía `store_members`) y `console` (admins) son dos instancias Better Auth **separadas**: tablas `store_*` / `admin_*`, secretos `BETTER_AUTH_SECRET_STORE` / `BETTER_AUTH_SECRET_CONSOLE` (solo en api), base paths `/auth/store/*` y `/auth/console/*`. Detalle de roles e invariantes en [`docs/adr/0005-roles-por-tienda.md`](../../docs/adr/0005-roles-por-tienda.md).
 - Cookies `HttpOnly`, `Secure`, `SameSite=Lax`, **host-only** con prefijo `store` / `console`. Sin `domain=.tucatalogo.live`, sin sesión compartida. El mismo email puede existir en ambos reinos sin mezclar sesiones.
 - Una cookie de un reino nunca abre el otro.
 
@@ -46,7 +46,7 @@ Hono sobre Workers. ÚNICO worker con acceso a D1 y R2. Sin ruta pública: solo 
 - Si R2 falla → 5xx y **sin fila en D1**.
 
 ## Borrado de tienda
-Verifica permiso y confirmación (owner: contraseña + slug; console: slug), escribe `audit_log`, borra R2 y luego D1 en el orden de PLAN.md §6.13, y reserva el slug 90 días. Si R2 falla, aborta antes de tocar D1.
+Verifica permiso (`store_delete:write`, solo `owner`) y confirmación (owner: contraseña + slug; console: slug), escribe `audit_log`, borra R2 y luego D1 en el orden de PLAN.md §6.13 eliminando `store_invitations`, `store_members` y las sesiones, cuentas, `store_verifications` (coincidencia exacta, nunca `LIKE '%email%'`) y `store_users` de todos los miembros (`owner`, `editor`, `reader`), y reserva el slug 90 días. Si R2 falla, aborta antes de tocar D1. Ver [`docs/adr/0005-roles-por-tienda.md`](../../docs/adr/0005-roles-por-tienda.md).
 
 ## Tests (cada endpoint)
 Caso feliz, entrada inválida, acceso cruzado entre tiendas (A no lee ni escribe datos de B) y acceso con el reino equivocado. Negativos de auth obligatorios: OTP expirado, intentos agotados, reenvío antes de 60 s, intent ya consumido, cookie de tienda en console y viceversa, login en host ajeno → 403. Sin servicios reales: Resend simulado, D1/R2 locales.

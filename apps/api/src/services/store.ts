@@ -38,6 +38,7 @@ import {
   storeLogoObject,
 } from "../libs/media";
 import { findStoreUserById } from "../repositories/auth-store";
+import { listStoreMembers } from "../repositories/members";
 import {
   deleteStoreRows,
   getStoreById,
@@ -500,9 +501,11 @@ export interface DeleteActor {
 }
 
 /**
- * Hard delete (PLAN §4.5 H / §6.13): R2 por prefijo y, solo si eso va bien,
- * D1 en un batch (hijos → store → store_users → cuarentena → audit).
- * Un fallo de R2 aborta con 502 sin tocar D1.
+ * Hard delete (PLAN §4.5 H / §6.13): validates owner/members in D1, deletes R2
+ * by prefix, and only then deletes D1 rows in a single atomic batch (children ->
+ * invitations -> members -> sessions/accounts/verifications -> store ->
+ * store_users -> slug quarantine -> audit). An R2 failure aborts with 502 without
+ * touching D1.
  */
 export async function hardDeleteStore(
   env: Env,
@@ -510,9 +513,10 @@ export async function hardDeleteStore(
   store: Store,
   actor: DeleteActor,
 ): Promise<void> {
-  const removedObjects = await removeStoreMedia(env, store.id);
-
-  const ownerEmail = await getStoreOwnerEmail(db, store.ownerId);
+  const [ownerEmail, memberRows] = await Promise.all([
+    getStoreOwnerEmail(db, store.ownerId),
+    listStoreMembers(db, store.id),
+  ]);
   if (!ownerEmail) {
     console.error(
       JSON.stringify({
@@ -524,12 +528,19 @@ export async function hardDeleteStore(
     throw new AppError("INTERNAL", "No pudimos eliminar la tienda.");
   }
 
+  const membersById = new Map<string, string>([[store.ownerId, ownerEmail]]);
+  for (const member of memberRows) {
+    membersById.set(member.userId, member.email);
+  }
+  const members = Array.from(membersById, ([userId, email]) => ({ userId, email }));
+
+  const removedObjects = await removeStoreMedia(env, store.id);
+
   const now = new Date();
   await deleteStoreRows(db, {
     storeId: store.id,
     slug: store.slug,
-    ownerId: store.ownerId,
-    ownerEmail,
+    members,
     now,
     reservation: {
       id: crypto.randomUUID(),

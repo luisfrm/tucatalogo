@@ -1,17 +1,20 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { MEMBER_ERROR_REASONS } from "@tucatalogo/types";
+
 import { testEnv } from "./env";
 import {
   STORE_PASSWORD,
   consoleRequest,
   createAdminSession,
   createStore,
+  createStoreMember,
   panelMultipart,
   panelRequest,
   readJson,
   resetAdminRealm,
 } from "./fixtures";
-import { api, getJson, hasCookie } from "./helpers";
+import { api, getJson, hasCookie, postJson, uniqueEmail } from "./helpers";
 import { logoForm, pngBytes, pngImage, webpImage } from "./webp";
 
 beforeEach(async () => {
@@ -428,6 +431,90 @@ describe("suspensión y reactivación", () => {
     expect(adminReactivate.status).toBe(200);
     expect(await readJson(adminReactivate)).toMatchObject({ status: "active" });
   });
+
+  it("allows editor and reader into suspended panel without status/delete actions while owner/console follow rules", async () => {
+    const owner = await createStore();
+    const editor = await createStoreMember(owner, "editor");
+    const reader = await createStoreMember(owner, "reader");
+    const admin = await createAdminSession();
+
+    const suspendedByOwner = await panelRequest(owner, "POST", "/panel/store/suspend", {
+      reason: "Mantenimiento",
+    });
+    expect(suspendedByOwner.status).toBe(200);
+    expect((await getJson(`/public/${owner.slug}/store`)).status).toBe(404);
+
+    // Editor and reader still access the panel while suspended.
+    const editorSession = await panelRequest(editor, "GET", "/auth/store/session");
+    expect(editorSession.status).toBe(200);
+    expect(await readJson(editorSession)).toMatchObject({
+      role: "editor",
+      store: { id: owner.storeId, status: "suspended" },
+    });
+    const editorStore = await panelRequest(editor, "GET", "/panel/store");
+    expect(editorStore.status).toBe(200);
+    expect(await readJson(editorStore)).toMatchObject({
+      status: "suspended",
+      suspendedBy: "owner",
+      suspendedReason: "Mantenimiento",
+    });
+    expect((await panelRequest(editor, "GET", "/panel/products")).status).toBe(200);
+
+    const readerSession = await panelRequest(reader, "GET", "/auth/store/session");
+    expect(readerSession.status).toBe(200);
+    expect(await readJson(readerSession)).toMatchObject({
+      role: "reader",
+      store: { id: owner.storeId, status: "suspended" },
+    });
+    expect((await panelRequest(reader, "GET", "/panel/products")).status).toBe(200);
+
+    // Editor and reader cannot suspend, reactivate, or delete the store (403 ROLE_FORBIDDEN).
+    for (const member of [editor, reader]) {
+      const suspendTry = await panelRequest(member, "POST", "/panel/store/suspend", {
+        reason: "No autorizado",
+      });
+      expect(suspendTry.status).toBe(403);
+      expect(await readJson(suspendTry)).toMatchObject({
+        error: { code: "FORBIDDEN", reason: MEMBER_ERROR_REASONS.roleForbidden },
+      });
+
+      const reactivateTry = await panelRequest(member, "POST", "/panel/store/reactivate");
+      expect(reactivateTry.status).toBe(403);
+      expect(await readJson(reactivateTry)).toMatchObject({
+        error: { code: "FORBIDDEN", reason: MEMBER_ERROR_REASONS.roleForbidden },
+      });
+
+      const deleteTry = await panelRequest(member, "DELETE", "/panel/store", {
+        password: member.password,
+        confirmSlug: owner.slug,
+      });
+      expect(deleteTry.status).toBe(403);
+      expect(await readJson(deleteTry)).toMatchObject({
+        error: { code: "FORBIDDEN", reason: MEMBER_ERROR_REASONS.roleForbidden },
+      });
+    }
+
+    // Owner reactivates when suspendedBy === "owner", cannot override admin suspension, and console reactivates always.
+    expect((await panelRequest(owner, "POST", "/panel/store/reactivate")).status).toBe(200);
+    expect(
+      (
+        await consoleRequest(admin, "POST", `/console/stores/${owner.storeId}/suspend`, {
+          reason: "Revisión",
+        })
+      ).status,
+    ).toBe(200);
+    expect((await panelRequest(editor, "GET", "/panel/store")).status).toBe(200);
+    expect((await panelRequest(reader, "GET", "/panel/products")).status).toBe(200);
+
+    const ownerBlocked = await panelRequest(owner, "POST", "/panel/store/reactivate");
+    expect(ownerBlocked.status).toBe(403);
+    expect(await readJson(ownerBlocked)).toMatchObject({
+      error: { code: "FORBIDDEN", reason: "STORE_SUSPENDED_BY_ADMIN" },
+    });
+    expect(
+      (await consoleRequest(admin, "POST", `/console/stores/${owner.storeId}/reactivate`)).status,
+    ).toBe(200);
+  });
 });
 
 describe("DELETE /panel/store", () => {
@@ -552,6 +639,287 @@ describe("DELETE /panel/store", () => {
       .bind(fixture.slug)
       .first<{ total: number }>();
     expect(reservation?.total).toBe(0);
+  });
+
+  it("deletes all members (owner, editor, reader), invitations, sessions, accounts, exact verifications, and R2", async () => {
+    const owner = await createStore();
+    const otherStore = await createStore();
+    const editor = await createStoreMember(owner, "editor", {
+      email: uniqueEmail("ed"),
+    });
+    const reader = await createStoreMember(owner, "reader", {
+      email: uniqueEmail("rd"),
+    });
+
+    const logo = await panelMultipart(owner, "/panel/store/logo", logoForm());
+    expect(logo.status).toBe(201);
+    const { logoKey, faviconKey } = await readJson<{ logoKey: string; faviconKey: string }>(logo);
+
+    const pendingEmail = uniqueEmail("pending-del");
+    const inviteRes = await panelRequest(owner, "POST", "/panel/members/invite", {
+      email: pendingEmail,
+      role: "editor",
+    });
+    expect(inviteRes.status).toBe(201);
+
+    const now = Date.now();
+    const insertVerif = testEnv.DB.prepare(
+      "INSERT INTO store_verifications (id, identifier, value, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+    );
+    const ownerSuperstringId = crypto.randomUUID();
+    const editorSuperstringId = crypto.randomUUID();
+    const readerSuperstringId = crypto.randomUUID();
+
+    await testEnv.DB.batch([
+      // Revoked invitation row for the same store must also be deleted.
+      testEnv.DB.prepare(
+        "INSERT INTO store_invitations (id, store_id, email, role, token_hash, status, expires_at, invited_by, created_at, accepted_at) VALUES (?, ?, ?, 'reader', ?, 'revoked', ?, ?, ?, NULL)",
+      ).bind(
+        crypto.randomUUID(),
+        owner.storeId,
+        uniqueEmail("revoked-del"),
+        "hash_revoked_del",
+        now + 60_000,
+        owner.userId,
+        now,
+      ),
+      // Verifications belonging to owner, editor, and reader.
+      insertVerif.bind(
+        crypto.randomUUID(),
+        "reset-password:tok-owner",
+        owner.userId,
+        now + 60_000,
+        now,
+        now,
+      ),
+      insertVerif.bind(
+        crypto.randomUUID(),
+        `EMAIL:${owner.email.toUpperCase()}`,
+        "v-owner",
+        now + 60_000,
+        now,
+        now,
+      ),
+      insertVerif.bind(
+        crypto.randomUUID(),
+        "reset-password:tok-editor",
+        editor.userId,
+        now + 60_000,
+        now,
+        now,
+      ),
+      insertVerif.bind(
+        crypto.randomUUID(),
+        `verify-email:${editor.email}`,
+        "v-editor",
+        now + 60_000,
+        now,
+        now,
+      ),
+      insertVerif.bind(
+        crypto.randomUUID(),
+        reader.email.toUpperCase(),
+        "v-reader",
+        now + 60_000,
+        now,
+        now,
+      ),
+      // Unrelated verifications containing member emails as substrings must survive.
+      insertVerif.bind(
+        ownerSuperstringId,
+        `email:a${owner.email}`,
+        otherStore.userId,
+        now + 60_000,
+        now,
+        now,
+      ),
+      insertVerif.bind(
+        editorSuperstringId,
+        `a${editor.email}`,
+        otherStore.userId,
+        now + 60_000,
+        now,
+        now,
+      ),
+      insertVerif.bind(
+        readerSuperstringId,
+        `prefix:${reader.email}.extra`,
+        otherStore.userId,
+        now + 60_000,
+        now,
+        now,
+      ),
+    ]);
+
+    const deleted = await panelRequest(owner, "DELETE", "/panel/store", {
+      password: STORE_PASSWORD,
+      confirmSlug: owner.slug,
+    });
+    expect(deleted.status).toBe(204);
+
+    // R2 objects removed.
+    expect(await testEnv.MEDIA_BUCKET.get(logoKey)).toBeFalsy();
+    expect(await testEnv.MEDIA_BUCKET.get(faviconKey)).toBeFalsy();
+
+    // Zero surviving store, member, and invitation rows for the deleted store.
+    const [storeCount, memberCount, invitationCount] = await Promise.all([
+      testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store WHERE id = ?")
+        .bind(owner.storeId)
+        .first<{ total: number }>(),
+      testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store_members WHERE store_id = ?")
+        .bind(owner.storeId)
+        .first<{ total: number }>(),
+      testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store_invitations WHERE store_id = ?")
+        .bind(owner.storeId)
+        .first<{ total: number }>(),
+    ]);
+    expect(storeCount?.total).toBe(0);
+    expect(memberCount?.total).toBe(0);
+    expect(invitationCount?.total).toBe(0);
+
+    // Zero surviving users, sessions, accounts, or verifications for owner, editor, and reader.
+    for (const member of [owner, editor, reader]) {
+      const [uCount, sCount, aCount, vCount] = await Promise.all([
+        testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store_users WHERE id = ?")
+          .bind(member.userId)
+          .first<{ total: number }>(),
+        testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store_sessions WHERE user_id = ?")
+          .bind(member.userId)
+          .first<{ total: number }>(),
+        testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store_accounts WHERE user_id = ?")
+          .bind(member.userId)
+          .first<{ total: number }>(),
+        testEnv.DB.prepare(
+          "SELECT COUNT(*) AS total FROM store_verifications WHERE value = ? OR lower(identifier) IN (?, ?, ?)",
+        )
+          .bind(
+            member.userId,
+            member.email.toLowerCase(),
+            `email:${member.email.toLowerCase()}`,
+            `verify-email:${member.email.toLowerCase()}`,
+          )
+          .first<{ total: number }>(),
+      ]);
+      expect(uCount?.total).toBe(0);
+      expect(sCount?.total).toBe(0);
+      expect(aCount?.total).toBe(0);
+      expect(vCount?.total).toBe(0);
+
+      // Existing cookies and login attempts no longer work.
+      expect([401, 404]).toContain((await panelRequest(member, "GET", "/panel/products")).status);
+      const relogin = await postJson(
+        "/auth/store/login",
+        { email: member.email, password: member.password },
+        { "x-store-slug": owner.slug },
+      );
+      expect([401, 404]).toContain(relogin.status);
+    }
+
+    // Substring verifications and unrelated store remain untouched.
+    for (const id of [ownerSuperstringId, editorSuperstringId, readerSuperstringId]) {
+      expect(
+        await testEnv.DB.prepare("SELECT id FROM store_verifications WHERE id = ?").bind(id).first(),
+      ).not.toBeNull();
+    }
+    const otherAlive = await testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store WHERE id = ?")
+      .bind(otherStore.storeId)
+      .first<{ total: number }>();
+    expect(otherAlive?.total).toBe(1);
+
+    // 90-day slug reservation and audit log recorded.
+    const reservation = await testEnv.DB.prepare(
+      "SELECT reason, reserved_until FROM slug_reservation WHERE slug = ?",
+    )
+      .bind(owner.slug)
+      .first<{ reason: string; reserved_until: number }>();
+    expect(reservation?.reason).toBe("deleted");
+    expect(reservation!.reserved_until).toBeGreaterThan(Date.now() + 89 * 24 * 60 * 60 * 1000);
+
+    const audit = await testEnv.DB.prepare(
+      "SELECT actor_type, actor_id, action, store_slug FROM audit_log WHERE store_id = ?",
+    )
+      .bind(owner.storeId)
+      .first<{ actor_type: string; actor_id: string; action: string; store_slug: string }>();
+    expect(audit).toMatchObject({
+      actor_type: "owner",
+      actor_id: owner.userId,
+      action: "store.delete",
+      store_slug: owner.slug,
+    });
+  });
+
+  it("aborts with 502 and leaves D1 members and invitations intact when R2 fails", async () => {
+    const owner = await createStore();
+    const editor = await createStoreMember(owner, "editor");
+    const reader = await createStoreMember(owner, "reader");
+    expect(
+      (
+        await panelRequest(owner, "POST", "/panel/members/invite", {
+          email: uniqueEmail("r2-fail-inv"),
+          role: "editor",
+        })
+      ).status,
+    ).toBe(201);
+
+    const { hardDeleteStore } = await import("../src/services/store");
+    const { createDb } = await import("@tucatalogo/db");
+    const { getStoreById } = await import("../src/repositories/store");
+
+    const db = createDb(testEnv.DB);
+    const store = await getStoreById(db, owner.storeId);
+    expect(store).toBeTruthy();
+
+    const failingBucket = {
+      put: async () => {
+        throw new Error("R2 down");
+      },
+      get: async () => null,
+      delete: async () => {
+        throw new Error("R2 down");
+      },
+      list: async () => {
+        throw new Error("R2 down");
+      },
+    };
+    const failingEnv = { ...testEnv, MEDIA_BUCKET: failingBucket } as unknown as typeof testEnv;
+
+    await expect(
+      hardDeleteStore(failingEnv, db, store!, { type: "owner", id: owner.userId }),
+    ).rejects.toMatchObject({ code: "STORAGE_ERROR", status: 502 });
+
+    const [storeCount, memberCount, invitationCount, reservationCount] = await Promise.all([
+      testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store WHERE id = ?")
+        .bind(owner.storeId)
+        .first<{ total: number }>(),
+      testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store_members WHERE store_id = ?")
+        .bind(owner.storeId)
+        .first<{ total: number }>(),
+      testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store_invitations WHERE store_id = ?")
+        .bind(owner.storeId)
+        .first<{ total: number }>(),
+      testEnv.DB.prepare("SELECT COUNT(*) AS total FROM slug_reservation WHERE slug = ?")
+        .bind(owner.slug)
+        .first<{ total: number }>(),
+    ]);
+    expect(storeCount?.total).toBe(1);
+    expect(memberCount?.total).toBe(3);
+    expect(invitationCount?.total).toBe(1);
+    expect(reservationCount?.total).toBe(0);
+
+    for (const member of [owner, editor, reader]) {
+      const [uRow, sRow, aRow] = await Promise.all([
+        testEnv.DB.prepare("SELECT id FROM store_users WHERE id = ?").bind(member.userId).first(),
+        testEnv.DB.prepare("SELECT id FROM store_sessions WHERE user_id = ?")
+          .bind(member.userId)
+          .first(),
+        testEnv.DB.prepare("SELECT id FROM store_accounts WHERE user_id = ?")
+          .bind(member.userId)
+          .first(),
+      ]);
+      expect(uRow).not.toBeNull();
+      expect(sRow).not.toBeNull();
+      expect(aRow).not.toBeNull();
+    }
   });
 });
 

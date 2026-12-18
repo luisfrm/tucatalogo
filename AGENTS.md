@@ -44,12 +44,12 @@ packages/config      tsconfig, eslint, tailwind
 ## Reglas no negociables (todo el repo)
 
 1. commercial, console y web hablan con api **solo por service binding** (uno por entorno). La api no tiene ruta pública ni se consume por URL ni con tokens de servicio. Sin CORS abierto.
-2. El `storeId` sale siempre de la sesión o del slug resuelto en servidor. Nunca de un parámetro del cliente (body, query, header). `?siteId` solo en dev/local (storefront y `/panel-admin`) como resolución de host: no es un `storeId` de confianza, no da permisos, en `/panel-admin` la sesión debe ser del dueño de esa tienda, y en prod se rechaza con 400 + log.
+2. El `storeId` sale siempre de la sesión o del slug resuelto en servidor. Nunca de un parámetro del cliente (body, query, header). `?siteId` solo en dev/local (storefront y `/panel-admin`) como resolución de host: no es un `storeId` de confianza, no da permisos, en `/panel-admin` la sesión debe pertenecer a un miembro activo (`store_members`) de esa tienda, y en prod se rechaza con 400 + log.
 3. El navegador **nunca** llama al API: loaders/actions y resource routes same-origin vía `packages/api-client`. Sin TanStack Query.
-4. **Dos reinos de auth** separados: `store` (dueños) y `console` (admins). Detalle en `apps/api/AGENTS.md`.
-5. Una cuenta = una tienda (`store.owner_id` único). Suspender ≠ eliminar.
+4. **Dos reinos de auth** separados: `store` (miembros de tienda: `owner`, `editor`, `reader` vía `store_members`) y `console` (admins). El guard `requireStoreSession` relee la membresía fresca en cada petición y aplica la matriz de `packages/shared` (`403 STORE_MISMATCH` / `403 ROLE_FORBIDDEN`). Detalle en `apps/api/AGENTS.md` y [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md).
+5. Una cuenta = una tienda (`store.owner_id` único como dueño/creador + `UNIQUE(store_members.user_id)`; roles e invitaciones en E03 sin traspaso ni multi-tienda hasta V2). Suspender ≠ eliminar.
 6. `store.status` = `pending|active|suspended` + `suspendedBy` (`owner|admin`) + `suspendedReason`. **Sin `isActive`**. El MVP crea `active`; `pending` existe en el enum pero ningún flujo lo produce. El owner solo reactiva si `suspendedBy = owner`; el console reactiva siempre.
-7. Suspender = 404 público (sin distinguir el motivo) y `/panel-admin` sigue accesible con banner. Eliminar = hard delete (D1 + R2 + `store_users`) + cuarentena del slug 90 días + `audit_log`.
+7. Suspender = 404 público (sin distinguir el motivo) y `/panel-admin` sigue accesible con banner (`editor` y `reader` entran sin acciones de estado). Eliminar = hard delete (D1 + R2 + `store_invitations` + `store_members` + sesiones, cuentas, verificaciones exactas y `store_users` de todos los miembros) + cuarentena del slug 90 días + `audit_log`.
 8. Código compartido: 2+ usos en una app → `apps/<app>/src/{constants,libs}`; 2+ apps → `packages/shared`.
 9. Zod de `packages/types` en entrada y salida. Entrada inválida = 4xx; fallo de infraestructura o datos corruptos = 5xx; **nunca 500 por validación**.
 10. **Sin fallbacks silenciosos**: falta de env, binding o config → 500/503 + log. Tema o moneda inválidos → 400 al escribir, 500 + log al leer. Sin placeholders, sin valores por defecto que oculten el fallo, sin hosts alternativos.
@@ -57,7 +57,7 @@ packages/config      tsconfig, eslint, tailwind
 12. Logs con `requestId`. Nunca contraseñas, OTP, tokens, cookies, email ni IP en claro. Secretos nunca en el repo ni en `wrangler.jsonc`.
 13. Slugs reservados: `www, api, panel, admin, console, app, mail, static, media, assets, cdn, commercial, tucatalogo, console-tucatalogo, tucatalogo-bucket`.
 14. Interfaz y correos **solo en español**. Código, nombres y commits en inglés.
-15. Fuera del MVP (van al backlog de Fase 2, aunque parezcan baratos): Stripe/tiers, variantes, Cloudflare Images, dominios propios, carrito, roles, analítica, i18n, impersonación, gestión de admins, Workers Rate Limiting binding.
+15. Fuera del MVP (van al backlog de Fase 2, aunque parezcan baratos): Stripe/tiers, límites de seats por plan (V1), traspaso de propiedad y cuentas multi-tienda (V2), variantes, Cloudflare Images, dominios propios, carrito, analítica, i18n, impersonación, gestión de admins, Workers Rate Limiting binding.
 
 ## Entornos e infraestructura
 

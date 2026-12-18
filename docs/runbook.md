@@ -209,8 +209,8 @@ Mecanismo normal: **console → `/tiendas/:id`**.
 - Efecto público: el storefront responde 404 sin revelar el motivo. El panel del
   dueño sigue accesible con banner y, si la suspensión es administrativa, muestra
   el motivo y no ofrece reactivar.
-- El dueño solo puede reactivar si `suspended_by = owner`. Si la suspensión es
-  administrativa, recibe 403 y debe pedir la reactivación al console.
+- El dueño (`owner`) solo puede reactivar si `suspended_by = owner`. Si la suspensión es
+  administrativa, recibe 403 y debe pedir la reactivación al console. Los roles `editor` y `reader` siguen accediendo al panel con banner informativo, pero sin acciones de estado (`403 ROLE_FORBIDDEN` en API). Ver [`docs/adr/0005-roles-por-tienda.md`](./adr/0005-roles-por-tienda.md).
 
 Lectura de estado:
 
@@ -237,9 +237,9 @@ Para reactivar a mano, limpia los tres campos y deja `status = 'active'`.
 
 **No hay borrado manual soportado.** El borrado es un hard delete con orden
 obligatorio: R2 primero (`stores/<storeId>/`), después D1 en un batch (hijos →
-`store` → `store_users`), cuarentena del slug 90 días y `audit_log`
+`store_invitations` → `store_members` → sesiones/cuentas/verificaciones exactas de todos los miembros → `store` → `store_users` de todos los miembros), cuarentena del slug 90 días y `audit_log`
 (`store.delete`). Si R2 falla, se aborta con 502 y D1 queda intacto. R2 no se
-puede restaurar con Time Travel.
+puede restaurar con Time Travel. Ver [`docs/adr/0005-roles-por-tienda.md`](./adr/0005-roles-por-tienda.md).
 
 Procedimiento:
 

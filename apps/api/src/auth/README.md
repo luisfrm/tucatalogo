@@ -35,8 +35,9 @@ limits y llaman a `auth.api.*` en servidor.
 | `x-store-slug` | Reino tienda: login, session. Nunca se lee del body. | Sí en `/auth/store/login` y `/auth/store/session` |
 | `x-client-ip` | Rate limits y `session.ip_address`. | No |
 
-`storeId` sale **siempre** de la sesión + tienda resuelta en servidor; nunca de
-`body`, `query` arbitraria ni cabecera del navegador.
+`storeId` sale **siempre** de la sesión + tienda resuelta en servidor (relectura
+fresca en `store_members`; ver [`docs/adr/0005-roles-por-tienda.md`](../../../../docs/adr/0005-roles-por-tienda.md));
+nunca de `body`, `query` arbitraria ni cabecera del navegador.
 
 > **B1:** el API ya **no** acepta `?siteId` para resolver la tienda. La única
 > fuente es `x-store-slug`, que fija el worker que atiende el host. En local,
@@ -153,8 +154,9 @@ panelStore.get("/", requirePermission("settings", "read"), handler); // 403 ROLE
 console.use("*", requireAdminSession); // deja c.get("adminId") / adminUser (2FA completado)
 ```
 
-`storeId` sale **siempre** de la sesión + tienda resuelta en servidor; nunca de
-`body`, `query` arbitraria ni cabecera del navegador.
+`storeId` sale **siempre** de la sesión + tienda resuelta en servidor (relectura
+fresca en `store_members`; ver [`docs/adr/0005-roles-por-tienda.md`](../../../../docs/adr/0005-roles-por-tienda.md));
+nunca de `body`, `query` arbitraria ni cabecera del navegador.
 
 ## Variables
 
