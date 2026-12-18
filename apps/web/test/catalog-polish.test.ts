@@ -388,6 +388,7 @@ describe("filtros, precio máximo y cards (#24)", () => {
       createElement(ProductCard, {
         product: cardProduct,
         siteId: null,
+        storeSlug: "lushop",
         categoryLabel: "Ojos",
       }),
     );
@@ -417,6 +418,7 @@ describe("filtros, precio máximo y cards (#24)", () => {
       createElement(ProductCard, {
         product: cardProduct,
         siteId: null,
+        storeSlug: "lushop",
         categoryLabel: "Ojos",
       }),
     );
@@ -436,6 +438,7 @@ describe("filtros, precio máximo y cards (#24)", () => {
       createElement(ProductCard, {
         product: { ...cardProduct, categorySlug: "cuidado-facial" },
         siteId: null,
+        storeSlug: "lushop",
         categoryLabel: "Rostro",
       }),
     );
@@ -447,6 +450,7 @@ describe("filtros, precio máximo y cards (#24)", () => {
       createElement(ProductCard, {
         product: { ...cardProduct, categorySlug: "cuidado-facial" },
         siteId: null,
+        storeSlug: "lushop",
       }),
     );
     expect(fallback).toContain(">Cuidado facial</span>");
@@ -458,6 +462,7 @@ describe("filtros, precio máximo y cards (#24)", () => {
       createElement(ProductCard, {
         product: { ...cardProduct, categorySlug: null },
         siteId: null,
+        storeSlug: "lushop",
         categoryLabel: "Ojos",
       }),
     );
@@ -472,6 +477,7 @@ describe("filtros, precio máximo y cards (#24)", () => {
       createElement(ProductCard, {
         product: { ...cardProduct, image: cardImage },
         siteId: null,
+        storeSlug: "lushop",
         categoryLabel: "Ojos",
       }),
     );
@@ -483,6 +489,7 @@ describe("filtros, precio máximo y cards (#24)", () => {
       createElement(ProductCard, {
         product: { ...cardProduct, image: cardImage },
         siteId: null,
+        storeSlug: "lushop",
         headingTag: "h3",
         sizes: "(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw",
       }),

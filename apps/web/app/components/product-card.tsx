@@ -44,7 +44,7 @@ const CARD_ACTION_CLASSES =
 export function ProductCard({
   product,
   siteId,
-  storeSlug = null,
+  storeSlug,
   headingTag = "h2",
   categoryLabel = null,
   sizes = "(min-width: 1024px) 25vw, 50vw",
@@ -52,7 +52,7 @@ export function ProductCard({
   product: ProductCardData;
   siteId: string | null;
   /** Slug de la tienda para el store del carrito (`useCart`). */
-  storeSlug?: string | null;
+  storeSlug: string;
   headingTag?: "h2" | "h3";
   /** Nombre real de la categoría resuelto por la ruta; si falta se humaniza el slug. */
   categoryLabel?: string | null;
@@ -64,7 +64,7 @@ export function ProductCard({
     ? categoryLabel?.trim() || humanizeCategorySlug(product.categorySlug)
     : null;
   const whatsapp = resolveWhatsappLink(product.whatsappUrl);
-  const cart = useCart(storeSlug ?? "");
+  const cart = useCart(storeSlug);
   const quantity = cart.items.find((item) => item.id === product.id)?.qty ?? 0;
 
   const handleAddToCart = () => {

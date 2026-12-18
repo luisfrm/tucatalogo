@@ -94,6 +94,10 @@ export function meta({ matches }: Route.MetaArgs) {
 
 export default function Product({ loaderData }: Route.ComponentProps) {
   const root = useRouteLoaderData<RootData>("root");
+  const store = root?.store ?? null;
+  if (!store) {
+    throw new Error("Product requires the storefront store in root loader data");
+  }
   const { product, related, siteId, priceLabel } = loaderData;
   const whatsapp = resolveWhatsappLink(product.whatsappUrl);
 
@@ -158,19 +162,17 @@ export default function Product({ loaderData }: Route.ComponentProps) {
             </div>
           ) : null}
 
-          {root?.store ? (
-            <AddToCart
-              storeSlug={root.store.slug}
-              product={{
-                id: product.id,
-                slug: product.slug,
-                name: product.name,
-                priceMinor: product.priceMinor,
-                currency: product.currency,
-                image: product.images[0]?.thumbUrl ?? null,
-              }}
-            />
-          ) : null}
+          <AddToCart
+            storeSlug={store.slug}
+            product={{
+              id: product.id,
+              slug: product.slug,
+              name: product.name,
+              priceMinor: product.priceMinor,
+              currency: product.currency,
+              image: product.images[0]?.thumbUrl ?? null,
+            }}
+          />
 
           {product.description ? (
             <div className="border-t-[length:var(--border-width)] border-border pt-4">
@@ -211,7 +213,7 @@ export default function Product({ loaderData }: Route.ComponentProps) {
                 <ProductCard
                   product={item}
                   siteId={siteId}
-                  storeSlug={root?.store?.slug ?? null}
+                  storeSlug={store.slug}
                   headingTag="h3"
                   categoryLabel={
                     product.category?.slug && product.category.slug === item.categorySlug
@@ -226,11 +228,9 @@ export default function Product({ loaderData }: Route.ComponentProps) {
         </section>
       ) : null}
 
-      {root?.store ? (
-        <p className="mt-10 text-xs text-text-muted">
-          {product.name} forma parte del catálogo de {root.store.name}.
-        </p>
-      ) : null}
+      <p className="mt-10 text-xs text-text-muted">
+        {product.name} forma parte del catálogo de {store.name}.
+      </p>
     </article>
   );
 }

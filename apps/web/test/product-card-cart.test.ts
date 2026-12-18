@@ -43,6 +43,7 @@ function renderCard(overrides: Partial<ProductCardData> = {}, siteId: string | n
     createElement(ProductCard, {
       product: { ...product, ...overrides },
       siteId,
+      storeSlug: "luna",
       categoryLabel: "Calzado",
     }),
   );
@@ -121,6 +122,18 @@ describe("reestructura de la product card (#92)", () => {
     expect(productCardSource).toContain("openCartSheet()");
     expect(productCardSource).toContain("product.whatsappUrl");
   });
+
+  it("exige storeSlug obligatorio y falla explícitamente si falta la tienda en las rutas", () => {
+    expect(productCardSource).toContain("storeSlug: string;");
+    expect(productCardSource).toContain("useCart(storeSlug)");
+    expect(productCardSource).not.toContain("storeSlug = null");
+    expect(productCardSource).not.toContain("storeSlug ??");
+
+    expect(catalogoSource).toContain("throw new Error(");
+    expect(productSource).toContain("throw new Error(");
+    expect(catalogoSource).not.toContain("root?.store?.slug ?? null");
+    expect(productSource).not.toContain("root?.store?.slug ?? null");
+  });
 });
 
 describe("badge de cantidad por producto (#92)", () => {
@@ -192,9 +205,8 @@ describe("ficha: «Agregar al carrito» con cantidad (#92)", () => {
     expect(productSource).toContain("Pedir por WhatsApp");
     expect(productSource).toContain("resolveWhatsappLink(product.whatsappUrl)");
     expect(productSource).toContain('<a href={whatsapp} target="_blank" rel="noopener noreferrer">');
-    expect(productSource).toContain("storeSlug={root.store.slug}");
-    expect(catalogoSource).toContain("storeSlug=");
-    expect(catalogoSource).toContain("root?.store?.slug");
+    expect(productSource).toContain("storeSlug={store.slug}");
+    expect(catalogoSource).toContain("storeSlug={store.slug}");
     // El CTA de WhatsApp de la ficha conserva su SVG inline (no se extrae).
     expect(productSource).toContain("M12.04 2C6.58 2 2.13 6.45 2.13 11.91");
   });
