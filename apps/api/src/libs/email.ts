@@ -12,6 +12,9 @@
  * Las plantillas están en español; ninguna credencial sale por el log fuera de
  * local.
  */
+import type { ColorMode } from "@tucatalogo/types";
+import { resolveThemeTokens } from "@tucatalogo/themes";
+
 import type { Env } from "../env";
 import { AppError } from "../errors";
 import { AUTH_MESSAGES } from "../constants/auth";
@@ -142,19 +145,70 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function renderHtml(title: string, paragraphs: string[], cta?: { label: string; url: string }) {
+/**
+ * Paleta hex compatible con clientes de correo. `border` es opcional para no
+ * alterar las plantillas de plataforma (OTP y reset), que no llevan borde.
+ */
+export interface EmailPalette {
+  bg: string;
+  surface: string;
+  border?: string;
+  text: string;
+  textMuted: string;
+  primary: string;
+  onPrimary: string;
+}
+
+/** Paleta histórica de TuCatálogo para OTP y recuperación de contraseña. */
+const PLATFORM_EMAIL_PALETTE: EmailPalette = {
+  bg: "#FFF8F7",
+  surface: "#ffffff",
+  text: "#2C1D21",
+  textMuted: "#6B565B",
+  primary: "#C09299",
+  onPrimary: "#ffffff",
+};
+
+/**
+ * Paleta del correo de invitación a partir del tema y modo de la tienda.
+ * `resolveThemeTokens` devuelve hex (`#RRGGBB`) y lanza
+ * `ThemeNotAvailableError` si el tema no existe o no está implementado.
+ */
+export function resolveInviteEmailPalette(
+  themeId: string,
+  colorMode: ColorMode,
+): EmailPalette {
+  const tokens = resolveThemeTokens({ themeId, mode: colorMode });
+  return {
+    bg: tokens.bg,
+    surface: tokens.surface,
+    border: tokens.border,
+    text: tokens.text,
+    textMuted: tokens.textMuted,
+    primary: tokens.primary,
+    onPrimary: tokens.onPrimary,
+  };
+}
+
+function renderHtml(
+  title: string,
+  paragraphs: string[],
+  cta?: { label: string; url: string },
+  palette: EmailPalette = PLATFORM_EMAIL_PALETTE,
+) {
   const body = paragraphs.map((text) => `<p style="margin:0 0 16px">${escapeHtml(text)}</p>`).join("");
   const action = cta
-    ? `<p style="margin:24px 0"><a href="${escapeHtml(cta.url)}" style="background:#C09299;color:#ffffff;padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block">${escapeHtml(cta.label)}</a></p>`
+    ? `<p style="margin:24px 0"><a href="${escapeHtml(cta.url)}" style="background:${palette.primary};color:${palette.onPrimary};padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block">${escapeHtml(cta.label)}</a></p>`
     : "";
+  const border = palette.border ? `;border:1px solid ${palette.border}` : "";
   return `<!doctype html>
 <html lang="es">
-  <body style="margin:0;padding:24px;background:#FFF8F7;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#2C1D21">
-    <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px">
+  <body style="margin:0;padding:24px;background:${palette.bg};font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:${palette.text}">
+    <div style="max-width:560px;margin:0 auto;background:${palette.surface}${border};border-radius:12px;padding:32px">
       <h1 style="font-size:20px;margin:0 0 16px">${escapeHtml(title)}</h1>
       ${body}
       ${action}
-      <p style="margin:24px 0 0;font-size:12px;color:#6B565B">TuCatálogo</p>
+      <p style="margin:24px 0 0;font-size:12px;color:${palette.textMuted}">TuCatálogo</p>
     </div>
   </body>
 </html>`;
@@ -225,6 +279,8 @@ export interface InviteEmailInput {
   storeName: string;
   role: "editor" | "reader";
   hours: number;
+  themeId: string;
+  colorMode: ColorMode;
 }
 
 /** Builds a Spanish invitation email with a single-use link valid for `hours` hours. */
@@ -234,7 +290,10 @@ export function buildInviteEmail({
   storeName,
   role,
   hours,
+  themeId,
+  colorMode,
 }: InviteEmailInput): EmailMessage {
+  const palette = resolveInviteEmailPalette(themeId, colorMode);
   const roleLabel = role === "editor" ? "Editor" : "Lector";
   const title = `Invitación a ${storeName}`;
   const paragraphs = [
@@ -247,7 +306,7 @@ export function buildInviteEmail({
     kind: "invite",
     subject: `Te invitaron a ${storeName} · TuCatálogo`,
     text: `${title}\n\n${paragraphs.join("\n")}\n\n${url}\n`,
-    html: renderHtml(title, paragraphs, { label: "Aceptar invitación", url }),
+    html: renderHtml(title, paragraphs, { label: "Aceptar invitación", url }, palette),
     inviteUrl: url,
   };
 }

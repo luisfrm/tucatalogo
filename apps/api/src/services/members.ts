@@ -22,13 +22,15 @@ import {
   type PanelMemberList,
   type StoreInvitationRole,
 } from "@tucatalogo/types";
+import type { ColorMode } from "@tucatalogo/types";
+import { ThemeNotAvailableError } from "@tucatalogo/themes";
 import { hashPassword } from "better-auth/crypto";
 
 import { AUTH_MESSAGES, MEMBER_INVITATION, MEMBER_MESSAGES } from "../constants/auth";
 import type { Env } from "../env";
 import { AppError } from "../errors";
 import { hashInvitationToken, randomToken, timingSafeEqual } from "../libs/crypto";
-import { createEmailDriver } from "../libs/email";
+import { createEmailDriver, resolveInviteEmailPalette } from "../libs/email";
 import {
   acceptStoreInvitationAtomically,
   createOrRotateStoreInvitation,
@@ -194,6 +196,26 @@ async function issueStoreInvitation(
   // Fail fast with 503 if email driver configuration is incomplete before mutating D1.
   createEmailDriver(env);
 
+  const colorMode = context.store.colorModeDefault as ColorMode;
+  try {
+    // Validate theme/mode before mutating D1: never fall back to platform colors.
+    resolveInviteEmailPalette(context.store.themeId, colorMode);
+  } catch (error) {
+    if (error instanceof ThemeNotAvailableError) {
+      console.error(
+        JSON.stringify({
+          level: "error",
+          ...(context.requestId ? { requestId: context.requestId } : {}),
+          message: "Store theme unavailable for invitation email",
+          storeId: context.store.id,
+          errorCode: error.code,
+        }),
+      );
+      throw new AppError("INTERNAL", "Error interno. Inténtalo de nuevo.");
+    }
+    throw error;
+  }
+
   await assertEmailAvailableForStore(db, context.store.id, email);
 
   const token = randomToken(32);
@@ -218,6 +240,8 @@ async function issueStoreInvitation(
     token,
     storeName: context.store.name,
     role,
+    themeId: context.store.themeId,
+    colorMode,
   });
 
   return {

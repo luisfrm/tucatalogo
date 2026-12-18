@@ -4,6 +4,8 @@
  * Vive en `services` porque decide el texto y el enlace; el transporte lo pone
  * `libs/email` y el driver se elige con `EMAIL_DRIVER` (sin fallback).
  */
+import type { ColorMode } from "@tucatalogo/types";
+
 import {
   AUTH_MESSAGES,
   MEMBER_INVITATION,
@@ -80,6 +82,8 @@ export interface InviteEmailServiceInput {
   token: string;
   storeName: string;
   role: "editor" | "reader";
+  themeId: string;
+  colorMode: ColorMode;
 }
 
 /** Sends a store member invitation email using the configured explicit email driver. */
@@ -95,6 +99,8 @@ export async function sendInviteEmail(
       storeName: input.storeName,
       role: input.role,
       hours: MEMBER_INVITATION.ttlHours,
+      themeId: input.themeId,
+      colorMode: input.colorMode,
     }),
   );
 }
