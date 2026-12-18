@@ -4,7 +4,6 @@ import { useFetcher } from "react-router";
 
 import {
   ImageNormalizationError,
-  formatBytes,
   normalizeHeroDesktop,
   normalizeHeroMobile,
   normalizeLogo,
@@ -16,7 +15,13 @@ import {
   type PanelActionData,
 } from "~/lib/panel-feedback";
 import { isCreateSuccess } from "~/lib/panel-form-reset";
+import {
+  nextUploadPosition,
+  planProductImageQueue,
+  productImageAlt,
+} from "~/lib/product-images";
 
+import { ImageDropzone } from "./image-dropzone";
 import { Field, FormError, PanelAlert } from "./panel-ui";
 
 /**
@@ -47,6 +52,12 @@ function errorMessage(error: unknown): string {
   return "No pudimos procesar la imagen.";
 }
 
+/**
+ * Subida directa de imágenes de producto (#104): un único dropzone; al elegir
+ * o soltar archivos se normalizan y suben **uno a uno** (el API acepta una
+ * imagen por POST) con el `alt` calculado por la posición que ocupará cada
+ * una. Sin input de texto alternativo.
+ */
 export function ProductImageUploader({
   productName,
   currentCount,
@@ -57,62 +68,41 @@ export function ProductImageUploader({
   maxImages: number;
 }) {
   const fetcher = useFetcher<PanelActionData>();
-  const rawFieldErrors =
-    fetcher.data && !fetcher.data.ok ? fetcher.data.fieldErrors ?? {} : {};
-  const feedback = useMutationFeedback(fetcher.data, {
-    fieldErrorsPainted: Object.keys(rawFieldErrors).every((key) => key === "alt"),
-  });
+  // No hay campos que pintar inline: cualquier fallo del action va al toast.
+  useMutationFeedback(fetcher.data, { fieldErrorsPainted: false });
   const inputRef = useRef<HTMLInputElement>(null);
-  const initialAltRef = useRef(productName);
-  const [file, setFile] = useState<File | null>(null);
-  const [alt, setAlt] = useState(initialAltRef.current);
+  const queueRef = useRef<File[]>([]);
+  const batchRef = useRef({ active: false, start: 0, uploaded: 0, index: 0, total: 0 });
   const [phase, setPhase] = useState<"idle" | "optimizing" | "uploading">("idle");
-  const [error, setError] = useState<string | null>(null);
-  const preview = useObjectPreview(file);
+  const [progress, setProgress] = useState<{ current: number; total: number } | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
   const busy = phase !== "idle" || fetcher.state !== "idle";
   const atLimit = currentCount >= maxImages;
 
-  useEffect(() => {
-    if (isCreateSuccess(fetcher.data, "upload-image")) {
-      setFile(null);
-      // El alt no debe conservar el texto de la imagen anterior: vuelve al inicial.
-      setAlt(initialAltRef.current);
-      setPhase("idle");
-      setError(null);
-      if (inputRef.current) inputRef.current.value = "";
-    }
-    if (fetcher.data && !fetcher.data.ok) setPhase("idle");
-  }, [fetcher.data]);
+  function finishQueue() {
+    queueRef.current = [];
+    batchRef.current.active = false;
+    setPhase("idle");
+    setProgress(null);
+    if (inputRef.current) inputRef.current.value = "";
+  }
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError(null);
-
-    if (atLimit) {
-      setError(`Este producto ya tiene ${maxImages} imágenes. Elimina una antes de subir otra.`);
+  async function uploadNext() {
+    const next = queueRef.current.shift();
+    if (!next) {
+      finishQueue();
       return;
     }
-    if (!file) {
-      setError("Elige una imagen.");
-      return;
-    }
-
-    const invalid = validateSourceImage(file);
-    if (invalid) {
-      setError(invalid);
-      return;
-    }
-    if (alt.trim().length === 0) {
-      setError("Describe la imagen: es obligatorio para accesibilidad.");
-      return;
-    }
-
+    const batch = batchRef.current;
+    batch.index += 1;
+    setProgress({ current: batch.index, total: batch.total });
     setPhase("optimizing");
     try {
-      const { full, thumb } = await normalizeProductImage(file);
+      const { full, thumb } = await normalizeProductImage(next);
       const form = new FormData();
       form.set("intent", "upload-image");
-      form.set("alt", alt.trim());
+      // Posición que ocupará: las que había al empezar + las ya subidas + 1.
+      form.set("alt", productImageAlt(productName, nextUploadPosition(batch.start, batch.uploaded)));
       form.set("width", String(full.width));
       form.set("height", String(full.height));
       form.set("full", new File([full.blob], "full.webp", { type: "image/webp" }));
@@ -123,16 +113,44 @@ export function ProductImageUploader({
       // como urlencoded y **los File se pierden** (el action responde 400).
       fetcher.submit(form, { method: "post", encType: "multipart/form-data" });
     } catch (cause) {
-      setError(errorMessage(cause));
-      setPhase("idle");
+      // Solo se aborta este archivo: el error queda visible y la cola sigue.
+      setErrors((prev) => [...prev, `${next.name}: ${errorMessage(cause)}`]);
+      await uploadNext();
     }
   }
 
+  useEffect(() => {
+    if (!batchRef.current.active) return;
+    if (isCreateSuccess(fetcher.data, "upload-image")) {
+      batchRef.current.uploaded += 1;
+      void uploadNext();
+      return;
+    }
+    // El action rechazó la subida: se corta la cola (el toast explica el motivo).
+    if (fetcher.data && !fetcher.data.ok) finishQueue();
+  }, [fetcher.data]);
+
+  function handleFiles(chosen: File[]) {
+    if (busy) return;
+    const plan = planProductImageQueue(chosen, currentCount, maxImages);
+    setErrors(plan.errors);
+    if (inputRef.current) inputRef.current.value = "";
+    if (plan.files.length === 0) return;
+    queueRef.current = [...plan.files];
+    batchRef.current = {
+      active: true,
+      start: currentCount,
+      uploaded: 0,
+      index: 0,
+      total: plan.files.length,
+    };
+    void uploadNext();
+  }
+
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-3" encType="multipart/form-data">
+    <div className="flex flex-col gap-3">
       <p className="text-sm text-text-muted">
-        {currentCount} de {maxImages} imágenes. Se convierten a WebP de 1600 px y miniatura de
-        600 px en tu navegador; el EXIF se elimina.
+        {currentCount} de {maxImages} imágenes. La primera es la portada.
       </p>
 
       {atLimit ? (
@@ -141,69 +159,38 @@ export function ProductImageUploader({
         </PanelAlert>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <Field id="product-image-file" label="Archivo" hint="JPG, PNG o WebP de hasta 2 MB." required>
-          <input
-            ref={inputRef}
-            id="product-image-file"
-            name="file"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            disabled={busy || atLimit}
-            onChange={(event) => {
-              setError(null);
-              setFile(event.currentTarget.files?.[0] ?? null);
-            }}
-            className="block w-full cursor-pointer rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-[var(--color-primary-subtle)] file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-text disabled:opacity-60"
-          />
-        </Field>
+      <ImageDropzone
+        ref={inputRef}
+        id="product-image-file"
+        title={
+          atLimit
+            ? "No puedes subir más imágenes"
+            : "Arrastra tus imágenes aquí o haz clic para elegirlas"
+        }
+        hint={`JPG, PNG o WebP · máx. 2 MB · hasta ${maxImages} imágenes · se optimizan a WebP en tu navegador`}
+        disabled={busy || atLimit}
+        busy={busy}
+        onFiles={handleFiles}
+      />
 
-        <Field
-          id="product-image-alt"
-          label="Texto alternativo"
-          hint="Qué se ve en la imagen."
-          error={feedback.fieldErrors.alt}
-          required
-        >
-          <input
-            id="product-image-alt"
-            name="alt"
-            value={alt}
-            maxLength={180}
-            disabled={busy}
-            onChange={(event) => setAlt(event.currentTarget.value)}
-            className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
-          />
-        </Field>
-      </div>
-
-      {preview ? (
-        <div className="flex items-center gap-3">
-          <img
-            src={preview}
-            alt="Vista previa de la imagen elegida"
-            className="size-20 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border object-cover"
-          />
-          <p className="text-xs text-text-muted">
-            {file ? `${file.name} · ${formatBytes(file.size)}` : null}
-          </p>
-        </div>
+      {busy ? (
+        <p role="status" className="text-xs text-text-muted">
+          {phase === "optimizing" ? "Optimizando…" : "Subiendo…"}
+          {progress && progress.total > 1
+            ? ` Imagen ${progress.current} de ${progress.total}.`
+            : ""}{" "}
+          No cierres esta página mientras se procesa.
+        </p>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" loading={busy} disabled={atLimit || !file}>
-          Subir imagen
-        </Button>
-        {busy ? (
-          <span role="status" className="text-xs text-text-muted">
-            {phase === "optimizing" ? "Optimizando…" : "Subiendo…"} No cierres esta página
-            mientras se procesa.
-          </span>
-        ) : null}
-      </div>
-
-      {error ? <FormError message={error} /> : null}
-    </form>
+      {errors.length > 0 ? (
+        <div role="alert" className="flex flex-col gap-1 text-sm font-medium text-danger">
+          {errors.map((message, idx) => (
+            <p key={`${idx}-${message}`}>{message}</p>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

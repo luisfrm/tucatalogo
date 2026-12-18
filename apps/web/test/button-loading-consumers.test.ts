@@ -96,9 +96,11 @@ describe("consumidores de Button usan loading con label fijo", () => {
   });
 
   it("image-uploaders pasa busy a loading y conserva labels fijos con status separado", () => {
-    expect(count(imageUploadersSource, "loading={busy")).toBeGreaterThanOrEqual(4);
+    // El uploader de producto ya no tiene botón «Subir imagen»: el dropzone sube
+    // directamente y marca su estado ocupado con `busy` + role="status".
+    expect(count(imageUploadersSource, "loading={busy")).toBeGreaterThanOrEqual(3);
+    expect(imageUploadersSource).toContain("busy={busy}");
     for (const label of [
-      "Subir imagen",
       "Actualizar logo",
       "Añadir slide",
       "Reemplazar imágenes",

@@ -50,10 +50,14 @@ describe("formularios de alta limpian sus campos solo tras el éxito de su alta"
     );
   });
 
-  it("ProductImageUploader devuelve el alt al valor inicial del producto", () => {
+  it("ProductImageUploader limpia cola, estado e input file nativo solo tras su éxito", () => {
     expect(uploadersSource).toContain('isCreateSuccess(fetcher.data, "upload-image")');
-    expect(uploadersSource).toContain("initialAltRef");
-    expect(uploadersSource).toContain("setAlt(initialAltRef.current)");
+    // Sin input de alt: no hay alt que devolver a un valor inicial.
+    expect(uploadersSource).not.toContain("initialAltRef");
+    expect(uploadersSource).not.toContain("setAlt(");
+    expect(uploadersSource).toMatch(
+      /export function ProductImageUploader[\s\S]*inputRef\.current\.value = ""[\s\S]*export function LogoUploader/,
+    );
   });
 
   it("LogoUploader sigue limpiando el input solo con el éxito de upload-logo", () => {

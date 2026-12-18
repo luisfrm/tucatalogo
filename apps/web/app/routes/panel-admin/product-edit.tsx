@@ -1,3 +1,4 @@
+import { IconArrowDown, IconArrowUp, IconX } from "@tabler/icons-react";
 import {
   deletePanelProduct,
   deletePanelProductImage,
@@ -6,7 +7,6 @@ import {
   reorderPanelProductImages,
   setPanelProductStatus,
   updatePanelProduct,
-  updatePanelProductImage,
   uploadPanelProductImage,
 } from "@tucatalogo/api-client";
 import { canWrite, documentUrl } from "@tucatalogo/shared";
@@ -24,6 +24,7 @@ import type { Route } from "./+types/product-edit";
 import { ProductImageUploader } from "~/components/panel/image-uploaders";
 import { ProductForm } from "~/components/panel/product-form";
 import {
+  ConfirmDeleteDialog,
   FormError,
   PanelCard,
   PanelEmpty,
@@ -255,22 +256,6 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
   }
 
-  if (intent === "update-image") {
-    const imageId = String(form.get("imageId") ?? "");
-    const alt = String(form.get("alt") ?? "").trim();
-    if (!imageId || alt.length === 0) {
-      return validationFailure(intent, "VALIDATION_ERROR", {
-        alt: "Describe la imagen antes de guardar.",
-      });
-    }
-    try {
-      await updatePanelProductImage(context.runtime.api, apiContext, params.id, imageId, { alt });
-      return data({ ok: true as const, intent, code: "image-updated" });
-    } catch (error) {
-      return failure(intent, error);
-    }
-  }
-
   if (intent === "reorder-images") {
     const imageId = String(form.get("imageId") ?? "");
     const direction = form.get("direction") === "up" ? "up" : "down";
@@ -292,6 +277,33 @@ export async function action({ request, params }: Route.ActionArgs) {
   return validationFailure(intent, "UNKNOWN_INTENT");
 }
 
+/** Miniatura enlazada al original, con chip «Portada» en la primera. */
+function ImageThumb({ image, index }: { image: MediaImage; index: number }) {
+  return (
+    <>
+      <a
+        href={image.fullUrl}
+        target="_blank"
+        rel="noreferrer"
+        className="block rounded-[var(--radius-sm)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)]"
+      >
+        <img
+          src={image.thumbUrl}
+          alt={image.alt}
+          width={image.width}
+          height={image.height}
+          className="aspect-square w-full rounded-[var(--radius-sm)] border border-border object-cover"
+        />
+      </a>
+      {index === 0 ? (
+        <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-bg/90 px-2 py-0.5 text-xs font-medium text-text shadow-sm">
+          Portada
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 function ImageRow({
   image,
   index,
@@ -304,108 +316,71 @@ function ImageRow({
   pending: boolean;
 }) {
   const fetcher = useFetcher<PanelActionData>();
-  const rawFieldErrors =
-    fetcher.data && !fetcher.data.ok ? fetcher.data.fieldErrors ?? {} : {};
-  const feedback = useMutationFeedback(fetcher.data, {
-    fieldErrorsPainted: Object.keys(rawFieldErrors).every((key) => key === "alt"),
-  });
+  // La fila no pinta campos: cualquier fallo (borrar/reordenar) va al toast.
+  useMutationFeedback(fetcher.data, { fieldErrorsPainted: false });
   const pendingAction = pending || fetcher.state !== "idle";
+  const position = index + 1;
   return (
     <li className="flex flex-col gap-2 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border bg-surface p-2">
-      <a href={image.fullUrl} target="_blank" rel="noreferrer" className="block">
-        <img
-          src={image.thumbUrl}
-          alt={image.alt}
-          width={image.width}
-          height={image.height}
-          className="aspect-square w-full rounded-[var(--radius-sm)] border border-border object-cover"
-        />
-      </a>
-      <p className="truncate text-xs text-text-muted">
-        {image.width}×{image.height} px · orden {image.sortOrder}
-      </p>
-
-      <fetcher.Form method="post" className="flex items-end gap-1.5">
-        <input type="hidden" name="intent" value="update-image" />
-        <input type="hidden" name="imageId" value={image.id} />
-        <label className="min-w-0 flex-1 text-xs">
-          <span className="mb-0.5 block text-text-muted">Texto alternativo</span>
-          <input
-            name="alt"
-            defaultValue={image.alt}
-            maxLength={180}
-            required
-            className="block h-9 w-full rounded-[var(--radius-sm)] border-[length:var(--border-width)] border-border-strong bg-surface px-2 text-base sm:text-xs focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
-          />
-        </label>
-        <Button type="submit" variant="ghost" size="sm" loading={pendingAction}>
-          Guardar
-        </Button>
-      </fetcher.Form>
-      {feedback.fieldErrors.alt ? <FormError message={feedback.fieldErrors.alt} /> : null}
-
-      <div className="flex items-center justify-between gap-1">
-        <div className="flex gap-1">
-          <fetcher.Form method="post">
-            <input type="hidden" name="intent" value="reorder-images" />
-            <input type="hidden" name="imageId" value={image.id} />
-            <input type="hidden" name="direction" value="up" />
-            <Button
-              type="submit"
-              variant="ghost"
-              size="icon"
-              disabled={index === 0}
-              loading={pendingAction && index !== 0}
-              aria-label={`Subir imagen ${index + 1}`}
+      <div className="relative">
+        <ImageThumb image={image} index={index} />
+        <ConfirmDeleteDialog
+          trigger={
+            <button
+              type="button"
+              aria-label={`Eliminar imagen ${position}`}
+              disabled={pendingAction}
+              className="group absolute right-0.5 top-0.5 inline-flex size-10 cursor-pointer items-center justify-center rounded-full text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-60"
             >
-              ↑
-            </Button>
-          </fetcher.Form>
-          <fetcher.Form method="post">
-            <input type="hidden" name="intent" value="reorder-images" />
-            <input type="hidden" name="imageId" value={image.id} />
-            <input type="hidden" name="direction" value="down" />
-            <Button
-              type="submit"
-              variant="ghost"
-              size="icon"
-              disabled={index === total - 1}
-              loading={pendingAction && index !== total - 1}
-              aria-label={`Bajar imagen ${index + 1}`}
-            >
-              ↓
-            </Button>
-          </fetcher.Form>
-        </div>
-
-        <details className="relative">
-          <summary className="inline-flex h-9 cursor-pointer list-none items-center rounded-[var(--radius-md)] px-2 text-xs font-medium text-danger hover:bg-surface-2">
-            Eliminar
-          </summary>
-          <div className="absolute right-0 z-20 mt-1 w-64 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border bg-surface p-3 shadow-[var(--shadow-lg)]">
-            <fetcher.Form method="post" className="flex flex-col gap-2">
-              <input type="hidden" name="intent" value="delete-image" />
-              <input type="hidden" name="imageId" value={image.id} />
-              <p className="text-xs">Se borrarán el archivo y su miniatura.</p>
-              <label
-                htmlFor={`delete-image-confirm-${image.id}`}
-                className="flex cursor-pointer items-start gap-2 text-xs"
+              <span
+                aria-hidden="true"
+                className="inline-flex size-7 items-center justify-center rounded-full bg-bg/90 shadow-sm group-hover:bg-bg"
               >
-                <Checkbox
-                  id={`delete-image-confirm-${image.id}`}
-                  name="confirm"
-                  value="eliminar"
-                  required
-                  className="mt-0.5"
-                />
-                Confirmo que quiero eliminar esta imagen.
-              </label>
-              <Button type="submit" variant="danger" size="sm" loading={pendingAction}>
-                Eliminar imagen
-              </Button>
-            </fetcher.Form>
-          </div>
-        </details>
+                <IconX aria-hidden="true" focusable="false" stroke={2.5} className="size-4" />
+              </span>
+            </button>
+          }
+          title={`¿Eliminar la imagen ${position}?`}
+          description="Se borrarán el archivo y su miniatura. Esta acción no se puede deshacer."
+          confirmLabel="Eliminar imagen"
+          intent="delete-image"
+          fields={{ imageId: image.id }}
+          loading={pendingAction}
+          fetcher={fetcher}
+        />
+      </div>
+
+      <div className="flex items-center justify-center gap-1">
+        <fetcher.Form method="post">
+          <input type="hidden" name="intent" value="reorder-images" />
+          <input type="hidden" name="imageId" value={image.id} />
+          <input type="hidden" name="direction" value="up" />
+          <Button
+            type="submit"
+            variant="ghost"
+            size="icon"
+            disabled={index === 0}
+            loading={pendingAction && index !== 0}
+            aria-label={`Subir imagen ${position}`}
+          >
+            <IconArrowUp aria-hidden="true" focusable="false" className="size-4" />
+          </Button>
+        </fetcher.Form>
+        <fetcher.Form method="post">
+          <input type="hidden" name="intent" value="reorder-images" />
+          <input type="hidden" name="imageId" value={image.id} />
+          <input type="hidden" name="direction" value="down" />
+          <Button
+            type="submit"
+            variant="ghost"
+            size="icon"
+            disabled={index === total - 1}
+            loading={pendingAction && index !== total - 1}
+            aria-label={`Bajar imagen ${position}`}
+          >
+            <IconArrowDown aria-hidden="true" focusable="false" className="size-4" />
+          </Button>
+        </fetcher.Form>
       </div>
     </li>
   );
@@ -515,18 +490,16 @@ export default function PanelProductEdit({ loaderData }: Route.ComponentProps) {
           ) : null}
         </div>
 
-        {images.length === 0 ? (
+        {images.length === 0 && !canEdit ? (
           <div className="mt-3">
             <PanelEmpty
               title="Sin imágenes todavía"
-              description={
-                canEdit
-                  ? "Sube la primera: se normaliza a WebP full 1600 px y miniatura 600 px en tu navegador."
-                  : "Este producto todavía no tiene imágenes cargadas."
-              }
+              description="Este producto todavía no tiene imágenes cargadas."
             />
           </div>
-        ) : (
+        ) : null}
+
+        {images.length > 0 ? (
           <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {images.map((image, index) =>
               canEdit ? (
@@ -540,44 +513,25 @@ export default function PanelProductEdit({ loaderData }: Route.ComponentProps) {
               ) : (
                 <li
                   key={image.id}
-                  className="flex flex-col gap-2 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border bg-surface p-2"
+                  className="relative rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border bg-surface p-2"
                 >
-                  <a href={image.fullUrl} target="_blank" rel="noreferrer" className="block">
-                    <img
-                      src={image.thumbUrl}
-                      alt={image.alt}
-                      width={image.width}
-                      height={image.height}
-                      className="aspect-square w-full rounded-[var(--radius-sm)] border border-border object-cover"
-                    />
-                  </a>
-                  <p className="truncate text-xs text-text-muted">
-                    {image.width}×{image.height} px · orden {image.sortOrder}
-                  </p>
-                  <p className="truncate text-xs text-text-muted">{image.alt}</p>
+                  <div className="relative">
+                    <ImageThumb image={image} index={index} />
+                  </div>
                 </li>
               ),
             )}
           </ul>
-        )}
+        ) : null}
 
         {canEdit ? (
-          <div className="mt-4 border-t border-border pt-4">
-            <h3 className="text-sm font-semibold">Añadir imagen</h3>
-            {images.length >= PRODUCT_IMAGE_LIMIT ? (
-              <p className="mt-1 text-sm text-text-muted">
-                Este producto ya tiene el máximo de {PRODUCT_IMAGE_LIMIT} imágenes. Elimina una para
-                subir otra.
-              </p>
-            ) : (
-              <div className="mt-2">
-                <ProductImageUploader
-                  productName={product.name}
-                  currentCount={images.length}
-                  maxImages={PRODUCT_IMAGE_LIMIT}
-                />
-              </div>
-            )}
+          <div className="mt-4">
+            {/* El uploader deshabilita el dropzone al llegar al tope y lo avisa. */}
+            <ProductImageUploader
+              productName={product.name}
+              currentCount={images.length}
+              maxImages={PRODUCT_IMAGE_LIMIT}
+            />
           </div>
         ) : null}
       </PanelCard>

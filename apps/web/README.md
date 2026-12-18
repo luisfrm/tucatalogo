@@ -241,10 +241,13 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   spinner y se comunican `aria-busy`/`aria-disabled` (ver
   `packages/ui/AGENTS.md`).
 - Las mutaciones del panel/auth pasan `loading={pending|submitting|busy}` con
-  label fijo (`Crear producto`, `Guardar cambios`, `Subir imagen`,
+  label fijo (`Crear producto`, `Guardar cambios`, `Actualizar logo`,
   `Iniciar sesión`, `Enviar enlace`, `Cambiar contraseña`, etc.) y mueven los
   textos de progreso (`Optimizando…`, `Subiendo…`, `Guardando…`, `Entrando…`,
-  `Enviando…`) a un `role="status"` separado. Los botones antes solo `disabled`
+  `Enviando…`) a un `role="status"` separado. Las imágenes de producto no
+  tienen botón de subir (#104): el dropzone `ImageDropzone` sube al elegir o
+  soltar, se marca ocupado (`busy` → `aria-busy` + input deshabilitado) y
+  anuncia `Optimizando…`/`Subiendo…` en su `role="status"`. Los botones antes solo `disabled`
   (categorías, enlaces, hero, ajustes, edición/lista de productos y confirmar
   de `ConfirmDeleteDialog`) también muestran spinner. Tras un fallo `ok:false`
   el botón vuelve habilitado con su label original (sin estado loading pegado).

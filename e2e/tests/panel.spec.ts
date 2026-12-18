@@ -137,20 +137,32 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await expect(page.getByRole("heading", { name: "Producto E2E 1", level: 1, exact: true })).toBeVisible();
     await expect(page.getByText(/1 de 8 imágenes/).first()).toBeVisible();
 
-    for (let index = 1; index <= 2; index += 1) {
-      const fixture = await productFixture(page, `sandalias-${index}`);
-      await page.locator("#product-image-file").setInputFiles(fixture);
-      await page.locator("#product-image-alt").fill(`Sandalias de prueba ${index}`);
-      await page.getByRole("button", { name: "Subir imagen", exact: true }).click();
-      await expect(page.getByText(/Imagen añadida/)).toBeVisible({
-        timeout: 60_000,
-      });
-      // Alta de imagen: se limpian archivo, preview y el alt vuelve al nombre del producto.
-      await expect(page.locator("#product-image-alt")).toHaveValue("Producto E2E 1");
-      await expect(page.locator("#product-image-file")).toHaveValue("");
-    }
+    // Dropzone único (#104): sin input de alt ni botón «Subir imagen». Dos
+    // archivos a la vez se suben en cola, cada uno con el alt de su posición.
+    await expect(page.locator("#product-image-alt")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Subir imagen", exact: true })).toHaveCount(0);
+    const fixtures = [
+      await productFixture(page, "sandalias-1"),
+      await productFixture(page, "sandalias-2"),
+    ];
+    await page.locator("#product-image-file").setInputFiles(fixtures);
+    await expect(page.getByText(/Imagen añadida/)).toBeVisible({
+      timeout: 60_000,
+    });
 
-    // Producto E2E 1 ya traía 1 imagen del alta; suman 3 tras estas dos subidas.
+    // Producto E2E 1 ya traía 1 imagen del alta; suman 3 tras la cola de dos.
+    await expect(page.getByText(/3 de 8 imágenes/).first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator("#product-image-file")).toHaveValue("");
+    for (const position of [1, 2, 3]) {
+      await expect(page.locator(`img[alt="Producto E2E 1 ${position}"]`)).toHaveCount(1);
+    }
+    await expect(page.getByText("Portada", { exact: true })).toHaveCount(1);
+
+    // La X roja pide confirmación explícita: cancelar no borra nada.
+    await page.getByRole("button", { name: "Eliminar imagen 3", exact: true }).click();
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await page.getByRole("button", { name: "Cancelar", exact: true }).click();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
     await expect(page.getByText(/3 de 8 imágenes/).first()).toBeVisible();
     const mediaSrc = await page.locator('img[src*="/media/stores/"]').first().getAttribute("src");
     expect(mediaSrc, "la imagen servida debe salir de MEDIA_BASE_URL").toBeTruthy();
@@ -164,8 +176,6 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
     await page.goto(panelUrl(store.slug, `productos/${first.productIds![1]}`));
     const secondFixture = await productFixture(page, "producto-2");
     await page.locator("#product-image-file").setInputFiles(secondFixture);
-    await page.locator("#product-image-alt").fill("Producto dos");
-    await page.getByRole("button", { name: "Subir imagen", exact: true }).click();
     await expect(page.getByText(/Imagen añadida/)).toBeVisible({
       timeout: 60_000,
     });
