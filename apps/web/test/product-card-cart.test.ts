@@ -123,6 +123,31 @@ describe("reestructura de la product card (#92)", () => {
     expect(productCardSource).toContain("product.whatsappUrl");
   });
 
+  it("botones redondos WhatsApp y + con borde sutil border-border del tema (#121)", () => {
+    const html = renderCard();
+    const whatsappTag = html.match(/<a[^>]*aria-label="Pedir Botas por WhatsApp"[^>]*>/)?.[0] ?? "";
+    const addTag = html.match(/<button[^>]*aria-label="Agregar Botas al carrito"[^>]*>/)?.[0] ?? "";
+
+    for (const tag of [whatsappTag, addTag]) {
+      expect(tag).toContain("border-[length:var(--border-width)]");
+      expect(tag).toContain("border-border");
+      expect(tag).not.toContain("border-transparent");
+      expect(tag).toContain("rounded-full");
+      expect(tag).toContain("size-11");
+      expect(tag).toContain("sm:size-10");
+      expect(tag).toContain("focus-visible:ring-[var(--color-ring)]");
+    }
+    expect(whatsappTag).toContain("bg-[var(--color-whatsapp)]");
+    expect(whatsappTag).toContain("text-[var(--color-on-whatsapp)]");
+    expect(addTag).toContain("bg-[var(--color-primary)]");
+    expect(addTag).toContain("text-[var(--color-on-primary)]");
+    expect(html).not.toContain("shadow");
+    expect(productCardSource).not.toContain("border-transparent");
+    expect(productCardSource).toMatch(
+      /CARD_ACTION_CLASSES\s*=\s*\n?\s*"[^"]*border-\[length:var\(--border-width\)\] border-border/,
+    );
+  });
+
   it("exige storeSlug obligatorio y falla explícitamente si falta la tienda en las rutas", () => {
     expect(productCardSource).toContain("storeSlug: string;");
     expect(productCardSource).toContain("useCart(storeSlug)");

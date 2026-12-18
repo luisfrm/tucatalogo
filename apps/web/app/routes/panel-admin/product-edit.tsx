@@ -334,7 +334,7 @@ function ImageRow({
             >
               <span
                 aria-hidden="true"
-                className="inline-flex size-7 items-center justify-center rounded-full bg-bg/90 shadow-sm group-hover:bg-bg"
+                className="inline-flex size-7 items-center justify-center rounded-full border-[length:var(--border-width)] border-border bg-bg/90 shadow-sm group-hover:bg-bg"
               >
                 <IconX aria-hidden="true" focusable="false" stroke={2.5} className="size-4" />
               </span>
