@@ -27,7 +27,10 @@ import {
   type Currency,
 } from "@tucatalogo/db/schema";
 
-import { storeVerificationIdentifiers } from "../libs/verifications";
+import {
+  EMAIL_VERIFICATION_PREFIX,
+  VERIFY_EMAIL_VERIFICATION_PREFIX,
+} from "../libs/verifications";
 
 export async function getStoreById(db: Database, storeId: string): Promise<Store | null> {
   const rows = await db.select().from(stores).where(eq(stores.id, storeId)).limit(1);
@@ -111,15 +114,10 @@ export async function updateStoreSuspension(
   return rows[0] ?? null;
 }
 
-export interface DeleteStoreMember {
-  userId: string;
-  email: string;
-}
-
 export interface DeleteStoreInput {
   storeId: string;
   slug: string;
-  members: ReadonlyArray<DeleteStoreMember>;
+  ownerId: string;
   /** Deletion timestamp used to purge expired verifications. */
   now: Date;
   /** New slug quarantine reservation (PLAN §6.10). */
@@ -136,20 +134,18 @@ export interface DeleteStoreInput {
 
 /**
  * Hard-deletes a store in a single atomic D1 batch in PLAN §6.13 order:
- * children -> `store_invitations` -> `store_members` -> member sessions/accounts/
- * exact verifications -> `store` -> all member `store_users` -> slug quarantine -> audit.
+ * children -> `store_invitations` -> mark all store member `store_users` via
+ * live subquery (closing any TOCTOU window after R2 deletion) -> member
+ * sessions/accounts/exact verifications -> `store_members` -> `store` ->
+ * marked `store_users` -> slug quarantine -> audit.
  *
  * R2 objects are deleted beforehand in the service; this repository only runs D1.
  */
 export async function deleteStoreRows(db: Database, input: DeleteStoreInput): Promise<void> {
-  const uniqueMembers = new Map<string, string>();
-  for (const member of input.members) {
-    uniqueMembers.set(member.userId, member.email.trim().toLowerCase());
-  }
-  const members = Array.from(uniqueMembers, ([userId, email]) => ({ userId, email }));
-  if (members.length === 0) {
-    throw new Error("deleteStoreRows requires at least the store owner");
-  }
+  // Unique per-transaction sentinel in `store_users.image` (never exposed after deletion)
+  // so member sessions/accounts/verifications and users are derived inside the D1 batch
+  // in O(1) statements without a stale pre-R2 member snapshot.
+  const deleteMarker = `__deleting__:${crypto.randomUUID()}`;
 
   await db.batch([
     db.delete(productImages).where(
@@ -160,25 +156,41 @@ export async function deleteStoreRows(db: Database, input: DeleteStoreInput): Pr
     db.delete(heroSlides).where(eq(heroSlides.storeId, input.storeId)),
     db.delete(storeLinks).where(eq(storeLinks.storeId, input.storeId)),
     db.delete(storeInvitations).where(eq(storeInvitations.storeId, input.storeId)),
+    db
+      .update(storeUsers)
+      .set({ image: deleteMarker })
+      .where(
+        or(
+          eq(storeUsers.id, input.ownerId),
+          sql`${storeUsers.id} in (select ${storeMembers.userId} from ${storeMembers} where ${storeMembers.storeId} = ${input.storeId})`,
+        ),
+      ),
+    db
+      .delete(storeSessions)
+      .where(
+        sql`${storeSessions.userId} in (select ${storeUsers.id} from ${storeUsers} where ${storeUsers.image} = ${deleteMarker})`,
+      ),
+    db
+      .delete(storeAccounts)
+      .where(
+        sql`${storeAccounts.userId} in (select ${storeUsers.id} from ${storeUsers} where ${storeUsers.image} = ${deleteMarker})`,
+      ),
+    db.delete(storeVerifications).where(
+      or(
+        sql`${storeVerifications.value} in (select ${storeUsers.id} from ${storeUsers} where ${storeUsers.image} = ${deleteMarker})`,
+        sql`lower(${storeVerifications.identifier}) in (
+          select lower(trim(${storeUsers.email})) from ${storeUsers} where ${storeUsers.image} = ${deleteMarker}
+          union
+          select ${EMAIL_VERIFICATION_PREFIX} || lower(trim(${storeUsers.email})) from ${storeUsers} where ${storeUsers.image} = ${deleteMarker}
+          union
+          select ${VERIFY_EMAIL_VERIFICATION_PREFIX} || lower(trim(${storeUsers.email})) from ${storeUsers} where ${storeUsers.image} = ${deleteMarker}
+        )`,
+        lte(storeVerifications.expiresAt, input.now),
+      ),
+    ),
     db.delete(storeMembers).where(eq(storeMembers.storeId, input.storeId)),
-    ...members.map((member) => db.delete(storeSessions).where(eq(storeSessions.userId, member.userId))),
-    ...members.map((member) => db.delete(storeAccounts).where(eq(storeAccounts.userId, member.userId))),
-    ...members.map((member) => {
-      const [plainEmail, emailIdentifier, verifyEmailIdentifier] = storeVerificationIdentifiers(
-        member.email,
-      );
-      return db
-        .delete(storeVerifications)
-        .where(
-          or(
-            eq(storeVerifications.value, member.userId),
-            sql`lower(${storeVerifications.identifier}) in (${plainEmail}, ${emailIdentifier}, ${verifyEmailIdentifier})`,
-          ),
-        );
-    }),
-    db.delete(storeVerifications).where(lte(storeVerifications.expiresAt, input.now)),
     db.delete(stores).where(eq(stores.id, input.storeId)),
-    ...members.map((member) => db.delete(storeUsers).where(eq(storeUsers.id, member.userId))),
+    db.delete(storeUsers).where(eq(storeUsers.image, deleteMarker)),
     // Replace any prior reservation for the same slug so the unique constraint does not abort the batch.
     db.delete(slugReservations).where(eq(slugReservations.slug, input.slug)),
     db.insert(slugReservations).values({

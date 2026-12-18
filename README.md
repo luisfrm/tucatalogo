@@ -371,7 +371,9 @@ Convenciones:
 | [`docs/runbook.md`](./docs/runbook.md) | Operaciones e incidentes |
 | [`docs/adr/0001-f0-stack-decisions.md`](./docs/adr/0001-f0-stack-decisions.md) | Decisiones de stack del spike F0 |
 | [`docs/adr/0002-init-without-token.md`](./docs/adr/0002-init-without-token.md) | Alta del console sin token, protegida por Cloudflare Access |
+| [`docs/adr/0003-store-primary-color-expand-contract.md`](./docs/adr/0003-store-primary-color-expand-contract.md) | Retiro de `primaryColor` del contrato y plan expand/contract de la columna legada |
 | [`docs/adr/0004-request-navigation-contract.md`](./docs/adr/0004-request-navigation-contract.md) | Contrato único de peticiones, navegación y feedback (#20) + checklist de revisión |
+| [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md) | Roles y membresía por tienda (`store_members`, matriz, invitaciones y ciclo de vida, E03) |
 | [`apps/web/README.md`](./apps/web/README.md) | Web: storefront por subdominio, panel, tema y contrato de datos |
 
 ## Pendiente cloud

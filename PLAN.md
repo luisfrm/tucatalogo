@@ -213,8 +213,8 @@ console ────┘                          └─ R2 (por entorno)
 **H. Borrado**
 
 1. Owner: `/panel-admin/settings`, requiere contraseña + escribir el slug. Console: `DELETE /console/stores/:id` con slug de confirmación.
-2. El API verifica permiso y confirmación, escribe `audit_log` y ejecuta: listar y borrar objetos R2 bajo `stores/<storeId>/` → borrar filas hijas y `store` → borrar `store_users` del dueño (cuenta incluida) → insertar `slug_reservation` con 90 días.
-3. Respuesta 204. Sesiones de esa tienda invalidadas. Storefront 404 permanente.
+2. El API verifica permiso y confirmación y ejecuta: listar y borrar objetos R2 bajo `stores/<storeId>/` → batch atómico en D1 siguiendo el orden de §6.13 (hijos → `store_invitations` → sesiones, cuentas y verificaciones exactas → `store_members` → `store` → `store_users` de todos los miembros → `slug_reservation` con 90 días → `audit_log`; detalle en [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md)).
+3. Respuesta 204. Sesiones de todos los miembros de esa tienda invalidadas. Storefront 404 permanente.
 4. Si el borrado de R2 falla, se aborta antes de tocar D1 y se devuelve 502 con log: nunca queda una tienda viva apuntando a imágenes borradas.
 
 ---
@@ -534,7 +534,7 @@ audit_log (action, created_at DESC)
 
 | Operación | Efecto |
 | --- | --- |
-| Eliminar tienda | R2 `stores/<storeId>/*` → `product_image` → `product` → `category` → `hero_slide` → `store_link` → `store_invitations` → `store_members` → sesiones, cuentas y verificaciones (por `value = userId` o coincidencia exacta de `identifier`) de **todos** los miembros (`owner`, `editor`, `reader`) → `store` → `store_users` de todos los miembros → `slug_reservation(slug, +90 d)` → `audit_log`. En ese orden, dentro de lo que permita D1 por transacción |
+| Eliminar tienda | R2 `stores/<storeId>/*` → `product_image` → `product` → `category` → `hero_slide` → `store_link` → `store_invitations` → sesiones, cuentas y verificaciones (por `value = userId` o coincidencia exacta de `identifier`) de **todos** los miembros (`owner`, `editor`, `reader`) → `store_members` → `store` → `store_users` de todos los miembros → `slug_reservation(slug, +90 d)` → `audit_log`. En ese orden, dentro de lo que permita D1 por transacción |
 | Suspender | Solo `status`, `suspended_by`, `suspended_reason`, `suspended_at`. Nada se borra |
 | Eliminar producto | `is_deleted = 1` (lógico); las imágenes y objetos R2 se conservan hasta el borrado definitivo de la tienda |
 | Eliminar imagen | Borra la fila y los dos objetos R2 (`-full`, `-thumb`) |

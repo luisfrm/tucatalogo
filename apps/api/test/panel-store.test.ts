@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { MEMBER_ERROR_REASONS } from "@tucatalogo/types";
 
+import { findLastEmailTo } from "../src/libs/email";
 import { testEnv } from "./env";
 import {
   STORE_PASSWORD,
@@ -920,6 +921,161 @@ describe("DELETE /panel/store", () => {
       expect(sRow).not.toBeNull();
       expect(aRow).not.toBeNull();
     }
+  });
+
+  it("closes the TOCTOU window by deleting a member who accepts an invitation while R2 cleanup is running", async () => {
+    const owner = await createStore();
+    expect((await panelMultipart(owner, "/panel/store/logo", logoForm())).status).toBe(201);
+
+    const lateEmail = uniqueEmail("late-accept");
+    expect(
+      (
+        await panelRequest(owner, "POST", "/panel/members/invite", {
+          email: lateEmail,
+          role: "editor",
+        })
+      ).status,
+    ).toBe(201);
+
+    const inviteMessage = findLastEmailTo(lateEmail);
+    expect(inviteMessage).toBeDefined();
+    const tokenMatch = inviteMessage!.text.match(/\/panel-admin\/invitacion\?token=([A-Za-z0-9_-]+)/);
+    expect(tokenMatch?.[1]).toBeTruthy();
+    const rawToken = tokenMatch![1];
+
+    const now = Date.now();
+    const lookalikeVerificationId = crypto.randomUUID();
+    await testEnv.DB.prepare(
+      "INSERT INTO store_verifications (id, identifier, value, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+    )
+      .bind(lookalikeVerificationId, `email:a${lateEmail}`, "other-user", now + 60_000, now, now)
+      .run();
+
+    const { hardDeleteStore } = await import("../src/services/store");
+    const { createDb } = await import("@tucatalogo/db");
+    const { getStoreById } = await import("../src/repositories/store");
+
+    const db = createDb(testEnv.DB);
+    const store = await getStoreById(db, owner.storeId);
+    expect(store).toBeTruthy();
+
+    let lateUserId = "";
+    let injectedMidFlight = false;
+    const racyBucket = {
+      put: testEnv.MEDIA_BUCKET.put.bind(testEnv.MEDIA_BUCKET),
+      get: testEnv.MEDIA_BUCKET.get.bind(testEnv.MEDIA_BUCKET),
+      delete: testEnv.MEDIA_BUCKET.delete.bind(testEnv.MEDIA_BUCKET),
+      list: async (options?: R2ListOptions) => {
+        if (!injectedMidFlight) {
+          injectedMidFlight = true;
+          const acceptRes = await postJson(
+            "/auth/store/invitations/accept",
+            { token: rawToken, name: "Tardío", password: STORE_PASSWORD },
+            { "x-store-slug": owner.slug },
+          );
+          expect(acceptRes.status).toBe(201);
+          const accepted = await readJson<{ user: { id: string } }>(acceptRes);
+          lateUserId = accepted.user.id;
+
+          const loginRes = await postJson(
+            "/auth/store/login",
+            { email: lateEmail, password: STORE_PASSWORD },
+            { "x-store-slug": owner.slug },
+          );
+          expect(loginRes.status).toBe(200);
+
+          await testEnv.DB.prepare(
+            "INSERT INTO store_verifications (id, identifier, value, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+          )
+            .bind(
+              crypto.randomUUID(),
+              `email:${lateEmail}`,
+              "late-verif",
+              now + 60_000,
+              now,
+              now,
+            )
+            .run();
+        }
+        return testEnv.MEDIA_BUCKET.list(options);
+      },
+    };
+    const racyEnv = { ...testEnv, MEDIA_BUCKET: racyBucket } as unknown as typeof testEnv;
+
+    await hardDeleteStore(racyEnv, db, store!, { type: "owner", id: owner.userId });
+
+    expect(lateUserId).toBeTruthy();
+
+    const [storeCount, memberCount, invitationCount] = await Promise.all([
+      testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store WHERE id = ?")
+        .bind(owner.storeId)
+        .first<{ total: number }>(),
+      testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store_members WHERE store_id = ?")
+        .bind(owner.storeId)
+        .first<{ total: number }>(),
+      testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store_invitations WHERE store_id = ?")
+        .bind(owner.storeId)
+        .first<{ total: number }>(),
+    ]);
+    expect(storeCount?.total).toBe(0);
+    expect(memberCount?.total).toBe(0);
+    expect(invitationCount?.total).toBe(0);
+
+    for (const member of [
+      { userId: owner.userId, email: owner.email },
+      { userId: lateUserId, email: lateEmail },
+    ]) {
+      const [uCount, sCount, aCount, vCount] = await Promise.all([
+        testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store_users WHERE id = ?")
+          .bind(member.userId)
+          .first<{ total: number }>(),
+        testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store_sessions WHERE user_id = ?")
+          .bind(member.userId)
+          .first<{ total: number }>(),
+        testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store_accounts WHERE user_id = ?")
+          .bind(member.userId)
+          .first<{ total: number }>(),
+        testEnv.DB.prepare(
+          "SELECT COUNT(*) AS total FROM store_verifications WHERE value = ? OR lower(identifier) IN (?, ?, ?)",
+        )
+          .bind(
+            member.userId,
+            member.email.toLowerCase(),
+            `email:${member.email.toLowerCase()}`,
+            `verify-email:${member.email.toLowerCase()}`,
+          )
+          .first<{ total: number }>(),
+      ]);
+      expect(uCount?.total).toBe(0);
+      expect(sCount?.total).toBe(0);
+      expect(aCount?.total).toBe(0);
+      expect(vCount?.total).toBe(0);
+    }
+
+    expect(
+      await testEnv.DB.prepare("SELECT id FROM store_verifications WHERE id = ?")
+        .bind(lookalikeVerificationId)
+        .first(),
+    ).not.toBeNull();
+
+    const reservation = await testEnv.DB.prepare(
+      "SELECT reason, reserved_until FROM slug_reservation WHERE slug = ?",
+    )
+      .bind(owner.slug)
+      .first<{ reason: string; reserved_until: number }>();
+    expect(reservation?.reason).toBe("deleted");
+    expect(reservation!.reserved_until).toBeGreaterThan(Date.now() + 89 * 24 * 60 * 60 * 1000);
+
+    const audit = await testEnv.DB.prepare(
+      "SELECT actor_type, actor_id, action FROM audit_log WHERE store_id = ?",
+    )
+      .bind(owner.storeId)
+      .first<{ actor_type: string; actor_id: string; action: string }>();
+    expect(audit).toMatchObject({
+      actor_type: "owner",
+      actor_id: owner.userId,
+      action: "store.delete",
+    });
   });
 });
 
