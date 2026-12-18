@@ -135,7 +135,9 @@ describe("RouteLoadingSkeleton (SSR markup)", () => {
       createElement(RouteLoadingSkeleton, { pathname: "/panel-admin", resolveKind: sampleResolver }),
     );
     expect(catalog).toContain("grid-cols-2");
-    expect(product).toContain("aspect-square");
+    expect(product).toContain("aspect-[3/4] w-full rounded-[var(--radius-lg)]");
+    expect(product).not.toContain("aspect-square");
+    expect(catalog).toContain("aspect-square w-full rounded-[var(--radius-md)]");
     expect(dashboard).not.toContain("grid-cols-2");
   });
 

@@ -82,7 +82,7 @@ function ProductSkeleton() {
   return (
     <div className="mx-auto grid w-full max-w-7xl gap-6 px-4 py-6 sm:px-6 md:grid-cols-2">
       <div className="flex flex-col gap-3">
-        <Skeleton className="aspect-square w-full rounded-[var(--radius-lg)]" />
+        <Skeleton className="aspect-[3/4] w-full rounded-[var(--radius-lg)]" />
         <div className="flex gap-2">
           <Skeleton className="size-16" />
           <Skeleton className="size-16" />
