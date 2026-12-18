@@ -42,7 +42,7 @@ export const ERROR_COPY: Readonly<Record<string, ErrorCopyEntry>> = {
     web: "No tienes permiso para esta acción.",
   },
   STORE_MISMATCH: {
-    web: "Ese email no es el dueño de esta tienda.",
+    web: "No tienes acceso a esta tienda.",
     console: "No tienes acceso a esta tienda.",
     commercial: "No tienes acceso a esta tienda.",
   },

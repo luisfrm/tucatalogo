@@ -1,4 +1,4 @@
-import type { PanelStore } from "@tucatalogo/types";
+import type { PanelStore, StoreRole } from "@tucatalogo/types";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -38,14 +38,17 @@ const panelStore: PanelStore = {
 function renderPanel({
   mode = "light" as "light" | "dark",
   siteId = null as string | null,
+  role = "owner" as StoreRole,
+  storeOverrides = {} as Partial<PanelStore>,
 } = {}): string {
   const router = createMemoryRouter(
     [
       {
         path: "/panel-admin/*",
         element: createElement(PanelShell, {
-          store: panelStore,
+          store: { ...panelStore, ...storeOverrides },
           user: { name: "Dueña", email: "owner@example.com" },
+          role,
           mode,
           siteId,
           children: createElement("p", { "data-panel-content": "true" }, "Panel"),
@@ -122,5 +125,59 @@ describe("PanelShell — logout en el sidebar y toggle unificado (#40)", () => {
     expect(darkHeader).toContain('aria-label="Activar modo claro"');
     expect(darkHeader).not.toContain(">Claro<");
     expect(darkHeader).not.toContain(">Oscuro<");
+  });
+});
+
+describe("PanelShell — navegación y avisos por rol (#86)", () => {
+  it("owner ve Ajustes, Miembros y el CTA Reactivar si la tienda está suspendida por owner", () => {
+    const html = renderPanel({
+      role: "owner",
+      storeOverrides: { status: "suspended", suspendedBy: "owner" },
+    });
+    const aside = tagContent(html, "aside");
+    const header = tagContent(html, "header");
+
+    expect(header).toContain("Dueño");
+    expect(aside).toContain('href="/panel-admin/settings"');
+    expect(aside).toContain('href="/panel-admin/miembros"');
+    expect(aside).toContain("Ajustes");
+    expect(aside).toContain("Miembros");
+    expect(html).toContain("Reactivar");
+  });
+
+  it("editor ve Ajustes pero no Miembros ni CTA Reactivar", () => {
+    const html = renderPanel({
+      role: "editor",
+      storeOverrides: { status: "suspended", suspendedBy: "owner" },
+    });
+    const aside = tagContent(html, "aside");
+    const header = tagContent(html, "header");
+
+    expect(header).toContain("Editor");
+    expect(aside).toContain('href="/panel-admin/settings"');
+    expect(aside).not.toContain('href="/panel-admin/miembros"');
+    expect(aside).not.toContain("Miembros");
+    expect(html).not.toContain("Reactivar");
+  });
+
+  it("reader ve Resumen/Productos/Categorías/Hero/Enlaces sin Ajustes ni Miembros", () => {
+    const html = renderPanel({
+      role: "reader",
+      storeOverrides: { status: "suspended", suspendedBy: "owner" },
+    });
+    const aside = tagContent(html, "aside");
+    const header = tagContent(html, "header");
+
+    expect(header).toContain("Lector");
+    expect(aside).toContain("Resumen");
+    expect(aside).toContain("Productos");
+    expect(aside).toContain("Categorías");
+    expect(aside).toContain("Hero");
+    expect(aside).toContain("Enlaces");
+    expect(aside).not.toContain('href="/panel-admin/settings"');
+    expect(aside).not.toContain("Ajustes");
+    expect(aside).not.toContain('href="/panel-admin/miembros"');
+    expect(aside).not.toContain("Miembros");
+    expect(html).not.toContain("Reactivar");
   });
 });

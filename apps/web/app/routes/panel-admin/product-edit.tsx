@@ -9,7 +9,7 @@ import {
   updatePanelProductImage,
   uploadPanelProductImage,
 } from "@tucatalogo/api-client";
-import { documentUrl } from "@tucatalogo/shared";
+import { canWrite, documentUrl } from "@tucatalogo/shared";
 import {
   productImageFormSchema,
   productUpdateSchema,
@@ -40,9 +40,16 @@ import {
   type PanelActionData,
 } from "~/lib/panel";
 import { useLatestPanelFeedback, useMutationFeedback } from "~/lib/panel-feedback";
-import { panelActionFailure, redirectTo, requirePanelContext } from "~/lib/panel.server";
+import {
+  handlePanelLoaderError,
+  panelActionFailure,
+  redirectTo,
+  requirePanelContext,
+  requirePanelPermission,
+} from "~/lib/panel.server";
+import { formatStorePrice } from "~/lib/price";
+import { fail } from "~/lib/runtime.server";
 import { productHref, panelHref } from "~/lib/urls";
-import { throwApiFailure } from "~/lib/runtime.server";
 
 function apiContextFor(
   context: Awaited<ReturnType<typeof requirePanelContext>>,
@@ -57,6 +64,7 @@ function apiContextFor(
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const context = await requirePanelContext(request);
+  requirePanelPermission(context, "products", "read");
   const apiContext = apiContextFor(context, request);
 
   const [product, categories] = await Promise.allSettled([
@@ -65,15 +73,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   ]);
 
   if (product.status === "rejected") {
-    throwApiFailure(context.runtime, product.reason, "panel.product_failed");
+    handlePanelLoaderError(request, context, product.reason, "panel.product_failed");
   }
   if (categories.status === "rejected") {
-    throwApiFailure(context.runtime, categories.reason, "panel.product_categories_failed");
+    handlePanelLoaderError(request, context, categories.reason, "panel.product_categories_failed");
   }
 
   return {
+    role: context.role,
     siteId: context.siteId,
-    currency: context.store.currency,
+    currency: product.value.currency,
     product: product.value,
     categories: categories.value.items,
     flash: panelFlashMessage(documentUrl(request).searchParams.get("ok")),
@@ -98,6 +107,19 @@ export async function action({ request, params }: Route.ActionArgs) {
   const apiContext = apiContextFor(context, request);
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
+  if (!canWrite(context.role, "products")) {
+    return data(
+      {
+        ok: false as const,
+        intent: intent === "update" ? "product-edit" : intent,
+        code: "FORBIDDEN",
+        reason: "ROLE_FORBIDDEN",
+        status: 403,
+        fieldErrors: {},
+      },
+      { status: 403 },
+    );
+  }
   const failure = (actionIntent: string, error: unknown): ReturnType<typeof data> => {
     const mapped = panelActionFailure(
       context,
@@ -118,7 +140,10 @@ export async function action({ request, params }: Route.ActionArgs) {
     );
 
   if (intent === "update") {
-    const price = parsePriceToMinor(String(form.get("price") ?? ""), context.store.currency);
+    if (!context.panelStore) {
+      fail(context.runtime.requestId, 500, "No pudimos cargar la tienda.", "panel.product_edit_missing_store");
+    }
+    const price = parsePriceToMinor(String(form.get("price") ?? ""), context.panelStore.currency);
     if (!price.ok) {
       return validationFailure("product-edit", "VALIDATION_ERROR", { priceMinor: price.error });
     }
@@ -397,6 +422,11 @@ export default function PanelProductEdit({ loaderData }: Route.ComponentProps) {
   const product = loaderData.product;
   const images = product.images;
   const pending = navigation.state === "submitting" || fetcher.state !== "idle";
+  const canEdit = canWrite(loaderData.role, "products");
+  const categoryName =
+    product.categoryId
+      ? loaderData.categories.find((category) => category.id === product.categoryId)?.name ?? "—"
+      : "Sin categoría";
 
   return (
     <div className="flex flex-col gap-5">
@@ -408,6 +438,7 @@ export default function PanelProductEdit({ loaderData }: Route.ComponentProps) {
             <StatusBadge tone={product.isActive ? "success" : "neutral"}>
               {product.isActive ? "Visible" : "Oculto"}
             </StatusBadge>
+            {!canEdit ? <StatusBadge tone="neutral">Solo lectura</StatusBadge> : null}
             <span className="font-mono text-xs">{product.slug}</span>
             <span>· {images.length} de {PRODUCT_IMAGE_LIMIT} imágenes</span>
           </p>
@@ -428,14 +459,41 @@ export default function PanelProductEdit({ loaderData }: Route.ComponentProps) {
 
       <PanelCard>
         <h2 className="font-heading text-base font-semibold">Datos del producto</h2>
-        <div className="mt-3">
-          <ProductForm
-            mode="edit"
-            product={product}
-            categories={loaderData.categories}
-            currency={loaderData.currency}
-          />
-        </div>
+        {canEdit ? (
+          <div className="mt-3">
+            <ProductForm
+              mode="edit"
+              product={product}
+              categories={loaderData.categories}
+              currency={loaderData.currency}
+            />
+          </div>
+        ) : (
+          <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-text-muted">Nombre</dt>
+              <dd className="font-medium">{product.name}</dd>
+            </div>
+            <div>
+              <dt className="text-text-muted">Identificador</dt>
+              <dd className="font-mono text-xs">{product.slug}</dd>
+            </div>
+            <div>
+              <dt className="text-text-muted">Precio</dt>
+              <dd className="font-medium tabular-nums">
+                {formatStorePrice(product.priceMinor, product.currency)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-text-muted">Categoría</dt>
+              <dd>{categoryName}</dd>
+            </div>
+            <div className="sm:col-span-2">
+              <dt className="text-text-muted">Descripción</dt>
+              <dd className="text-text-muted">{product.description ?? "Sin descripción"}</dd>
+            </div>
+          </dl>
+        )}
       </PanelCard>
 
       <PanelCard>
@@ -446,88 +504,119 @@ export default function PanelProductEdit({ loaderData }: Route.ComponentProps) {
               La primera imagen es la portada del producto en el catálogo.
             </p>
           </div>
-          <fetcher.Form method="post">
-            <input type="hidden" name="intent" value="toggle-status" />
-            <input type="hidden" name="isActive" value={product.isActive ? "false" : "true"} />
-            <Button type="submit" variant="secondary" size="sm" loading={pending}>
-              {product.isActive ? "Ocultar en la tienda" : "Mostrar en la tienda"}
-            </Button>
-          </fetcher.Form>
+          {canEdit ? (
+            <fetcher.Form method="post">
+              <input type="hidden" name="intent" value="toggle-status" />
+              <input type="hidden" name="isActive" value={product.isActive ? "false" : "true"} />
+              <Button type="submit" variant="secondary" size="sm" loading={pending}>
+                {product.isActive ? "Ocultar en la tienda" : "Mostrar en la tienda"}
+              </Button>
+            </fetcher.Form>
+          ) : null}
         </div>
 
         {images.length === 0 ? (
           <div className="mt-3">
             <PanelEmpty
               title="Sin imágenes todavía"
-              description="Sube la primera: se normaliza a WebP full 1600 px y miniatura 600 px en tu navegador."
+              description={
+                canEdit
+                  ? "Sube la primera: se normaliza a WebP full 1600 px y miniatura 600 px en tu navegador."
+                  : "Este producto todavía no tiene imágenes cargadas."
+              }
             />
           </div>
         ) : (
           <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {images.map((image, index) => (
-              <ImageRow
-                key={image.id}
-                image={image}
-                index={index}
-                total={images.length}
-                pending={pending}
-              />
-            ))}
+            {images.map((image, index) =>
+              canEdit ? (
+                <ImageRow
+                  key={image.id}
+                  image={image}
+                  index={index}
+                  total={images.length}
+                  pending={pending}
+                />
+              ) : (
+                <li
+                  key={image.id}
+                  className="flex flex-col gap-2 rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border bg-surface p-2"
+                >
+                  <a href={image.fullUrl} target="_blank" rel="noreferrer" className="block">
+                    <img
+                      src={image.thumbUrl}
+                      alt={image.alt}
+                      width={image.width}
+                      height={image.height}
+                      className="aspect-square w-full rounded-[var(--radius-sm)] border border-border object-cover"
+                    />
+                  </a>
+                  <p className="truncate text-xs text-text-muted">
+                    {image.width}×{image.height} px · orden {image.sortOrder}
+                  </p>
+                  <p className="truncate text-xs text-text-muted">{image.alt}</p>
+                </li>
+              ),
+            )}
           </ul>
         )}
 
-        <div className="mt-4 border-t border-border pt-4">
-          <h3 className="text-sm font-semibold">Añadir imagen</h3>
-          {images.length >= PRODUCT_IMAGE_LIMIT ? (
-            <p className="mt-1 text-sm text-text-muted">
-              Este producto ya tiene el máximo de {PRODUCT_IMAGE_LIMIT} imágenes. Elimina una para
-              subir otra.
-            </p>
-          ) : (
-            <div className="mt-2">
-              <ProductImageUploader
-                productName={product.name}
-                currentCount={images.length}
-                maxImages={PRODUCT_IMAGE_LIMIT}
-              />
-            </div>
-          )}
-        </div>
+        {canEdit ? (
+          <div className="mt-4 border-t border-border pt-4">
+            <h3 className="text-sm font-semibold">Añadir imagen</h3>
+            {images.length >= PRODUCT_IMAGE_LIMIT ? (
+              <p className="mt-1 text-sm text-text-muted">
+                Este producto ya tiene el máximo de {PRODUCT_IMAGE_LIMIT} imágenes. Elimina una para
+                subir otra.
+              </p>
+            ) : (
+              <div className="mt-2">
+                <ProductImageUploader
+                  productName={product.name}
+                  currentCount={images.length}
+                  maxImages={PRODUCT_IMAGE_LIMIT}
+                />
+              </div>
+            )}
+          </div>
+        ) : null}
       </PanelCard>
 
-      <PanelCard className="border-danger/40">
-        <h2 className="font-heading text-base font-semibold text-danger">Eliminar producto</h2>
-        <p className="mt-1 text-sm text-text-muted">
-          Es un borrado lógico: el producto deja de mostrarse en la tienda. Las imágenes se
-          conservan hasta que elimines la tienda completa.
-        </p>
-        <details className="mt-3">
-          <summary className="inline-flex h-11 cursor-pointer list-none items-center rounded-[var(--radius-md)] border-[length:var(--border-width)] border-danger/50 bg-surface px-4 text-sm font-medium text-danger hover:bg-surface-2 sm:h-9">
-            Quiero eliminar este producto
-          </summary>
-          <Form method="post" className="mt-3 flex flex-col gap-2">
-            <input type="hidden" name="intent" value="delete-product" />
-            <label
-              htmlFor="delete-product-confirm"
-              className="flex cursor-pointer items-start gap-2 text-sm"
-            >
-              <Checkbox
-                id="delete-product-confirm"
-                name="confirm"
-                value="eliminar"
-                required
-                className="mt-0.5"
-              />
-              Confirmo que quiero eliminar “{product.name}” del catálogo.
-            </label>
-            <div>
-              <Button type="submit" variant="danger" size="sm" loading={pending}>
-                Eliminar producto
-              </Button>
-            </div>
-          </Form>
-        </details>
-      </PanelCard>
+      {canEdit ? (
+        <PanelCard className="border-danger/40">
+          <h2 className="font-heading text-base font-semibold text-danger">Eliminar producto</h2>
+          <p className="mt-1 text-sm text-text-muted">
+            Es un borrado lógico: el producto deja de mostrarse en la tienda. Las imágenes se
+            conservan hasta que elimines la tienda completa.
+          </p>
+          <details className="mt-3">
+            <summary className="inline-flex h-11 cursor-pointer list-none items-center rounded-[var(--radius-md)] border-[length:var(--border-width)] border-danger/50 bg-surface px-4 text-sm font-medium text-danger hover:bg-surface-2 sm:h-9">
+              Quiero eliminar este producto
+            </summary>
+            <Form method="post" className="mt-3 flex flex-col gap-2">
+              <input type="hidden" name="intent" value="delete-product" />
+              <label
+                htmlFor="delete-product-confirm"
+                className="flex cursor-pointer items-start gap-2 text-sm"
+              >
+                <Checkbox
+                  id="delete-product-confirm"
+                  name="confirm"
+                  value="eliminar"
+                  required
+                  className="mt-0.5"
+                />
+                Confirmo que quiero eliminar “{product.name}” del catálogo.
+              </label>
+              <div>
+                <Button type="submit" variant="danger" size="sm" loading={pending}>
+                  Eliminar producto
+                </Button>
+              </div>
+            </Form>
+          </details>
+        </PanelCard>
+      ) : null}
 
       {Object.keys(feedback.fieldErrors).length > 0 ? (
         <div className="sr-only">

@@ -5,7 +5,7 @@ import {
   reorderPanelCategories,
   updatePanelCategory,
 } from "@tucatalogo/api-client";
-import { documentUrl } from "@tucatalogo/shared";
+import { canWrite, documentUrl } from "@tucatalogo/shared";
 import { categoryCreateSchema, categoryUpdateSchema } from "@tucatalogo/types";
 import { Button, Input } from "@tucatalogo/ui";
 import { useEffect, useState } from "react";
@@ -27,8 +27,12 @@ import {
   type PanelActionData,
 } from "~/lib/panel";
 import { shouldResetNewCategoryForm, useMutationFeedback } from "~/lib/panel-feedback";
-import { panelActionFailure, requirePanelContext } from "~/lib/panel.server";
-import { throwApiFailure } from "~/lib/runtime.server";
+import {
+  handlePanelLoaderError,
+  panelActionFailure,
+  requirePanelContext,
+  requirePanelPermission,
+} from "~/lib/panel.server";
 
 function errorsFromZod(error: { issues: { path: PropertyKey[]; message: string }[] }) {
   const fieldErrors: Record<string, string> = {};
@@ -41,6 +45,7 @@ function errorsFromZod(error: { issues: { path: PropertyKey[]; message: string }
 
 export async function loader({ request }: Route.LoaderArgs) {
   const context = await requirePanelContext(request);
+  requirePanelPermission(context, "categories", "read");
   try {
     const categories = await listPanelCategories(context.runtime.api, {
       storeSlug: context.slug,
@@ -48,12 +53,13 @@ export async function loader({ request }: Route.LoaderArgs) {
       clientIp: request.headers.get("cf-connecting-ip") ?? undefined,
     });
     return {
+      role: context.role,
       siteId: context.siteId,
       items: categories.items,
       flash: panelFlashMessage(documentUrl(request).searchParams.get("ok")),
     };
   } catch (error) {
-    throwApiFailure(context.runtime, error, "panel.categories_failed");
+    handlePanelLoaderError(request, context, error, "panel.categories_failed");
   }
 }
 
@@ -68,6 +74,19 @@ export async function action({ request }: Route.ActionArgs) {
   const context = await requirePanelContext(request);
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
+  if (!canWrite(context.role, "categories")) {
+    return data(
+      {
+        ok: false as const,
+        intent,
+        code: "FORBIDDEN",
+        reason: "ROLE_FORBIDDEN",
+        status: 403,
+        fieldErrors: {},
+      },
+      { status: 403 },
+    );
+  }
   const apiContext = {
     storeSlug: context.slug,
     cookie: context.cookie,
@@ -184,6 +203,7 @@ export default function PanelCategories({ loaderData }: Route.ComponentProps) {
   const fieldErrors =
     actionData?.intent === "create" ? actionData.fieldErrors ?? {} : {};
   const totalProducts = loaderData.items.reduce((sum, category) => sum + category.productCount, 0);
+  const canEdit = canWrite(loaderData.role, "categories");
   const [newName, setNewName] = useState("");
   const [newSlug, setNewSlug] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
@@ -212,52 +232,54 @@ export default function PanelCategories({ loaderData }: Route.ComponentProps) {
 
       <PanelFlash message={loaderData.flash} />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-        <PanelCard>
-          <h2 className="font-heading text-base font-semibold">Nueva categoría</h2>
-          <fetcher.Form method="post" className="mt-3 flex flex-col gap-3" noValidate>
-            <input type="hidden" name="intent" value="create" />
-            <Field id="category-name" label="Nombre" error={fieldErrors.name} required>
-              <Input
-                id="category-name"
-                name="name"
-                value={newName}
-                onChange={(e) => setNewName(e.currentTarget.value)}
-                maxLength={80}
-                required
-                invalid={Boolean(fieldErrors.name)}
-                aria-describedby={fieldErrors.name ? "category-name-error" : undefined}
-              />
-            </Field>
-            <Field
-              id="category-slug"
-              label="Identificador"
-              error={fieldErrors.slug}
-              hint="Minúsculas, números y guiones. Se genera automáticamente del nombre."
-              required
-            >
-              <Input
+      <div className={canEdit ? "grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]" : "flex flex-col gap-3"}>
+        {canEdit ? (
+          <PanelCard>
+            <h2 className="font-heading text-base font-semibold">Nueva categoría</h2>
+            <fetcher.Form method="post" className="mt-3 flex flex-col gap-3" noValidate>
+              <input type="hidden" name="intent" value="create" />
+              <Field id="category-name" label="Nombre" error={fieldErrors.name} required>
+                <Input
+                  id="category-name"
+                  name="name"
+                  value={newName}
+                  onChange={(e) => setNewName(e.currentTarget.value)}
+                  maxLength={80}
+                  required
+                  invalid={Boolean(fieldErrors.name)}
+                  aria-describedby={fieldErrors.name ? "category-name-error" : undefined}
+                />
+              </Field>
+              <Field
                 id="category-slug"
-                name="slug"
-                value={effectiveNewSlug}
-                onChange={(e) => {
-                  setSlugTouched(true);
-                  setNewSlug(e.currentTarget.value.toLowerCase());
-                }}
-                maxLength={63}
+                label="Identificador"
+                error={fieldErrors.slug}
+                hint="Minúsculas, números y guiones. Se genera automáticamente del nombre."
                 required
-                invalid={Boolean(fieldErrors.slug)}
-                aria-describedby={fieldErrors.slug ? "category-slug-error" : "category-slug-hint"}
-                className="font-mono"
-              />
-            </Field>
-            <div>
-              <Button type="submit" loading={pending}>
-                Crear categoría
-              </Button>
-            </div>
-          </fetcher.Form>
-        </PanelCard>
+              >
+                <Input
+                  id="category-slug"
+                  name="slug"
+                  value={effectiveNewSlug}
+                  onChange={(e) => {
+                    setSlugTouched(true);
+                    setNewSlug(e.currentTarget.value.toLowerCase());
+                  }}
+                  maxLength={63}
+                  required
+                  invalid={Boolean(fieldErrors.slug)}
+                  aria-describedby={fieldErrors.slug ? "category-slug-error" : "category-slug-hint"}
+                  className="font-mono"
+                />
+              </Field>
+              <div>
+                <Button type="submit" loading={pending}>
+                  Crear categoría
+                </Button>
+              </div>
+            </fetcher.Form>
+          </PanelCard>
+        ) : null}
 
         <div className="flex flex-col gap-3">
           {loaderData.items.length === 0 ? (
@@ -286,102 +308,106 @@ export default function PanelCategories({ loaderData }: Route.ComponentProps) {
                           {category.productCount === 1 ? "producto" : "productos"}
                         </p>
                       </div>
-                      <div className="flex items-center gap-1">
-                        <fetcher.Form method="post">
-                          <input type="hidden" name="intent" value="reorder" />
-                          <input type="hidden" name="categoryId" value={category.id} />
-                          <input type="hidden" name="direction" value="up" />
-                          <Button
-                            type="submit"
-                            variant="ghost"
-                            size="icon"
-                            disabled={isFirst}
-                            loading={pending && !isFirst}
-                            aria-label={`Subir ${category.name}`}
-                          >
-                            ↑
-                          </Button>
-                        </fetcher.Form>
-                        <fetcher.Form method="post">
-                          <input type="hidden" name="intent" value="reorder" />
-                          <input type="hidden" name="categoryId" value={category.id} />
-                          <input type="hidden" name="direction" value="down" />
-                          <Button
-                            type="submit"
-                            variant="ghost"
-                            size="icon"
-                            disabled={isLast}
-                            loading={pending && !isLast}
-                            aria-label={`Bajar ${category.name}`}
-                          >
-                            ↓
-                          </Button>
-                        </fetcher.Form>
-                        <ConfirmDeleteDialog
-                          triggerLabel="Eliminar"
-                          title={`Eliminar “${category.name}”`}
-                          description={`Eliminar esta categoría deja ${category.productCount} productos sin categoría. No se borran productos.`}
-                          confirmLabel="Eliminar categoría"
-                          intent="delete"
-                          fields={{ categoryId: category.id }}
-                          disabled={pending}
-                          loading={pending}
-                          fetcher={fetcher}
-                        />
-                      </div>
+                      {canEdit ? (
+                        <div className="flex items-center gap-1">
+                          <fetcher.Form method="post">
+                            <input type="hidden" name="intent" value="reorder" />
+                            <input type="hidden" name="categoryId" value={category.id} />
+                            <input type="hidden" name="direction" value="up" />
+                            <Button
+                              type="submit"
+                              variant="ghost"
+                              size="icon"
+                              disabled={isFirst}
+                              loading={pending && !isFirst}
+                              aria-label={`Subir ${category.name}`}
+                            >
+                              ↑
+                            </Button>
+                          </fetcher.Form>
+                          <fetcher.Form method="post">
+                            <input type="hidden" name="intent" value="reorder" />
+                            <input type="hidden" name="categoryId" value={category.id} />
+                            <input type="hidden" name="direction" value="down" />
+                            <Button
+                              type="submit"
+                              variant="ghost"
+                              size="icon"
+                              disabled={isLast}
+                              loading={pending && !isLast}
+                              aria-label={`Bajar ${category.name}`}
+                            >
+                              ↓
+                            </Button>
+                          </fetcher.Form>
+                          <ConfirmDeleteDialog
+                            triggerLabel="Eliminar"
+                            title={`Eliminar “${category.name}”`}
+                            description={`Eliminar esta categoría deja ${category.productCount} productos sin categoría. No se borran productos.`}
+                            confirmLabel="Eliminar categoría"
+                            intent="delete"
+                            fields={{ categoryId: category.id }}
+                            disabled={pending}
+                            loading={pending}
+                            fetcher={fetcher}
+                          />
+                        </div>
+                      ) : null}
                     </div>
 
-                    <details className="mt-3">
-                      <summary className="cursor-pointer text-sm font-medium text-primary">
-                        Editar nombre o identificador
-                      </summary>
-                      <fetcher.Form method="post" className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-end">
-                        <input type="hidden" name="intent" value="update" />
-                        <input type="hidden" name="categoryId" value={category.id} />
-                        <Field
-                          id={`category-name-${category.id}`}
-                          label="Nombre"
-                          className="flex-1"
-                          error={editingErrors.name}
-                        >
-                          <Input
+                    {canEdit ? (
+                      <details className="mt-3">
+                        <summary className="cursor-pointer text-sm font-medium text-primary">
+                          Editar nombre o identificador
+                        </summary>
+                        <fetcher.Form method="post" className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-end">
+                          <input type="hidden" name="intent" value="update" />
+                          <input type="hidden" name="categoryId" value={category.id} />
+                          <Field
                             id={`category-name-${category.id}`}
-                            name="name"
-                            defaultValue={category.name}
-                            maxLength={80}
-                            required
-                            invalid={Boolean(editingErrors.name)}
-                            aria-describedby={
-                              editingErrors.name ? `category-name-${category.id}-error` : undefined
-                            }
-                          />
-                        </Field>
-                        <Field
-                          id={`category-slug-${category.id}`}
-                          label="Identificador"
-                          className="flex-1"
-                          error={editingErrors.slug}
-                        >
-                          <Input
+                            label="Nombre"
+                            className="flex-1"
+                            error={editingErrors.name}
+                          >
+                            <Input
+                              id={`category-name-${category.id}`}
+                              name="name"
+                              defaultValue={category.name}
+                              maxLength={80}
+                              required
+                              invalid={Boolean(editingErrors.name)}
+                              aria-describedby={
+                                editingErrors.name ? `category-name-${category.id}-error` : undefined
+                              }
+                            />
+                          </Field>
+                          <Field
                             id={`category-slug-${category.id}`}
-                            name="slug"
-                            defaultValue={category.slug}
-                            maxLength={63}
-                            required
-                            invalid={Boolean(editingErrors.slug)}
-                            aria-describedby={
-                              editingErrors.slug ? `category-slug-${category.id}-error` : undefined
-                            }
-                            className="font-mono"
-                          />
-                        </Field>
-                        <div>
-                          <Button type="submit" variant="secondary" size="sm" loading={pending}>
-                            Guardar
-                          </Button>
-                        </div>
-                      </fetcher.Form>
-                    </details>
+                            label="Identificador"
+                            className="flex-1"
+                            error={editingErrors.slug}
+                          >
+                            <Input
+                              id={`category-slug-${category.id}`}
+                              name="slug"
+                              defaultValue={category.slug}
+                              maxLength={63}
+                              required
+                              invalid={Boolean(editingErrors.slug)}
+                              aria-describedby={
+                                editingErrors.slug ? `category-slug-${category.id}-error` : undefined
+                              }
+                              className="font-mono"
+                            />
+                          </Field>
+                          <div>
+                            <Button type="submit" variant="secondary" size="sm" loading={pending}>
+                              Guardar
+                            </Button>
+                          </div>
+                        </fetcher.Form>
+                      </details>
+                    ) : null}
                   </PanelCard>
                 </li>
                 );

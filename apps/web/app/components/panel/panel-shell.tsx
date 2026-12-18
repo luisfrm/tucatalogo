@@ -1,4 +1,5 @@
-import type { PanelStore } from "@tucatalogo/types";
+import { canRead, canWrite, type PermissionModule } from "@tucatalogo/shared";
+import type { ColorMode, StoreRole } from "@tucatalogo/types";
 import {
   Button,
   Dialog,
@@ -15,9 +16,10 @@ import { useState, type ReactNode } from "react";
 import { Form, Link, NavLink } from "react-router";
 
 import { ColorModeToggle } from "~/components/color-mode-toggle";
+import { storeRoleLabel } from "~/lib/panel";
+import type { PanelStoreSummary } from "~/lib/panel.server";
 import { resolveSkeletonKind } from "~/lib/skeleton-routes";
 import { homeHref, panelHref } from "~/lib/urls";
-import type { ColorMode } from "@tucatalogo/types";
 
 import { PanelToaster } from "./panel-toaster";
 import { PanelAlert, StatusBadge } from "./panel-ui";
@@ -31,8 +33,9 @@ import { PanelAlert, StatusBadge } from "./panel-ui";
  * motivo y no se ofrece reactivar.
  */
 export interface PanelShellProps {
-  store: PanelStore;
+  store: PanelStoreSummary;
   user: { name: string; email: string };
+  role: StoreRole;
   mode: ColorMode;
   siteId: string | null;
   children: ReactNode;
@@ -44,8 +47,19 @@ const NAV_ITEMS = [
   { to: "categorias", label: "Categorías" },
   { to: "hero", label: "Hero" },
   { to: "enlaces", label: "Enlaces" },
+  { to: "miembros", label: "Miembros" },
   { to: "settings", label: "Ajustes" },
 ] as const;
+
+const NAV_ITEM_MODULE: Record<(typeof NAV_ITEMS)[number]["to"], PermissionModule> = {
+  "": "dashboard",
+  productos: "products",
+  categorias: "categories",
+  hero: "hero",
+  enlaces: "links",
+  miembros: "members",
+  settings: "settings",
+};
 
 function navLinkClasses({ isActive }: { isActive: boolean }): string {
   return cn(
@@ -58,15 +72,18 @@ function navLinkClasses({ isActive }: { isActive: boolean }): string {
 }
 
 function NavList({
+  role,
   siteId,
   onNavigate,
 }: {
+  role: StoreRole;
   siteId: string | null;
   onNavigate?: () => void;
 }) {
+  const visibleItems = NAV_ITEMS.filter((item) => canRead(role, NAV_ITEM_MODULE[item.to]));
   return (
     <ul className="flex flex-col gap-0.5">
-      {NAV_ITEMS.map((item) => (
+      {visibleItems.map((item) => (
         <li key={item.to}>
           <NavLink
             to={panelHref(item.to, { siteId })}
@@ -119,11 +136,13 @@ function SidebarSessionActions({
   );
 }
 
-export function PanelShell({ store, user, mode, siteId, children }: PanelShellProps) {
+export function PanelShell({ store, user, role, mode, siteId, children }: PanelShellProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const suspended = store.status === "suspended";
   const suspendedByAdmin = suspended && store.suspendedBy === "admin";
   const suspendedByOwner = suspended && store.suspendedBy === "owner";
+  const canManageStatus = canWrite(role, "store_status");
+  const canViewSettings = canRead(role, "settings");
   const { showPending } = useNavigationPendingView();
 
   return (
@@ -186,7 +205,7 @@ export function PanelShell({ store, user, mode, siteId, children }: PanelShellPr
                   <DialogDescription>Navegación del panel de administración</DialogDescription>
                 </DialogHeader>
                 <div className="mt-2">
-                  <NavList siteId={siteId} onNavigate={() => setMenuOpen(false)} />
+                  <NavList role={role} siteId={siteId} onNavigate={() => setMenuOpen(false)} />
                   <div className="mt-3 border-t border-border pt-3">
                     <SidebarSessionActions
                       siteId={siteId}
@@ -199,7 +218,7 @@ export function PanelShell({ store, user, mode, siteId, children }: PanelShellPr
           </div>
 
           <div className="hidden px-3 pb-5 lg:block">
-            <NavList siteId={siteId} />
+            <NavList role={role} siteId={siteId} />
             <div className="mt-4 border-t border-border pt-4">
               <SidebarSessionActions siteId={siteId} />
             </div>
@@ -225,6 +244,7 @@ export function PanelShell({ store, user, mode, siteId, children }: PanelShellPr
                       ? "Suspendida"
                       : "Pendiente"}
                 </StatusBadge>
+                <StatusBadge tone="neutral">{storeRoleLabel(role)}</StatusBadge>
                 <span className="hidden truncate text-xs text-text-muted sm:inline">{user.email}</span>
               </div>
 
@@ -249,7 +269,7 @@ export function PanelShell({ store, user, mode, siteId, children }: PanelShellPr
                       : "Tu tienda está suspendida"
                   }
                   action={
-                    suspendedByOwner ? (
+                    suspendedByOwner && canManageStatus ? (
                       <Button asChild variant="secondary" size="sm">
                         <Link to={panelHref("settings", { siteId })}>Reactivar</Link>
                       </Button>
@@ -267,8 +287,9 @@ export function PanelShell({ store, user, mode, siteId, children }: PanelShellPr
                     </>
                   ) : (
                     <p>
-                      El catálogo público responde 404. Reactívala desde Ajustes cuando quieras
-                      volver a publicar.
+                      {canManageStatus
+                        ? "El catálogo público responde 404. Reactívala desde Ajustes cuando quieras volver a publicar."
+                        : "El catálogo público responde 404 mientras la tienda permanezca suspendida."}
                     </p>
                   )}
                 </PanelAlert>
@@ -276,7 +297,11 @@ export function PanelShell({ store, user, mode, siteId, children }: PanelShellPr
 
               {store.status === "pending" ? (
                 <PanelAlert tone="warning" title="Tienda pendiente">
-                  <p>La tienda aún no está publicada. Revisa los datos en Ajustes.</p>
+                  <p>
+                    {canViewSettings
+                      ? "La tienda aún no está publicada. Revisa los datos en Ajustes."
+                      : "La tienda aún no está publicada."}
+                  </p>
                 </PanelAlert>
               ) : null}
 

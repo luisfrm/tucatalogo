@@ -3,6 +3,7 @@ import {
   listPanelCategories,
   uploadPanelProductImage,
 } from "@tucatalogo/api-client";
+import { canWrite } from "@tucatalogo/shared";
 import { productCreateSchema, productImageFormSchema } from "@tucatalogo/types";
 import { Button } from "@tucatalogo/ui";
 import { Link, data, useActionData } from "react-router";
@@ -19,14 +20,20 @@ import {
   type PanelActionData,
 } from "~/lib/panel";
 import {
+  handlePanelLoaderError,
   panelActionFailure,
   requirePanelContext,
+  requirePanelPermission,
 } from "~/lib/panel.server";
-import { throwApiFailure } from "~/lib/runtime.server";
+import { fail } from "~/lib/runtime.server";
 import { panelHref } from "~/lib/urls";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const context = await requirePanelContext(request);
+  requirePanelPermission(context, "products", "write");
+  if (!context.panelStore) {
+    fail(context.runtime.requestId, 500, "No pudimos cargar la tienda.", "panel.product_new_missing_store");
+  }
   const apiContext = {
     storeSlug: context.slug,
     cookie: context.cookie,
@@ -37,11 +44,11 @@ export async function loader({ request }: Route.LoaderArgs) {
     const categories = await listPanelCategories(context.runtime.api, apiContext);
     return {
       siteId: context.siteId,
-      currency: context.store.currency,
+      currency: context.panelStore.currency,
       categories: categories.items,
     };
   } catch (error) {
-    throwApiFailure(context.runtime, error, "panel.product_new_categories_failed");
+    handlePanelLoaderError(request, context, error, "panel.product_new_categories_failed");
   }
 }
 
@@ -119,6 +126,22 @@ function parseProductImages(form: FormData): ParsedProductImages {
 
 export async function action({ request }: Route.ActionArgs) {
   const context = await requirePanelContext(request);
+  if (!canWrite(context.role, "products")) {
+    return data(
+      {
+        ok: false as const,
+        intent: "product-create",
+        code: "FORBIDDEN",
+        reason: "ROLE_FORBIDDEN",
+        status: 403,
+        fieldErrors: {},
+      },
+      { status: 403 },
+    );
+  }
+  if (!context.panelStore) {
+    fail(context.runtime.requestId, 500, "No pudimos cargar la tienda.", "panel.product_new_missing_store");
+  }
   const form = await request.formData();
   const apiContext = {
     storeSlug: context.slug,
@@ -145,7 +168,7 @@ export async function action({ request }: Route.ActionArgs) {
     return data(mapped, { status: mapped.status ?? 400 });
   };
 
-  const price = parsePriceToMinor(priceText, context.store.currency);
+  const price = parsePriceToMinor(priceText, context.panelStore.currency);
   if (!price.ok) return validationFailure("VALIDATION_ERROR", { priceMinor: price.error });
 
   const parsed = productCreateSchema.safeParse({

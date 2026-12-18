@@ -52,6 +52,7 @@ function renderPanelShell(): string {
         element: createElement(PanelShell, {
           store: panelStore,
           user: { name: "Dueña", email: "owner@example.com" },
+          role: "owner",
           mode: "light",
           siteId: null,
           children: createElement("p", { "data-panel-content": "true" }, "Panel"),

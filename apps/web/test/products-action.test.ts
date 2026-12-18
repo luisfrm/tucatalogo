@@ -74,7 +74,14 @@ function actionData(result: unknown): Record<string, unknown> | undefined {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.readStoreSession.mockResolvedValue({ data: { storeId: "store-1" } });
+  mocks.readStoreSession.mockResolvedValue({
+    data: {
+      user: { id: "u-1", name: "Dueña", email: "owner@example.test" },
+      store: { id: "store-1", slug: "luna", name: "Luna", status: "active" },
+      role: "owner",
+      expiresAt: "2026-12-31T00:00:00.000Z",
+    },
+  });
   mocks.getPanelStore.mockResolvedValue({ currency: "USD" });
   mocks.setPanelProductStatus.mockResolvedValue({});
   mocks.deletePanelProduct.mockResolvedValue(undefined);

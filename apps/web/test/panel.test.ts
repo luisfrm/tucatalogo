@@ -2,14 +2,18 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildWhatsappPreview,
+  formatInvitationExpiry,
   formatMinorForInput,
+  isValidInvitationTokenFormat,
   moveItem,
   panelFlashMessage,
   parsePriceToMinor,
+  readInvitationToken,
   readPanelProductsQuery,
   readResetToken,
   safePanelRedirect,
   slugifyCatalogName,
+  storeRoleLabel,
   withFlash,
   whatsappTemplateUsesPlaceholders,
 } from "../app/lib/panel";
@@ -185,5 +189,36 @@ describe("reordenamiento", () => {
     expect(moveItem(["a", "b"], "a", "up")).toBeNull();
     expect(moveItem(["a", "b"], "b", "down")).toBeNull();
     expect(moveItem(["a", "b"], "z", "up")).toBeNull();
+  });
+});
+
+describe("helpers de roles e invitaciones del panel", () => {
+  it("traduce roles de tienda al español", () => {
+    expect(storeRoleLabel("owner")).toBe("Dueño");
+    expect(storeRoleLabel("editor")).toBe("Editor");
+    expect(storeRoleLabel("reader")).toBe("Lector");
+  });
+
+  it("valida y lee tokens de invitación sin aceptar vacíos ni malformados", () => {
+    expect(isValidInvitationTokenFormat("abc-123_XYZ")).toBe(true);
+    expect(isValidInvitationTokenFormat("")).toBe(false);
+    expect(isValidInvitationTokenFormat("   ")).toBe(false);
+    expect(isValidInvitationTokenFormat("a b")).toBe(false);
+    expect(isValidInvitationTokenFormat("a".repeat(257))).toBe(false);
+
+    expect(
+      readInvitationToken(new URL("https://luna.localhost/panel-admin/invitacion?token=tok_123")),
+    ).toBe("tok_123");
+    expect(
+      readInvitationToken(new URL("https://luna.localhost/panel-admin/invitacion?token=%20%20")),
+    ).toBeNull();
+    expect(
+      readInvitationToken(new URL("https://luna.localhost/panel-admin/invitacion?token=bad%20tok")),
+    ).toBeNull();
+  });
+
+  it("formatea la expiración de invitación en español UTC", () => {
+    expect(formatInvitationExpiry("2026-12-20T15:30:00.000Z")).toContain("UTC");
+    expect(formatInvitationExpiry("not-a-date")).toBe("not-a-date");
   });
 });

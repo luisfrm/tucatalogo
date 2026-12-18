@@ -18,6 +18,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   return {
     siteId: context.siteId,
     store: context.store,
+    role: context.role,
     user: { name: context.session.user.name, email: context.session.user.email },
   };
 }
@@ -39,6 +40,7 @@ export default function PanelAppLayout({ loaderData }: Route.ComponentProps) {
     <PanelShell
       store={loaderData.store}
       user={loaderData.user}
+      role={loaderData.role}
       mode={root?.mode ?? "light"}
       siteId={loaderData.siteId}
     >

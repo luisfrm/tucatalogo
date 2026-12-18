@@ -59,6 +59,7 @@ const links = [
 ];
 
 function render(loaderData: {
+  role?: "owner" | "editor" | "reader";
   siteId: string | null;
   items: { id: string; label: string; url: string; sortOrder: number }[];
   limit: number;
@@ -67,7 +68,7 @@ function render(loaderData: {
 }) {
   return renderToStaticMarkup(
     createElement(PanelLinks as never, {
-      loaderData: { whatsappNumber: null, ...loaderData },
+      loaderData: { role: "owner", whatsappNumber: null, ...loaderData },
     } as never),
   );
 }
