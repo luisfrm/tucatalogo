@@ -414,8 +414,9 @@ describe("POST /auth/store/signup", () => {
     expect(first.response.status).toBe(201);
 
     // Carrera real: el intent se crea con un email libre y, antes del POST
-    // final, otra petición registra esa cuenta/slug. El API revalida y gana la
-    // constraint, no la comprobación previa.
+    // final, otra petición registra esa cuenta/slug. El API revalida con las
+    // comprobaciones de aplicación vigentes (para el email, isStoreEmailTaken
+    // mantiene la unicidad global hasta #130) y responde 409.
     const email = uniqueEmail("carrera");
     const slug = uniqueSlug("carrera");
     expect((await requestOtp(email, slug)).status).toBe(202);
