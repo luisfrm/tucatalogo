@@ -1138,6 +1138,13 @@ describe("invitation email uses store theme colors", () => {
       expect(JSON.stringify(inviteBody)).not.toContain("no-existe");
       expect(JSON.stringify(inviteBody)).not.toContain(newEmail);
 
+      const beforeResend = await testEnv.DB.prepare(
+        "SELECT token_hash, expires_at, status FROM store_invitations WHERE id = ?",
+      )
+        .bind(invitation.id)
+        .first<{ token_hash: string; expires_at: number; status: string }>();
+      expect(beforeResend).toBeTruthy();
+
       const resendRes = await panelRequest(
         owner,
         "POST",
@@ -1150,6 +1157,13 @@ describe("invitation email uses store theme colors", () => {
       expect(resendBody.error.code).toBe("INTERNAL");
       expect(resendBody.error.requestId).toBeTruthy();
       expect(JSON.stringify(resendBody)).not.toContain(existingEmail);
+
+      const afterResend = await testEnv.DB.prepare(
+        "SELECT token_hash, expires_at, status FROM store_invitations WHERE id = ?",
+      )
+        .bind(invitation.id)
+        .first<{ token_hash: string; expires_at: number; status: string }>();
+      expect(afterResend).toEqual(beforeResend);
 
       expect(emailOutbox).toHaveLength(outboxBefore);
       const created = await testEnv.DB.prepare(
