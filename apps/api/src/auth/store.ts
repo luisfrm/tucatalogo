@@ -57,6 +57,21 @@ export function createStoreAuth(env: Env) {
         verification: storeVerifications,
       },
     }),
+    // `store_users.store_id` es NOT NULL (E05, issue #128) y lo escribe el
+    // repositorio del registro/invitaciones, no Better Auth. Se declara como
+    // campo adicional oculto para que la validación de esquema de Better Auth
+    // reconozca la columna y no rechace cada petición por un falso mismatch.
+    user: {
+      additionalFields: {
+        storeId: {
+          type: "string",
+          required: false,
+          input: false,
+          returned: false,
+          fieldName: "storeId",
+        },
+      },
+    },
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 8,

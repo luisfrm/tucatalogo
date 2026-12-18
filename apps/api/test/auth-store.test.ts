@@ -414,17 +414,18 @@ describe("POST /auth/store/signup", () => {
     expect(first.response.status).toBe(201);
 
     // Carrera real: el intent se crea con un email libre y, antes del POST
-    // final, otra petición registra esa cuenta/slug. El API revalida y gana la
-    // constraint, no la comprobación previa.
+    // final, otra petición registra esa cuenta/slug. El API revalida con las
+    // comprobaciones de aplicación vigentes (para el email, isStoreEmailTaken
+    // mantiene la unicidad global hasta #130) y responde 409.
     const email = uniqueEmail("carrera");
     const slug = uniqueSlug("carrera");
     expect((await requestOtp(email, slug)).status).toBe(202);
     const code = extractOtp(findLastEmailTo(email)!.text);
 
     await testEnv.DB.prepare(
-      "INSERT INTO store_users (id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, 1, 'Otro', ?, ?)",
+      "INSERT INTO store_users (id, store_id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, ?, 1, 'Otro', ?, ?)",
     )
-      .bind(crypto.randomUUID(), email, Date.now(), Date.now())
+      .bind(crypto.randomUUID(), crypto.randomUUID(), email, Date.now(), Date.now())
       .run();
 
     const duplicatedEmail = await postJson(
@@ -453,14 +454,15 @@ describe("POST /auth/store/signup", () => {
     const code2 = extractOtp(findLastEmailTo(email2)!.text);
 
     const ownerId = crypto.randomUUID();
+    const storeId = crypto.randomUUID();
     const now = Date.now();
     await testEnv.DB.batch([
       testEnv.DB.prepare(
-        "INSERT INTO store_users (id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, 1, 'Otro', ?, ?)",
-      ).bind(ownerId, uniqueEmail("otro"), now, now),
+        "INSERT INTO store_users (id, store_id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, ?, 1, 'Otro', ?, ?)",
+      ).bind(ownerId, storeId, uniqueEmail("otro"), now, now),
       testEnv.DB.prepare(
         "INSERT INTO store (id, owner_id, slug, name, status, theme_id, primary_color, color_mode_default, currency, plan, created_at, updated_at) VALUES (?, ?, ?, 'Otra', 'active', 'rose', '#C09299', 'light', 'USD', 'free', ?, ?)",
-      ).bind(crypto.randomUUID(), ownerId, slug2, now, now),
+      ).bind(storeId, ownerId, slug2, now, now),
     ]);
 
     const duplicatedSlug = await postJson(
@@ -850,8 +852,8 @@ describe("membresía por tienda en auth-store (#84)", () => {
 
       await testEnv.DB.batch([
         testEnv.DB.prepare(
-          "INSERT INTO store_users (id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, 1, ?, ?, ?)",
-        ).bind(userId, memberEmail, `Member ${role}`, now, now),
+          "INSERT INTO store_users (id, store_id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?)",
+        ).bind(userId, storeBody.store.id, memberEmail, `Member ${role}`, now, now),
         testEnv.DB.prepare(
           "INSERT INTO store_accounts (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
         ).bind(crypto.randomUUID(), userId, userId, passwordHash, now, now),
@@ -920,8 +922,8 @@ describe("membresía por tienda en auth-store (#84)", () => {
     const now = Date.now();
     await testEnv.DB.batch([
       testEnv.DB.prepare(
-        "INSERT INTO store_users (id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, 1, 'Ex', ?, ?)",
-      ).bind(userId, email, now, now),
+        "INSERT INTO store_users (id, store_id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, ?, 1, 'Ex', ?, ?)",
+      ).bind(userId, crypto.randomUUID(), email, now, now),
       testEnv.DB.prepare(
         "INSERT INTO store_accounts (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
       ).bind(crypto.randomUUID(), userId, userId, await hashPassword(PASSWORD), now, now),
@@ -965,8 +967,8 @@ describe("membresía por tienda en auth-store (#84)", () => {
     const now = Date.now();
     await testEnv.DB.batch([
       testEnv.DB.prepare(
-        "INSERT INTO store_users (id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, 1, 'Impostor', ?, ?)",
-      ).bind(impostorId, impostorEmail, now, now),
+        "INSERT INTO store_users (id, store_id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, ?, 1, 'Impostor', ?, ?)",
+      ).bind(impostorId, storeBody.store.id, impostorEmail, now, now),
       testEnv.DB.prepare(
         "INSERT INTO store_accounts (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
       ).bind(crypto.randomUUID(), impostorId, impostorId, await hashPassword(PASSWORD), now, now),
@@ -997,8 +999,8 @@ describe("membresía por tienda en auth-store (#84)", () => {
     const now = Date.now();
     await testEnv.DB.batch([
       testEnv.DB.prepare(
-        "INSERT INTO store_users (id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, 1, 'Editor', ?, ?)",
-      ).bind(editorId, editorEmail, now, now),
+        "INSERT INTO store_users (id, store_id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, ?, 1, 'Editor', ?, ?)",
+      ).bind(editorId, storeBody.store.id, editorEmail, now, now),
       testEnv.DB.prepare(
         "INSERT INTO store_accounts (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
       ).bind(crypto.randomUUID(), editorId, editorId, await hashPassword(PASSWORD), now, now),

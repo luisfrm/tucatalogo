@@ -702,8 +702,8 @@ describe("Public invitation preview & accept (/auth/store/invitations/*)", () =>
     const now = Date.now();
     await testEnv.DB.batch([
       testEnv.DB.prepare(
-        "INSERT INTO store_users (id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, 1, 'Otro', ?, ?)",
-      ).bind(raceUserId, raceEmail, now, now),
+        "INSERT INTO store_users (id, store_id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, ?, 1, 'Otro', ?, ?)",
+      ).bind(raceUserId, storeB.storeId, raceEmail, now, now),
       testEnv.DB.prepare(
         "INSERT INTO store_members (id, store_id, user_id, role, created_at, updated_at) VALUES (?, ?, ?, 'editor', ?, ?)",
       ).bind(crypto.randomUUID(), storeB.storeId, raceUserId, now, now),
@@ -733,8 +733,8 @@ describe("Public invitation preview & accept (/auth/store/invitations/*)", () =>
     const selfRaceUserId = crypto.randomUUID();
     await testEnv.DB.batch([
       testEnv.DB.prepare(
-        "INSERT INTO store_users (id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, 1, 'YaMiembro', ?, ?)",
-      ).bind(selfRaceUserId, selfRaceEmail, now, now),
+        "INSERT INTO store_users (id, store_id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, ?, 1, 'YaMiembro', ?, ?)",
+      ).bind(selfRaceUserId, storeA.storeId, selfRaceEmail, now, now),
       testEnv.DB.prepare(
         "INSERT INTO store_members (id, store_id, user_id, role, created_at, updated_at) VALUES (?, ?, ?, 'reader', ?, ?)",
       ).bind(crypto.randomUUID(), storeA.storeId, selfRaceUserId, now, now),

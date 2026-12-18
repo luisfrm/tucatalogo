@@ -108,8 +108,8 @@ export async function createStoreMember(
 
   await testEnv.DB.batch([
     testEnv.DB.prepare(
-      "INSERT INTO store_users (id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, 1, ?, ?, ?)",
-    ).bind(userId, email, name, now, now),
+      "INSERT INTO store_users (id, store_id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?)",
+    ).bind(userId, store.storeId, email, name, now, now),
     testEnv.DB.prepare(
       "INSERT INTO store_accounts (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
     ).bind(accountId, userId, userId, passwordHash, now, now),

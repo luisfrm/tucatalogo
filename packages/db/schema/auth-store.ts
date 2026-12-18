@@ -10,22 +10,42 @@ import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqli
  * `store_users` y en `admin_users` porque son identidades distintas.
  */
 
-export const storeUsers = sqliteTable("store_users", {
-  id: text("id").primaryKey(),
-  /** Único; normalizado a minúsculas por Better Auth / el service. */
-  email: text("email").notNull().unique(),
-  emailVerified: integer("email_verified", { mode: "boolean" })
-    .notNull()
-    .$defaultFn(() => false),
-  name: text("name").notNull(),
-  image: text("image"),
-  createdAt: integer("created_at", { mode: "timestamp_ms" })
-    .notNull()
-    .$defaultFn(() => new Date()),
-  updatedAt: integer("updated_at", { mode: "timestamp_ms" })
-    .notNull()
-    .$defaultFn(() => new Date()),
-});
+/**
+ * Cuenta de tienda (E05, issue #128): una fila pertenece siempre a una sola
+ * tienda (`store_id` NOT NULL) y el mismo email puede existir en varias
+ * tiendas con contraseñas y sesiones propias, así que el email es único
+ * **por tienda** (`UNIQUE(store_id, email)`), no global.
+ *
+ * `store_id` no declara FK a `store.id` por el ciclo con
+ * `store.owner_id -> store_users.id`: `createStoreWithOwner` inserta el usuario
+ * antes que la tienda en el mismo batch y una FK lo impediría. La coherencia
+ * tienda/usuario la sostienen `store_members.store_id -> store.id` y el service.
+ */
+export const storeUsers = sqliteTable(
+  "store_users",
+  {
+    id: text("id").primaryKey(),
+    /** Tienda dueña de la cuenta; sin FK por el ciclo con `store.owner_id`. */
+    storeId: text("store_id").notNull(),
+    /** Único por tienda; normalizado a minúsculas por Better Auth / el service. */
+    email: text("email").notNull(),
+    emailVerified: integer("email_verified", { mode: "boolean" })
+      .notNull()
+      .$defaultFn(() => false),
+    name: text("name").notNull(),
+    image: text("image"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex("store_users_store_email_uq").on(table.storeId, table.email),
+    index("store_users_store_id_idx").on(table.storeId),
+  ],
+);
 
 export const storeSessions = sqliteTable(
   "store_sessions",

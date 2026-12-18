@@ -163,9 +163,11 @@ export interface CreateStoreWithOwnerInput {
 
 /**
  * Escritura atómica del registro final. Las constraints únicas
- * (`store_users.email`, `store.slug`, `store.owner_id`) son la última palabra:
- * si otro registro ganó la carrera, D1 aborta el batch completo y el service
- * traduce el fallo a 409.
+ * (`store.slug`, `store.owner_id`) son la última palabra en la carrera de
+ * registro: si otro registro ganó la carrera, D1 aborta el batch completo y el
+ * service traduce el fallo a 409. `store_users(store_id, email)` protege
+ * duplicados dentro de una misma tienda; la unicidad global de email en el
+ * registro depende de `isStoreEmailTaken` hasta que #130 retire ese bloqueo.
  */
 export async function createStoreWithOwner(
   db: Database,
@@ -182,6 +184,7 @@ export async function createStoreWithOwner(
       .where(and(eq(signupIntents.id, input.intentId), isNull(signupIntents.consumedAt))),
     db.insert(storeUsers).values({
       id: user.id,
+      storeId: store.id,
       email: user.email,
       name: user.name,
       emailVerified: user.emailVerified,
