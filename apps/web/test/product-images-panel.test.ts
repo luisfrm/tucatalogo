@@ -234,7 +234,10 @@ describe("ProductImageUploader — dropzone de subida directa", () => {
 
   it("sube en cola secuencial con alt calculado por posición, sin fetch manual", () => {
     expect(uploadersSource).toContain("planProductImageQueue");
-    expect(uploadersSource).toContain("productImageAlt(");
+    expect(uploadersSource).toContain(
+      "productImageAlt(productName, nextUploadPosition(batch.start, batch.uploaded))",
+    );
+    expect(uploadersSource).not.toMatch(/productImageAlt\([^)]*batch\.index/);
     expect(uploadersSource).toContain('isCreateSuccess(fetcher.data, "upload-image")');
     expect(uploadersSource).toContain('encType: "multipart/form-data"');
     expect(uploadersSource).toContain("Optimizando…");

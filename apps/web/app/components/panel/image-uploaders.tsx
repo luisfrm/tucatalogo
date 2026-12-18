@@ -15,7 +15,11 @@ import {
   type PanelActionData,
 } from "~/lib/panel-feedback";
 import { isCreateSuccess } from "~/lib/panel-form-reset";
-import { planProductImageQueue, productImageAlt } from "~/lib/product-images";
+import {
+  nextUploadPosition,
+  planProductImageQueue,
+  productImageAlt,
+} from "~/lib/product-images";
 
 import { ImageDropzone } from "./image-dropzone";
 import { Field, FormError, PanelAlert } from "./panel-ui";
@@ -98,7 +102,7 @@ export function ProductImageUploader({
       const form = new FormData();
       form.set("intent", "upload-image");
       // Posición que ocupará: las que había al empezar + las ya subidas + 1.
-      form.set("alt", productImageAlt(productName, batch.start + batch.uploaded + 1));
+      form.set("alt", productImageAlt(productName, nextUploadPosition(batch.start, batch.uploaded)));
       form.set("width", String(full.width));
       form.set("height", String(full.height));
       form.set("full", new File([full.blob], "full.webp", { type: "image/webp" }));

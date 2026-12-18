@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { IMAGE_INPUT_MAX_BYTES } from "../app/lib/image-normalize";
 import {
   PRODUCT_IMAGE_ALT_MAX,
+  nextUploadPosition,
   planProductImageQueue,
   productImageAlt,
 } from "../app/lib/product-images";
@@ -40,6 +41,31 @@ describe("productImageAlt (alt calculado por posición)", () => {
     for (const name of ["Pantalón", "", "x".repeat(300)]) {
       expect(productImageFormSchema.safeParse({ alt: productImageAlt(name, 1) }).success).toBe(true);
     }
+  });
+});
+
+describe("nextUploadPosition (posición del siguiente archivo de la cola)", () => {
+  it("sin imágenes previas: 1.º archivo → 1, 2.º → 2", () => {
+    expect(nextUploadPosition(0, 0)).toBe(1);
+    expect(nextUploadPosition(0, 1)).toBe(2);
+  });
+
+  it("con 3 existentes: 1.º archivo → 4, 2.º → 5", () => {
+    expect(nextUploadPosition(3, 0)).toBe(4);
+    expect(nextUploadPosition(3, 1)).toBe(5);
+  });
+
+  it("solo cuentan las subidas con éxito: un archivo descartado no deja hueco", () => {
+    // 3 existentes, el 1.º falló al normalizar (uploaded sigue en 0): el 2.º ocupa la 4.
+    expect(nextUploadPosition(3, 0)).toBe(4);
+    // Último cupo del tope de 8.
+    expect(nextUploadPosition(6, 1)).toBe(8);
+  });
+
+  it("combinado con productImageAlt da el alt de la posición que ocupará", () => {
+    expect(productImageAlt("Pantalón animal print", nextUploadPosition(3, 1))).toBe(
+      "Pantalón animal print 5",
+    );
   });
 });
 

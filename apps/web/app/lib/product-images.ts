@@ -17,6 +17,15 @@ export function productImageAlt(productName: string, position: number): string {
   return `${base.slice(0, room).trimEnd()}${suffix}`;
 }
 
+/**
+ * Posición (1-based) que ocupará el siguiente archivo de la cola: las imágenes
+ * que había al empezar el lote + las subidas con éxito del lote + 1. Un
+ * archivo descartado (p. ej. falla al normalizar) no consume posición.
+ */
+export function nextUploadPosition(startCount: number, uploaded: number): number {
+  return startCount + uploaded + 1;
+}
+
 export interface ProductImageQueuePlan {
   /** Archivos válidos que caben, en el orden elegido. */
   files: File[];
