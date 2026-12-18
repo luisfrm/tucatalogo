@@ -279,7 +279,81 @@ describe("action de /panel-admin/productos/:id con Request .data", () => {
     expect(missing.data).toMatchObject({ ok: false, code: "IMAGE_MISSING" });
   });
 
-  it("delete-image, update-image y reorder-images devuelven ok sin redirect", async () => {
+  it("upload-image reenvía al API el alt calculado que manda el panel", async () => {
+    const form = new FormData();
+    form.set("intent", "upload-image");
+    form.set("alt", "Pantalón animal print 3");
+    form.set("width", "1600");
+    form.set("height", "1200");
+    form.set("full", new File([Uint8Array.from([1, 2, 3])], "full.webp", { type: "image/webp" }));
+    form.set("thumb", new File([Uint8Array.from([4, 5])], "thumb.webp", { type: "image/webp" }));
+    await action({
+      request: actionRequest(DATA_URL, { method: "POST", body: form }),
+      params: { id: "prod-1" },
+      context: {},
+    } as never);
+
+    const [, , productId, upload] = mocks.uploadPanelProductImage.mock.calls[0] as [
+      unknown,
+      unknown,
+      string,
+      FormData,
+    ];
+    expect(productId).toBe("prod-1");
+    expect(upload.get("alt")).toBe("Pantalón animal print 3");
+    expect(upload.get("width")).toBe("1600");
+    expect(upload.get("height")).toBe("1200");
+  });
+
+  it("upload-image con alt vacío falla en 400 (contrato intacto), nunca 500 ni llama al API", async () => {
+    const form = new FormData();
+    form.set("intent", "upload-image");
+    form.set("alt", "");
+    form.set("full", new File([Uint8Array.from([1, 2, 3])], "full.webp", { type: "image/webp" }));
+    form.set("thumb", new File([Uint8Array.from([4, 5])], "thumb.webp", { type: "image/webp" }));
+    const result = actionResult(
+      await action({
+        request: actionRequest(DATA_URL, { method: "POST", body: form }),
+        params: { id: "prod-1" },
+        context: {},
+      } as never),
+    );
+    expect(mocks.uploadPanelProductImage).not.toHaveBeenCalled();
+    expect(result.status).toBe(400);
+    expect(result.data).toMatchObject({ ok: false, intent: "upload-image", code: "VALIDATION_ERROR" });
+  });
+
+  it("update-image ya no existe en la web: responde UNKNOWN_INTENT sin llamar al API", async () => {
+    const result = actionResult(
+      await action({
+        request: formRequest(DATA_URL, {
+          intent: "update-image",
+          imageId: "img-1",
+          alt: "Nuevo texto",
+        }),
+        params: { id: "prod-1" },
+        context: {},
+      } as never),
+    );
+    expect(mocks.updatePanelProductImage).not.toHaveBeenCalled();
+    expect(result.status).toBe(400);
+    expect(result.data).toMatchObject({ ok: false, code: "UNKNOWN_INTENT" });
+  });
+
+  it("delete-image sin confirm no borra (CONFIRM_REQUIRED)", async () => {
+    const result = actionResult(
+      await action({
+        request: formRequest(DATA_URL, { intent: "delete-image", imageId: "img-1" }),
+        params: { id: "prod-1" },
+        context: {},
+      } as never),
+    );
+    expect(mocks.deletePanelProductImage).not.toHaveBeenCalled();
+    expect(result.status).toBe(400);
+    expect(result.data).toMatchObject({ ok: false, code: "CONFIRM_REQUIRED" });
+  });
+
+  it("delete-image y reorder-images devuelven ok sin redirect", async () => {
     const deleted = actionResult(
       await action({
         request: formRequest(DATA_URL, {
@@ -291,20 +365,13 @@ describe("action de /panel-admin/productos/:id con Request .data", () => {
         context: {},
       } as never),
     );
-    expect(deleted.data).toMatchObject({ ok: true, intent: "delete-image", code: "image-deleted" });
-
-    const updated = actionResult(
-      await action({
-        request: formRequest(DATA_URL, {
-          intent: "update-image",
-          imageId: "img-1",
-          alt: "Nuevo texto",
-        }),
-        params: { id: "prod-1" },
-        context: {},
-      } as never),
+    expect(mocks.deletePanelProductImage).toHaveBeenCalledWith(
+      runtime.api,
+      { storeSlug: "luna", cookie: undefined, clientIp: undefined },
+      "prod-1",
+      "img-1",
     );
-    expect(updated.data).toMatchObject({ ok: true, intent: "update-image", code: "image-updated" });
+    expect(deleted.data).toMatchObject({ ok: true, intent: "delete-image", code: "image-deleted" });
 
     const reordered = actionResult(
       await action({

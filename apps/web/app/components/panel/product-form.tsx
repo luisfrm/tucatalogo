@@ -3,7 +3,7 @@ import { Button, Checkbox, Input, Select, Textarea } from "@tucatalogo/ui";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Form, Link, useFetcher, useNavigation, useSubmit } from "react-router";
 
-import { normalizeProductImage, validateSourceImage } from "~/lib/image-normalize";
+import { normalizeProductImage } from "~/lib/image-normalize";
 import {
   PRODUCT_IMAGE_LIMIT as MAX_PRODUCT_IMAGES,
   formatMinorForInput,
@@ -17,7 +17,9 @@ import {
   type PanelActionSuccess,
 } from "~/lib/panel-feedback";
 import { formatStorePrice } from "~/lib/price";
+import { planProductImageQueue, productImageAlt } from "~/lib/product-images";
 
+import { ImageDropzone } from "./image-dropzone";
 import { Field, PanelAlert } from "./panel-ui";
 
 export interface ProductCreateFormResetSetters<T extends { previewUrl: string }> {
@@ -191,27 +193,16 @@ export function ProductForm({
     if (mode === "edit" && product) setIsActive(product.isActive);
   }, [mode, product]);
 
-  function handleSelectImages(event: React.ChangeEvent<HTMLInputElement>) {
+  function handleSelectImages(chosen: File[]) {
     setClientError(null);
-    const chosen = Array.from(event.currentTarget.files ?? []);
     if (chosen.length === 0) return;
 
-    const remaining = MAX_PRODUCT_IMAGES - stagedImages.length;
-    if (remaining <= 0) {
-      setClientError(`Máximo ${MAX_PRODUCT_IMAGES} imágenes por producto.`);
-      return;
-    }
-
-    const accepted: Array<{ file: File; previewUrl: string }> = [];
-    for (const file of chosen.slice(0, remaining)) {
-      const invalid = validateSourceImage(file);
-      if (invalid) {
-        setClientError(invalid);
-        continue;
-      }
-      accepted.push({ file, previewUrl: URL.createObjectURL(file) });
-    }
-    if (accepted.length > 0) {
+    // Mismas reglas que la subida directa de la ficha: inválidos y exceso se
+    // avisan, nunca se descartan en silencio.
+    const plan = planProductImageQueue(chosen, stagedImages.length, MAX_PRODUCT_IMAGES);
+    if (plan.errors.length > 0) setClientError(plan.errors.join(" "));
+    if (plan.files.length > 0) {
+      const accepted = plan.files.map((file) => ({ file, previewUrl: URL.createObjectURL(file) }));
       setStagedImages((prev) => [...prev, ...accepted]);
     }
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -245,7 +236,8 @@ export function ProductForm({
           `image-${i}-thumb`,
           new File([normalized.thumb.blob], "thumb.webp", { type: "image/webp" }),
         );
-        formData.set(`image-${i}-alt`, name.trim() || "Imagen del producto");
+        // Alt calculado por posición (#104); sin input de texto alternativo.
+        formData.set(`image-${i}-alt`, productImageAlt(name, i + 1));
         formData.set(`image-${i}-width`, String(normalized.full.width));
         formData.set(`image-${i}-height`, String(normalized.full.height));
       }
@@ -451,26 +443,16 @@ export function ProductForm({
 
       {mode === "create" ? (
         <div className="rounded-[var(--radius-md)] border border-border bg-surface-2 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-sm font-medium text-text">Imágenes del producto (opcional)</p>
-              <p className="text-xs text-text-muted">
-                Hasta {MAX_PRODUCT_IMAGES} fotos (JPG, PNG o WebP, máx. 2 MB c/u). Se optimizan en tu navegador.
-              </p>
-            </div>
-            <label className="inline-flex h-9 cursor-pointer items-center rounded-[var(--radius-md)] border border-border-strong bg-surface px-3 text-xs font-medium text-text hover:bg-surface-2">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                multiple
-                onChange={handleSelectImages}
-                disabled={submitting || stagedImages.length >= MAX_PRODUCT_IMAGES}
-                className="sr-only"
-              />
-              Elegir imágenes ({stagedImages.length}/{MAX_PRODUCT_IMAGES})
-            </label>
-          </div>
+          <p className="mb-2 text-sm font-medium text-text">Imágenes del producto (opcional)</p>
+          <ImageDropzone
+            ref={fileInputRef}
+            id={`${id}-images`}
+            title={`Elegir imágenes (${stagedImages.length}/${MAX_PRODUCT_IMAGES})`}
+            hint={`Arrastra o haz clic · JPG, PNG o WebP · máx. 2 MB c/u · hasta ${MAX_PRODUCT_IMAGES} imágenes · se optimizan a WebP en tu navegador`}
+            disabled={submitting || stagedImages.length >= MAX_PRODUCT_IMAGES}
+            busy={submitting}
+            onFiles={handleSelectImages}
+          />
 
           {stagedImages.length > 0 ? (
             <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6">

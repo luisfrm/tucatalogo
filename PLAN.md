@@ -438,7 +438,7 @@ Invitación por email a una tienda (E03, issue #82), enlace de 48 h y un solo us
 | `id` | text PK | — |
 | `product_id` | text not null | FK → `product` (cascade) |
 | `r2_key` | text not null | **Base** del objeto; el full y el thumb se derivan (6.8.1) |
-| `alt` | text not null | Obligatorio; el formulario no permite vacío |
+| `alt` | text not null | Obligatorio (1–180) en el contrato; el panel lo calcula al subir como `«nombre» «posición»` (fallback `Imagen del producto «posición»`), sin input (#104) |
 | `width`, `height` | integer not null | Del full normalizado |
 | `sort_order` | integer not null | Orden del carrusel |
 | `created_at` | integer not null | — |

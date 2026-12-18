@@ -310,8 +310,11 @@ export function FormError({ message }: { message?: string | null }) {
 /**
  * Reusable Radix AlertDialog confirmation for destructive panel actions.
  * Submits a standard POST form with `confirm="eliminar"` so server actions stay unchanged.
+ * `trigger` replaces the default text button (e.g. an icon-only X); it must be a
+ * single focusable `<button type="button">` with its own `aria-label` and `disabled`.
  */
 export function ConfirmDeleteDialog({
+  trigger,
   triggerLabel = "Eliminar",
   triggerClassName,
   title,
@@ -323,6 +326,7 @@ export function ConfirmDeleteDialog({
   loading = false,
   fetcher,
 }: {
+  trigger?: ReactNode;
   triggerLabel?: string;
   triggerClassName?: string;
   title: string;
@@ -365,15 +369,17 @@ export function ConfirmDeleteDialog({
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={disabled}
-          className={cn("text-danger hover:bg-surface-2", triggerClassName)}
-        >
-          {triggerLabel}
-        </Button>
+        {trigger ?? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={disabled}
+            className={cn("text-danger hover:bg-surface-2", triggerClassName)}
+          >
+            {triggerLabel}
+          </Button>
+        )}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
