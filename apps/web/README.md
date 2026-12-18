@@ -293,6 +293,13 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   catálogo lo muestra como estado vacío `Esa categoría no existe` (200) para no
   romper la navegación.
 
+## Carrito del storefront (estado cliente)
+
+- Estado 100 % cliente en `app/lib/cart-store.ts` (#93, E04; sin UI todavía: FAB/hoja/cards/ficha son #92/#94 y la reconciliación con el catálogo es #95). Sin Zustand ni API: `useCart(slug)` usa `useSyncExternalStore` + `getServerSnapshot` con snapshot estable y persiste en `localStorage` bajo `tucatalogo:cart:<slug>`, así que dos tiendas nunca comparten items.
+- SSR-safe: servidor y primera pintura renderizan 0 items (sin hydration mismatch ni acceso a `window`/`localStorage` durante el render); un `useEffect` hidrata tras montar y notifica a los suscriptores. `CartItem` = `id`, `slug`, `name`, `priceMinor` (entero >= 0), `currency`, `image` (thumb nullable) y `qty` (1–99).
+- Operaciones: `addItem` (suma 1 si ya existe; si no, crea con qty 1), `increment`, `decrement` (mínimo 1; no-op en 1), `removeItem` y `clear`; tope 99. Al hidratar, un `qty` fuera de rango se clampa a [1, 99]; un JSON corrupto o items que no pasan la validación descartan el storage y limpian la clave, arrancando vacío sin lanzar.
+- Selectores: `selectTotalUnits` (`Σ qty`) y `selectTotalMinor` (`Σ priceMinor × qty`, enteros en unidad mínima; la UI los formatea con `formatPriceMinor` de `@tucatalogo/shared`). Lógica pura testeable sin jsdom en `test/cart-store.test.ts`. Ver [`PLAN.md`](../../PLAN.md).
+
 ## Entorno local
 
 `wrangler.jsonc` (local): `ENVIRONMENT=local`, `APP_DOMAIN=localhost`,
