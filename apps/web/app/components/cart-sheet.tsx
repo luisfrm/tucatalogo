@@ -17,6 +17,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@tucatalogo/ui";
+import type { PublicProductStatusItem } from "@tucatalogo/types";
 import { Link, useFetcher } from "react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -24,7 +25,8 @@ import {
   applyCartReconciliation,
   cartItemStatusLabel,
   isCartItemAvailable,
-  parseCartCheckResponse,
+  mergeCartCheckBatch,
+  planCartCheckBatches,
   selectAvailableCartItems,
   type CartAvailabilityMap,
   type CartReconcileStatus,
@@ -356,20 +358,36 @@ function OpenCartSheet({
   cartItemsRef.current = cart.items;
   const pendingCheckRef = useRef<"idle" | "queued" | "loading">("idle");
   const checkedOpenRef = useRef(false);
+  // Sequential batches of at most PUBLIC_PRODUCT_STATUS_MAX_IDS ids per load.
+  const remainingBatchesRef = useRef<string[][]>([]);
+  const requestedBatchRef = useRef<string[]>([]);
+  const collectedStatusesRef = useRef<PublicProductStatusItem[]>([]);
+
+  const loadBatch = useCallback(
+    (batch: string[]) => {
+      requestedBatchRef.current = batch;
+      pendingCheckRef.current = "queued";
+      fetcherLoad(cartCheckHref(batch, { siteId }));
+    },
+    [fetcherLoad, siteId],
+  );
 
   const loadReconciliation = useCallback(
     (ids: readonly string[]) => {
-      if (ids.length === 0) {
+      const [firstBatch, ...restBatches] = planCartCheckBatches(ids);
+      collectedStatusesRef.current = [];
+      if (!firstBatch) {
+        remainingBatchesRef.current = [];
         pendingCheckRef.current = "idle";
         setAvailability({});
         setReconcileStatus("idle");
         return;
       }
-      pendingCheckRef.current = "queued";
+      remainingBatchesRef.current = restBatches;
       setReconcileStatus("checking");
-      fetcherLoad(cartCheckHref(ids, { siteId }));
+      loadBatch(firstBatch);
     },
-    [fetcherLoad, siteId],
+    [loadBatch],
   );
 
   // Trigger a single availability check each time the sheet transitions to open.
@@ -394,19 +412,37 @@ function OpenCartSheet({
 
     if (fetcher.state === "idle" && pendingCheckRef.current === "loading") {
       pendingCheckRef.current = "idle";
-      const parsed = parseCartCheckResponse(fetcher.data);
-      if (!parsed) {
+      // Error envelope, malformed payload, or a requested id missing from a
+      // 200 response: report the failure without applying partial availability.
+      const merged = mergeCartCheckBatch(
+        collectedStatusesRef.current,
+        requestedBatchRef.current,
+        fetcher.data,
+      );
+      if (!merged) {
+        remainingBatchesRef.current = [];
+        collectedStatusesRef.current = [];
         setReconcileStatus("error");
         return;
       }
-      const outcome = applyCartReconciliation(cartItemsRef.current, parsed);
+
+      const [nextBatch, ...restBatches] = remainingBatchesRef.current;
+      if (nextBatch) {
+        collectedStatusesRef.current = merged;
+        remainingBatchesRef.current = restBatches;
+        loadBatch(nextBatch);
+        return;
+      }
+
+      collectedStatusesRef.current = [];
+      const outcome = applyCartReconciliation(cartItemsRef.current, { items: merged });
       setAvailability(outcome.availability);
       if (outcome.refreshes.length > 0) {
         cart.refreshItems(outcome.refreshes);
       }
       setReconcileStatus("ready");
     }
-  }, [fetcher.state, fetcher.data, cart.refreshItems]);
+  }, [fetcher.state, fetcher.data, cart.refreshItems, loadBatch]);
 
   const handleRetry = useCallback(() => {
     loadReconciliation(cartItemsRef.current.map((item) => item.id));

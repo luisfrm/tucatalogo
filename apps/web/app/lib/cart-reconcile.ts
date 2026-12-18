@@ -1,5 +1,6 @@
 import {
   CURRENCIES,
+  PUBLIC_PRODUCT_STATUS_MAX_IDS,
   type Currency,
   type MediaImage,
   type PublicProductAvailability,
@@ -111,6 +112,40 @@ export function parseCartCheckResponse(value: unknown): PublicProductStatusRespo
     items.push(parsed);
   }
   return { items };
+}
+
+/**
+ * Dedupes cart ids (dropping blanks) and splits them into batches that
+ * `/cart-check` accepts (`PUBLIC_PRODUCT_STATUS_MAX_IDS` per request), so a
+ * cart with more distinct products than the API limit can still be reconciled.
+ */
+export function planCartCheckBatches(ids: readonly string[]): string[][] {
+  const unique = [...new Set(ids.map((id) => id.trim()).filter((id) => id.length > 0))];
+  const batches: string[][] = [];
+  for (let start = 0; start < unique.length; start += PUBLIC_PRODUCT_STATUS_MAX_IDS) {
+    batches.push(unique.slice(start, start + PUBLIC_PRODUCT_STATUS_MAX_IDS));
+  }
+  return batches;
+}
+
+/**
+ * Validates one `/cart-check` batch payload and appends its statuses to the
+ * accumulated ones. Returns `null` for error envelopes, malformed payloads, or
+ * a 200 response missing any requested id: an unclassified id must never be
+ * treated as available (rule 10: no silent fallbacks).
+ */
+export function mergeCartCheckBatch(
+  accumulated: readonly PublicProductStatusItem[],
+  requestedIds: readonly string[],
+  payload: unknown,
+): PublicProductStatusItem[] | null {
+  const parsed = parseCartCheckResponse(payload);
+  if (!parsed) return null;
+
+  const returnedIds = new Set(parsed.items.map((entry) => entry.id));
+  if (requestedIds.some((id) => !returnedIds.has(id))) return null;
+
+  return [...accumulated, ...parsed.items];
 }
 
 /**

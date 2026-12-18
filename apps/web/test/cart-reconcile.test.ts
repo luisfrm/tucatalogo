@@ -1,10 +1,13 @@
+import { PUBLIC_PRODUCT_STATUS_MAX_IDS } from "@tucatalogo/types";
 import { describe, expect, it } from "vitest";
 
 import {
   applyCartReconciliation,
   cartItemStatusLabel,
   isCartItemAvailable,
+  mergeCartCheckBatch,
   parseCartCheckResponse,
+  planCartCheckBatches,
   selectAvailableCartItems,
 } from "../app/lib/cart-reconcile";
 import type { CartItem } from "../app/lib/cart-store";
@@ -226,6 +229,65 @@ describe("applyCartReconciliation & availability selectors (#95)", () => {
     expect(cartItemStatusLabel("deleted")).toBe("Producto eliminado");
     expect(cartItemStatusLabel("active")).toBeNull();
     expect(cartItemStatusLabel(undefined)).toBeNull();
+  });
+});
+
+describe("planCartCheckBatches (#95 ronda 2)", () => {
+  it("dedupes ids, drops blanks, and keeps a single batch up to the API limit", () => {
+    expect(planCartCheckBatches([])).toEqual([]);
+    expect(planCartCheckBatches(["p1", "p2", "p1", " ", ""])).toEqual([["p1", "p2"]]);
+
+    const exactly = Array.from({ length: PUBLIC_PRODUCT_STATUS_MAX_IDS }, (_, i) => `p${i}`);
+    expect(planCartCheckBatches(exactly)).toEqual([exactly]);
+  });
+
+  it("splits more than PUBLIC_PRODUCT_STATUS_MAX_IDS ids into batches the route accepts", () => {
+    const ids = Array.from({ length: PUBLIC_PRODUCT_STATUS_MAX_IDS * 2 + 5 }, (_, i) => `p${i}`);
+    const batches = planCartCheckBatches([...ids, ...ids]);
+
+    expect(batches).toHaveLength(3);
+    expect(batches.map((batch) => batch.length)).toEqual([
+      PUBLIC_PRODUCT_STATUS_MAX_IDS,
+      PUBLIC_PRODUCT_STATUS_MAX_IDS,
+      5,
+    ]);
+    expect(batches.flat()).toEqual(ids);
+    for (const batch of batches) {
+      expect(cartCheckHref(batch).length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("mergeCartCheckBatch (#95 ronda 2)", () => {
+  it("accumulates statuses across batches when every requested id is present", () => {
+    const first = mergeCartCheckBatch([], ["prod-bag"], {
+      items: [{ id: "prod-bag", status: "inactive" }],
+    });
+    expect(first).toEqual([{ id: "prod-bag", status: "inactive" }]);
+
+    const second = mergeCartCheckBatch(first!, ["prod-missing"], {
+      items: [{ id: "prod-missing", status: "deleted" }],
+    });
+    expect(second).toEqual([
+      { id: "prod-bag", status: "inactive" },
+      { id: "prod-missing", status: "deleted" },
+    ]);
+  });
+
+  it("returns null when a 200 response omits any requested id (never treats it as available)", () => {
+    expect(
+      mergeCartCheckBatch([], ["prod-bag", "prod-missing"], {
+        items: [{ id: "prod-bag", status: "inactive" }],
+      }),
+    ).toBeNull();
+    expect(mergeCartCheckBatch([], ["prod-bag"], { items: [] })).toBeNull();
+  });
+
+  it("returns null for error envelopes or malformed payloads", () => {
+    expect(
+      mergeCartCheckBatch([], ["prod-bag"], { error: { code: "VALIDATION_ERROR", message: "x" } }),
+    ).toBeNull();
+    expect(mergeCartCheckBatch([], ["prod-bag"], null)).toBeNull();
   });
 });
 

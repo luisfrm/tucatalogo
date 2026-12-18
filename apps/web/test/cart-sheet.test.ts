@@ -385,7 +385,9 @@ describe("reconciliación del carrito al abrir la hoja (#95)", () => {
   it("dispara la reconciliación al abrir vía useFetcher + cartCheckHref sin polling ni fetch()", () => {
     expect(cartSheetSource).toContain("useFetcher");
     expect(cartSheetSource).toContain("cartCheckHref(");
-    expect(cartSheetSource).toContain("parseCartCheckResponse(");
+    // Troceo a PUBLIC_PRODUCT_STATUS_MAX_IDS y verificación de ids ausentes (#95 ronda 2).
+    expect(cartSheetSource).toContain("planCartCheckBatches(");
+    expect(cartSheetSource).toContain("mergeCartCheckBatch(");
     expect(cartSheetSource).toContain("applyCartReconciliation(");
     expect(cartSheetSource).toContain("refreshItems(");
     expect(cartSheetSource).not.toContain("setInterval");

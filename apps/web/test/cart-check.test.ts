@@ -14,6 +14,10 @@ vi.mock("cloudflare:workers", () => ({
 
 import { loader } from "../app/routes/cart-check";
 
+interface ErrorBody {
+  error: { code: string; message: string; requestId?: string };
+}
+
 function makeBinding(handler: (request: Request) => Promise<Response>) {
   const fetchMock = vi.fn(handler);
   mockEnv.API = { fetch: fetchMock };
@@ -100,9 +104,13 @@ describe("GET /cart-check resource route (#95)", () => {
     } as never)) as Response;
 
     expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: { code: "VALIDATION_ERROR" } });
+    const body = (await response.json()) as ErrorBody;
+    expect(body).toEqual({
+      error: { code: "VALIDATION_ERROR", message: expect.any(String), requestId: expect.any(String) },
+    });
     expect(bindingFetch).not.toHaveBeenCalled();
     expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("host.site_id_forbidden"));
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining(body.error.requestId!));
   });
 
   it("returns 404 when store cannot be resolved (apex, reserved host, or API 404)", async () => {
@@ -117,6 +125,9 @@ describe("GET /cart-check resource route (#95)", () => {
       context: {},
     } as never)) as Response;
     expect(apexResponse.status).toBe(404);
+    expect(await apexResponse.json()).toEqual({
+      error: { code: "NOT_FOUND", message: expect.any(String) },
+    });
 
     const reservedResponse = (await loader({
       request: new Request("https://console.tucatalogo.live/cart-check?ids=p1"),
@@ -132,6 +143,9 @@ describe("GET /cart-check resource route (#95)", () => {
       context: {},
     } as never)) as Response;
     expect(suspendedResponse.status).toBe(404);
+    expect(await suspendedResponse.json()).toEqual({
+      error: { code: "NOT_FOUND", message: expect.any(String), requestId: expect.any(String) },
+    });
     expect(bindingFetch).toHaveBeenCalledTimes(1);
   });
 
@@ -156,7 +170,9 @@ describe("GET /cart-check resource route (#95)", () => {
       } as never)) as Response;
 
       expect(response.status, url).toBe(400);
-      expect(await response.json()).toEqual({ error: { code: "VALIDATION_ERROR" } });
+      expect(await response.json()).toEqual({
+        error: { code: "VALIDATION_ERROR", message: expect.any(String), requestId: expect.any(String) },
+      });
     }
 
     expect(bindingFetch).not.toHaveBeenCalled();
@@ -177,7 +193,9 @@ describe("GET /cart-check resource route (#95)", () => {
     } as never)) as Response;
 
     expect(response.status).toBe(502);
-    expect(await response.json()).toEqual({ error: { code: "BAD_GATEWAY" } });
+    expect(await response.json()).toEqual({
+      error: { code: "BAD_GATEWAY", message: expect.any(String), requestId: expect.any(String) },
+    });
     expect(errorSpy).toHaveBeenCalled();
   });
 
@@ -193,8 +211,12 @@ describe("GET /cart-check resource route (#95)", () => {
     } as never)) as Response;
 
     expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({ error: { code: "SERVICE_UNAVAILABLE" } });
+    const body = (await response.json()) as ErrorBody;
+    expect(body).toEqual({
+      error: { code: "SERVICE_UNAVAILABLE", message: expect.any(String), requestId: expect.any(String) },
+    });
     expect(fetchSpy).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining(body.error.requestId!));
     expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("api.missing_transport"));
   });
 
@@ -211,7 +233,36 @@ describe("GET /cart-check resource route (#95)", () => {
     } as never)) as Response;
 
     expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({ error: { code: "SERVICE_UNAVAILABLE" } });
+    const body = (await response.json()) as ErrorBody;
+    expect(body).toEqual({
+      error: { code: "SERVICE_UNAVAILABLE", message: expect.any(String), requestId: expect.any(String) },
+    });
     expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("cart.check_transport_error"));
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining(body.error.requestId!));
+  });
+
+  it("logs cart.check_runtime_error with a requestId and returns it in the 503 envelope", async () => {
+    makeBinding(async () => Response.json({ items: [] }));
+    vi.spyOn(crypto, "randomUUID").mockImplementationOnce(() => {
+      throw new Error("randomUUID unavailable");
+    });
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const response = (await loader({
+      request: new Request("https://luna.tucatalogo.live/cart-check?ids=p1"),
+      params: {},
+      context: {},
+    } as never)) as Response;
+
+    expect(response.status).toBe(503);
+    const body = (await response.json()) as ErrorBody;
+    expect(body).toEqual({
+      error: { code: "SERVICE_UNAVAILABLE", message: expect.any(String), requestId: expect.any(String) },
+    });
+    const logLine = errorSpy.mock.calls
+      .map(([line]) => String(line))
+      .find((line) => line.includes("cart.check_runtime_error"));
+    expect(logLine).toBeDefined();
+    expect(logLine).toContain(body.error.requestId!);
   });
 });
