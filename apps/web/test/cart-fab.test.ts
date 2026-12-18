@@ -158,7 +158,8 @@ describe("montaje del FAB en root y mecanismo de apertura reutilizable (#94)", (
     expect(cartSheetSource).toContain("DialogTrigger");
     expect(cartSheetSource).toContain('side="right"');
     expect(cartSheetSource).toContain("w-full max-w-sm");
-    expect(cartSheetSource).toContain("motion-reduce:animate-none");
+    expect(cartSheetSource).toContain("motion-reduce:animate-none!");
+    expect(cartSheetSource).not.toMatch(/motion-reduce:animate-none(?![\w!])/);
     expect(cartSheetSource).toContain("useCart(");
     expect(cartSheetSource).toContain("closeCartSheet");
   });

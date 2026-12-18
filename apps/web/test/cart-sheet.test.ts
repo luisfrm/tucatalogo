@@ -97,6 +97,14 @@ describe("hoja lateral del carrito con items (#94)", () => {
     expect(html).toContain(`>3</span>`);
     expect(html).toContain("flex-1 overflow-y-auto");
 
+    // Cantidades con texto sr-only, no aria-label sobre span genérico.
+    expect(html).not.toContain('aria-label="Cantidad de Sandalia roja: 2"');
+    expect(html).not.toContain('aria-label="Bolso negro: 1"');
+    expect(html).not.toContain('aria-label="3 artículos"');
+    expect(html).toContain("Cantidad de Sandalia roja: 2");
+    expect(html).toContain("Cantidad de Bolso negro: 1");
+    expect(html).toContain("3 artículos");
+
     const minusSandalia = buttonTag(html, "Disminuir cantidad de Sandalia roja");
     expect(minusSandalia).toContain("size-10");
     expect(minusSandalia).not.toContain('disabled=""');

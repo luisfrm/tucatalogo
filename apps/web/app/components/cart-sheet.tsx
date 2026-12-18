@@ -91,10 +91,13 @@ export function CartSheetContent({
           Mi carrito
         </DialogTitle>
         <span
-          aria-label={`${totalUnits} ${totalUnits === 1 ? "artículo" : "artículos"}`}
+          aria-hidden="true"
           className="inline-flex min-w-5 items-center justify-center rounded-full bg-surface-2 px-2 py-0.5 font-body text-xs leading-none font-medium text-text-muted"
         >
           {totalUnits}
+        </span>
+        <span className="sr-only">
+          {totalUnits === 1 ? "1 artículo" : `${totalUnits} artículos`}
         </span>
         <DialogClose
           aria-label="Cerrar"
@@ -169,10 +172,13 @@ export function CartSheetContent({
                         />
                       </button>
                       <span
-                        aria-label={`Cantidad de ${item.name}: ${item.qty}`}
+                        aria-hidden="true"
                         className="min-w-6 text-center font-body text-sm font-semibold text-text tabular-nums"
                       >
                         {item.qty}
+                      </span>
+                      <span className="sr-only">
+                        {`Cantidad de ${item.name}: ${item.qty}`}
                       </span>
                       <button
                         type="button"
@@ -270,7 +276,7 @@ export function StorefrontCart({ store, siteId }: StorefrontCartProps) {
       </DialogTrigger>
       <DialogContent
         side="right"
-        className="w-full max-w-sm gap-0 p-0 [&>button]:hidden data-[state=open]:animate-modal-dialog-in data-[state=closed]:animate-modal-dialog-out motion-reduce:animate-none"
+        className="w-full max-w-sm gap-0 p-0 [&>button]:hidden data-[state=open]:animate-modal-dialog-in data-[state=closed]:animate-modal-dialog-out motion-reduce:animate-none!"
       >
         <CartSheetContent
           items={cart.items}
