@@ -80,8 +80,10 @@ describe("GET /panel/members", () => {
     const pendingEmail = uniqueEmail("pendiente");
     const { invitation: pending } = await inviteAndReadToken(owner, pendingEmail, "editor");
 
-    // Seed non-pending invitations (accepted, revoked, expired) to ensure only pending ones appear.
+    // Seed non-pending invitations and a time-expired row whose status is still 'pending'
+    // to ensure GET /panel/members excludes expired invitations.
     const now = Date.now();
+    const expiredPendingTokenHash = "hash_time_expired_pending";
     await testEnv.DB.batch([
       testEnv.DB.prepare(
         "INSERT INTO store_invitations (id, store_id, email, role, token_hash, status, expires_at, invited_by, created_at, accepted_at) VALUES (?, ?, ?, 'reader', ?, 'accepted', ?, ?, ?, ?)",
@@ -114,6 +116,17 @@ describe("GET /panel/members", () => {
         uniqueEmail("expirada"),
         "hash_expired",
         now - 10_000,
+        owner.userId,
+        now - 100_000,
+      ),
+      testEnv.DB.prepare(
+        "INSERT INTO store_invitations (id, store_id, email, role, token_hash, status, expires_at, invited_by, created_at, accepted_at) VALUES (?, ?, ?, 'editor', ?, 'pending', ?, ?, ?, NULL)",
+      ).bind(
+        crypto.randomUUID(),
+        owner.storeId,
+        uniqueEmail("vencida-pending"),
+        expiredPendingTokenHash,
+        now - 1_000,
         owner.userId,
         now - 100_000,
       ),
@@ -320,6 +333,58 @@ describe("POST /panel/members/invite, resend, and revoke", () => {
       "GONE",
       MEMBER_ERROR_REASONS.invitationRevoked,
     );
+  });
+
+  it("rejects revoking a time-expired pending invitation with 410 INVITATION_EXPIRED and allows resending an expired one", async () => {
+    const owner = await createStore();
+
+    // Time-expired invitation still marked pending in D1 -> DELETE marks expired and returns 410.
+    const expiredForRevoke = await inviteAndReadToken(owner, uniqueEmail("revoke-exp"), "reader");
+    await testEnv.DB.prepare("UPDATE store_invitations SET expires_at = ? WHERE id = ?")
+      .bind(Date.now() - 1_000, expiredForRevoke.invitation.id)
+      .run();
+
+    await expectErrorReason(
+      await panelRequest(
+        owner,
+        "DELETE",
+        `/panel/members/invitations/${expiredForRevoke.invitation.id}`,
+      ),
+      410,
+      "GONE",
+      MEMBER_ERROR_REASONS.invitationExpired,
+    );
+
+    const revokedRow = await testEnv.DB.prepare("SELECT status FROM store_invitations WHERE id = ?")
+      .bind(expiredForRevoke.invitation.id)
+      .first<{ status: string }>();
+    expect(revokedRow?.status).toBe("expired");
+
+    // Resending an invitation whose D1 status is 'expired' rotates and issues a working token.
+    const expiredForResend = await inviteAndReadToken(owner, uniqueEmail("resend-exp"), "editor");
+    await testEnv.DB.prepare(
+      "UPDATE store_invitations SET status = 'expired', expires_at = ? WHERE id = ?",
+    )
+      .bind(Date.now() - 1_000, expiredForResend.invitation.id)
+      .run();
+
+    const resendRes = await panelRequest(
+      owner,
+      "POST",
+      `/panel/members/invitations/${expiredForResend.invitation.id}/resend`,
+    );
+    expect(resendRes.status).toBe(201);
+    const renewed = panelInvitationSchema.parse(await readJson(resendRes));
+    expect(renewed.id).not.toBe(expiredForResend.invitation.id);
+    expect(renewed.status).toBe("pending");
+
+    const renewedEmail = findLastEmailTo(expiredForResend.invitation.email)!;
+    const renewedToken = extractInviteToken(renewedEmail.text);
+    const previewRes = await getJson(
+      `/auth/store/invitations/preview?token=${encodeURIComponent(renewedToken)}`,
+      { "x-store-slug": owner.slug },
+    );
+    expect(previewRes.status).toBe(200);
   });
 
   it("rejects invalid invite inputs, owner role, existing store members, emails from other stores, non-owners, and cross-store resend/revoke", async () => {
@@ -557,7 +622,15 @@ describe("Public invitation preview & accept (/auth/store/invitations/*)", () =>
     const storeA = await createStore();
     const storeB = await createStore();
 
-    // 1. Unknown token -> 400 INVITATION_INVALID.
+    // 1. Unknown token -> 400 INVITATION_INVALID (both preview and accept).
+    await expectErrorReason(
+      await getJson("/auth/store/invitations/preview?token=nonexistent-token-12345", {
+        "x-store-slug": storeA.slug,
+      }),
+      400,
+      "VALIDATION_ERROR",
+      MEMBER_ERROR_REASONS.invitationInvalid,
+    );
     await expectErrorReason(
       await postJson("/auth/store/invitations/accept", {
         token: "nonexistent-token-12345",
@@ -569,13 +642,21 @@ describe("Public invitation preview & accept (/auth/store/invitations/*)", () =>
       MEMBER_ERROR_REASONS.invitationInvalid,
     );
 
-    // 2. Expired token -> 410 INVITATION_EXPIRED.
+    // 2. Expired token -> 410 INVITATION_EXPIRED (both preview and accept).
     const expiredEmail = uniqueEmail("expired");
     const expired = await inviteAndReadToken(storeA, expiredEmail, "reader");
     await testEnv.DB.prepare("UPDATE store_invitations SET expires_at = ? WHERE id = ?")
       .bind(Date.now() - 1000, expired.invitation.id)
       .run();
 
+    await expectErrorReason(
+      await getJson(`/auth/store/invitations/preview?token=${encodeURIComponent(expired.rawToken)}`, {
+        "x-store-slug": storeA.slug,
+      }),
+      410,
+      "GONE",
+      MEMBER_ERROR_REASONS.invitationExpired,
+    );
     await expectErrorReason(
       await postJson("/auth/store/invitations/accept", {
         token: expired.rawToken,
@@ -592,9 +673,17 @@ describe("Public invitation preview & accept (/auth/store/invitations/*)", () =>
         .first(),
     ).toBeNull();
 
-    // 3. Cross-store host mismatch -> 400 INVITATION_INVALID.
+    // 3. Cross-store host mismatch -> 400 INVITATION_INVALID (both preview and accept).
     const crossEmail = uniqueEmail("cross");
     const cross = await inviteAndReadToken(storeA, crossEmail, "editor");
+    await expectErrorReason(
+      await getJson(`/auth/store/invitations/preview?token=${encodeURIComponent(cross.rawToken)}`, {
+        "x-store-slug": storeB.slug,
+      }),
+      400,
+      "VALIDATION_ERROR",
+      MEMBER_ERROR_REASONS.invitationInvalid,
+    );
     await expectErrorReason(
       await postJson(
         "/auth/store/invitations/accept",
@@ -648,6 +737,34 @@ describe("Public invitation preview & accept (/auth/store/invitations/*)", () =>
       expect(res.status).toBe(400);
       expect(await readJson(res)).toMatchObject({ error: { code: "VALIDATION_ERROR" } });
     }
+  });
+
+  it("handles concurrent double-accept of the same token with 201 and 409 INVITATION_ALREADY_USED", async () => {
+    const owner = await createStore();
+    const email = uniqueEmail("concurrent");
+    const { rawToken } = await inviteAndReadToken(owner, email, "editor");
+
+    const [resA, resB] = await Promise.all([
+      postJson(
+        "/auth/store/invitations/accept",
+        { token: rawToken, name: "Usuario A", password: STORE_PASSWORD },
+        { "x-store-slug": owner.slug },
+      ),
+      postJson(
+        "/auth/store/invitations/accept",
+        { token: rawToken, name: "Usuario B", password: STORE_PASSWORD },
+        { "x-store-slug": owner.slug },
+      ),
+    ]);
+
+    const sorted = [resA, resB].sort((left, right) => left.status - right.status);
+    expect(sorted[0]?.status).toBe(201);
+    await expectErrorReason(
+      sorted[1]!,
+      409,
+      "CONFLICT",
+      MEMBER_ERROR_REASONS.invitationAlreadyUsed,
+    );
   });
 });
 
@@ -738,6 +855,50 @@ describe("PATCH /panel/members/:id & DELETE /panel/members/:id", () => {
     expect(relogin.status).toBe(401);
   });
 
+  it("does not delete unrelated store_verifications whose identifier contains the expelled email as a substring", async () => {
+    const owner = await createStore();
+    const otherStore = await createStore();
+    const shortEmail = `na.${Date.now().toString(36)}@example.com`;
+    const member = await createStoreMember(owner, "editor", { email: shortEmail });
+
+    const ownVerificationId = crypto.randomUUID();
+    const superstringId1 = crypto.randomUUID();
+    const superstringId2 = crypto.randomUUID();
+    const now = Date.now();
+
+    await testEnv.DB.batch([
+      testEnv.DB.prepare(
+        "INSERT INTO store_verifications (id, identifier, value, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      ).bind(ownVerificationId, `email:${shortEmail}`, "own", now + 60_000, now, now),
+      testEnv.DB.prepare(
+        "INSERT INTO store_verifications (id, identifier, value, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      ).bind(superstringId1, `email:a${shortEmail}`, otherStore.userId, now + 60_000, now, now),
+      testEnv.DB.prepare(
+        "INSERT INTO store_verifications (id, identifier, value, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      ).bind(superstringId2, `a${shortEmail}`, otherStore.userId, now + 60_000, now, now),
+    ]);
+
+    expect((await panelRequest(owner, "DELETE", `/panel/members/${member.memberId}`)).status).toBe(
+      200,
+    );
+
+    expect(
+      await testEnv.DB.prepare("SELECT id FROM store_verifications WHERE id = ?")
+        .bind(ownVerificationId)
+        .first(),
+    ).toBeNull();
+    expect(
+      await testEnv.DB.prepare("SELECT id FROM store_verifications WHERE id = ?")
+        .bind(superstringId1)
+        .first(),
+    ).not.toBeNull();
+    expect(
+      await testEnv.DB.prepare("SELECT id FROM store_verifications WHERE id = ?")
+        .bind(superstringId2)
+        .first(),
+    ).not.toBeNull();
+  });
+
   it("forbids modifying or expelling owner, forbids non-owners, and enforces store isolation", async () => {
     const storeA = await createStore();
     const storeB = await createStore();
@@ -806,6 +967,32 @@ describe("PATCH /panel/members/:id & DELETE /panel/members/:id", () => {
       "NOT_FOUND",
       MEMBER_ERROR_REASONS.memberNotFound,
     );
+
+    // Malformed resource ids (whitespace or >64 chars) -> 400 VALIDATION_ERROR.
+    const tooLongId = "x".repeat(65);
+    for (const badId of [tooLongId, "%20%20"]) {
+      const patchMember = await panelRequest(storeA, "PATCH", `/panel/members/${badId}`, {
+        role: "reader",
+      });
+      expect(patchMember.status).toBe(400);
+      expect(await readJson(patchMember)).toMatchObject({ error: { code: "VALIDATION_ERROR" } });
+
+      const delMember = await panelRequest(storeA, "DELETE", `/panel/members/${badId}`);
+      expect(delMember.status).toBe(400);
+      expect(await readJson(delMember)).toMatchObject({ error: { code: "VALIDATION_ERROR" } });
+
+      const resendInv = await panelRequest(
+        storeA,
+        "POST",
+        `/panel/members/invitations/${badId}/resend`,
+      );
+      expect(resendInv.status).toBe(400);
+      expect(await readJson(resendInv)).toMatchObject({ error: { code: "VALIDATION_ERROR" } });
+
+      const delInv = await panelRequest(storeA, "DELETE", `/panel/members/invitations/${badId}`);
+      expect(delInv.status).toBe(400);
+      expect(await readJson(delInv)).toMatchObject({ error: { code: "VALIDATION_ERROR" } });
+    }
   });
 
   it("supports unlimited members without seat cap and fails closed when config is missing", async () => {

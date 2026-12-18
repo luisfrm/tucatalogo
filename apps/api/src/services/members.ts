@@ -158,10 +158,11 @@ function toPanelInvitation(
 export async function listPanelMembers(
   db: Database,
   context: MemberPanelContext,
+  now: Date = new Date(),
 ): Promise<PanelMemberList> {
   const [memberRows, invitationRows] = await Promise.all([
     listStoreMembers(db, context.store.id),
-    listPendingStoreInvitations(db, context.store.id),
+    listPendingStoreInvitations(db, context.store.id, now),
   ]);
 
   const members = memberRows
@@ -309,6 +310,7 @@ export async function revokeStoreInvitation(
   db: Database,
   context: MemberPanelContext,
   invitationId: string,
+  now: Date = new Date(),
 ): Promise<void> {
   const existing = await findStoreInvitationById(db, context.store.id, invitationId);
   if (!existing) {
@@ -335,7 +337,10 @@ export async function revokeStoreInvitation(
       MEMBER_ERROR_REASONS.invitationRevoked,
     );
   }
-  if (existing.status === "expired") {
+  if (existing.status === "expired" || existing.expiresAt.getTime() <= now.getTime()) {
+    if (existing.status === "pending") {
+      await updateStoreInvitationStatus(db, existing.id, "expired");
+    }
     throw new AppError(
       "GONE",
       MEMBER_MESSAGES.invitationExpired,
@@ -482,9 +487,8 @@ export async function acceptStoreInvitation(
       member: { id: memberId },
     });
   } catch (error) {
-    // Translate concurrent email registration or concurrent invitation state changes cleanly.
-    await assertEmailAvailableForStore(db, store.id, email);
-
+    // Check invitation state first so concurrent double-accept maps to INVITATION_ALREADY_USED
+    // rather than ALREADY_STORE_MEMBER before checking email collisions.
     const latest = await findInvitationById(db, invitation.id);
     if (latest?.status === "accepted") {
       throw new AppError(
@@ -510,6 +514,8 @@ export async function acceptStoreInvitation(
         MEMBER_ERROR_REASONS.invitationExpired,
       );
     }
+
+    await assertEmailAvailableForStore(db, store.id, email);
 
     console.error(
       JSON.stringify({

@@ -60,12 +60,6 @@ export interface InvitationWithStoreRow {
   };
 }
 
-/** Escapes `LIKE` wildcards (`\`, `%`, `_`) for literal case-insensitive substring matching. */
-function likeContains(value: string): string {
-  const escaped = value.toLowerCase().replace(/[\\%_]/g, (char) => `\\${char}`);
-  return `%${escaped}%`;
-}
-
 export async function listStoreMembers(
   db: Database,
   storeId: string,
@@ -90,11 +84,18 @@ export async function listStoreMembers(
 export async function listPendingStoreInvitations(
   db: Database,
   storeId: string,
+  now: Date,
 ): Promise<StoreInvitationRow[]> {
   return db
     .select()
     .from(storeInvitations)
-    .where(and(eq(storeInvitations.storeId, storeId), eq(storeInvitations.status, "pending")))
+    .where(
+      and(
+        eq(storeInvitations.storeId, storeId),
+        eq(storeInvitations.status, "pending"),
+        gt(storeInvitations.expiresAt, now),
+      ),
+    )
     .orderBy(desc(storeInvitations.createdAt));
 }
 
@@ -357,6 +358,7 @@ export async function expelStoreMemberAtomically(
   db: Database,
   input: ExpelMemberInput,
 ): Promise<void> {
+  const normalizedEmail = input.userEmail.trim().toLowerCase();
   await db.batch([
     db
       .delete(storeMembers)
@@ -368,7 +370,7 @@ export async function expelStoreMemberAtomically(
       .where(
         or(
           eq(storeVerifications.value, input.userId),
-          sql`lower(${storeVerifications.identifier}) like ${likeContains(input.userEmail)} escape '\\'`,
+          sql`lower(${storeVerifications.identifier}) in (${normalizedEmail}, ${`email:${normalizedEmail}`}, ${`verify-email:${normalizedEmail}`})`,
         ),
       ),
     db.delete(storeUsers).where(eq(storeUsers.id, input.userId)),
