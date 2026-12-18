@@ -60,6 +60,8 @@ import type {
   PublicHero,
   PublicProductDetail,
   PublicProductList,
+  PublicProductStatusInput,
+  PublicProductStatusResponse,
   PublicProductsQuery,
   PublicSitemap,
   PublicStore,
@@ -112,6 +114,7 @@ import {
   publicHeroSchema,
   publicProductDetailSchema,
   publicProductListSchema,
+  publicProductStatusResponseSchema,
   publicSitemapSchema,
   publicStoreLinkListSchema,
   publicStoreSchema,
@@ -610,6 +613,19 @@ export async function getPublicProduct(
     `/public/${encodeURIComponent(slug)}/products/${encodeURIComponent(productSlug)}`,
     jsonInit("GET", undefined),
     publicProductDetailSchema,
+  );
+}
+
+export async function getPublicProductsStatus(
+  api: ApiClient,
+  slug: string,
+  input: PublicProductStatusInput,
+): Promise<PublicProductStatusResponse> {
+  return requestJsonData(
+    api,
+    `/public/${encodeURIComponent(slug)}/products/status`,
+    jsonInit("POST", undefined, input),
+    publicProductStatusResponseSchema,
   );
 }
 

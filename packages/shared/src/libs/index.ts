@@ -12,6 +12,17 @@ export {
 } from "./price";
 
 export {
+  calculateCartTotalMinor,
+  buildCartWhatsappMessage,
+  buildCartWhatsappUrl,
+} from "./cart-whatsapp";
+export type {
+  CartWhatsappItem,
+  CartWhatsappMessageInput,
+  CartWhatsappUrlInput,
+} from "./cart-whatsapp";
+
+export {
   BASE_PERMISSIONS_POLICY,
   PRODUCTION_HSTS,
   withSecurityHeaders,

@@ -159,6 +159,7 @@ export async function loader({ request }: Route.LoaderArgs): Promise<RootData> {
           appleTouchIconUrl: store.appleTouchIconUrl,
           currency: store.currency,
           hasWhatsapp: Boolean(store.whatsappNumber),
+          whatsappNumber: store.whatsappNumber,
           address: store.address,
           phone: store.phone,
           bio: store.bio,

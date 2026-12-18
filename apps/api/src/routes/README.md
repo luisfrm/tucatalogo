@@ -78,6 +78,7 @@ motivo. Solo se leen productos `is_active = 1 AND is_deleted = 0`.
 | GET | `/public/:slug/links` | `{ items: PublicStoreLink[] }` (ordenados por `sortOrder`, empates por `createdAt`) |
 | GET | `/public/:slug/hero` | `{ items: PublicHeroSlide[] }` (solo activos, ordenados) |
 | GET | `/public/:slug/products?category=<slug>&q=<texto>&maxPrice=<entero>&page=<n>` | `{ items, page, pageSize: 24, total, hasMore }` |
+| POST | `/public/:slug/products/status` | `{ ids: string[] }` (1..100) → `{ items: PublicProductStatusItem[] }` |
 | GET | `/public/:slug/products/:productSlug` | `PublicProductDetail` |
 | GET | `/public/:slug/sitemap` | `{ categories: [{ slug, updatedAt }], products: [{ slug, updatedAt }] }` |
 
@@ -105,8 +106,14 @@ PublicHeroSlide = {
 PublicProductCard = {
   id, name, slug, priceMinor, currency,
   categorySlug: string | null, sortOrder,
-  image: MediaImage | null
+  image: MediaImage | null,
+  whatsappUrl: string | null
 }
+
+PublicProductStatusItem =
+  | { id, status: "active", name, priceMinor, currency, image: MediaImage | null }
+  | { id, status: "inactive" }
+  | { id, status: "deleted" }
 
 PublicProductDetail = {
   id, name, slug, description,
@@ -128,7 +135,15 @@ MediaImage = { id, alt, width, height, sortOrder, fullUrl, thumbUrl }
 
 Errores propios: `404 CATEGORY_NOT_FOUND` si `?category=` no existe;
 `400 VALIDATION_ERROR` con `details` si `page`, `q` o `maxPrice` no son
-válidos (`maxPrice` fuera de rango, no entero o no numérico).
+válidos (`maxPrice` fuera de rango, no entero o no numérico), o si el body de
+`POST /public/:slug/products/status` (`{ ids }`) está vacío, supera el tope de
+100 ids o incluye campos desconocidos.
+
+- `POST /public/:slug/products/status` deduplica los `ids` conservando el orden
+  de primera aparición y solo devuelve datos frescos para productos `active` de
+  la tienda resuelta. Un producto oculto (`inactive`) o borrado/inexistente/de
+  otra tienda (`deleted`) responde únicamente `{ id, status }` sin revelar
+  pertenencia. Tienda inexistente, suspendida o eliminada → `404` idéntico.
 
 ---
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   ERROR_CODES,
+  PUBLIC_PRODUCT_STATUS_MAX_IDS,
   apiErrorEnvelopeSchema,
   consoleStoreDetailSchema,
   currencySchema,
@@ -11,6 +12,10 @@ import {
   panelStoreLogoResponseSchema,
   panelStoreSchema,
   panelStoreUpdateSchema,
+  publicProductCardSchema,
+  publicProductStatusInputSchema,
+  publicProductStatusItemSchema,
+  publicProductStatusResponseSchema,
   publicProductsQuerySchema,
   publicStoreLinkListSchema,
   publicStoreLinkSchema,
@@ -297,5 +302,125 @@ describe("store link schemas", () => {
     });
     expect(publicStoreLinkSchema.parse(link)).toEqual(link);
     expect(publicStoreLinkListSchema.parse({ items: [link] })).toEqual({ items: [link] });
+  });
+});
+
+describe("public product card and status contracts", () => {
+  it("publicProductCardSchema includes nullable whatsappUrl", () => {
+    const baseCard = {
+      id: "prod-1",
+      name: "Sandalia",
+      slug: "sandalia",
+      priceMinor: 2500,
+      currency: "USD",
+      categorySlug: "zapatos",
+      sortOrder: 0,
+      image: null,
+    };
+
+    expect(
+      publicProductCardSchema.parse({
+        ...baseCard,
+        whatsappUrl: "https://wa.me/584121234567?text=Hola",
+      }),
+    ).toMatchObject({ whatsappUrl: "https://wa.me/584121234567?text=Hola" });
+
+    expect(
+      publicProductCardSchema.parse({
+        ...baseCard,
+        whatsappUrl: null,
+      }),
+    ).toMatchObject({ whatsappUrl: null });
+
+    expect(publicProductCardSchema.safeParse(baseCard).success).toBe(false);
+    expect(publicProductCardSchema.safeParse({ ...baseCard, whatsappUrl: 123 }).success).toBe(false);
+  });
+
+  it("publicProductStatusInputSchema validates non-empty ids up to PUBLIC_PRODUCT_STATUS_MAX_IDS", () => {
+    expect(PUBLIC_PRODUCT_STATUS_MAX_IDS).toBe(100);
+
+    expect(publicProductStatusInputSchema.parse({ ids: [" prod-1 ", "prod-2"] })).toEqual({
+      ids: ["prod-1", "prod-2"],
+    });
+    expect(
+      publicProductStatusInputSchema.safeParse({
+        ids: Array.from({ length: 100 }, (_, index) => `id-${index}`),
+      }).success,
+    ).toBe(true);
+
+    expect(publicProductStatusInputSchema.safeParse({}).success).toBe(false);
+    expect(publicProductStatusInputSchema.safeParse({ ids: [] }).success).toBe(false);
+    expect(publicProductStatusInputSchema.safeParse({ ids: [""] }).success).toBe(false);
+    expect(publicProductStatusInputSchema.safeParse({ ids: ["   "] }).success).toBe(false);
+    expect(publicProductStatusInputSchema.safeParse({ ids: ["x".repeat(65)] }).success).toBe(false);
+    expect(
+      publicProductStatusInputSchema.safeParse({
+        ids: Array.from({ length: 101 }, (_, index) => `id-${index}`),
+      }).success,
+    ).toBe(false);
+    expect(
+      publicProductStatusInputSchema.safeParse({ ids: ["prod-1"], storeId: "evil" }).success,
+    ).toBe(false);
+  });
+
+  it("publicProductStatusItemSchema and response enforce discriminated status payloads", () => {
+    const activeNoImage = {
+      id: "p1",
+      status: "active" as const,
+      name: "Sandalia",
+      priceMinor: 2500,
+      currency: "USD" as const,
+      image: null,
+    };
+    const activeWithImage = {
+      id: "p4",
+      status: "active" as const,
+      name: "Bota",
+      priceMinor: 5000,
+      currency: "COP" as const,
+      image: {
+        id: "img-1",
+        alt: "Bota",
+        width: 1200,
+        height: 1500,
+        sortOrder: 0,
+        fullUrl: "https://bucket.example/full.webp",
+        thumbUrl: "https://bucket.example/thumb.webp",
+      },
+    };
+    const inactive = { id: "p2", status: "inactive" as const };
+    const deleted = { id: "p3", status: "deleted" as const };
+
+    expect(publicProductStatusItemSchema.parse(activeNoImage)).toEqual(activeNoImage);
+    expect(publicProductStatusItemSchema.parse(activeWithImage)).toEqual(activeWithImage);
+    expect(publicProductStatusItemSchema.parse(inactive)).toEqual(inactive);
+    expect(publicProductStatusItemSchema.parse(deleted)).toEqual(deleted);
+    expect(
+      publicProductStatusResponseSchema.parse({
+        items: [activeNoImage, activeWithImage, inactive, deleted],
+      }),
+    ).toEqual({
+      items: [activeNoImage, activeWithImage, inactive, deleted],
+    });
+
+    expect(
+      publicProductStatusItemSchema.safeParse({ id: "p1", status: "active" }).success,
+    ).toBe(false);
+    expect(
+      publicProductStatusItemSchema.safeParse({ ...activeNoImage, storeId: "s1" }).success,
+    ).toBe(false);
+    expect(
+      publicProductStatusItemSchema.safeParse({ ...activeNoImage, description: "priv" }).success,
+    ).toBe(false);
+    expect(
+      publicProductStatusItemSchema.safeParse({ id: "p2", status: "inactive", name: "X" }).success,
+    ).toBe(false);
+    expect(
+      publicProductStatusItemSchema.safeParse({
+        id: "p3",
+        status: "deleted",
+        priceMinor: 100,
+      }).success,
+    ).toBe(false);
   });
 });

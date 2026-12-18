@@ -56,6 +56,7 @@ const baseStore: StoreSummary = {
   appleTouchIconUrl: null,
   currency: "USD",
   hasWhatsapp: true,
+  whatsappNumber: "584121234567",
   address: null,
   phone: null,
   bio: null,
@@ -368,6 +369,7 @@ describe("filtros, precio máximo y cards (#24)", () => {
     categorySlug: "ojos" as string | null,
     sortOrder: 0,
     image: null,
+    whatsappUrl: null,
     priceLabel: "42,00 US$",
   };
   const cardImage = {

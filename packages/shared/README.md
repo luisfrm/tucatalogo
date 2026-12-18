@@ -25,3 +25,10 @@ Un `code`/`reason` nuevo se da de alta solo en `ERROR_COPY` de ese archivo; las 
 - Única fuente de verdad de permisos por rol (`owner | editor | reader`) sobre los 10 módulos del panel (`dashboard`, `products`, `categories`, `hero`, `links`, `settings`, `logo`, `store_status`, `store_delete`, `members`) y acciones `read | write` (ver [`docs/adr/0005-roles-por-tienda.md`](../../docs/adr/0005-roles-por-tienda.md)):
   - `ROLE_PERMISSIONS`, `PERMISSION_MODULES`, `PERMISSION_ACTIONS`.
   - Helpers puros fail-closed sin IO ni estado: `can(role, module, action)`, `canRead(role, module)`, `canWrite(role, module)` y `allowedModules(role, action?)`.
+
+## WhatsApp del carrito (`src/libs/cart-whatsapp.ts`)
+
+- Utilidades puras para componer el pedido del carrito en español (ver [`PLAN.md`](../../PLAN.md)):
+  - `calculateCartTotalMinor(items)`: suma `priceMinor × qty` en enteros seguros (`null` si está vacío, mezcla monedas o hay valores inválidos).
+  - `buildCartWhatsappMessage({ storeName, items, locale? })`: formatea saludo, líneas `qty × nombre — precio` (con `formatPriceMinor`) y total en español (`null` si faltan datos válidos).
+  - `buildCartWhatsappUrl({ whatsappNumber, storeName, items, locale? })`: normaliza dígitos del número, codifica con `encodeURIComponent` y devuelve `https://wa.me/<dígitos>?text=…` (`null` sin número o sin items válidos).

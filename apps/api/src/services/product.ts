@@ -16,6 +16,8 @@ import type {
   ProductUpdateInput,
   PublicProductDetail,
   PublicProductList,
+  PublicProductStatusItem,
+  PublicProductStatusResponse,
   PublicProductsQuery,
 } from "@tucatalogo/types";
 
@@ -43,6 +45,7 @@ import {
   listProductImageIds,
   listProductImages,
   listProductIds,
+  listProductsByIdsForStore,
   listProductsPage,
   listPublicProductEntries,
   maxImageSortOrder,
@@ -571,6 +574,7 @@ export async function listPublicProducts(
     listCategories(db, store.id),
   ]);
   const slugById = new Map(categories.map((category) => [category.id, category.slug]));
+  const currency = currencyOf(store);
 
   return {
     items: rows.map((row) => {
@@ -580,10 +584,17 @@ export async function listPublicProducts(
         name: row.name,
         slug: row.slug,
         priceMinor: row.priceMinor,
-        currency: currencyOf(store),
+        currency,
         categorySlug: row.categoryId ? (slugById.get(row.categoryId) ?? null) : null,
         sortOrder: row.sortOrder,
         image: first ? toMediaImage(env, first) : null,
+        whatsappUrl: buildWhatsappUrl({
+          number: store.whatsappNumber,
+          template: store.whatsappMessageTemplate,
+          storeName: store.name,
+          productName: row.name,
+          priceLabel: priceLabel(row.priceMinor, currency),
+        }),
       };
     }),
     page: query.page,
@@ -591,6 +602,50 @@ export async function listPublicProducts(
     total,
     hasMore: query.page * PAGE_SIZE.public < total,
   };
+}
+
+/**
+ * Resolves public availability (`active | inactive | deleted`) for a list of product IDs
+ * scoped strictly to the resolved store. Missing or foreign IDs map identically to `deleted`.
+ */
+export async function getPublicProductsStatus(
+  env: Env,
+  db: Database,
+  store: Store,
+  ids: readonly string[],
+): Promise<PublicProductStatusResponse> {
+  assertStoreReadable(store);
+
+  const uniqueIds = Array.from(new Set(ids));
+  const rows = await listProductsByIdsForStore(db, store.id, uniqueIds);
+  const rowById = new Map(rows.map((row) => [row.id, row]));
+
+  const activeIds = rows
+    .filter((row) => !row.isDeleted && row.isActive)
+    .map((row) => row.id);
+  const images = await listImagesForProducts(db, store.id, activeIds);
+  const currency = currencyOf(store);
+
+  const items: PublicProductStatusItem[] = uniqueIds.map((id) => {
+    const row = rowById.get(id);
+    if (!row || row.isDeleted) {
+      return { id, status: "deleted" as const };
+    }
+    if (!row.isActive) {
+      return { id, status: "inactive" as const };
+    }
+    const first = images.get(row.id)?.[0];
+    return {
+      id: row.id,
+      status: "active" as const,
+      name: row.name,
+      priceMinor: row.priceMinor,
+      currency,
+      image: first ? toMediaImage(env, first) : null,
+    };
+  });
+
+  return { items };
 }
 
 export async function getPublicProduct(

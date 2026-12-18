@@ -11,18 +11,25 @@ import {
   publicHeroSchema,
   publicProductDetailSchema,
   publicProductListSchema,
+  publicProductStatusInputSchema,
+  publicProductStatusResponseSchema,
   publicProductsQuerySchema,
   publicSitemapSchema,
   publicStoreLinkListSchema,
   publicStoreSchema,
 } from "@tucatalogo/types";
 
-import { parseParams, parseQuery } from "../libs/validate";
+import { parseJsonBody, parseParams, parseQuery } from "../libs/validate";
 import { publicStore, requirePublicStore } from "../middleware/public-store";
 import { dbFor } from "../middleware/session";
 import { listPublicCategories } from "../services/category";
 import { listPublicHero } from "../services/hero";
-import { getPublicProduct, getPublicSitemap, listPublicProducts } from "../services/product";
+import {
+  getPublicProduct,
+  getPublicProductsStatus,
+  getPublicSitemap,
+  listPublicProducts,
+} from "../services/product";
 import { toPublicStore } from "../services/store";
 import { listPublicStoreLinks } from "../services/store-links";
 import type { AppEnv } from "../types";
@@ -49,6 +56,12 @@ export const publicRoutes = new Hono<AppEnv>()
     const query = parseQuery(c, publicProductsQuerySchema);
     const list = await listPublicProducts(c.env, dbFor(c), publicStore(c), query);
     return c.json(publicProductListSchema.parse(list));
+  })
+  /** POST /public/:slug/products/status — batch product availability check by IDs. */
+  .post("/:slug/products/status", async (c) => {
+    const body = await parseJsonBody(c, publicProductStatusInputSchema);
+    const statuses = await getPublicProductsStatus(c.env, dbFor(c), publicStore(c), body.ids);
+    return c.json(publicProductStatusResponseSchema.parse(statuses));
   })
   /** GET /public/:slug/products/:productSlug — ficha pública. */
   .get("/:slug/products/:productSlug", async (c) => {
