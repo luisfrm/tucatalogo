@@ -47,11 +47,13 @@ import { cartCheckHref, catalogHref } from "~/lib/urls";
 import { CartFabButton } from "./cart-fab";
 
 /**
- * Hoja lateral del carrito del storefront (issue #94).
+ * Hoja lateral del carrito del storefront (issue #94, drawer lateral).
  *
  * Usa el `Dialog side="right"` de `@tucatalogo/ui` (Radix: focus trap, Esc,
- * devolución del foco al trigger) y tokens del tema activo. Solo pinta el
- * contenido del mockup de cabecera, lista y footer (sin secciones fuera de fase).
+ * devolución del foco al trigger) y tokens del tema activo. Entra y sale
+ * deslizándose desde el borde derecho (`animate-drawer-in/out`, 250 ms) y
+ * mide `w-[88%] max-w-[22rem]`. Solo pinta el contenido del mockup de
+ * cabecera, lista y footer (sin secciones fuera de fase).
  */
 export interface CartSheetContentProps {
   items: readonly CartItem[];
@@ -488,7 +490,7 @@ export function StorefrontCart({ store, siteId }: StorefrontCartProps) {
       </DialogTrigger>
       <DialogContent
         side="right"
-        className="w-full max-w-sm gap-0 p-0 [&>button]:hidden data-[state=open]:animate-modal-dialog-in data-[state=closed]:animate-modal-dialog-out motion-reduce:animate-none!"
+        className="w-[88%] max-w-[22rem] gap-0 p-0 [&>button]:hidden data-[state=open]:animate-drawer-in data-[state=closed]:animate-drawer-out motion-reduce:animate-none!"
       >
         <OpenCartSheet
           key={store.slug}

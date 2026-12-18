@@ -62,6 +62,9 @@
   --animate-modal-sheet-out: modal-sheet-out 300ms cubic-bezier(0.4, 0, 1, 1);
   --animate-modal-dialog-in: modal-dialog-in 300ms cubic-bezier(0.32, 0.72, 0, 1);
   --animate-modal-dialog-out: modal-dialog-out 280ms ease-in;
+  /* Drawer lateral del carrito (#117): desliza desde/hacia el borde derecho. */
+  --animate-drawer-in: drawer-in 250ms cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-drawer-out: drawer-out 250ms cubic-bezier(0.4, 0, 1, 1);
   --animate-navigation-progress-shimmer: navigation-progress-shimmer 1.2s ease-in-out infinite;
 
   @keyframes navigation-progress-shimmer {
@@ -132,6 +135,24 @@
     to {
       opacity: 0;
       scale: 0.96;
+    }
+  }
+
+  @keyframes drawer-in {
+    from {
+      translate: 100% 0;
+    }
+    to {
+      translate: 0 0;
+    }
+  }
+
+  @keyframes drawer-out {
+    from {
+      translate: 0 0;
+    }
+    to {
+      translate: 100% 0;
     }
   }
 }
