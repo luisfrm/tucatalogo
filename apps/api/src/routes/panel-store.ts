@@ -31,7 +31,12 @@ import {
 import type { AppEnv } from "../types";
 
 function context(c: Context<AppEnv>) {
-  return { store: sessionStore(c), actor: sessionUser(c), role: sessionRole(c) };
+  return {
+    store: sessionStore(c),
+    actor: sessionUser(c),
+    role: sessionRole(c),
+    requestId: c.get("requestId"),
+  };
 }
 
 export const panelStoreRoutes = new Hono<AppEnv>()

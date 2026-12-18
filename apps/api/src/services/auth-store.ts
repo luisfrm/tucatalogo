@@ -1,10 +1,11 @@
 /**
- * Autenticación de tienda (PLAN §4.5 B / §7.2 / §7.6).
+ * Store authentication (PLAN §4.5 B / §7.2 / §7.6).
  *
- * La tienda **siempre** se resuelve en servidor a partir de la cabecera
- * interna `x-store-slug`, que fija el worker que atiende el host. Ni el body ni
- * el query (`?siteId`, B1) pueden elegir tienda. La sesión debe ser del dueño
- * (`store.owner_id === user.id`); si no, 403 sin emitir cookie.
+ * The store is always resolved server-side from the internal `x-store-slug`
+ * header set by the host-facing worker (never from the body or `?siteId`).
+ * Access requires fresh membership in `store_members` (`403 STORE_MISMATCH`
+ * without issuing a cookie otherwise), and panel permissions are enforced per
+ * endpoint via `requirePermission`.
  */
 import type { Database } from "@tucatalogo/db";
 import { getSlugRejectionReason, normalizeSlugInput } from "@tucatalogo/shared";
@@ -17,7 +18,13 @@ import {
   type StoreSessionResponse,
 } from "@tucatalogo/types";
 
-import { AUTH_HEADERS, AUTH_MESSAGES, AUTH_REASONS, SESSION_POLICY } from "../constants/auth";
+import {
+  AUTH_HEADERS,
+  AUTH_MESSAGES,
+  AUTH_REASONS,
+  INTERNAL_AUTH_ORIGIN,
+  SESSION_POLICY,
+} from "../constants/auth";
 import type { Env } from "../env";
 import { AppError } from "../errors";
 import {
@@ -266,6 +273,7 @@ export async function requestStorePasswordReset(
   input: ForgotPasswordInput,
   request: Request,
   ip: string,
+  requestId?: string,
 ): Promise<void> {
   const secret = env.BETTER_AUTH_SECRET_STORE;
   if (!secret) {
@@ -279,11 +287,23 @@ export async function requestStorePasswordReset(
   );
   await assertRateLimit(db, "passwordResetByIp", await hashIp(secret, ip));
 
+  const authHeaders = toAuthHeaders(request, ip);
+  // Propagate server-generated requestId on the internal sanitized headers so
+  // Better Auth's sendResetPassword callback can log it without client spoofing.
+  if (requestId) {
+    authHeaders.set("x-request-id", requestId);
+  }
+  const authRequest = new Request(INTERNAL_AUTH_ORIGIN, {
+    method: "POST",
+    headers: authHeaders,
+  });
+
   try {
     await callAuthEndpoint(
       auth.api.requestPasswordReset({
         body: { email: input.email },
-        headers: toAuthHeaders(request, ip),
+        headers: authHeaders,
+        request: authRequest,
         asResponse: true,
       }),
     );

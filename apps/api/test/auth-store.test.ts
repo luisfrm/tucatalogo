@@ -1,5 +1,5 @@
 import { testEnv } from "./env";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { emailOutbox, findLastEmailTo } from "../src/libs/email";
 import {
@@ -978,5 +978,86 @@ describe("membresía por tienda en auth-store (#84)", () => {
     const impostorLogin = await login(impostorEmail, PASSWORD, owner.slug);
     expect(impostorLogin.status).toBe(500);
     expect(hasCookie(impostorLogin, "store.session_token")).toBe(false);
+  });
+
+  it("password/forgot con invariante owner rota responde 202 anti-enumeración, no envía correo y registra log con requestId", async () => {
+    const { hashPassword } = await import("better-auth/crypto");
+    const { createDb } = await import("@tucatalogo/db");
+    const { getStoreAuth } = await import("../src/auth");
+    const { requestStorePasswordReset } = await import("../src/services/auth-store");
+
+    const owner = await signup();
+    const storeBody = (await owner.response.json()) as {
+      user: { id: string };
+      store: { id: string };
+    };
+
+    const editorEmail = uniqueEmail("editor-reset");
+    const editorId = crypto.randomUUID();
+    const now = Date.now();
+    await testEnv.DB.batch([
+      testEnv.DB.prepare(
+        "INSERT INTO store_users (id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, 1, 'Editor', ?, ?)",
+      ).bind(editorId, editorEmail, now, now),
+      testEnv.DB.prepare(
+        "INSERT INTO store_accounts (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
+      ).bind(crypto.randomUUID(), editorId, editorId, await hashPassword(PASSWORD), now, now),
+      testEnv.DB.prepare(
+        "INSERT INTO store_members (id, store_id, user_id, role, created_at, updated_at) VALUES (?, ?, ?, 'editor', ?, ?)",
+      ).bind(crypto.randomUUID(), storeBody.store.id, editorId, now, now),
+    ]);
+
+    // Case A: delete the owner membership row while editor membership remains.
+    // Better Auth wraps sendResetPassword with runInBackgroundOrAwait and swallows
+    // callback errors, so HTTP returns uniform 202 for anti-enumeration without sending email.
+    await testEnv.DB.prepare("DELETE FROM store_members WHERE store_id = ? AND user_id = ?")
+      .bind(storeBody.store.id, storeBody.user.id)
+      .run();
+
+    const outboxBeforeA = emailOutbox.length;
+    const forgotDeletedOwner = await postJson("/auth/store/password/forgot", {
+      email: editorEmail,
+    });
+    expect(forgotDeletedOwner.status).toBe(202);
+    expect(emailOutbox.length).toBe(outboxBeforeA);
+    expect(findLastEmailTo(editorEmail)).toBeUndefined();
+
+    // Case B: assign role='owner' to another user (diverges from store.owner_id).
+    await testEnv.DB.prepare("UPDATE store_members SET role = 'owner' WHERE store_id = ? AND user_id = ?")
+      .bind(storeBody.store.id, editorId)
+      .run();
+
+    const outboxBeforeB = emailOutbox.length;
+    const forgotDivergent = await postJson("/auth/store/password/forgot", {
+      email: editorEmail,
+    });
+    expect(forgotDivergent.status).toBe(202);
+    expect(emailOutbox.length).toBe(outboxBeforeB);
+    expect(findLastEmailTo(editorEmail)).toBeUndefined();
+
+    // Verify requestId propagation and PII-free structured error logging directly at service boundary.
+    const testRequestId = crypto.randomUUID();
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await requestStorePasswordReset(
+        testEnv,
+        createDb(testEnv.DB),
+        getStoreAuth(testEnv),
+        { email: editorEmail },
+        new Request("http://api.internal/auth/store/password/forgot", { method: "POST" }),
+        nextTestIp(),
+        testRequestId,
+      );
+
+      expect(emailOutbox.length).toBe(outboxBeforeB);
+      const loggedPayloads = errorSpy.mock.calls.map((args) => args.map(String).join(" "));
+      const matchingLog = loggedPayloads.find(
+        (line) => line.includes(testRequestId) && line.includes("Store owner membership invariant violated"),
+      );
+      expect(matchingLog).toBeTruthy();
+      expect(matchingLog).not.toContain(editorEmail);
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });

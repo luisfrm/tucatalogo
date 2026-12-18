@@ -1,14 +1,15 @@
 /**
- * Middlewares de sesión que consumen `@api-dev` (panel y console).
+ * Session and authorization middlewares for panel and console routes.
  *
- * Reglas (PLAN §7.2 / §7.8):
- * - `storeId` sale **siempre** del contexto resuelto en servidor (cabecera
- *   interna `x-store-slug`) + la sesión del reino. Nunca de `body`, `query`
- *   (`?siteId` se eliminó en B1) ni cabecera del navegador.
- * - La sesión de tienda debe pertenecer al dueño de esa tienda (`403` si no).
- * - La sesión de console exige 2FA **verificado**
- *   (`admin_two_factor.verified = 1`); una cookie de tienda no abre el console
- *   y viceversa (prefijos y secretos distintos).
+ * Rules (PLAN §7.2 / §7.8):
+ * - `storeId` always comes from server-resolved `x-store-slug` plus the
+ *   store-realm session, never from body, query (`?siteId` removed in B1),
+ *   or browser headers.
+ * - The store session must belong to an active member in `store_members`
+ *   (re-read fresh per request; `403 STORE_MISMATCH` if absent), and each panel
+ *   endpoint enforces its role permission via `requirePermission` (`403 ROLE_FORBIDDEN`).
+ * - Console sessions require verified 2FA (`admin_two_factor.verified = 1`);
+ *   a store cookie never opens console and vice versa.
  */
 import type { MiddlewareHandler } from "hono";
 

@@ -225,8 +225,8 @@ export async function createStoreWithOwner(
 }
 
 /**
- * Borra la sesión por token. Se usa para no dejar viva una sesión creada por
- * Better Auth antes de comprobar que el usuario es dueño de la tienda.
+ * Deletes a store session by token. Used to revoke a Better Auth session
+ * created right before store membership or owner-invariant validation fails.
  */
 export async function deleteStoreSessionByToken(db: Database, token: string): Promise<void> {
   await db.delete(storeSessions).where(eq(storeSessions.token, token));

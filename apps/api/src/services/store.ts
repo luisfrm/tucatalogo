@@ -62,6 +62,7 @@ export interface StoreContext {
   store: Store;
   actor: StoreOwner;
   role: StoreRole;
+  requestId?: string;
 }
 
 async function resolveStoreOwner(db: Database, context: StoreContext): Promise<StoreOwner> {
@@ -73,6 +74,7 @@ async function resolveStoreOwner(db: Database, context: StoreContext): Promise<S
     console.error(
       JSON.stringify({
         level: "error",
+        ...(context.requestId ? { requestId: context.requestId } : {}),
         message: "Store owner account missing in D1",
         storeId: context.store.id,
       }),
