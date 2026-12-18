@@ -30,7 +30,12 @@ afterEach(() => {
 });
 
 describe("ErrorBoundary común", () => {
-  it("devuelve copy fijo por status 404/503/genérico", () => {
+  it("devuelve copy fijo por status 403/404/503/genérico", () => {
+    expect(resolveRouteErrorCopy(403)).toMatchObject({
+      status: 403,
+      title: "Sin permiso",
+      message: "Tu rol no tiene permiso para realizar esta acción.",
+    });
     expect(resolveRouteErrorCopy(404)).toMatchObject({
       title: "Página no encontrada",
       message: "La página que buscas no existe.",
@@ -54,12 +59,14 @@ describe("ErrorBoundary común", () => {
     expect(routeErrorStatus(error)).toBe(500);
   });
 
-  it("el 404 no se registra y el resto de errores se loguean una sola vez", () => {
+  it("403 y 404 no se registran y el resto de errores se loguean una sola vez", () => {
+    expect(shouldLogRouteError(403)).toBe(false);
     expect(shouldLogRouteError(404)).toBe(false);
     expect(shouldLogRouteError(503)).toBe(true);
     expect(shouldLogRouteError(500)).toBe(true);
 
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    logRouteError(new Error("sin permiso"), "/panel-admin/miembros", 403);
     logRouteError(new Error("no encontrado"), "/panel-admin/productos", 404);
     expect(consoleSpy).not.toHaveBeenCalled();
 

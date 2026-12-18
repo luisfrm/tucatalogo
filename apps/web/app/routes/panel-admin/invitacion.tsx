@@ -137,13 +137,11 @@ export async function action({ request }: Route.ActionArgs) {
       const key = issue.path.map(String).join(".") || "name";
       if (!fieldErrors[key]) fieldErrors[key] = issue.message;
     }
-    const tokenIssue = fieldErrors.token !== undefined;
     return data(
       {
         ok: false as const,
         intent: "accept-invitation",
         code: "VALIDATION_ERROR",
-        ...(tokenIssue ? { reason: "INVITATION_INVALID" } : {}),
         status: 400,
         fieldErrors,
         values: { name },

@@ -102,7 +102,6 @@ export async function loader({ request }: Route.LoaderArgs) {
   return {
     role: context.role,
     siteId: context.siteId,
-    currency: list.items[0]?.currency ?? context.panelStore?.currency ?? null,
     query,
     page: list.page,
     pageSize: list.pageSize || PANEL_PAGE_SIZE,

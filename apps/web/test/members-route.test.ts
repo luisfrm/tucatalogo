@@ -507,5 +507,10 @@ describe("/panel-admin/miembros UI", () => {
     expect(html).toContain("Reenviar");
     expect(html).toContain("Cancelar");
     expect(html).not.toContain('name="memberId" value="mem-owner"');
+
+    const expelButton = html.match(/<button[^>]*>Expulsar<\/button>/)?.[0] ?? "";
+    const cancelButton = html.match(/<button[^>]*>Cancelar<\/button>/)?.[0] ?? "";
+    expect(expelButton).toContain("min-h-10");
+    expect(cancelButton).toContain("min-h-10");
   });
 });

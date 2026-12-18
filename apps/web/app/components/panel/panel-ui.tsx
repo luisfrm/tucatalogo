@@ -313,6 +313,7 @@ export function FormError({ message }: { message?: string | null }) {
  */
 export function ConfirmDeleteDialog({
   triggerLabel = "Eliminar",
+  triggerClassName,
   title,
   description,
   confirmLabel = "Eliminar",
@@ -323,6 +324,7 @@ export function ConfirmDeleteDialog({
   fetcher,
 }: {
   triggerLabel?: string;
+  triggerClassName?: string;
   title: string;
   description: string;
   confirmLabel?: string;
@@ -363,7 +365,13 @@ export function ConfirmDeleteDialog({
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger asChild>
-        <Button type="button" variant="ghost" size="sm" className="text-danger hover:bg-surface-2" disabled={disabled}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={disabled}
+          className={cn("text-danger hover:bg-surface-2", triggerClassName)}
+        >
           {triggerLabel}
         </Button>
       </AlertDialogTrigger>

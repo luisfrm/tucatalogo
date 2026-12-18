@@ -169,7 +169,7 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   `Button type="submit"` (`min-h-11`, activable con clic, Enter o Space); «Salir»
   ya no aparece en el header.
 - Roles, miembros e invitaciones (#86, ver [`PLAN.md`](../../PLAN.md)):
-  - `PanelShell` y las rutas del panel filtran navegación y mutaciones con la matriz única de `@tucatalogo/shared` (`can`/`canRead`/`canWrite`): `owner` ve todo; `editor` edita Productos/Categorías/Hero/Enlaces/Ajustes/Logo sin Miembros ni suspender/reactivar/eliminar tienda; `reader` consulta Dashboard/Productos/Categorías/Hero/Enlaces en solo lectura, sin Ajustes ni Miembros ni llamadas a `getPanelStore`.
+  - `PanelShell` y las rutas del panel filtran navegación y mutaciones con la matriz única de `@tucatalogo/shared` (`can`/`canRead`/`canWrite`): `owner` ve todo; `editor` edita Productos/Categorías/Hero/Enlaces/Ajustes/Logo sin Miembros ni suspender/reactivar/eliminar tienda; `reader` consulta Dashboard/Productos/Categorías/Hero/Enlaces en solo lectura, sin Ajustes ni Miembros ni llamadas a `getPanelStore` (por esa degradación ve avatar con inicial en lugar de logo y banner genérico sin motivo de suspensión).
   - Un miembro expulsado (`403 STORE_MISMATCH`) es tratado como sesión inválida y redirige a `/panel-admin/login`.
   - `/panel-admin/miembros` (solo `owner`) usa `useFetcher` + `sendMutation`/`MutationResult` y `PanelToaster` de Sonner para invitar (`editor`/`reader`), reenviar, cancelar, alternar `editor`↔`reader` y expulsar con confirmación.
   - `/panel-admin/invitacion` (pública, fuera de `app-layout`) valida `?token=`, muestra vista previa o el copy #83 sin formulario si es inválida/expirada/usada/cancelada, y redirige a `/panel-admin/login?ok=invitation-accepted` al completar el registro.
@@ -279,9 +279,10 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   `code`/`reason` desde el mapa único de `@tucatalogo/shared`
   (`src/libs/error-copy.ts`); `app/lib/panel-feedback.ts` conserva hooks,
   contrato y lógica pura `{tone,message,id}` (nunca `error.message` crudo).
-- `ErrorBoundary` común `RouteErrorView`: copy fijo 404/503/genérico y
-  diagnóstico (con `requestId`) solo en logs; 404 sin log. Tests de actions con
-  `actionRequest` de `@tucatalogo/shared/testing`.
+- `ErrorBoundary` común `RouteErrorView`: copy fijo 403 («Sin permiso»,
+  `ROLE_FORBIDDEN`)/404/503/genérico y diagnóstico (con `requestId`) solo en
+  logs; 403/404 sin log. Tests de actions con `actionRequest` de
+  `@tucatalogo/shared/testing`.
 - `packages/api-client` transporta HTML ya formateado (precios) para no cargar
   Zod en el cliente.
 - `?category=` inexistente devuelve `404 CATEGORY_NOT_FOUND` en el API; el

@@ -263,6 +263,7 @@ describe("productos y product-new/edit por rol", () => {
       params: {},
       context: {},
     } as never);
+    expect(data).not.toHaveProperty("currency");
 
     const html = renderToStaticMarkup(
       createElement(PanelProducts as never, { loaderData: data } as never),

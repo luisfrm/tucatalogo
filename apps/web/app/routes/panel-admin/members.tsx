@@ -397,6 +397,7 @@ export default function PanelMembers({ loaderData }: Route.ComponentProps) {
                         </fetcher.Form>
                         <ConfirmDeleteDialog
                           triggerLabel="Expulsar"
+                          triggerClassName="min-h-10"
                           title={`Expulsar a “${member.name}”`}
                           description={`Se revocará su acceso al panel de esta tienda (${member.email}).`}
                           confirmLabel="Expulsar miembro"
@@ -457,6 +458,7 @@ export default function PanelMembers({ loaderData }: Route.ComponentProps) {
                       </fetcher.Form>
                       <ConfirmDeleteDialog
                         triggerLabel="Cancelar"
+                        triggerClassName="min-h-10"
                         title={`Cancelar invitación para “${invitation.email}”`}
                         description="El enlace enviado dejará de ser válido."
                         confirmLabel="Cancelar invitación"
