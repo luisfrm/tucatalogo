@@ -12,6 +12,7 @@ import {
   decrementCartItem,
   incrementCartItem,
   parseStoredCart,
+  refreshCartItems,
   removeCartItem,
   selectCartTotals,
   selectTotalMinor,
@@ -549,5 +550,157 @@ describe("SSR-safe: servidor y primera pintura sin carrito", () => {
         (globalThis as { window?: unknown }).window = previousWindow;
       }
     }
+  });
+});
+
+describe("snapshot refresh from reconciliation (#95)", () => {
+  it("refreshCartItems updates name, priceMinor, currency, and image while preserving id, slug, and qty", () => {
+    const items: CartItem[] = [
+      { ...shoeInput, qty: 3 },
+      { ...bagInput, qty: 2 },
+    ];
+    const updated = refreshCartItems(items, [
+      {
+        id: shoeInput.id,
+        name: "Zapato rojo edición",
+        priceMinor: 1500,
+        currency: "EUR",
+        image: "https://bucket.example/media/shoe-v2.webp",
+      },
+    ]);
+
+    expect(updated).toEqual([
+      {
+        id: shoeInput.id,
+        slug: shoeInput.slug,
+        name: "Zapato rojo edición",
+        priceMinor: 1500,
+        currency: "EUR",
+        image: "https://bucket.example/media/shoe-v2.webp",
+        qty: 3,
+      },
+      { ...bagInput, qty: 2 },
+    ]);
+    expect(items[0]?.name).toBe("Zapato rojo");
+  });
+
+  it("store.refreshItems persists fresh snapshot, recalculates totalMinor, and notifies subscribers", () => {
+    const { storage, data } = createMemoryStorage();
+    const store = createCartStore("lushop", { storage });
+    store.addItem(shoeInput, 2); // 2 * 1200 = 2400
+    store.addItem(bagInput, 1); // 1 * 500 = 500
+
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    store.refreshItems([
+      {
+        id: shoeInput.id,
+        name: "Zapato actualizado",
+        priceMinor: 1800,
+        currency: "USD",
+        image: null,
+      },
+    ]);
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(store.getSnapshot().totalMinor).toBe(1800 * 2 + 500);
+    expect(store.getSnapshot().items[0]).toEqual({
+      id: shoeInput.id,
+      slug: shoeInput.slug,
+      name: "Zapato actualizado",
+      priceMinor: 1800,
+      currency: "USD",
+      image: null,
+      qty: 2,
+    });
+    expect(JSON.parse(data.get(cartStorageKey("lushop")) ?? "[]")[0]).toEqual({
+      id: shoeInput.id,
+      slug: shoeInput.slug,
+      name: "Zapato actualizado",
+      priceMinor: 1800,
+      currency: "USD",
+      image: null,
+      qty: 2,
+    });
+  });
+
+  it("returns the exact same reference and skips persist/notify when nothing changed", () => {
+    const { storage, calls } = createMemoryStorage();
+    const store = createCartStore("lushop", { storage });
+    store.addItem(shoeInput, 2);
+    const beforeSnapshot = store.getSnapshot();
+    const callsBefore = calls.setItem;
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    expect(
+      refreshCartItems(beforeSnapshot.items, [
+        {
+          id: shoeInput.id,
+          name: shoeInput.name,
+          priceMinor: shoeInput.priceMinor,
+          currency: shoeInput.currency,
+          image: shoeInput.image,
+        },
+        {
+          id: "unknown-id",
+          name: "Otro",
+          priceMinor: 999,
+          currency: "USD",
+          image: null,
+        },
+      ]),
+    ).toBe(beforeSnapshot.items);
+
+    store.refreshItems([
+      {
+        id: shoeInput.id,
+        name: shoeInput.name,
+        priceMinor: shoeInput.priceMinor,
+        currency: shoeInput.currency,
+        image: shoeInput.image,
+      },
+    ]);
+
+    expect(store.getSnapshot()).toBe(beforeSnapshot);
+    expect(calls.setItem).toBe(callsBefore);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("ignores invalid refresh entries without corrupting existing items", () => {
+    const items: CartItem[] = [{ ...shoeInput, qty: 2 }];
+    const result = refreshCartItems(items, [
+      {
+        id: shoeInput.id,
+        name: " ",
+        priceMinor: 1500,
+        currency: "USD",
+        image: null,
+      },
+      {
+        id: shoeInput.id,
+        name: "Zapato",
+        priceMinor: -10,
+        currency: "USD",
+        image: null,
+      },
+      {
+        id: shoeInput.id,
+        name: "Zapato",
+        priceMinor: 12.5,
+        currency: "USD",
+        image: null,
+      },
+      {
+        id: shoeInput.id,
+        name: "Zapato",
+        priceMinor: 1500,
+        currency: "GBP" as CartItem["currency"],
+        image: null,
+      },
+    ]);
+
+    expect(result).toBe(items);
   });
 });

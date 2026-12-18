@@ -23,6 +23,7 @@ describe("landing y theme-picker usan Button de packages/ui", () => {
     expect(homeSource).toContain("bg-primary text-on-primary");
     expect(homeSource).toContain("Modo oscuro");
     expect(homeSource).toContain("Modo claro");
+    expect(homeSource).not.toMatch(/sin carrito/i);
   });
 
   it("theme-picker.tsx no tiene <button> nativo y delega en Button conservando aria-pressed", () => {

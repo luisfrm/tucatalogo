@@ -971,7 +971,7 @@ Reglas transversales del storefront:
 
 - CTA de alto contraste; nunca pasteles de bajo contraste en acciones.
 - Precio y CTA visibles sin scroll en la ficha (móvil).
-- WhatsApp con token propio (`--color-whatsapp`) y contraste AA; el icono no sustituye al texto.
+- WhatsApp con token propio (`--color-whatsapp`) y contraste AA; en los CTA completos (ficha y hoja del carrito) el icono no sustituye al texto, con la excepción explícita en la `ProductCard` del catálogo de los botones compactos icono-solo (≥ 40 px) de WhatsApp y `+` con `aria-label` accesible.
 - El color del cliente no puede degradar el CTA: el motor lo ajusta y, si el resultado no alcanza AA, se oscurece/aclara el derivado (no se ignora el color).
 - Badges de estado (agotado no aplica: sin stock en el MVP) y precios siempre legibles sobre la superficie real.
 
@@ -1291,7 +1291,7 @@ Antes de F1:
 
 ## 19. Backlog Fase 2
 
-Stripe y tiers con límites por plan (incluidos límites de asientos/`seats` por plan en V1) · traspaso de propiedad (`owner`) y cuentas multi-tienda (V2, ver [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md)) · Workers Rate Limiting binding como primera capa del rate limit · variantes de producto (talla, color, tono) · Cloudflare Images · dominios propios (Cloudflare for SaaS) · carrito y checkout · analítica · i18n · impersonación desde console · gestión de admins · "buscar mi tienda" · email de bienvenida · búsqueda full-text · caché en KV · Sentry · OpenAPI/Postman.
+Stripe y tiers con límites por plan (incluidos límites de asientos/`seats` por plan en V1) · traspaso de propiedad (`owner`) y cuentas multi-tienda (V2, ver [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md)) · Workers Rate Limiting binding como primera capa del rate limit · variantes de producto (talla, color, tono) · Cloudflare Images · dominios propios (Cloudflare for SaaS) · stock, opciones de entrega y checkout configurable · analítica · i18n · impersonación desde console · gestión de admins · "buscar mi tienda" · email de bienvenida · búsqueda full-text · caché en KV · Sentry · OpenAPI/Postman.
 
 Nada de esta lista entra en F0–F7.
 

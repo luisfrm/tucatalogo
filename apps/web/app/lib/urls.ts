@@ -169,6 +169,17 @@ export function productHref(slug: string, options: { siteId?: string | null } = 
   return storeHref(`/producto/${encodeURIComponent(slug)}`, { siteId: options.siteId });
 }
 
+/** Same-origin resource route to reconcile cart items against current catalog state. */
+export function cartCheckHref(
+  ids: readonly string[],
+  options: { siteId?: string | null } = {},
+): string {
+  return storeHref("/cart-check", {
+    siteId: options.siteId,
+    query: { ids: ids.join(",") },
+  });
+}
+
 export function categoryHref(
   slug: string,
   options: {
