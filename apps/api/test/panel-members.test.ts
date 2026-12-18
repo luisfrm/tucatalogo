@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   MEMBER_ERROR_REASONS,
@@ -1062,5 +1062,125 @@ describe("PATCH /panel/members/:id & DELETE /panel/members/:id", () => {
 
     // Keep unused import guard satisfied by exercising hashPassword compatibility if needed.
     expect(typeof hashPassword).toBe("function");
+  });
+});
+
+describe("invitation email uses store theme colors", () => {
+  it("paints invite and resend with Velvet Noir hex colors", async () => {
+    const owner = await createStore({ themeId: "velvet-noir" });
+    const email = uniqueEmail("theme-velvet");
+    const { invitation } = await inviteAndReadToken(owner, email, "editor");
+
+    const first = findLastEmailTo(email)!;
+    expect(first.html).toContain("background:#000000;color:#E2E2E2");
+    expect(first.html).toContain("background:#F9F9F9");
+    expect(first.html).toContain("background:#FFFFFF");
+    expect(first.html).toContain("color:#1B1B1B");
+    expect(first.html).toContain("color:#474747");
+    expect(first.html).toContain("border:1px solid #C6C6C6");
+    expect(first.html).not.toContain("#C09299");
+    expect(first.html).not.toContain("#FFF8F7");
+
+    const resendRes = await panelRequest(
+      owner,
+      "POST",
+      `/panel/members/invitations/${invitation.id}/resend`,
+    );
+    expect(resendRes.status).toBe(201);
+    const resent = findLastEmailTo(email)!;
+    expect(resent.text).not.toBe(first.text);
+    expect(resent.html).toContain("background:#000000;color:#E2E2E2");
+    expect(resent.html).toContain("background:#F9F9F9");
+    expect(resent.html).not.toContain("#C09299");
+  });
+
+  it("paints a second theme (Urban Slate) with its own hex colors", async () => {
+    const owner = await createStore({ themeId: "urban-slate" });
+    const email = uniqueEmail("theme-slate");
+    await inviteAndReadToken(owner, email, "reader");
+
+    const message = findLastEmailTo(email)!;
+    expect(message.html).toContain("background:#1E3A5F;color:#FFFFFF");
+    expect(message.html).toContain("background:#F4F6F8");
+    expect(message.html).toContain("background:#FFFFFF");
+    expect(message.html).toContain("color:#0F172A");
+    expect(message.html).toContain("color:#515E6E");
+    expect(message.html).toContain("border:1px solid #DCE2E9");
+    expect(message.html).not.toContain("#C09299");
+    expect(message.html).not.toContain("#000000");
+    expect(message.html).not.toMatch(/oklch\(/i);
+    expect(message.html).not.toMatch(/var\(--/);
+  });
+
+  it("returns 500 + log with requestId and no PII when the store theme is invalid", async () => {
+    const owner = await createStore({ themeId: "velvet-noir" });
+    const existingEmail = uniqueEmail("theme-invalid-existing");
+    const { invitation } = await inviteAndReadToken(owner, existingEmail, "editor");
+
+    await testEnv.DB.prepare("UPDATE store SET theme_id = 'no-existe' WHERE id = ?")
+      .bind(owner.storeId)
+      .run();
+
+    const newEmail = uniqueEmail("theme-invalid-new");
+    const outboxBefore = emailOutbox.length;
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const inviteRes = await panelRequest(owner, "POST", "/panel/members/invite", {
+        email: newEmail,
+        role: "editor",
+      });
+      expect(inviteRes.status).toBe(500);
+      const inviteBody = await readJson<{
+        error: { code: string; message: string; requestId: string };
+      }>(inviteRes);
+      expect(inviteBody.error.code).toBe("INTERNAL");
+      expect(inviteBody.error.requestId).toBeTruthy();
+      expect(JSON.stringify(inviteBody)).not.toContain("no-existe");
+      expect(JSON.stringify(inviteBody)).not.toContain(newEmail);
+
+      const beforeResend = await testEnv.DB.prepare(
+        "SELECT token_hash, expires_at, status FROM store_invitations WHERE id = ?",
+      )
+        .bind(invitation.id)
+        .first<{ token_hash: string; expires_at: number; status: string }>();
+      expect(beforeResend).toBeTruthy();
+
+      const resendRes = await panelRequest(
+        owner,
+        "POST",
+        `/panel/members/invitations/${invitation.id}/resend`,
+      );
+      expect(resendRes.status).toBe(500);
+      const resendBody = await readJson<{
+        error: { code: string; message: string; requestId: string };
+      }>(resendRes);
+      expect(resendBody.error.code).toBe("INTERNAL");
+      expect(resendBody.error.requestId).toBeTruthy();
+      expect(JSON.stringify(resendBody)).not.toContain(existingEmail);
+
+      const afterResend = await testEnv.DB.prepare(
+        "SELECT token_hash, expires_at, status FROM store_invitations WHERE id = ?",
+      )
+        .bind(invitation.id)
+        .first<{ token_hash: string; expires_at: number; status: string }>();
+      expect(afterResend).toEqual(beforeResend);
+
+      expect(emailOutbox).toHaveLength(outboxBefore);
+      const created = await testEnv.DB.prepare(
+        "SELECT id FROM store_invitations WHERE store_id = ? AND email = ?",
+      )
+        .bind(owner.storeId, newEmail)
+        .first();
+      expect(created).toBeNull();
+
+      const logs = spy.mock.calls.map((call) => call.map(String).join(" ")).join("\n");
+      expect(logs).toContain(inviteBody.error.requestId);
+      expect(logs).toContain(resendBody.error.requestId);
+      expect(logs).not.toContain(newEmail);
+      expect(logs).not.toContain(existingEmail);
+      expect(logs).not.toContain("no-existe");
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
