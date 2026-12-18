@@ -22,6 +22,7 @@ import type { PublicCategory } from "@tucatalogo/types";
 import type { Route } from "./+types/root";
 import "./app.css";
 
+import { StorefrontCart } from "~/components/cart-sheet";
 import { RouteErrorView } from "~/components/route-error";
 import { StorefrontShell } from "~/components/storefront-shell";
 import { shouldRevalidateRoot } from "~/lib/catalog-navigation";
@@ -294,18 +295,26 @@ export default function App() {
    * aplicando a `/catalogo` y `/producto`.
    */
   if (location.pathname === "/") {
-    return <Outlet />;
+    return (
+      <>
+        <Outlet />
+        <StorefrontCart store={data.store} siteId={data.siteId} />
+      </>
+    );
   }
 
   return (
-    <StorefrontShell
-      store={data.store}
-      categories={data.categories}
-      mode={data.mode}
-      siteId={data.siteId}
-    >
-      <Outlet />
-    </StorefrontShell>
+    <>
+      <StorefrontShell
+        store={data.store}
+        categories={data.categories}
+        mode={data.mode}
+        siteId={data.siteId}
+      >
+        <Outlet />
+      </StorefrontShell>
+      <StorefrontCart store={data.store} siteId={data.siteId} />
+    </>
   );
 }
 
