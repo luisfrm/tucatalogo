@@ -70,7 +70,10 @@ return response;
 ## Público (`/public/:slug/*`, solo servidor)
 
 `store` suspendida, eliminada o inexistente → **404 idéntico**; no se revela el
-motivo. Solo se leen productos `is_active = 1 AND is_deleted = 0`.
+motivo. Solo se exponen productos vivos (`is_active = 1 AND is_deleted = 0`);
+`POST /public/:slug/products/status` lee también ocultos y borrados para
+responder `inactive`/`deleted` únicamente con `{ id, status }`, sin datos del
+producto.
 
 | Método | Ruta | Respuesta 200 |
 | --- | --- | --- |
