@@ -39,7 +39,7 @@ export function CartQtyBadge({ qty }: { qty: number }) {
  * para sumar 1 unidad al carrito y abrir la hoja (#92).
  */
 const CARD_ACTION_CLASSES =
-  "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-[length:var(--border-width)] border-transparent transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)] sm:size-10";
+  "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-[length:var(--border-width)] border-border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)] sm:size-10";
 
 export function ProductCard({
   product,

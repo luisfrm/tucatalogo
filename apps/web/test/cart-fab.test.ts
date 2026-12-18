@@ -122,6 +122,21 @@ describe("FAB del carrito (#94)", () => {
     expect(html).not.toContain("z-[60]");
   });
 
+  it("lleva el ribete sutil border-border del tema sobre el borde de Button (#121)", () => {
+    const html = renderToStaticMarkup(createElement(CartFabButton, { totalUnits: 2 }));
+    const tag = html.match(/<button[^>]*aria-label="Ver carrito, 2 artículos"[^>]*>/)?.[0] ?? "";
+
+    expect(tag).toContain("border-border");
+    expect(tag).toContain("border-[length:var(--border-width)]");
+    expect(tag).not.toContain("border-transparent");
+    expect(tag).toContain("rounded-full");
+    expect(tag).toContain("size-14");
+    expect(tag).toContain("shadow-[var(--shadow-lg)]");
+    expect(cartFabSource).toContain("border-border");
+    // El borde se resuelve en el className del FAB, sin tocar packages/ui.
+    expect(uiButtonSource).toContain("border-transparent");
+  });
+
   it("con 0 unidades no pinta badge y el aria-label no anuncia cantidades", () => {
     const html = renderToStaticMarkup(createElement(CartFabButton, { totalUnits: 0 }));
 

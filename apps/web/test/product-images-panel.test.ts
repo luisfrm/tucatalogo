@@ -42,6 +42,7 @@ vi.mock("~/lib/runtime.server", () => ({
 import { ProductImageUploader } from "../app/components/panel/image-uploaders";
 import { ProductForm } from "../app/components/panel/product-form";
 import PanelProductEdit from "../app/routes/panel-admin/product-edit";
+import panelUiSource from "../app/components/panel/panel-ui.tsx?raw";
 import dropzoneSource from "../app/components/panel/image-dropzone.tsx?raw";
 import uploadersSource from "../app/components/panel/image-uploaders.tsx?raw";
 import formSource from "../app/components/panel/product-form.tsx?raw";
@@ -136,6 +137,35 @@ describe("ficha de producto — miniaturas sin formularios por fila", () => {
     expect(xButton).toMatch(/<svg[^>]*aria-hidden="true"/);
     expect(xButton).not.toMatch(/aria-label="[^"]*✕/);
     expect(html).not.toMatch(/>\s*Eliminar\s*</);
+  });
+
+  it("la X de eliminar imagen lleva el ribete sutil border-border del tema (#121)", () => {
+    const html = imagesSection(renderEdit(3));
+    const xButton = html.match(/<button[^>]*aria-label="Eliminar imagen 1"[^>]*>[\s\S]*?<\/button>/)![0];
+    const circle = xButton.match(/<span[^>]*class="[^"]*bg-bg\/90[^"]*"[^>]*>/)?.[0] ?? "";
+
+    expect(xButton).toContain("text-danger");
+    expect(xButton).toMatch(/\bsize-10\b/);
+    expect(xButton).toContain("rounded-full");
+    expect(xButton).toContain("border-[length:var(--border-width)]");
+    expect(xButton).toContain("border-border");
+    expect(xButton).not.toContain("border-transparent");
+    expect(circle).toContain("rounded-full");
+    expect(circle).toContain("bg-bg/90");
+    expect(circle).toContain("border-[length:var(--border-width)]");
+    expect(circle).toContain("border-border");
+    expect(xButton).toMatch(/<svg[^>]*aria-hidden="true"/);
+    expect(editSource).not.toMatch(/\b(?:bg|text|border)-(?:gray|slate|zinc|neutral|stone|red|green)-/);
+    expect(editSource).not.toMatch(/\[#[0-9a-f]{3,8}\]/);
+  });
+
+  it("cancelar la confirmación no borra: Cancelar es type=button y solo confirmar hace submit", () => {
+    expect(panelUiSource).toMatch(
+      /<AlertDialogCancel asChild>\s*<Button type="button" variant="secondary" size="md">\s*Cancelar\s*<\/Button>\s*<\/AlertDialogCancel>/,
+    );
+    expect(panelUiSource).toContain('<input type="hidden" name="confirm" value="eliminar" />');
+    expect(editSource).toContain('intent="delete-image"');
+    expect(editSource).toContain('fields={{ imageId: image.id }}');
   });
 
   it("la X abre la confirmación con delete-image + imageId (ConfirmDeleteDialog)", () => {

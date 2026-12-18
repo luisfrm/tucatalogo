@@ -37,7 +37,7 @@ export const CartFabButton = forwardRef<HTMLButtonElement, CartFabButtonProps>(
         size="icon"
         rounded="full"
         aria-label={cartFabLabel(totalUnits)}
-        className="fixed right-4 bottom-4 z-40 size-14 shadow-[var(--shadow-lg)] sm:size-14"
+        className="fixed right-4 bottom-4 z-40 size-14 border-border shadow-[var(--shadow-lg)] sm:size-14"
       >
         <IconShoppingBag aria-hidden="true" focusable="false" className="size-6" />
         {totalUnits > 0 ? (
