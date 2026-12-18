@@ -212,6 +212,7 @@ export default function Catalogo({ loaderData }: Route.ComponentProps) {
                     <ProductCard
                       product={product}
                       siteId={siteId}
+                      storeSlug={root?.store?.slug ?? null}
                       categoryLabel={
                         product.categorySlug ? categoryLabels.get(product.categorySlug) ?? null : null
                       }

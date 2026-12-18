@@ -430,6 +430,42 @@ describe("tope de cantidad 99", () => {
       seedItem({ qty: 99 }),
     ]);
   });
+
+  it("addItem con qty agrega varias unidades, respeta el tope 99 y persiste una vez", () => {
+    const { storage, data } = createMemoryStorage();
+    const store = createCartStore("lushop", { storage });
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    store.addItem(shoeInput, 5);
+    expect(store.getSnapshot().items).toEqual([{ ...shoeInput, qty: 5 }]);
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    store.addItem(shoeInput, 4);
+    expect(store.getSnapshot().items).toEqual([{ ...shoeInput, qty: 9 }]);
+
+    store.addItem(shoeInput, 95);
+    expect(store.getSnapshot().items).toEqual([{ ...shoeInput, qty: 99 }]);
+    expect(JSON.parse(data.get(cartStorageKey("lushop")) ?? "[]")).toEqual([
+      { ...shoeInput, qty: 99 },
+    ]);
+
+    const snapshotAtMax = store.getSnapshot();
+    const beforeMaxCalls = listener.mock.calls.length;
+    store.addItem(shoeInput, 10);
+    expect(store.getSnapshot()).toBe(snapshotAtMax);
+    expect(listener.mock.calls.length).toBe(beforeMaxCalls);
+
+    // Un item nuevo con qty fuera de rango se clampa a [1, 99].
+    store.addItem(bagInput, 150);
+    expect(store.getSnapshot().items).toEqual([
+      { ...shoeInput, qty: 99 },
+      { ...bagInput, qty: 99 },
+    ]);
+    store.addItem(shoeInput, 0);
+    expect(store.getSnapshot().items[0]).toEqual({ ...shoeInput, qty: 99 });
+    expect(addItemToCart([], bagInput, 3)).toEqual([{ ...bagInput, qty: 3 }]);
+  });
 });
 
 describe("selectores y totales en unidad mínima", () => {

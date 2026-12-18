@@ -4,6 +4,7 @@ import { Link, useRouteLoaderData } from "react-router";
 
 import type { Route } from "./+types/product";
 
+import { AddToCart } from "~/components/add-to-cart";
 import { ProductCard } from "~/components/product-card";
 import { ProductGallery } from "~/components/product-gallery";
 import { formatStorePrice, priceDecimal } from "~/lib/price";
@@ -157,6 +158,20 @@ export default function Product({ loaderData }: Route.ComponentProps) {
             </div>
           ) : null}
 
+          {root?.store ? (
+            <AddToCart
+              storeSlug={root.store.slug}
+              product={{
+                id: product.id,
+                slug: product.slug,
+                name: product.name,
+                priceMinor: product.priceMinor,
+                currency: product.currency,
+                image: product.images[0]?.thumbUrl ?? null,
+              }}
+            />
+          ) : null}
+
           {product.description ? (
             <div className="border-t-[length:var(--border-width)] border-border pt-4">
               <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-text-muted">
@@ -196,6 +211,7 @@ export default function Product({ loaderData }: Route.ComponentProps) {
                 <ProductCard
                   product={item}
                   siteId={siteId}
+                  storeSlug={root?.store?.slug ?? null}
                   headingTag="h3"
                   categoryLabel={
                     product.category?.slug && product.category.slug === item.categorySlug
