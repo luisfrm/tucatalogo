@@ -242,11 +242,40 @@ export async function reorderProducts(
 // Imágenes
 // ---------------------------------------------------------------------------
 
+const SQL_IN_CHUNK_SIZE = 50;
+
 function inList(values: readonly string[]) {
   return sql`(${sql.join(
     values.map((value) => sql`${value}`),
     sql`, `,
   )})`;
+}
+
+function chunkIds(values: readonly string[], size = SQL_IN_CHUNK_SIZE): string[][] {
+  const chunks: string[][] = [];
+  for (let index = 0; index < values.length; index += size) {
+    chunks.push(values.slice(index, index + size));
+  }
+  return chunks;
+}
+
+/** Fetches products of a single store by ID, including inactive and soft-deleted rows for status checks. */
+export async function listProductsByIdsForStore(
+  db: Database,
+  storeId: string,
+  productIds: readonly string[],
+): Promise<Product[]> {
+  if (productIds.length === 0) return [];
+
+  const result: Product[] = [];
+  for (const chunk of chunkIds(productIds)) {
+    const rows = await db
+      .select()
+      .from(products)
+      .where(and(eq(products.storeId, storeId), sql`${products.id} in ${inList(chunk)}`));
+    result.push(...rows);
+  }
+  return result;
 }
 
 /** Imágenes de varios productos de la tienda, agrupadas por producto. */
@@ -258,17 +287,19 @@ export async function listImagesForProducts(
   const grouped = new Map<string, ProductImage[]>();
   if (productIds.length === 0) return grouped;
 
-  const rows = await db
-    .select({ image: productImages })
-    .from(productImages)
-    .innerJoin(products, eq(products.id, productImages.productId))
-    .where(and(eq(products.storeId, storeId), sql`${productImages.productId} in ${inList(productIds)}`))
-    .orderBy(asc(productImages.sortOrder), asc(productImages.createdAt));
+  for (const chunk of chunkIds(productIds)) {
+    const rows = await db
+      .select({ image: productImages })
+      .from(productImages)
+      .innerJoin(products, eq(products.id, productImages.productId))
+      .where(and(eq(products.storeId, storeId), sql`${productImages.productId} in ${inList(chunk)}`))
+      .orderBy(asc(productImages.sortOrder), asc(productImages.createdAt));
 
-  for (const row of rows) {
-    const list = grouped.get(row.image.productId) ?? [];
-    list.push(row.image);
-    grouped.set(row.image.productId, list);
+    for (const row of rows) {
+      const list = grouped.get(row.image.productId) ?? [];
+      list.push(row.image);
+      grouped.set(row.image.productId, list);
+    }
   }
   return grouped;
 }

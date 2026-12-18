@@ -186,6 +186,7 @@ export const publicProductCardSchema = z.object({
   categorySlug: z.string().nullable(),
   sortOrder: z.number().int(),
   image: mediaImageSchema.nullable(),
+  whatsappUrl: z.string().nullable(),
 });
 export type PublicProductCard = z.infer<typeof publicProductCardSchema>;
 
@@ -194,6 +195,50 @@ export const publicProductListSchema = z.object({
   ...paginationShape,
 });
 export type PublicProductList = z.infer<typeof publicProductListSchema>;
+
+/** Maximum number of product IDs accepted per public availability check request. */
+export const PUBLIC_PRODUCT_STATUS_MAX_IDS = 100;
+
+export const PUBLIC_PRODUCT_AVAILABILITY = ["active", "inactive", "deleted"] as const;
+
+export const publicProductAvailabilitySchema = z.enum(PUBLIC_PRODUCT_AVAILABILITY);
+export type PublicProductAvailability = z.infer<typeof publicProductAvailabilitySchema>;
+
+export const publicProductStatusInputSchema = z.strictObject({
+  ids: z
+    .array(resourceIdSchema)
+    .min(1, "Envía al menos un producto")
+    .max(
+      PUBLIC_PRODUCT_STATUS_MAX_IDS,
+      `Máximo ${PUBLIC_PRODUCT_STATUS_MAX_IDS} productos por consulta`,
+    ),
+});
+export type PublicProductStatusInput = z.infer<typeof publicProductStatusInputSchema>;
+
+export const publicProductStatusItemSchema = z.discriminatedUnion("status", [
+  z.strictObject({
+    id: z.string(),
+    status: z.literal("active"),
+    name: z.string(),
+    priceMinor: z.number().int(),
+    currency: currencySchema,
+    image: mediaImageSchema.nullable(),
+  }),
+  z.strictObject({
+    id: z.string(),
+    status: z.literal("inactive"),
+  }),
+  z.strictObject({
+    id: z.string(),
+    status: z.literal("deleted"),
+  }),
+]);
+export type PublicProductStatusItem = z.infer<typeof publicProductStatusItemSchema>;
+
+export const publicProductStatusResponseSchema = z.object({
+  items: z.array(publicProductStatusItemSchema),
+});
+export type PublicProductStatusResponse = z.infer<typeof publicProductStatusResponseSchema>;
 
 export const productCategoryRefSchema = z.object({
   id: z.string(),

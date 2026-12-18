@@ -286,6 +286,9 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   `@tucatalogo/shared/testing`.
 - `packages/api-client` transporta HTML ya formateado (precios) para no cargar
   Zod en el cliente.
+- `StoreSummary`/`RootData` (`app/lib/store-context.ts` + `app/root.tsx`) expone
+  `whatsappNumber: string | null` junto a `hasWhatsapp` (sin exponer
+  `whatsappMessageTemplate` ni alterar el HTML del storefront; ver `PLAN.md`).
 - `?category=` inexistente devuelve `404 CATEGORY_NOT_FOUND` en el API; el
   catálogo lo muestra como estado vacío `Esa categoría no existe` (200) para no
   romper la navegación.

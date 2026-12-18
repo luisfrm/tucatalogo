@@ -80,6 +80,7 @@ const store = {
   appleTouchIconUrl: null,
   currency: "USD",
   hasWhatsapp: false,
+  whatsappNumber: null,
   address: "Calle 1",
   phone: "555",
   bio: null,
@@ -305,5 +306,79 @@ describe("favicon dinámico de tienda en root", () => {
       context: {},
     } as never);
     expect(panelAnon.favicon).toEqual({ iconUrl: null, appleTouchIconUrl: null });
+  });
+});
+
+describe("whatsappNumber en root (#96)", () => {
+  it("el loader expone store.whatsappNumber y mantiene hasWhatsapp sin exponer la plantilla", async () => {
+    const basePublicStore = {
+      slug: "tienda-a",
+      name: "Tienda A",
+      themeId: "rose",
+      address: null,
+      phone: null,
+      bio: null,
+      colorModeDefault: "light",
+      currency: "USD",
+      whatsappNumber: "584121234567",
+      whatsappMessageTemplate: "Hola {tienda}",
+      logoUrl: null,
+      faviconUrl: null,
+      appleTouchIconUrl: null,
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    };
+
+    mocks.fetchPublicStoreOrNull.mockResolvedValueOnce(basePublicStore);
+    const withWhatsapp = await rootLoader({
+      request: new Request("http://localhost:5173/?siteId=tienda-a"),
+      params: {},
+      context: {},
+    } as never);
+
+    expect(withWhatsapp.store).toMatchObject({
+      whatsappNumber: "584121234567",
+      hasWhatsapp: true,
+    });
+    expect(withWhatsapp.store).not.toHaveProperty("whatsappMessageTemplate");
+
+    mocks.fetchPublicStoreOrNull.mockResolvedValueOnce({
+      ...basePublicStore,
+      whatsappNumber: null,
+      whatsappMessageTemplate: null,
+    });
+    const withoutWhatsapp = await rootLoader({
+      request: new Request("http://localhost:5173/?siteId=tienda-a"),
+      params: {},
+      context: {},
+    } as never);
+
+    expect(withoutWhatsapp.store).toMatchObject({
+      whatsappNumber: null,
+      hasWhatsapp: false,
+    });
+    expect(withoutWhatsapp.store).not.toHaveProperty("whatsappMessageTemplate");
+  });
+
+  it("el HTML SSR de Layout y App en / y /catalogo no cambia al exponer whatsappNumber", () => {
+    for (const pathname of ["/", "/catalogo"]) {
+      mocks.pathname = pathname;
+
+      mocks.data = rootData({
+        store: { ...store, hasWhatsapp: false, whatsappNumber: null },
+      });
+      const withoutNumberHtml = renderToStaticMarkup(
+        createElement(Layout, { children: createElement(App) }),
+      );
+
+      mocks.data = rootData({
+        store: { ...store, hasWhatsapp: true, whatsappNumber: "584121234567" },
+      });
+      const withNumberHtml = renderToStaticMarkup(
+        createElement(Layout, { children: createElement(App) }),
+      );
+
+      expect(withNumberHtml, pathname).toBe(withoutNumberHtml);
+      expect(withNumberHtml, pathname).not.toContain("584121234567");
+    }
   });
 });

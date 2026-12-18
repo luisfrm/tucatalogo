@@ -332,6 +332,7 @@ describe("meta de la home", () => {
         logoUrl: "https://bucket.tucatalogo.live/logo.webp",
         currency: "COP",
         hasWhatsapp: true,
+        whatsappNumber: "584121234567",
         address: null,
         phone: null,
         bio: "Zapatos hechos a mano.",

@@ -18,6 +18,7 @@ export interface StoreSummary {
   appleTouchIconUrl: string | null;
   currency: Currency;
   hasWhatsapp: boolean;
+  whatsappNumber: string | null;
   address: string | null;
   phone: string | null;
   bio: string | null;

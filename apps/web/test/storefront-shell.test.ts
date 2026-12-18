@@ -17,6 +17,7 @@ const baseStore: StoreSummary = {
   appleTouchIconUrl: null,
   currency: "USD",
   hasWhatsapp: true,
+  whatsappNumber: "584121234567",
   address: null,
   phone: null,
   bio: null,
@@ -168,5 +169,23 @@ describe("buscador del StorefrontShell con botón X para limpiar", () => {
     expect(shellSource).toContain("useState(currentQuery)");
     expect(shellSource).toContain("searchInputRef.current?.focus()");
     expect(shellSource).not.toContain("window.location");
+  });
+});
+
+describe("whatsappNumber en StorefrontShell (#96)", () => {
+  it("el HTML del header y footer es idéntico con o sin whatsappNumber y no pinta el número", () => {
+    const withoutWhatsapp = renderShell({
+      ...baseStore,
+      hasWhatsapp: false,
+      whatsappNumber: null,
+    } as StoreSummary);
+    const withWhatsapp = renderShell({
+      ...baseStore,
+      hasWhatsapp: true,
+      whatsappNumber: "584121234567",
+    } as StoreSummary);
+
+    expect(withWhatsapp).toBe(withoutWhatsapp);
+    expect(withWhatsapp).not.toContain("584121234567");
   });
 });

@@ -77,6 +77,7 @@ export {
   getPublicHero,
   listPublicProducts,
   getPublicProduct,
+  getPublicProductsStatus,
   getPublicSitemap,
   listPublicCategories,
   listPublicStoreLinks,

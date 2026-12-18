@@ -9,7 +9,7 @@ import {
   resetAdminRealm,
   type StoreFixture,
 } from "./fixtures";
-import { getJson, uniqueSlug } from "./helpers";
+import { api, getJson, postJson, uniqueSlug } from "./helpers";
 import { logoForm, productImageForm } from "./webp";
 
 beforeEach(async () => {
@@ -195,6 +195,44 @@ describe("GET /public/:slug/products", () => {
     expect(image.fullUrl.startsWith("http://127.0.0.1:9797/media/stores/")).toBe(true);
     expect(image.fullUrl.endsWith("-full.webp")).toBe(true);
     expect(image.thumbUrl.endsWith("-thumb.webp")).toBe(true);
+  });
+
+  it("construye whatsappUrl en cada card según whatsappNumber y plantilla, o null sin número", async () => {
+    const withWhatsapp = await createStore({ whatsappNumber: "584121234567" });
+    await createProduct(withWhatsapp, {
+      name: "Sandalia roja",
+      slug: "sandalia-roja",
+      priceMinor: 2500,
+    });
+
+    const withTemplateList = await getJson(`/public/${withWhatsapp.slug}/products`);
+    expect(withTemplateList.status).toBe(200);
+    const withTemplateBody = await readJson<{
+      items: { slug: string; whatsappUrl: string | null }[];
+    }>(withTemplateList);
+    const detailRes = await getJson(`/public/${withWhatsapp.slug}/products/sandalia-roja`);
+    const detailBody = await readJson<{ whatsappUrl: string | null }>(detailRes);
+    expect(withTemplateBody.items[0]?.whatsappUrl).toBe(detailBody.whatsappUrl);
+    expect(withTemplateBody.items[0]?.whatsappUrl).toContain("https://wa.me/584121234567?text=");
+    expect(decodeURIComponent(withTemplateBody.items[0]!.whatsappUrl!)).toContain("Sandalia roja");
+
+    const clearTemplate = await panelRequest(withWhatsapp, "PATCH", "/panel/store", {
+      whatsappMessageTemplate: null,
+    });
+    expect(clearTemplate.status).toBe(200);
+
+    const noTemplateList = await getJson(`/public/${withWhatsapp.slug}/products`);
+    const noTemplateBody = await readJson<{
+      items: { whatsappUrl: string | null }[];
+    }>(noTemplateList);
+    expect(noTemplateBody.items[0]?.whatsappUrl).toBe("https://wa.me/584121234567");
+
+    const withoutWhatsapp = await createStore();
+    await createProduct(withoutWhatsapp, { name: "Sin WhatsApp", slug: "sin-whatsapp" });
+    const withoutList = await getJson(`/public/${withoutWhatsapp.slug}/products`);
+    expect(withoutList.status).toBe(200);
+    const withoutBody = await readJson<{ items: { whatsappUrl: string | null }[] }>(withoutList);
+    expect(withoutBody.items[0]?.whatsappUrl).toBeNull();
   });
 });
 
@@ -508,5 +546,239 @@ describe("R2 local", () => {
 
     expect(key.startsWith(`stores/${fixture.storeId}/products/${product.id}/`)).toBe(true);
     expect(await testEnv.MEDIA_BUCKET.get(key)).toBeTruthy();
+  });
+});
+
+describe("POST /public/:slug/products/status", () => {
+  it("devuelve estado active con datos frescos, inactive y deleted sin filtrar campos ocultos", async () => {
+    const fixture = await createStore({ currency: "USD" });
+    const withImage = await createProduct(fixture, {
+      name: "Sandalia inicial",
+      slug: "sandalia-inicial",
+      priceMinor: 2500,
+    });
+    const upload = await panelMultipart(
+      fixture,
+      `/panel/products/${withImage.id}/images`,
+      productImageForm({ alt: "Sandalia" }),
+    );
+    expect(upload.status).toBe(201);
+    const uploadedImage = await readJson<{
+      id: string;
+      alt: string;
+      width: number;
+      height: number;
+      sortOrder: number;
+      fullUrl: string;
+      thumbUrl: string;
+    }>(upload);
+
+    const updated = await panelRequest(fixture, "PATCH", `/panel/products/${withImage.id}`, {
+      name: "Sandalia actualizada",
+      priceMinor: 3100,
+    });
+    expect(updated.status).toBe(200);
+
+    const withoutImage = await createProduct(fixture, {
+      name: "Sin foto",
+      slug: "sin-foto",
+      priceMinor: 1500,
+    });
+    const inactive = await createProduct(fixture, {
+      name: "Oculto",
+      slug: "oculto",
+      priceMinor: 9900,
+      isActive: false,
+    });
+    const deleted = await createProduct(fixture, {
+      name: "Borrado",
+      slug: "borrado",
+      priceMinor: 8800,
+    });
+    expect((await panelRequest(fixture, "DELETE", `/panel/products/${deleted.id}`)).status).toBe(
+      204,
+    );
+
+    const response = await postJson(`/public/${fixture.slug}/products/status`, {
+      ids: [withImage.id, withoutImage.id, inactive.id, deleted.id],
+    });
+    expect(response.status).toBe(200);
+    const body = await readJson<{ items: Array<Record<string, unknown>> }>(response);
+
+    expect(body.items).toEqual([
+      {
+        id: withImage.id,
+        status: "active",
+        name: "Sandalia actualizada",
+        priceMinor: 3100,
+        currency: "USD",
+        image: uploadedImage,
+      },
+      {
+        id: withoutImage.id,
+        status: "active",
+        name: "Sin foto",
+        priceMinor: 1500,
+        currency: "USD",
+        image: null,
+      },
+      {
+        id: inactive.id,
+        status: "inactive",
+      },
+      {
+        id: deleted.id,
+        status: "deleted",
+      },
+    ]);
+    expect(Object.keys(body.items[2]!).sort()).toEqual(["id", "status"]);
+    expect(Object.keys(body.items[3]!).sort()).toEqual(["id", "status"]);
+  });
+
+  it("deduplica ids repetidos conservando el orden de primera aparición", async () => {
+    const fixture = await createStore();
+    const active = await createProduct(fixture, { name: "Activo", slug: "activo" });
+    const inactive = await createProduct(fixture, {
+      name: "Inactivo",
+      slug: "inactivo",
+      isActive: false,
+    });
+
+    const response = await postJson(`/public/${fixture.slug}/products/status`, {
+      ids: [active.id, inactive.id, active.id, inactive.id],
+    });
+    expect(response.status).toBe(200);
+    const body = await readJson<{ items: Array<{ id: string; status: string }> }>(response);
+    expect(body.items.map((item) => ({ id: item.id, status: item.status }))).toEqual([
+      { id: active.id, status: "active" },
+      { id: inactive.id, status: "inactive" },
+    ]);
+  });
+
+  it("acepta el tope de 100 ids y rechaza excedente, vacíos o payloads inválidos con 400", async () => {
+    const fixture = await createStore();
+    const active = await createProduct(fixture, { name: "Activo", slug: "activo", priceMinor: 1200 });
+
+    const maxIds = [active.id, ...Array.from({ length: 99 }, (_, index) => `missing-${index}`)];
+    const okMax = await postJson(`/public/${fixture.slug}/products/status`, { ids: maxIds });
+    expect(okMax.status).toBe(200);
+    const okBody = await readJson<{ items: Array<{ id: string; status: string }> }>(okMax);
+    expect(okBody.items).toHaveLength(100);
+    expect(okBody.items[0]).toMatchObject({ id: active.id, status: "active", priceMinor: 1200 });
+    expect(okBody.items[99]).toEqual({ id: "missing-98", status: "deleted" });
+
+    const invalidPayloads: unknown[] = [
+      { ids: Array.from({ length: 101 }, (_, index) => `id-${index}`) },
+      { ids: [] },
+      { ids: [""] },
+      { ids: ["   "] },
+      { ids: [active.id], storeId: fixture.storeId },
+      {},
+    ];
+    for (const payload of invalidPayloads) {
+      const bad = await postJson(`/public/${fixture.slug}/products/status`, payload);
+      expect(bad.status).toBe(400);
+      const errBody = await readJson<{
+        error: { code: string; details?: unknown[]; requestId: string };
+      }>(bad);
+      expect(errBody.error.code).toBe("VALIDATION_ERROR");
+      expect(errBody.error.requestId).toBeTruthy();
+    }
+
+    const malformedJson = await api(`/public/${fixture.slug}/products/status`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{",
+    });
+    expect(malformedJson.status).toBe(400);
+    expect(await readJson(malformedJson)).toMatchObject({
+      error: { code: "VALIDATION_ERROR" },
+    });
+  });
+
+  it("aisla por tienda: ids inexistentes o de otra tienda responden deleted sin revelar pertenencia", async () => {
+    const storeA = await createStore({ slug: uniqueSlug("cart-a") });
+    const storeB = await createStore({ slug: uniqueSlug("cart-b") });
+
+    const activeA = await createProduct(storeA, { name: "Producto A", slug: "producto-a" });
+    const activeB = await createProduct(storeB, { name: "Secreto B", slug: "secreto-b" });
+    const inactiveB = await createProduct(storeB, {
+      name: "Oculto B",
+      slug: "oculto-b",
+      isActive: false,
+    });
+
+    const response = await postJson(`/public/${storeA.slug}/products/status`, {
+      ids: [activeA.id, activeB.id, inactiveB.id, "id-que-no-existe"],
+    });
+    expect(response.status).toBe(200);
+    const body = await readJson<{ items: Array<Record<string, unknown>> }>(response);
+
+    expect(body.items).toEqual([
+      {
+        id: activeA.id,
+        status: "active",
+        name: "Producto A",
+        priceMinor: 1999,
+        currency: "USD",
+        image: null,
+      },
+      { id: activeB.id, status: "deleted" },
+      { id: inactiveB.id, status: "deleted" },
+      { id: "id-que-no-existe", status: "deleted" },
+    ]);
+    expect(JSON.stringify(body)).not.toContain("Secreto B");
+    expect(JSON.stringify(body)).not.toContain("Oculto B");
+  });
+
+  it("404 idéntico para tienda inexistente, suspendida, eliminada o slug reservado/inválido y 500 si D1 está corrupta", async () => {
+    const missing = await postJson("/public/no-existe-esta-tienda/products/status", {
+      ids: ["p1"],
+    });
+    expect(missing.status).toBe(404);
+    const missingBody = await readJson<{ error: { code: string; message: string } }>(missing);
+
+    const suspended = await createStore();
+    const suspendedProduct = await createProduct(suspended, { name: "Item", slug: "item" });
+    await panelRequest(suspended, "POST", "/panel/store/suspend", { reason: "Prueba" });
+    const suspendedRes = await postJson(`/public/${suspended.slug}/products/status`, {
+      ids: [suspendedProduct.id],
+    });
+    expect(suspendedRes.status).toBe(404);
+    const suspendedBody = await readJson<{ error: { code: string; message: string } }>(
+      suspendedRes,
+    );
+    expect({ code: suspendedBody.error.code, message: suspendedBody.error.message }).toEqual({
+      code: missingBody.error.code,
+      message: missingBody.error.message,
+    });
+
+    const deleted = await createStore();
+    await panelRequest(deleted, "DELETE", "/panel/store", {
+      password: deleted.password,
+      confirmSlug: deleted.slug,
+    });
+    const deletedRes = await postJson(`/public/${deleted.slug}/products/status`, {
+      ids: ["p1"],
+    });
+    expect(deletedRes.status).toBe(404);
+    const deletedBody = await readJson<{ error: { code: string; message: string } }>(deletedRes);
+    expect({ code: deletedBody.error.code, message: deletedBody.error.message }).toEqual({
+      code: missingBody.error.code,
+      message: missingBody.error.message,
+    });
+
+    expect((await postJson("/public/www/products/status", { ids: ["p1"] })).status).toBe(404);
+    expect((await postJson("/public/-mal-/products/status", { ids: ["p1"] })).status).toBe(404);
+
+    const corrupted = await createStore();
+    await testEnv.DB.prepare("UPDATE store SET theme_id = 'no-existe' WHERE id = ?")
+      .bind(corrupted.storeId)
+      .run();
+    const corruptedRes = await postJson(`/public/${corrupted.slug}/products/status`, {
+      ids: ["p1"],
+    });
+    expect(corruptedRes.status).toBe(500);
+    expect(await readJson(corruptedRes)).toMatchObject({ error: { code: "INTERNAL" } });
   });
 });

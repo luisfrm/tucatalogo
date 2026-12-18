@@ -20,6 +20,7 @@ const storefrontStore: StoreSummary = {
   appleTouchIconUrl: null,
   currency: "USD",
   hasWhatsapp: true,
+  whatsappNumber: "584121234567",
   address: null,
   phone: null,
   bio: null,
