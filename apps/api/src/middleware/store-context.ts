@@ -1,16 +1,22 @@
 /**
- * Accesores tipados del contexto que deja `requireStoreSession`.
+ * Typed accessors for context values populated by `requireStoreSession`.
  *
- * `storeId` sale **siempre** de esa sesión + la tienda resuelta en servidor
- * (PLAN §7.8 / P4). Ningún handler lo acepta del body ni del query.
+ * `storeId` always comes from the session and server-resolved store slug
+ * (PLAN §7.8 / P4). No handler accepts it from body or query.
  */
 import type { Context } from "hono";
 
 import type { Store } from "@tucatalogo/db";
+import type { StoreRole } from "@tucatalogo/types";
 
 import { AppError } from "../errors";
 import type { AppEnv } from "../types";
-import type { StoreOwner } from "../services/store";
+
+export interface StoreSessionUser {
+  id: string;
+  email: string;
+  name: string;
+}
 
 export function sessionStore(c: Context<AppEnv>): Store {
   const store = c.get("store") as Store | undefined;
@@ -20,12 +26,20 @@ export function sessionStore(c: Context<AppEnv>): Store {
   return store;
 }
 
-export function sessionOwner(c: Context<AppEnv>): StoreOwner {
-  const owner = c.get("storeOwner");
-  if (!owner) {
-    throw new AppError("INTERNAL", "Contexto de dueño ausente.");
+export function sessionUser(c: Context<AppEnv>): StoreSessionUser {
+  const user = c.get("storeUser");
+  if (!user) {
+    throw new AppError("INTERNAL", "Contexto de usuario ausente.");
   }
-  return owner;
+  return user;
+}
+
+export function sessionRole(c: Context<AppEnv>): StoreRole {
+  const role = c.get("storeRole");
+  if (!role) {
+    throw new AppError("INTERNAL", "Contexto de rol ausente.");
+  }
+  return role;
 }
 
 export function sessionStoreId(c: Context<AppEnv>): string {

@@ -16,6 +16,7 @@ import {
   slugReservations,
   storeAccounts,
   storeLinks,
+  storeMembers,
   storeSessions,
   storeUsers,
   storeVerifications,
@@ -147,6 +148,7 @@ export async function deleteStoreRows(db: Database, input: DeleteStoreInput): Pr
     db.delete(categories).where(eq(categories.storeId, input.storeId)),
     db.delete(heroSlides).where(eq(heroSlides.storeId, input.storeId)),
     db.delete(storeLinks).where(eq(storeLinks.storeId, input.storeId)),
+    db.delete(storeMembers).where(eq(storeMembers.storeId, input.storeId)),
     db.delete(storeSessions).where(eq(storeSessions.userId, input.ownerId)),
     db.delete(storeAccounts).where(eq(storeAccounts.userId, input.ownerId)),
     /**

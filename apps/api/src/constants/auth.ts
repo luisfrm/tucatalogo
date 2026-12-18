@@ -153,6 +153,7 @@ export const AUTH_MESSAGES = {
   storeSlugInvalid: "El identificador de la tienda no es válido.",
   storeNotFound: "La tienda no existe.",
   storeMismatch: "No tienes acceso a esta tienda.",
+  roleForbidden: "Tu rol no tiene permiso para realizar esta acción.",
   invalidCredentials: "Email o contraseña incorrectos.",
   twoFactorRequired: "Falta el segundo factor.",
   twoFactorInvalid: "El código de verificación no es válido.",

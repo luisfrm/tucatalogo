@@ -23,7 +23,7 @@ import {
 import { MEDIA_LIMITS } from "../constants/catalog";
 import { parseFormFields, readImageUpload, readMultipart, textFields } from "../libs/media";
 import { parseJsonBody, parseParams, parseQuery } from "../libs/validate";
-import { dbFor } from "../middleware/session";
+import { dbFor, requirePermission } from "../middleware/session";
 import { sessionStore } from "../middleware/store-context";
 import {
   addProductImage,
@@ -45,44 +45,44 @@ const imageParams = z.object({ id: resourceIdSchema, imageId: resourceIdSchema }
 
 export const panelProductsRoutes = new Hono<AppEnv>()
   /** GET /panel/products?q=&category=&status=&page= */
-  .get("/", async (c) => {
+  .get("/", requirePermission("products", "read"), async (c) => {
     const query = parseQuery(c, panelProductsQuerySchema);
     const list = await listPanelProducts(c.env, dbFor(c), sessionStore(c), query);
     return c.json(panelProductListSchema.parse(list));
   })
   /** POST /panel/products */
-  .post("/", async (c) => {
+  .post("/", requirePermission("products", "write"), async (c) => {
     const input = await parseJsonBody(c, productCreateSchema);
     const product = await createProduct(c.env, dbFor(c), sessionStore(c), input);
     return c.json(panelProductSchema.parse(product), 201);
   })
   /** PATCH /panel/products/reorder — antes que `/:id` para no colisionar. */
-  .patch("/reorder", async (c) => {
+  .patch("/reorder", requirePermission("products", "write"), async (c) => {
     const input = await parseJsonBody(c, reorderSchema);
     await reorderStoreProducts(dbFor(c), sessionStore(c).id, input.ids);
     return c.body(null, 204);
   })
   /** GET /panel/products/:id */
-  .get("/:id", async (c) => {
+  .get("/:id", requirePermission("products", "read"), async (c) => {
     const { id } = parseParams(c, productParams);
     const product = await getPanelProduct(c.env, dbFor(c), sessionStore(c), id);
     return c.json(panelProductSchema.parse(product));
   })
   /** PATCH /panel/products/:id */
-  .patch("/:id", async (c) => {
+  .patch("/:id", requirePermission("products", "write"), async (c) => {
     const { id } = parseParams(c, productParams);
     const input = await parseJsonBody(c, productUpdateSchema);
     const product = await updateProduct(c.env, dbFor(c), sessionStore(c), id, input);
     return c.json(panelProductSchema.parse(product));
   })
   /** DELETE /panel/products/:id — lógico (`is_deleted = 1`). */
-  .delete("/:id", async (c) => {
+  .delete("/:id", requirePermission("products", "write"), async (c) => {
     const { id } = parseParams(c, productParams);
     await deletePanelProduct(dbFor(c), sessionStore(c).id, id);
     return c.body(null, 204);
   })
   /** PATCH /panel/products/:id/status */
-  .patch("/:id/status", async (c) => {
+  .patch("/:id/status", requirePermission("products", "write"), async (c) => {
     const { id } = parseParams(c, productParams);
     const input = await parseJsonBody(c, productStatusSchema);
     const product = await setPanelProductStatus(
@@ -95,7 +95,7 @@ export const panelProductsRoutes = new Hono<AppEnv>()
     return c.json(panelProductSchema.parse(product));
   })
   /** POST /panel/products/:id/images — multipart `full` + `thumb` + `alt`. */
-  .post("/:id/images", async (c) => {
+  .post("/:id/images", requirePermission("products", "write"), async (c) => {
     const { id } = parseParams(c, productParams);
     const body = await readMultipart(c);
     const fields = parseFormFields(textFields(body), productImageFormSchema);
@@ -118,21 +118,21 @@ export const panelProductsRoutes = new Hono<AppEnv>()
     return c.json(mediaImageSchema.parse(image), 201);
   })
   /** PATCH /panel/products/:id/images/order — antes que `/:imageId`. */
-  .patch("/:id/images/order", async (c) => {
+  .patch("/:id/images/order", requirePermission("products", "write"), async (c) => {
     const { id } = parseParams(c, productParams);
     const input = await parseJsonBody(c, productImageOrderSchema);
     const product = await reorderPanelImages(c.env, dbFor(c), sessionStore(c), id, input.ids);
     return c.json(panelProductSchema.parse(product));
   })
   /** PATCH /panel/products/:id/images/:imageId — alt y orden. */
-  .patch("/:id/images/:imageId", async (c) => {
+  .patch("/:id/images/:imageId", requirePermission("products", "write"), async (c) => {
     const { id, imageId } = parseParams(c, imageParams);
     const input = await parseJsonBody(c, productImageUpdateSchema);
     const image = await updatePanelImage(c.env, dbFor(c), sessionStore(c), id, imageId, input);
     return c.json(mediaImageSchema.parse(image));
   })
   /** DELETE /panel/products/:id/images/:imageId — fila + dos objetos de R2. */
-  .delete("/:id/images/:imageId", async (c) => {
+  .delete("/:id/images/:imageId", requirePermission("products", "write"), async (c) => {
     const { id, imageId } = parseParams(c, imageParams);
     await deletePanelImage(c.env, dbFor(c), sessionStore(c), id, imageId);
     return c.body(null, 204);

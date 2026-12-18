@@ -26,8 +26,9 @@ import {
   SESSION_POLICY,
 } from "../constants/auth";
 import type { Env } from "../env";
-import { findStoreByOwnerId } from "../repositories/auth-store";
+import { findStoreByMemberUserId } from "../repositories/auth-store";
 import { sendPasswordResetEmail, storeOrigin } from "../services/auth-email";
+import { resolveStoreMembership } from "../services/auth-store";
 import { createAuthLogger, isLocalEnv, requireAuthSecret } from "./shared";
 
 export type StoreAuth = ReturnType<typeof createStoreAuth>;
@@ -64,24 +65,27 @@ export function createStoreAuth(env: Env) {
       autoSignIn: false,
       resetPasswordTokenExpiresIn: 30 * 60,
       revokeSessionsOnPasswordReset: true,
-      sendResetPassword: async ({ user, token }) => {
-        // El enlace de reset de tienda vive en el host de la tienda: hay que
-        // resolver su slug. Sin tienda no se inventa un host (log de error).
-        const store = await findStoreByOwnerId(db, user.id);
-        if (!store) {
+      sendResetPassword: async ({ user, token }, request) => {
+        // Store password reset links live on the store host; resolve slug from membership.
+        // Without an active membership, do not guess a host and do not send an email.
+        const requestId = request?.headers.get("x-request-id") ?? undefined;
+        const resolved = await findStoreByMemberUserId(db, user.id);
+        if (!resolved) {
           console.error(
             JSON.stringify({
               level: "error",
-              message: "Reset de tienda sin tienda asociada",
+              ...(requestId ? { requestId } : {}),
+              message: "Store password reset requested for user without membership",
               userId: user.id,
             }),
           );
           return;
         }
+        await resolveStoreMembership(db, resolved.store, user.id, requestId);
         await sendPasswordResetEmail(env, {
           realm: "store",
           to: user.email,
-          origin: storeOrigin(env, store.slug),
+          origin: storeOrigin(env, resolved.store.slug),
           token,
         });
       },

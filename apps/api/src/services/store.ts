@@ -8,7 +8,7 @@
  *   valor por defecto (PLAN §12).
  */
 import type { Database, Store } from "@tucatalogo/db";
-import { COLOR_MODES, CURRENCIES, type ColorMode, type Currency } from "@tucatalogo/types";
+import { COLOR_MODES, CURRENCIES, type ColorMode, type Currency, type StoreRole } from "@tucatalogo/types";
 import type {
   PanelDeleteStoreInput,
   PanelStore,
@@ -37,6 +37,7 @@ import {
   storeFaviconObject,
   storeLogoObject,
 } from "../libs/media";
+import { findStoreUserById } from "../repositories/auth-store";
 import {
   deleteStoreRows,
   getStoreById,
@@ -59,7 +60,28 @@ export interface StoreOwner {
 
 export interface StoreContext {
   store: Store;
-  owner: StoreOwner;
+  actor: StoreOwner;
+  role: StoreRole;
+  requestId?: string;
+}
+
+async function resolveStoreOwner(db: Database, context: StoreContext): Promise<StoreOwner> {
+  if (context.actor.id === context.store.ownerId) {
+    return context.actor;
+  }
+  const owner = await findStoreUserById(db, context.store.ownerId);
+  if (!owner) {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        ...(context.requestId ? { requestId: context.requestId } : {}),
+        message: "Store owner account missing in D1",
+        storeId: context.store.id,
+      }),
+    );
+    throw new AppError("INTERNAL", "Error interno. Inténtalo de nuevo.");
+  }
+  return { id: owner.id, email: owner.email, name: owner.name };
 }
 
 function iso(value: Date | null): string | null {
@@ -163,7 +185,12 @@ export async function getPublicStore(
   return { store, data: toPublicStore(env, store) };
 }
 
-export function toPanelStore(env: Env, store: Store, owner: StoreOwner): PanelStore {
+export function toPanelStore(
+  env: Env,
+  store: Store,
+  owner: StoreOwner,
+  role?: StoreRole,
+): PanelStore {
   assertStoreReadable(store);
   return {
     id: store.id,
@@ -189,17 +216,23 @@ export function toPanelStore(env: Env, store: Store, owner: StoreOwner): PanelSt
     appleTouchIconUrl: toMediaUrl(env, store.appleTouchIconKey),
     plan: store.plan,
     owner: { id: owner.id, email: owner.email, name: owner.name },
+    ...(role ? { role } : {}),
     createdAt: store.createdAt.toISOString(),
     updatedAt: store.updatedAt.toISOString(),
   };
 }
 
-export async function getPanelStore(env: Env, db: Database, storeId: string): Promise<PanelStore> {
+export async function getPanelStore(
+  env: Env,
+  db: Database,
+  storeId: string,
+  role?: StoreRole,
+): Promise<PanelStore> {
   const context = await getStoreWithOwner(db, storeId);
   if (!context) {
     throw new AppError("NOT_FOUND", CATALOG_MESSAGES.storeNotFound);
   }
-  return toPanelStore(env, context.store, context.owner);
+  return toPanelStore(env, context.store, context.owner, role);
 }
 
 /** Cadena vacía o solo espacios se guarda como `null` (regla del service). */
@@ -251,7 +284,8 @@ export async function updatePanelStore(
   if (!updated) {
     throw new AppError("NOT_FOUND", CATALOG_MESSAGES.storeNotFound);
   }
-  return toPanelStore(env, updated, context.owner);
+  const owner = await resolveStoreOwner(db, context);
+  return toPanelStore(env, updated, owner, context.role);
 }
 
 export interface StoreLogoUploads {
@@ -356,7 +390,8 @@ export async function deleteStoreLogo(
   if (!updated) {
     throw new AppError("NOT_FOUND", CATALOG_MESSAGES.storeNotFound);
   }
-  return toPanelStore(env, updated, context.owner);
+  const owner = await resolveStoreOwner(db, context);
+  return toPanelStore(env, updated, owner, context.role);
 }
 
 /** `POST /panel/store/suspend`: solo el dueño; nunca pisa una suspensión admin. */
@@ -391,7 +426,7 @@ export async function suspendStoreByOwner(
 
   await recordAudit(db, {
     actorType: "owner",
-    actorId: context.owner.id,
+    actorId: context.actor.id,
     storeId: context.store.id,
     storeSlug: context.store.slug,
     action: AUDIT_ACTIONS.storeSuspend,
@@ -400,7 +435,8 @@ export async function suspendStoreByOwner(
     metadata: { reason: reason ?? null, source: "panel" },
   });
 
-  return toPanelStore(env, updated, context.owner);
+  const owner = await resolveStoreOwner(db, context);
+  return toPanelStore(env, updated, owner, context.role);
 }
 
 /** `POST /panel/store/reactivate`: solo si la suspensión fue del dueño. */
@@ -412,7 +448,7 @@ export async function reactivateStoreByOwner(
   if (context.store.status === "active") {
     await recordAudit(db, {
       actorType: "owner",
-      actorId: context.owner.id,
+      actorId: context.actor.id,
       storeId: context.store.id,
       storeSlug: context.store.slug,
       action: AUDIT_ACTIONS.storeReactivate,
@@ -420,7 +456,8 @@ export async function reactivateStoreByOwner(
       targetId: context.store.id,
       metadata: { source: "panel", alreadyActive: true },
     });
-    return toPanelStore(env, context.store, context.owner);
+    const owner = await resolveStoreOwner(db, context);
+    return toPanelStore(env, context.store, owner, context.role);
   }
   if (context.store.suspendedBy === "admin") {
     throw new AppError(
@@ -442,7 +479,7 @@ export async function reactivateStoreByOwner(
 
   await recordAudit(db, {
     actorType: "owner",
-    actorId: context.owner.id,
+    actorId: context.actor.id,
     storeId: context.store.id,
     storeSlug: context.store.slug,
     action: AUDIT_ACTIONS.storeReactivate,
@@ -451,7 +488,8 @@ export async function reactivateStoreByOwner(
     metadata: { source: "panel", previousSuspendedBy: context.store.suspendedBy },
   });
 
-  return toPanelStore(env, updated, context.owner);
+  const owner = await resolveStoreOwner(db, context);
+  return toPanelStore(env, updated, owner, context.role);
 }
 
 export interface DeleteActor {
@@ -567,16 +605,9 @@ export async function deleteStoreByOwner(
 
   await hardDeleteStore(env, db, context.store, {
     type: "owner",
-    id: context.owner.id,
+    id: context.actor.id,
     metadata: { source: "panel" },
   });
-}
-
-/** Contexto de panel desde el `storeId` ya resuelto por la sesión. */
-export async function loadStoreContext(db: Database, storeId: string): Promise<StoreContext> {
-  const context = await getStoreWithOwner(db, storeId);
-  if (!context) throw new AppError("NOT_FOUND", CATALOG_MESSAGES.storeNotFound);
-  return context;
 }
 
 /** Tienda completa por id (el console la necesita sin dueño embebido). */

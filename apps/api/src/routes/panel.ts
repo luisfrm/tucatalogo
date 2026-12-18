@@ -1,6 +1,7 @@
 /**
- * Panel del dueño (PLAN §8.2). Todas las rutas exigen sesión del reino tienda
- * y que el usuario sea dueño de la tienda del `Host` (`requireStoreSession`).
+ * Store panel routes (`/panel/*`, PLAN §8.2). All routes require a valid store
+ * session + active store membership (`requireStoreSession`) and enforce the
+ * shared role permission matrix per endpoint.
  */
 import { Hono } from "hono";
 

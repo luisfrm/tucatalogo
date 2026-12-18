@@ -11,9 +11,9 @@ Hono sobre Workers. ÚNICO worker con acceso a D1 y R2. Sin ruta pública: solo 
 - Envelope de error único: `{ error: { code, message, details?, requestId } }`.
 
 ## Endpoints (detalle en PLAN.md §8.2)
-- Auth tienda: slug-check, signup/otp, signup (crea tras verificar el OTP), login (exige `store.owner_id === user.id`), logout, session, password forgot/reset.
+- Auth tienda: slug-check, signup/otp, signup (crea usuario + tienda + membresía `owner` tras verificar el OTP), login (exige membresía en `store_members`), logout, session, password forgot/reset (resuelto por membresía).
 - Auth console: init, login, 2fa/verify, 2fa/setup, logout, session, password forgot/reset.
-- Panel (sesión `store`): store (GET/PATCH; contacto y bio incluidos, `primaryColor` fuera del contrato), logo, suspend, reactivate, DELETE store, links (CRUD + reorder, tope 10), products (+status, images, reorder), categories, hero (+reorder).
+- Panel (sesión `store` con membresía fresca y matriz de roles en `requirePermission`): store (GET/PATCH con `settings`; contacto y bio incluidos, `primaryColor` fuera del contrato), logo (`logo`), suspend/reactivate (`store_status`), DELETE store (`store_delete`), links (CRUD + reorder, tope 10, `links`), products (+status, images, reorder, `products`), categories (`categories`), hero (+reorder, `hero`). Denegado por rol → `403 ROLE_FORBIDDEN`; sin membresía o tienda ajena → `403 STORE_MISMATCH`. Invariante `role='owner'` ↔ `store.owner_id` → `500` sin fallback si diverge.
 - Público (solo servidor): `/public/:slug/store|links|hero|products|products/:productSlug|categories|sitemap`. Solo `is_active = 1 AND is_deleted = 0` y tiendas `active`.
 - Console (sesión admin con 2FA): stores (listado/detalle), suspend, reactivate, delete, audit.
 - `/health`: valida env/config, D1 y `MEDIA_BASE_URL`; 503 si algo falta.
@@ -27,7 +27,7 @@ Hono sobre Workers. ÚNICO worker con acceso a D1 y R2. Sin ruta pública: solo 
 ## Registro
 - **Nada se persiste antes del OTP.** `signup_intent` guarda solo email, hash del OTP, intentos, expiración, último envío, consumo e `ip_hash`; nunca contraseña, nombre ni slug.
 - OTP: 6 caracteres, 10 min, 5 intentos, reenvío a 60 s con tope por hora, un solo uso, comparación en tiempo constante.
-- El POST final revalida email y slug y crea usuario + tienda `active` de forma atómica. El OTP no crea sesión: el dueño inicia sesión en `/panel-admin/login` de su host.
+- El POST final revalida email y slug y crea usuario + tienda `active` + membresía `owner` en `store_members` de forma atómica. El OTP no crea sesión: el dueño inicia sesión en `/panel-admin/login` de su host.
 - Turnstile en la petición de OTP, verificado en servidor.
 
 ## Console

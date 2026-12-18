@@ -116,10 +116,10 @@ enlace en el log de `wrangler dev`.
 | GET | `/auth/store/slug-check?slug=` | 200 `{ slug, available, reason, links }` |
 | POST | `/auth/store/signup/otp` | 202 `{ ok, resendAfterSeconds, expiresInMinutes }` |
 | POST | `/auth/store/signup` | 201 `{ user, store, links }` |
-| POST | `/auth/store/login` | 200 `{ user, store, expiresAt }` + cookie |
-| GET | `/auth/store/session` | 200 `{ user, store, expiresAt }` |
+| POST | `/auth/store/login` | 200 `{ user, store, role, expiresAt }` + cookie (cualquier miembro en `store_members`) |
+| GET | `/auth/store/session` | 200 `{ user, store, role, expiresAt }` (membresía fresca) |
 | POST | `/auth/store/logout` | 204 + cookies de borrado |
-| POST | `/auth/store/password/forgot` | 202 `{ ok: true }` (siempre) |
+| POST | `/auth/store/password/forgot` | 202 `{ ok: true }` (siempre; enlace resuelto vía `store_members`) |
 | POST | `/auth/store/password/reset` | 204 |
 | GET | `/auth/console/init-status` | 200 `{ available }` |
 | POST | `/auth/console/init` | 201 `{ admin }` + cookie de sesión |
@@ -140,9 +140,14 @@ Errores: envelope `{ error: { code, message, reason?, details?, requestId } }`.
 ## Middlewares para el panel y el console
 
 ```ts
-import { requireAdminSession, requireStoreSession } from "./middleware/session";
+import {
+  requireAdminSession,
+  requirePermission,
+  requireStoreSession,
+} from "./middleware/session";
 
-panel.use("*", requireStoreSession); // deja c.get("storeId") / storeSlug / store / storeOwner
+panel.use("*", requireStoreSession); // deja storeId / storeSlug / store / storeUser / storeRole
+panelStore.get("/", requirePermission("settings", "read"), handler); // 403 ROLE_FORBIDDEN si no aplica
 console.use("*", requireAdminSession); // deja c.get("adminId") / adminUser (2FA completado)
 ```
 

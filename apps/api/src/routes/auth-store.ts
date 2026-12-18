@@ -17,6 +17,7 @@ import {
   signupSchema,
   slugCheckInputSchema,
   storeLoginSchema,
+  storeSessionResponseSchema,
 } from "@tucatalogo/types";
 
 import { getStoreAuth } from "../auth";
@@ -84,10 +85,11 @@ export const storeAuthRoutes = new Hono<AppEnv>()
       store,
       c.req.raw,
       getClientIp(c.req.raw.headers),
+      c.get("requestId"),
     );
 
     applySetCookies(c, result.setCookies);
-    return c.json(result.session);
+    return c.json(storeSessionResponseSchema.parse(result.session));
   })
   /** GET /auth/store/session — sesión + tienda para el loader del panel. */
   .get("/session", async (c) => {
@@ -95,10 +97,12 @@ export const storeAuthRoutes = new Hono<AppEnv>()
     const { store } = await resolveStore(db, c.req.raw.headers);
 
     const result = await readStoreSession(
+      db,
       getStoreAuth(c.env),
       store,
       c.req.raw,
       getClientIp(c.req.raw.headers),
+      c.get("requestId"),
     );
 
     if (!result) {
@@ -106,7 +110,7 @@ export const storeAuthRoutes = new Hono<AppEnv>()
     }
 
     applySetCookies(c, result.setCookies);
-    return c.json(result.session);
+    return c.json(storeSessionResponseSchema.parse(result.session));
   })
   /** POST /auth/store/logout — invalida la fila de sesión y borra la cookie. */
   .post("/logout", async (c) => {
@@ -128,6 +132,7 @@ export const storeAuthRoutes = new Hono<AppEnv>()
       input,
       c.req.raw,
       getClientIp(c.req.raw.headers),
+      c.get("requestId"),
     );
     return c.json({ ok: true }, 202);
   })

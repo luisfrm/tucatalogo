@@ -134,21 +134,26 @@ válidos (`maxPrice` fuera de rango, no entero o no numérico).
 
 ## Panel del dueño (`/panel/*`)
 
-Sesión del reino **tienda** + `x-store-slug`. El usuario debe ser
-`store.owner_id`. Suspender **no** cierra el panel: `GET /panel/store` sigue
+Sesión del reino **tienda** + `x-store-slug`. `requireStoreSession` relee la
+membresía fresca de `store_members` en cada petición (cualquier miembro:
+`owner`, `editor`, `reader`; sin membresía → `403 STORE_MISMATCH`; invariante
+`role='owner'` ≠ `store.owner_id` → `500` sin fallback) y cada endpoint aplica
+`requirePermission(module, action)` según la matriz compartida (`403
+ROLE_FORBIDDEN` si el rol no tiene permiso). Suspender **no** cierra el panel:
+`GET /panel/store` (exige `settings:read`, `editor` y `owner`) sigue
 devolviendo `status`, `suspendedBy` y `suspendedReason` para el banner.
 
 ### Tienda
 
 | Método | Ruta | Entrada | Respuesta |
 | --- | --- | --- | --- |
-| GET | `/panel/store` | — | `PanelStore` |
-| PATCH | `/panel/store` | `{ name?, themeId?, address?: string\|null, phone?: string\|null, bio?: string\|null, colorModeDefault?, currency?, whatsappNumber?: string\|null, whatsappMessageTemplate?: string\|null }` (objeto estricto) | `PanelStore` |
-| POST | `/panel/store/logo` | multipart `logo` (WebP ≤ 2 MB, ancho ≤ 1600 px) + `favicon` (PNG 32×32 ≤ 64 KB) + `appleTouchIcon?` (PNG 180×180 ≤ 256 KB) | `201 { logoKey, logoUrl, faviconKey, faviconUrl, appleTouchIconKey, appleTouchIconUrl }` |
-| DELETE | `/panel/store/logo` | — | `PanelStore` |
-| POST | `/panel/store/suspend` | `{ reason? }` | `PanelStore` |
-| POST | `/panel/store/reactivate` | — | `PanelStore` |
-| DELETE | `/panel/store` | `{ password, confirmSlug }` | `204` |
+| GET | `/panel/store` | — (`settings:read`) | `PanelStore` |
+| PATCH | `/panel/store` | `{ name?, themeId?, address?: string\|null, phone?: string\|null, bio?: string\|null, colorModeDefault?, currency?, whatsappNumber?: string\|null, whatsappMessageTemplate?: string\|null }` (objeto estricto, `settings:write`) | `PanelStore` |
+| POST | `/panel/store/logo` | multipart `logo` (WebP ≤ 2 MB, ancho ≤ 1600 px) + `favicon` (PNG 32×32 ≤ 64 KB) + `appleTouchIcon?` (PNG 180×180 ≤ 256 KB) (`logo:write`) | `201 { logoKey, logoUrl, faviconKey, faviconUrl, appleTouchIconKey, appleTouchIconUrl }` |
+| DELETE | `/panel/store/logo` | — (`logo:write`) | `PanelStore` |
+| POST | `/panel/store/suspend` | `{ reason? }` (`store_status:write`) | `PanelStore` |
+| POST | `/panel/store/reactivate` | — (`store_status:write`) | `PanelStore` |
+| DELETE | `/panel/store` | `{ password, confirmSlug }` (`store_delete:write`) | `204` |
 
 ```ts
 PanelStore = {
@@ -166,6 +171,7 @@ PanelStore = {
   appleTouchIconKey, appleTouchIconUrl,
   plan,
   owner: { id, email, name },
+  role?: "owner" | "editor" | "reader",
   createdAt, updatedAt
 }
 ```
@@ -184,12 +190,15 @@ Reglas:
   guardan `null`). Al subir se borran los objetos previos en R2 y `DELETE
   /panel/store/logo` elimina logo y favicons de R2 y limpia las tres columnas.
 - `DELETE` reautentica con Better Auth (`verifyPassword`, sin crear sesión),
-  exige el slug exacto (`400 CONFIRM_SLUG_MISMATCH`), borra **R2 primero** y
-  después D1 en un batch: hijos (incluidos `store_link`) → `store` →
+  exige permiso `store_delete:write` (solo `owner`) y el slug exacto (`400
+  CONFIRM_SLUG_MISMATCH`), borra **R2 primero** y después D1 en un batch: hijos
+  (incluidos `store_link` y `store_members` de la tienda) → `store` →
   `store_users` → cuarentena de slug 90 días → `audit_log`. Si R2 falla → `502`
   y D1 queda intacto.
 
 ### Enlaces de la tienda (home linktree)
+
+`GET` exige `links:read`; mutaciones exigen `links:write`.
 
 | Método | Ruta | Entrada | Respuesta |
 | --- | --- | --- | --- |
@@ -211,6 +220,8 @@ Reglas:
   en el mismo batch de D1 antes de `store`.
 
 ### Productos
+
+`GET` exige `products:read`; mutaciones (incluidas imágenes y estado) exigen `products:write`.
 
 | Método | Ruta | Entrada | Respuesta |
 | --- | --- | --- | --- |
@@ -249,6 +260,8 @@ ProductUpdate = { name?, slug?, description?, priceMinor?, categoryId?, sortOrde
 
 ### Categorías
 
+`GET` exige `categories:read`; mutaciones exigen `categories:write`.
+
 | Método | Ruta | Entrada | Respuesta |
 | --- | --- | --- | --- |
 | GET | `/panel/categories` | — | `{ items: PanelCategory[] }` |
@@ -260,6 +273,8 @@ ProductUpdate = { name?, slug?, description?, priceMinor?, categoryId?, sortOrde
 con `category_id = NULL` (`PanelCategory.productCount` cuenta productos vivos).
 
 ### Hero
+
+`GET` exige `hero:read`; mutaciones exigen `hero:write`.
 
 | Método | Ruta | Entrada | Respuesta |
 | --- | --- | --- | --- |

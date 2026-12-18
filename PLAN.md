@@ -161,13 +161,13 @@ console ────┘                          └─ R2 (por entorno)
 1. Paso 1: nombre, email, contraseña, nombre de tienda, slug, moneda. Validación Zod en cliente; el slug se comprueba en vivo contra `GET /auth/store/slug-check` (formato, reservados, ocupado, cuarentena).
 2. Paso 2: tema con preview real (`packages/themes`, mismo render que el storefront).
 3. Paso 3: `POST /auth/store/signup/otp` {email, slug, turnstileToken}. El API valida Turnstile, formato y disponibilidad, crea `signup_intent` (email, hash del OTP, `attempts = 0`, `expires_at = now + 10 min`) y envía el código de 6 caracteres por Resend. Reenvío con espera de 60 s y límite por hora.
-4. Paso 4: `POST /auth/store/signup` con **el payload completo otra vez** + código. El API verifica el intent (expiración, intentos, hash), lo consume en una transacción, **revalida email y slug** (las constraints únicas son la última palabra), crea `store_users` + `store` con `status = active` y devuelve la confirmación con enlaces a la tienda y a `/panel-admin`.
+4. Paso 4: `POST /auth/store/signup` con **el payload completo otra vez** + código. El API verifica el intent (expiración, intentos, hash), lo consume en una transacción, **revalida email y slug** (las constraints únicas son la última palabra), crea `store_users` + `store` (`status = active`) + la membresía `owner` en `store_members` en el mismo batch atómico y devuelve la confirmación con enlaces a la tienda y a `/panel-admin`.
 5. La contraseña **no se persiste nunca** antes de este último paso: viaja solo en el formulario y en ese POST. El OTP no crea sesión: la cookie de tienda solo puede fijarse en el host de la tienda, así que el dueño inicia sesión en `slug.tucatalogo.live/panel-admin/login`.
 
 **B. Login de tienda**
 
 1. `slug.tucatalogo.live/panel-admin/login` → action same-origin → `POST /auth/store/login`.
-2. El API resuelve la tienda desde `x-store-slug` (cabecera que fija el worker que atiende el host; para resolver la tienda no usa el body ni `?siteId`), autentica contra Better Auth `store` y exige `store.owner_id === user.id`. Si el usuario no es dueño de esa tienda → 403 (no se filtra si el email existe). En dev/local el worker frontal resuelve antes el `?siteId`, pero la comprobación de propiedad no cambia.
+2. El API resuelve la tienda desde `x-store-slug` (cabecera que fija el worker que atiende el host; para resolver la tienda no usa el body ni `?siteId`), autentica contra Better Auth `store` y exige membresía en `store_members` (releída fresca por request; invariante `role='owner'` ↔ `store.owner_id`). Sin membresía en esa tienda → 403 `STORE_MISMATCH` (no se filtra si el email existe); la autorización por rol la aplica la matriz de permisos (`apps/api/AGENTS.md`). En dev/local el worker frontal resuelve antes el `?siteId`, pero la comprobación de membresía y permisos no cambia.
 3. Cookie host-only con prefijo `store` en `slug.tucatalogo.live`. Sin `domain=.tucatalogo.live`.
 4. Logout borra la sesión en D1 y la cookie. Sesión inválida/expirada → redirect a login desde el loader.
 
@@ -635,8 +635,8 @@ El OTP verifica el correo, **no** crea sesión ni tienda por sí mismo: la creac
 ### 7.8 Aislamiento entre reinos y tiendas
 
 - `store.owner_id` único: un dueño no puede tener dos tiendas.
-- Login de tienda en el host B con credenciales de un dueño de A → 403; no se emite cookie.
-- Endpoints `/panel/*` reciben `x-store-slug` (lo fija el worker que atiende el host; en dev/local ese worker resuelve antes el `?siteId`) + sesión, y verifican propiedad en cada request. El API nunca lee `?siteId`.
+- Login de tienda en el host B con credenciales de un miembro de A → 403 `STORE_MISMATCH`; no se emite cookie.
+- Endpoints `/panel/*` reciben `x-store-slug` (lo fija el worker que atiende el host; en dev/local ese worker resuelve antes el `?siteId`) + sesión, verifican membresía fresca en `store_members` en cada request y aplican la matriz de permisos por rol en cada endpoint (`403 ROLE_FORBIDDEN`, detalle en `apps/api/AGENTS.md`). El API nunca lee `?siteId`.
 - Endpoints `/console/*` exigen sesión `admin` con 2FA completado; no aceptan cookies de tienda.
 - Un admin del console **no** puede leer productos ni imágenes editables de una tienda; solo metadatos de la ficha (§11).
 - Tests de aislamiento A/B obligatorios (§14).
@@ -1303,7 +1303,7 @@ Detalles necesarios para ejecutar y decisiones técnicas de cierre. Los supuesto
 | 6 | Rutas del storefront y del console | Resuelto: implementadas y listadas en §4.3 y `README.md` |
 | 7 | **Confirmado en código** (`SESSION_POLICY`): tienda 7 días con renovación diaria; console 8 h fijas | Ya no es un supuesto |
 | 8 | `MEDIA_BASE_URL` en dev: un único valor explícito por entorno — el host público del bucket de dev **o** la ruta `/media` del worker dev; nunca los dos | Un solo host por entorno, sin fallback a `cdn.` ni a un segundo host |
-| 9 | `?siteId` se acepta **solo en dev/local**, tanto en el storefront como en `/panel-admin`: el **frontend** lo resuelve a un slug y lo envía al API en la cabecera `x-store-slug`; el API nunca lee `?siteId`. En `/panel-admin` la sesión debe pertenecer al dueño de esa tienda; en prod se rechaza con 400 + log. Sigue sin ser un `storeId` de confianza | P4 prohíbe que el `storeId` venga del cliente; el parámetro se acota a dev y no otorga permisos |
+| 9 | `?siteId` se acepta **solo en dev/local**, tanto en el storefront como en `/panel-admin`: el **frontend** lo resuelve a un slug y lo envía al API en la cabecera `x-store-slug`; el API nunca lee `?siteId`. En `/panel-admin` la sesión debe pertenecer a un miembro de esa tienda (`store_members`; los permisos por rol los aplica el API); en prod se rechaza con 400 + log. Sigue sin ser un `storeId` de confianza | P4 prohíbe que el `storeId` venga del cliente; el parámetro se acota a dev y no otorga permisos |
 | 10 | Migración/limpieza de `signup_intent` expirados por script | No hay tienda pendiente que purgar a 24 h |
 | 11 | **Decidido:** `MEDIA_BASE_URL` es la única variable de media. Prod `https://bucket.tucatalogo.live`; local `http://127.0.0.1:9797/media` (ruta dev-only del api); dev un único valor por entorno. Si falta o está mal formada → 503 + log | Cierra el hueco anterior de serving local; un solo host, sin fallback |
 
@@ -1311,7 +1311,7 @@ Detalles necesarios para ejecutar y decisiones técnicas de cierre. Los supuesto
 
 - **Total de días:** la suma de fases da 36–46; el objetivo indicado es ~34–43. Se documenta el cálculo real y el supuesto de solapamiento (§16).
 - **`status = 'pending'`:** el enum lo incluye, pero la decisión de registro elimina cualquier flujo que lo produzca. Se conserva el enum y se documenta que el MVP crea `active` (§6.5).
-- **`?siteId`:** la decisión de dev lo mantiene, mientras P4 prohíbe que el `storeId` venga del cliente. Se acota a dev/local (storefront y `/panel-admin`, con sesión del dueño) y no otorga permisos (fila 9 de §20).
+- **`?siteId`:** la decisión de dev lo mantiene, mientras P4 prohíbe que el `storeId` venga del cliente. Se acota a dev/local (storefront y `/panel-admin`, con sesión de miembro en `store_members`; los permisos por rol los aplica el API) y no otorga permisos (fila 9 de §20).
 - **`apps/panel` y agentes:** resuelto. Los 12 ficheros de `.opencode/agents/` se reescribieron contra `PLAN.md` v1.1 (sin `apps/panel`, sin `isActive` en store, sin 5 MB, sin tienda `pending`) y declaran a `PLAN.md` como fuente de verdad. No quedan referencias a la arquitectura vieja.
 - **`README.md` raíz:** el actual es una guía de subagentes, no el README del proyecto. El README real es entregable de F7; no se sobrescribe aquí.
 - **`Requerimientos` v1.0** mantiene `apps/panel`, `isActive`, tienda `pending` y 5 MB: se conserva como baseline con la nota de vigencia, sin reescribir.

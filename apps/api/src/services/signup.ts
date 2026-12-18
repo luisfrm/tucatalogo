@@ -232,6 +232,9 @@ function translateUniqueViolation(error: unknown): AppError {
   if (message.includes("store.owner_id")) {
     return new AppError("CONFLICT", AUTH_MESSAGES.emailTaken, undefined, AUTH_REASONS.emailTaken);
   }
+  if (message.includes("store_members.user_id")) {
+    return new AppError("CONFLICT", AUTH_MESSAGES.emailTaken, undefined, AUTH_REASONS.emailTaken);
+  }
   return new AppError("INTERNAL", "No pudimos crear la tienda. Inténtalo de nuevo.");
 }
 
@@ -322,6 +325,7 @@ export async function completeSignup(
         whatsappNumber: input.whatsappNumber ?? null,
         whatsappMessageTemplate: STORE_DEFAULTS.whatsappMessageTemplate,
       },
+      ownerMember: { id: crypto.randomUUID() },
     });
   } catch (error) {
     throw translateUniqueViolation(error);

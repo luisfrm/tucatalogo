@@ -4,6 +4,9 @@
  * Todo corre contra D1 y R2 locales (sin red). Cada fichero de test tiene su
  * propio almacenamiento aislado, así que las fixtures crean sus tiendas.
  */
+import type { StoreInvitationRole, StoreRole } from "@tucatalogo/types";
+import { hashPassword } from "better-auth/crypto";
+
 import { findLastEmailTo } from "../src/libs/email";
 import { testEnv } from "./env";
 import {
@@ -21,9 +24,15 @@ export const ADMIN_PASSWORD = "AdminContraseña1";
 export interface StoreFixture {
   slug: string;
   storeId: string;
+  userId: string;
   email: string;
   password: string;
   cookie: string;
+}
+
+export interface StoreMemberFixture extends StoreFixture {
+  memberId: string;
+  role: StoreRole;
 }
 
 interface CreateStoreOptions {
@@ -63,7 +72,7 @@ export async function createStore(options: CreateStoreOptions = {}): Promise<Sto
   });
   if (signup.status !== 201) throw new Error(`signup falló: ${signup.status} ${await signup.text()}`);
 
-  const body = (await signup.json()) as { store: { id: string } };
+  const body = (await signup.json()) as { user: { id: string }; store: { id: string } };
 
   const login = await postJson(
     "/auth/store/login",
@@ -75,8 +84,57 @@ export async function createStore(options: CreateStoreOptions = {}): Promise<Sto
   return {
     slug,
     storeId: body.store.id,
+    userId: body.user.id,
     email,
     password: STORE_PASSWORD,
+    cookie: cookiePair(login, "store.session_token"),
+  };
+}
+
+/** Inserts a store member directly in D1 and logs them in via `/auth/store/login`. */
+export async function createStoreMember(
+  store: StoreFixture,
+  role: StoreInvitationRole,
+  options: { email?: string; name?: string; password?: string } = {},
+): Promise<StoreMemberFixture> {
+  const email = options.email ?? uniqueEmail(role);
+  const name = options.name ?? `Miembro ${role}`;
+  const password = options.password ?? STORE_PASSWORD;
+  const userId = crypto.randomUUID();
+  const accountId = crypto.randomUUID();
+  const memberId = crypto.randomUUID();
+  const now = Date.now();
+  const passwordHash = await hashPassword(password);
+
+  await testEnv.DB.batch([
+    testEnv.DB.prepare(
+      "INSERT INTO store_users (id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, 1, ?, ?, ?)",
+    ).bind(userId, email, name, now, now),
+    testEnv.DB.prepare(
+      "INSERT INTO store_accounts (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
+    ).bind(accountId, userId, userId, passwordHash, now, now),
+    testEnv.DB.prepare(
+      "INSERT INTO store_members (id, store_id, user_id, role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+    ).bind(memberId, store.storeId, userId, role, now, now),
+  ]);
+
+  const login = await postJson(
+    "/auth/store/login",
+    { email, password },
+    { "x-store-slug": store.slug },
+  );
+  if (login.status !== 200) {
+    throw new Error(`member login failed: ${login.status} ${await login.text()}`);
+  }
+
+  return {
+    slug: store.slug,
+    storeId: store.storeId,
+    userId,
+    memberId,
+    role,
+    email,
+    password,
     cookie: cookiePair(login, "store.session_token"),
   };
 }
