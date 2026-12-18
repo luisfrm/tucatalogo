@@ -85,7 +85,7 @@ export function ProductCard({
         to={productHref(product.slug, { siteId })}
         className="flex flex-1 flex-col gap-2 rounded-[var(--radius-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)]"
       >
-        <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[var(--radius-card)] bg-surface-container">
+        <div className="relative aspect-[3/4] w-full overflow-hidden rounded-[var(--radius-card)] bg-surface-container">
           {product.image ? (
             <StoreImage image={product.image} sizes={sizes} />
           ) : (

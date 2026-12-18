@@ -23,7 +23,7 @@ export function ProductGallery({ images, productName }: { images: MediaImage[]; 
 
   if (total === 0) {
     return (
-      <div className="flex aspect-square w-full items-center justify-center rounded-[var(--radius-card)] border-[length:var(--border-width)] border-border bg-surface-2 px-6 text-center text-sm text-text-muted">
+      <div className="flex aspect-[3/4] w-full items-center justify-center rounded-[var(--radius-card)] border-[length:var(--border-width)] border-border bg-surface-2 px-6 text-center text-sm text-text-muted">
         Este producto todavía no tiene fotos.
       </div>
     );
@@ -39,7 +39,7 @@ export function ProductGallery({ images, productName }: { images: MediaImage[]; 
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="group relative aspect-square overflow-hidden rounded-[var(--radius-card)] border-[length:var(--border-width)] border-border bg-surface-2">
+      <div className="group relative aspect-[3/4] overflow-hidden rounded-[var(--radius-card)] border-[length:var(--border-width)] border-border bg-surface-2">
         <button
           type="button"
           onClick={() => setLightboxOpen(true)}
@@ -152,7 +152,7 @@ export function ProductGallery({ images, productName }: { images: MediaImage[]; 
                 aria-pressed={active}
                 aria-label={`Ver foto ${imageIndex + 1} de ${total}: ${productName}`}
                 className={cn(
-                  "aspect-square overflow-hidden rounded-md border-[length:var(--border-width)] bg-surface-2",
+                  "aspect-[3/4] overflow-hidden rounded-md border-[length:var(--border-width)] bg-surface-2",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)]",
                   active ? "border-primary" : "border-border hover:border-border-strong",
                 )}
@@ -161,7 +161,7 @@ export function ProductGallery({ images, productName }: { images: MediaImage[]; 
                   src={image.thumbUrl}
                   alt=""
                   width={96}
-                  height={96}
+                  height={128}
                   loading="lazy"
                   decoding="async"
                   className="h-full w-full object-cover"
