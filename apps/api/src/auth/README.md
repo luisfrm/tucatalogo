@@ -101,7 +101,7 @@ Respuesta (`Cache-Control: no-store`):
 }
 ```
 
-Para `kind: "reset"` viene `resetUrl` (enlace absoluto) en vez de `code`.
+Para `kind: "reset"` viene `resetUrl` (enlace absoluto) en vez de `code`, y para `kind: "invite"` viene `inviteUrl` (enlace absoluto de 48 h al host de la tienda).
 404 si no hay correo para ese destinatario o el outbox está vacío; 400 sin `to`.
 Fuera de `local` (dev/prod) o con otro driver, la ruta responde **404**: no hay
 bypass por cabecera ni por query, y no forma parte de `AppType`.
@@ -121,6 +121,8 @@ enlace en el log de `wrangler dev`.
 | POST | `/auth/store/logout` | 204 + cookies de borrado |
 | POST | `/auth/store/password/forgot` | 202 `{ ok: true }` (siempre; enlace resuelto vía `store_members`) |
 | POST | `/auth/store/password/reset` | 204 |
+| GET | `/auth/store/invitations/preview?token=` | 200 `{ email, role, expiresAt, store }` (sin sesión; valida token 48 h) |
+| POST | `/auth/store/invitations/accept` | 201 `{ user, store, role, expiresAt }` (crea `store_users` con `email_verified=1` + `store_accounts` + `store_members`, sin crear sesión) |
 | GET | `/auth/console/init-status` | 200 `{ available }` |
 | POST | `/auth/console/init` | 201 `{ admin }` + cookie de sesión |
 | POST | `/auth/console/login` | 200 `{ admin, twoFactorRequired }` (+ cookie de sesión o challenge) |
