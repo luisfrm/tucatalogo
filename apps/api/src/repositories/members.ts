@@ -298,6 +298,7 @@ export async function acceptStoreInvitationAtomically(
       ),
     db.insert(storeUsers).values({
       id: input.user.id,
+      storeId: input.storeId,
       email: sql<string>`(SELECT ${storeInvitations.email} FROM ${storeInvitations} WHERE ${storeInvitations.id} = ${input.invitationId} AND ${storeInvitations.status} = 'accepted' AND ${storeInvitations.acceptedAt} = ${input.now.getTime()})`,
       name: input.user.name,
       emailVerified: true,

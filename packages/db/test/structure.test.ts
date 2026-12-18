@@ -64,6 +64,9 @@ const migrationEntries = migrationFiles.map((file) => ({
 const membershipMigration = migrationEntries.find((entry) =>
   entry.statements.some((statement) => statement.includes("CREATE TABLE `store_members`")),
 );
+const storeUsersStoreIdMigration = migrationEntries.find((entry) =>
+  entry.statements.some((statement) => statement.includes("store_users_store_email_uq")),
+);
 
 function indexByName(table: SQLiteTable, name: string) {
   return tableConfig(table).indexes.find((index) => index.config.name === name);
@@ -153,7 +156,7 @@ const EXPECTED_COLUMNS: Record<keyof typeof TABLES, string[]> = {
     "created_at",
     "updated_at",
   ],
-  store_users: ["id", "email", "email_verified", "name", "image", "created_at", "updated_at"],
+  store_users: ["id", "store_id", "email", "email_verified", "name", "image", "created_at", "updated_at"],
   store_sessions: ["id", "user_id", "token", "expires_at", "ip_address", "user_agent", "created_at", "updated_at"],
   store_accounts: [
     "id",
@@ -290,9 +293,10 @@ describe("unicidad", () => {
     expectUnique(schema.stores, ["owner_id"]);
   });
 
-  it("email único en ambos reinos", () => {
+  it("email único en console y único por tienda en store_users (issue #128)", () => {
     expectUnique(schema.adminUsers, ["email"]);
-    expectUnique(schema.storeUsers, ["email"]);
+    expectUnique(schema.storeUsers, ["store_id", "email"]);
+    expect(uniqueColumnSets(schema.storeUsers)).not.toContainEqual(["email"]);
   });
 
   it("slug único por tienda en categoría y slug único global en cuarentena", () => {
@@ -423,6 +427,7 @@ describe("índices de listado", () => {
     [schema.storeLinks, "store_link_store_sort_idx", ["store_id", "sort_order"]],
     [schema.signupIntents, "signup_intent_email_idx", ["email"]],
     [schema.signupIntents, "signup_intent_expires_at_idx", ["expires_at"]],
+    [schema.storeUsers, "store_users_store_id_idx", ["store_id"]],
     [schema.storeMembers, "store_members_store_id_idx", ["store_id"]],
     [schema.storeInvitations, "store_invitations_store_id_idx", ["store_id"]],
     [schema.storeInvitations, "store_invitations_expires_at_idx", ["expires_at"]],
@@ -530,6 +535,10 @@ describe("claves foráneas", () => {
   it("slug_reservation y audit_log no tienen FK: sobreviven al borrado", () => {
     expect(foreignKeysOf(schema.slugReservations)).toEqual([]);
     expect(foreignKeysOf(schema.auditLogs)).toEqual([]);
+  });
+
+  it("store_users.store_id no declara FK por el ciclo con store.owner_id (issue #128)", () => {
+    expect(foreignKeysOf(schema.storeUsers)).toEqual([]);
   });
 
   it("store_members: cascade con la tienda y sin cascade con el usuario", () => {
@@ -732,5 +741,254 @@ describe("migración de store_members y store_invitations sobre datos existentes
       .get() as unknown as { count: number };
     expect(members.count).toBe(0);
     expect(invitations.count).toBe(0);
+  });
+});
+
+/**
+ * Issue #128 (E05): `store_users` pasa a cuentas por tienda. Recreación de
+ * tabla sobre datos previos, backfill desde `store_members.store_id`, fallo
+ * visible sin membresía, preservación de FKs y verificación del índice nuevo.
+ */
+describe("migración de store_users a cuentas por tienda (issue #128)", () => {
+  type StoreUserRow = {
+    id: string;
+    store_id: string;
+    email: string;
+    email_verified: number;
+    name: string;
+    image: string | null;
+    created_at: number;
+    updated_at: number;
+  };
+
+  function applyMigrationInTransaction(db: DatabaseSync, statements: string[]) {
+    db.exec("BEGIN");
+    try {
+      for (const statement of statements) db.exec(statement);
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  function databaseBeforeStoreUsersStoreId() {
+    const db = new DatabaseSync(":memory:");
+    db.exec("PRAGMA foreign_keys = ON;");
+    for (const entry of migrationEntries) {
+      if (entry === storeUsersStoreIdMigration) break;
+      applyMigrationInTransaction(db, entry.statements);
+    }
+    db.exec(`
+      INSERT INTO store_users (id, email, email_verified, name, image, created_at, updated_at) VALUES
+        ('user-a', 'a@example.test', 1, 'A', NULL, 1000, 1001),
+        ('user-b', 'b@example.test', 0, 'B', 'avatar-b', 2000, 2001),
+        ('user-c', 'c@example.test', 1, 'C', NULL, 3000, 3001);
+      INSERT INTO store (id, owner_id, slug, name, status, suspended_by, suspended_reason, suspended_at, theme_id, primary_color, color_mode_default, currency, plan, whatsapp_number, whatsapp_message_template, address, phone, bio, logo_key, favicon_key, apple_touch_icon_key, created_at, updated_at) VALUES
+        ('store-a', 'user-a', 'store-a', 'Store A', 'active', NULL, NULL, NULL, 'tema', '#000000', 'light', 'USD', 'free', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1111, 1111),
+        ('store-b', 'user-b', 'store-b', 'Store B', 'active', NULL, NULL, NULL, 'tema', '#000000', 'light', 'USD', 'free', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2222, 2222);
+      INSERT INTO store_members (id, store_id, user_id, role, created_at, updated_at) VALUES
+        ('member-a', 'store-a', 'user-a', 'owner', 1, 1),
+        ('member-b', 'store-b', 'user-b', 'owner', 2, 2),
+        ('member-c', 'store-a', 'user-c', 'editor', 3, 3);
+      INSERT INTO store_sessions (id, user_id, token, expires_at, ip_address, user_agent, created_at, updated_at) VALUES
+        ('session-a', 'user-a', 'token-a', 9999, NULL, NULL, 10, 10),
+        ('session-c', 'user-c', 'token-c', 9999, NULL, NULL, 30, 30);
+      INSERT INTO store_accounts (id, user_id, account_id, provider_id, password, access_token, refresh_token, id_token, access_token_expires_at, refresh_token_expires_at, scope, created_at, updated_at) VALUES
+        ('account-a', 'user-a', 'user-a', 'credential', 'hash-a', NULL, NULL, NULL, NULL, NULL, NULL, 10, 10),
+        ('account-c', 'user-c', 'user-c', 'credential', 'hash-c', NULL, NULL, NULL, NULL, NULL, NULL, 30, 30);
+      INSERT INTO store_invitations (id, store_id, email, role, token_hash, status, expires_at, invited_by, created_at, accepted_at) VALUES
+        ('inv-a', 'store-a', 'invitee@example.test', 'editor', 'hash-inv-a', 'pending', 9999, 'user-a', 20, NULL);
+    `);
+    return db;
+  }
+
+  function migratedStoreUsersDatabase() {
+    if (!storeUsersStoreIdMigration) {
+      throw new Error("No hay migración que añada store_id a store_users");
+    }
+    const db = databaseBeforeStoreUsersStoreId();
+    applyMigrationInTransaction(db, storeUsersStoreIdMigration.statements);
+    return db;
+  }
+
+  const insertStoreUser = (
+    db: DatabaseSync,
+    id: string,
+    storeId: string | null,
+    email: string,
+  ) => {
+    if (storeId === null) {
+      db.exec(
+        `INSERT INTO store_users (id, email, email_verified, name, image, created_at, updated_at)
+         VALUES ('${id}', '${email}', 0, 'N', NULL, 1, 1)`,
+      );
+      return;
+    }
+    db.exec(
+      `INSERT INTO store_users (id, store_id, email, email_verified, name, image, created_at, updated_at)
+       VALUES ('${id}', '${storeId}', '${email}', 0, 'N', NULL, 1, 1)`,
+    );
+  };
+
+  it("declara store_id sin FK a store y UNIQUE(store_id, email), con índice por store_id", () => {
+    expect(storeUsersStoreIdMigration).toBeDefined();
+    const migrationText = storeUsersStoreIdMigration?.statements.join("\n") ?? "";
+    expect(migrationText).toContain("`store_id` text NOT NULL");
+    expect(migrationText).toContain(
+      "CREATE UNIQUE INDEX `store_users_store_email_uq` ON `store_users` (`store_id`,`email`);",
+    );
+    expect(migrationText).toContain(
+      "CREATE INDEX `store_users_store_id_idx` ON `store_users` (`store_id`);",
+    );
+    expect(migrationText).not.toMatch(/REFERENCES\s+`?store`?/);
+  });
+
+  it("aplica limpia desde cero y verifica el índice nuevo con datos de prueba", () => {
+    const db = new DatabaseSync(":memory:");
+    db.exec("PRAGMA foreign_keys = ON;");
+    for (const entry of migrationEntries) {
+      applyMigrationInTransaction(db, entry.statements);
+    }
+
+    const columns = db.prepare("PRAGMA table_info(store_users)").all() as unknown as Array<{
+      name: string;
+      notnull: number;
+    }>;
+    expect(columns.find((column) => column.name === "store_id")?.notnull).toBe(1);
+
+    const indexes = db.prepare("PRAGMA index_list(store_users)").all() as unknown as Array<{
+      name: string;
+      unique: number;
+    }>;
+    expect(indexes.find((index) => index.name === "store_users_store_email_uq")?.unique).toBe(1);
+    expect(indexes.some((index) => index.name === "store_users_email_unique")).toBe(false);
+    expect(indexes.some((index) => index.name === "store_users_store_id_idx")).toBe(true);
+
+    // Mismo correo en tiendas distintas: aceptado (no hay FK a store).
+    expect(() => insertStoreUser(db, "u-1", "store-a", "same@example.test")).not.toThrow();
+    expect(() => insertStoreUser(db, "u-2", "store-b", "same@example.test")).not.toThrow();
+    // Mismo correo en la misma tienda: rechazado por UNIQUE(store_id, email).
+    expect(() => insertStoreUser(db, "u-3", "store-a", "same@example.test")).toThrow(
+      /UNIQUE constraint failed: store_users\.store_id, store_users\.email/,
+    );
+    // store_id es obligatorio (sin fallback ni NULL).
+    expect(() => insertStoreUser(db, "u-4", null, "null-store@example.test")).toThrow(
+      /NOT NULL constraint failed: store_users\.store_id/,
+    );
+  });
+
+  it("sobre datos previos hace backfill desde store_members y preserva filas, sesiones cuentas y FKs", () => {
+    const db = migratedStoreUsersDatabase();
+
+    const users = db
+      .prepare(
+        "SELECT id, store_id, email, email_verified, name, image, created_at, updated_at FROM store_users ORDER BY id",
+      )
+      .all() as unknown as StoreUserRow[];
+    expect(users.map((user) => ({ ...user }))).toEqual([
+      {
+        id: "user-a",
+        store_id: "store-a",
+        email: "a@example.test",
+        email_verified: 1,
+        name: "A",
+        image: null,
+        created_at: 1000,
+        updated_at: 1001,
+      },
+      {
+        id: "user-b",
+        store_id: "store-b",
+        email: "b@example.test",
+        email_verified: 0,
+        name: "B",
+        image: "avatar-b",
+        created_at: 2000,
+        updated_at: 2001,
+      },
+      {
+        id: "user-c",
+        store_id: "store-a",
+        email: "c@example.test",
+        email_verified: 1,
+        name: "C",
+        image: null,
+        created_at: 3000,
+        updated_at: 3001,
+      },
+    ]);
+
+    const sessions = db
+      .prepare("SELECT id, user_id, token FROM store_sessions ORDER BY id")
+      .all() as unknown as Array<{ id: string; user_id: string; token: string }>;
+    expect(sessions.map((row) => ({ ...row }))).toEqual([
+      { id: "session-a", user_id: "user-a", token: "token-a" },
+      { id: "session-c", user_id: "user-c", token: "token-c" },
+    ]);
+    const accounts = db
+      .prepare("SELECT id, user_id, password FROM store_accounts ORDER BY id")
+      .all() as unknown as Array<{ id: string; user_id: string; password: string }>;
+    expect(accounts.map((row) => ({ ...row }))).toEqual([
+      { id: "account-a", user_id: "user-a", password: "hash-a" },
+      { id: "account-c", user_id: "user-c", password: "hash-c" },
+    ]);
+    expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+
+    // Mismo correo en otra tienda aceptado; repetido en store-a rechazado.
+    expect(() => insertStoreUser(db, "user-a-store-b", "store-b", "a@example.test")).not.toThrow();
+    expect(() => insertStoreUser(db, "user-a-dup", "store-a", "a@example.test")).toThrow(
+      /UNIQUE constraint failed: store_users\.store_id, store_users\.email/,
+    );
+
+    // FKs preservadas: owner y membresía sin cascade; sesiones/cuentas con cascade.
+    expect(() => db.exec("DELETE FROM store_users WHERE id = 'user-b'")).toThrow(
+      /FOREIGN KEY constraint failed/,
+    );
+    expect(() => db.exec("DELETE FROM store_users WHERE id = 'user-c'")).toThrow(
+      /FOREIGN KEY constraint failed/,
+    );
+    db.exec("DELETE FROM store WHERE id = 'store-a'");
+    const remainingMembers = db
+      .prepare("SELECT COUNT(*) AS count FROM store_members WHERE store_id = 'store-a'")
+      .get() as unknown as { count: number };
+    const remainingInvitations = db
+      .prepare("SELECT COUNT(*) AS count FROM store_invitations WHERE store_id = 'store-a'")
+      .get() as unknown as { count: number };
+    expect(remainingMembers.count).toBe(0);
+    expect(remainingInvitations.count).toBe(0);
+
+    // user-a ya no es owner de ninguna tienda: su borrado cae en cascada a sesión y cuenta.
+    expect(() => db.exec("DELETE FROM store_users WHERE id = 'user-a'")).not.toThrow();
+    const remainingSessions = db
+      .prepare("SELECT COUNT(*) AS count FROM store_sessions WHERE user_id = 'user-a'")
+      .get() as unknown as { count: number };
+    const remainingAccounts = db
+      .prepare("SELECT COUNT(*) AS count FROM store_accounts WHERE user_id = 'user-a'")
+      .get() as unknown as { count: number };
+    expect(remainingSessions.count).toBe(0);
+    expect(remainingAccounts.count).toBe(0);
+  });
+
+  it("falla de forma visible si un store_users no tiene membresía y revierte sin dejar tablas temporales", () => {
+    const db = databaseBeforeStoreUsersStoreId();
+    // user-c se queda sin membresía: el backfill no puede inventar store_id.
+    db.exec("DELETE FROM store_members WHERE user_id = 'user-c'");
+
+    expect(() => {
+      if (!storeUsersStoreIdMigration) {
+        throw new Error("No hay migración que añada store_id a store_users");
+      }
+      applyMigrationInTransaction(db, storeUsersStoreIdMigration.statements);
+    }).toThrow(/NOT NULL constraint failed: .*store_id/);
+
+    const columns = db.prepare("PRAGMA table_info(store_users)").all() as unknown as Array<{
+      name: string;
+    }>;
+    expect(columns.map((column) => column.name)).not.toContain("store_id");
+    const temporaryTables = db
+      .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name LIKE '\\_\\_%' ESCAPE '\\'")
+      .all() as unknown as Array<{ name: string }>;
+    expect(temporaryTables).toEqual([]);
   });
 });

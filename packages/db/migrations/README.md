@@ -18,6 +18,15 @@ Migraciones SQL versionadas generadas con
   parcial por `(store_id, email)`). Incluye backfill idempotente (`INSERT OR
   IGNORE`) de la membresía `owner` desde `store.owner_id` para las tiendas
   existentes. Decisión de diseño en [`docs/adr/0005-roles-por-tienda.md`](../../../docs/adr/0005-roles-por-tienda.md).
+- `0005_mighty_hydra.sql` (issue #128, E05): expand/compatible hacia atrás.
+  Recrea `store_users` con `store_id` NOT NULL (sin FK a `store` por el ciclo
+  con `store.owner_id`) y `UNIQUE(store_id, email)` en lugar del UNIQUE(email)
+  global. Backfill desde `store_members.store_id`: si una cuenta no tiene
+  membresía, el NOT NULL hace fallar la migración (sin valor inventado).
+  `PRAGMA defer_foreign_keys` + copia/restauración de `store_sessions` y
+  `store_accounts` preservan hijas y FKs durante la reconstrucción en la
+  transacción implícita de D1. Generada con drizzle-kit y ajustada al patrón de
+  recreación de tabla.
 
 ## Reglas
 
