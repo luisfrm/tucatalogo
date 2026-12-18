@@ -82,6 +82,75 @@ describe("buildInviteEmail uses the store theme palette", () => {
   });
 });
 
+describe("buildInviteEmail includes the store logo in the header", () => {
+  const LOGO_URL = "https://bucket.tucatalogo.live/stores/store-1/logo/abc.webp";
+
+  it("renders an inline-styled img before the title when logoUrl is present", () => {
+    const message = buildInviteEmail({
+      ...INVITE_BASE,
+      themeId: "velvet-noir",
+      colorMode: "light",
+      logoUrl: LOGO_URL,
+    });
+
+    expect(message.html).toContain(
+      `<img src="${LOGO_URL}" alt="Tienda Ejemplo" style="max-height:48px;max-width:160px;height:auto;width:auto;display:block;margin:0 0 16px;border:0">`,
+    );
+    expect(message.html.indexOf("<img")).toBeGreaterThan(-1);
+    expect(message.html.indexOf("<img")).toBeLessThan(message.html.indexOf("<h1"));
+    expect(message.html).not.toMatch(/oklch\(/i);
+    expect(message.html).not.toMatch(/var\(--/);
+    expect(message.text).not.toContain("<img");
+  });
+
+  it("escapes the logo url and store name in the img attributes", () => {
+    const message = buildInviteEmail({
+      ...INVITE_BASE,
+      storeName: 'Tienda "A" & <B>',
+      themeId: "velvet-noir",
+      colorMode: "light",
+      logoUrl: 'https://bucket.tucatalogo.live/stores/s/logo/a&b"c.webp',
+    });
+
+    expect(message.html).toContain(
+      '<img src="https://bucket.tucatalogo.live/stores/s/logo/a&amp;b&quot;c.webp" alt="Tienda &quot;A&quot; &amp; &lt;B&gt;"',
+    );
+  });
+
+  it("omits any img tag when logoUrl is null or undefined", () => {
+    for (const logoUrl of [undefined, null]) {
+      const message = buildInviteEmail({
+        ...INVITE_BASE,
+        themeId: "velvet-noir",
+        colorMode: "light",
+        logoUrl,
+      });
+
+      expect(message.html).not.toContain("<img");
+      expect(message.text).not.toContain("<img");
+    }
+  });
+
+  it("rejects non-http(s) logoUrl protocols without rendering them", () => {
+    const invalidUrls = [
+      "javascript:alert(1)",
+      "data:image/webp;base64,AAAA",
+      "ftp://bucket.tucatalogo.live/logo.webp",
+      "/relative/logo.webp",
+    ];
+    for (const logoUrl of invalidUrls) {
+      expect(() =>
+        buildInviteEmail({
+          ...INVITE_BASE,
+          themeId: "velvet-noir",
+          colorMode: "light",
+          logoUrl,
+        }),
+      ).toThrow(/logo/i);
+    }
+  });
+});
+
 describe("platform emails keep their TuCatálogo colors", () => {
   it("keeps OTP colors unchanged", () => {
     const message = buildOtpEmail({
@@ -95,6 +164,7 @@ describe("platform emails keep their TuCatálogo colors", () => {
     expect(message.html).toContain("background:#ffffff");
     expect(message.html).toContain("color:#6B565B");
     expect(message.html).not.toContain("#C09299");
+    expect(message.html).not.toContain("<img");
     expect(message.html).not.toMatch(/oklch\(/i);
     expect(message.html).not.toMatch(/var\(--/);
   });
@@ -111,6 +181,7 @@ describe("platform emails keep their TuCatálogo colors", () => {
     expect(message.html).toContain("background:#FFF8F7");
     expect(message.html).toContain("color:#2C1D21");
     expect(message.html).toContain("color:#6B565B");
+    expect(message.html).not.toContain("<img");
     expect(message.html).not.toMatch(/oklch\(/i);
     expect(message.html).not.toMatch(/var\(--/);
   });

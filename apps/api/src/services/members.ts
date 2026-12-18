@@ -48,6 +48,7 @@ import {
   type StoreMemberWithUserRow,
 } from "../repositories/members";
 import { sendInviteEmail, storeOrigin } from "./auth-email";
+import { toMediaUrl } from "./media";
 
 export interface MemberPanelContext {
   store: Store;
@@ -216,6 +217,10 @@ async function issueStoreInvitation(
     throw error;
   }
 
+  // Resolve the logo URL before mutating D1: missing/malformed MEDIA_BASE_URL
+  // is a 503 (MEDIA_BASE_URL_MISSING), never a silent host fallback.
+  const logoUrl = context.store.logoKey ? toMediaUrl(env, context.store.logoKey) : null;
+
   await assertEmailAvailableForStore(db, context.store.id, email);
 
   const token = randomToken(32);
@@ -242,6 +247,7 @@ async function issueStoreInvitation(
     role,
     themeId: context.store.themeId,
     colorMode,
+    logoUrl,
   });
 
   return {

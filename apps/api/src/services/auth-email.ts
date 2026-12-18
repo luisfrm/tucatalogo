@@ -84,6 +84,7 @@ export interface InviteEmailServiceInput {
   role: "editor" | "reader";
   themeId: string;
   colorMode: ColorMode;
+  logoUrl?: string | null;
 }
 
 /** Sends a store member invitation email using the configured explicit email driver. */
@@ -101,6 +102,7 @@ export async function sendInviteEmail(
       hours: MEMBER_INVITATION.ttlHours,
       themeId: input.themeId,
       colorMode: input.colorMode,
+      logoUrl: input.logoUrl,
     }),
   );
 }
