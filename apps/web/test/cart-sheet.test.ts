@@ -9,7 +9,7 @@ import type { CartAvailabilityMap, CartReconcileStatus } from "../app/lib/cart-r
 import type { CartItem } from "../app/lib/cart-store";
 import { decrementCartItem, removeCartItem } from "../app/lib/cart-store";
 import type { StoreSummary } from "../app/lib/store-context";
-import { CartSheetContent } from "../app/components/cart-sheet";
+import { CartSheetContent, StorefrontCart } from "../app/components/cart-sheet";
 
 import cartSheetSource from "../app/components/cart-sheet.tsx?raw";
 
@@ -392,5 +392,37 @@ describe("reconciliación del carrito al abrir la hoja (#95)", () => {
     expect(cartSheetSource).toContain("refreshItems(");
     expect(cartSheetSource).not.toContain("setInterval");
     expect(cartSheetSource).not.toContain("fetch(");
+  });
+});
+
+describe("hoja del carrito como drawer desde la derecha (#117)", () => {
+  it("entra y sale deslizándose desde la derecha con animaciones drawer propias y sin fade+escala", () => {
+    expect(cartSheetSource).toContain("data-[state=open]:animate-drawer-in");
+    expect(cartSheetSource).toContain("data-[state=closed]:animate-drawer-out");
+    expect(cartSheetSource).not.toContain("animate-modal-dialog-in");
+    expect(cartSheetSource).not.toContain("animate-modal-dialog-out");
+  });
+
+  it("respeta prefers-reduced-motion con la forma que gana por especificidad", () => {
+    expect(cartSheetSource).toContain("motion-reduce:animate-none!");
+    expect(cartSheetSource).not.toMatch(/motion-reduce:animate-none(?![\w!])/);
+  });
+
+  it("usa w-[88%] max-w-[22rem] conservando side=right y el resto de clases de la hoja", () => {
+    expect(cartSheetSource).toContain('side="right"');
+    expect(cartSheetSource).toContain("w-[88%] max-w-[22rem]");
+    expect(cartSheetSource).not.toContain("w-full max-w-sm");
+    expect(cartSheetSource).toContain("[&>button]:hidden");
+    expect(cartSheetSource).toContain("gap-0 p-0");
+  });
+
+  it("cerrada no deja contenido de la hoja ni animación abierta sobre el FAB y el storefront", () => {
+    const html = renderToStaticMarkup(
+      createElement(StorefrontCart, { store: baseStore, siteId: null }),
+    );
+    expect(html).toContain('aria-label="Ver carrito"');
+    expect(html).not.toContain("Mi carrito");
+    expect(html).not.toContain("animate-drawer-in");
+    expect(html).not.toContain('data-state="open"');
   });
 });

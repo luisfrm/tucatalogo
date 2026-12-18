@@ -121,6 +121,37 @@ describe("tailwind/theme.css: animaciones del ResponsiveModal (#41)", () => {
   });
 });
 
+describe("tailwind/theme.css: drawer lateral del carrito (#117)", () => {
+  const css = read("tailwind", "theme.css");
+
+  it("define drawer-in/out de 250ms con translate horizontal y sin fade ni escala", () => {
+    expect(css).toContain("--animate-drawer-in:");
+    expect(css).toContain("--animate-drawer-out:");
+
+    const declarations = css.match(/--animate-drawer-[a-z-]+:\s*[^;]+;/g) ?? [];
+    expect(declarations.length).toBe(2);
+    for (const declaration of declarations) {
+      const duration = declaration.match(/(\d+)ms/);
+      expect(duration, declaration).not.toBeNull();
+      expect(Number(duration![1]), declaration).toBe(250);
+    }
+
+    const inKeyframes = css.match(/@keyframes drawer-in\s*\{[\s\S]*?\n  \}/)?.[0] ?? "";
+    expect(inKeyframes).toContain("translate: 100% 0");
+    expect(inKeyframes).toContain("translate: 0 0");
+    expect(inKeyframes).not.toContain("opacity:");
+    expect(inKeyframes).not.toContain("scale:");
+    expect(inKeyframes).not.toContain("transform:");
+
+    const outKeyframes = css.match(/@keyframes drawer-out\s*\{[\s\S]*?\n  \}/)?.[0] ?? "";
+    expect(outKeyframes).toContain("translate: 0 0");
+    expect(outKeyframes).toContain("translate: 100% 0");
+    expect(outKeyframes).not.toContain("opacity:");
+    expect(outKeyframes).not.toContain("scale:");
+    expect(outKeyframes).not.toContain("transform:");
+  });
+});
+
 describe("tailwind/theme.css: sincronía con el contrato de themes", () => {
   const css = read("tailwind", "theme.css");
   const contractCssVars = THEME_TOKEN_KEYS.map((key) => THEME_TOKEN_CSS_VARS[key]);
