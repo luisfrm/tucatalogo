@@ -1570,6 +1570,7 @@ describe("aislamiento por tienda en Better Auth (#129)", () => {
 
     const verifM1Id = crypto.randomUUID();
     const verifM2Id = crypto.randomUUID();
+    const verifMemberLegacySharedId = crypto.randomUUID();
     await testEnv.DB.batch([
       testEnv.DB.prepare(
         "INSERT INTO store_verifications (id, identifier, value, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
@@ -1577,6 +1578,9 @@ describe("aislamiento por tienda en Better Auth (#129)", () => {
       testEnv.DB.prepare(
         "INSERT INTO store_verifications (id, identifier, value, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
       ).bind(verifM2Id, `store:${store2.storeId}:email:${sharedMemberEmail}`, "vm2", now + 60_000, now, now),
+      testEnv.DB.prepare(
+        "INSERT INTO store_verifications (id, identifier, value, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      ).bind(verifMemberLegacySharedId, `email:${sharedMemberEmail}`, "vm-legacy", now + 60_000, now, now),
     ]);
 
     const expelRes = await (await import("./helpers")).api(`/panel/members/${member1.memberId}`, {
@@ -1603,6 +1607,9 @@ describe("aislamiento por tienda en Better Auth (#129)", () => {
     ).not.toBeNull();
     expect(
       await testEnv.DB.prepare("SELECT id FROM store_verifications WHERE id = ?").bind(verifM2Id).first(),
+    ).not.toBeNull();
+    expect(
+      await testEnv.DB.prepare("SELECT id FROM store_verifications WHERE id = ?").bind(verifMemberLegacySharedId).first(),
     ).not.toBeNull();
     expect((await getJson("/auth/store/session", { cookie: member2Cookie, "x-store-slug": store2.slug })).status).toBe(200);
     expect((await login(sharedMemberEmail, member2.password, store2.slug)).status).toBe(200);
