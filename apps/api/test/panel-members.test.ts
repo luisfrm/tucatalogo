@@ -1184,3 +1184,110 @@ describe("invitation email uses store theme colors", () => {
     }
   });
 });
+
+describe("invitation email includes the store logo", () => {
+  it("renders the store logo on invite and resend when store.logoKey is set", async () => {
+    const owner = await createStore({ themeId: "velvet-noir" });
+    const logoKey = `stores/${owner.storeId}/logo/logo-test.webp`;
+    await testEnv.DB.prepare("UPDATE store SET logo_key = ? WHERE id = ?")
+      .bind(logoKey, owner.storeId)
+      .run();
+
+    const email = uniqueEmail("logo-invite");
+    const { invitation } = await inviteAndReadToken(owner, email, "editor");
+    const first = findLastEmailTo(email)!;
+    expect(first.html).toContain(
+      `<img src="http://127.0.0.1:9797/media/${logoKey}" alt="Tienda Ejemplo" style="max-height:48px;max-width:160px;height:auto;width:auto;display:block;margin:0 0 16px;border:0">`,
+    );
+    expect(first.html.indexOf("<img")).toBeGreaterThan(-1);
+    expect(first.html.indexOf("<img")).toBeLessThan(first.html.indexOf("<h1"));
+    expect(first.html).not.toMatch(/oklch\(/i);
+    expect(first.html).not.toMatch(/var\(--/);
+    expect(first.text).not.toContain("<img");
+
+    const resendRes = await panelRequest(
+      owner,
+      "POST",
+      `/panel/members/invitations/${invitation.id}/resend`,
+    );
+    expect(resendRes.status).toBe(201);
+    const resent = findLastEmailTo(email)!;
+    expect(resent.text).not.toBe(first.text);
+    expect(resent.html).toContain(
+      `<img src="http://127.0.0.1:9797/media/${logoKey}" alt="Tienda Ejemplo"`,
+    );
+  });
+
+  it("omits any img tag and does not require MEDIA_BASE_URL when store.logoKey is null", async () => {
+    const owner = await createStore({ themeId: "velvet-noir" });
+    const email = uniqueEmail("logo-none");
+    await withEnv({ MEDIA_BASE_URL: "" }, async () => {
+      await inviteAndReadToken(owner, email, "reader");
+    });
+
+    const message = findLastEmailTo(email)!;
+    expect(message.html).not.toContain("<img");
+    expect(message.text).not.toContain("<img");
+  });
+
+  it("fails 503 MEDIA_BASE_URL_MISSING before mutating invitations or sending email when the store has a logo", async () => {
+    const owner = await createStore({ themeId: "velvet-noir" });
+    const logoKey = `stores/${owner.storeId}/logo/logo-test.webp`;
+    await testEnv.DB.prepare("UPDATE store SET logo_key = ? WHERE id = ?")
+      .bind(logoKey, owner.storeId)
+      .run();
+
+    const existingEmail = uniqueEmail("logo-nobase-existing");
+    const { invitation } = await inviteAndReadToken(owner, existingEmail, "editor");
+    const beforeRow = await testEnv.DB.prepare(
+      "SELECT token_hash, expires_at, status FROM store_invitations WHERE id = ?",
+    )
+      .bind(invitation.id)
+      .first<{ token_hash: string; expires_at: number; status: string }>();
+    expect(beforeRow).toBeTruthy();
+
+    const newEmail = uniqueEmail("logo-nobase-new");
+    const outboxBefore = emailOutbox.length;
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      for (const mediaBaseUrl of ["", "https://bucket.tucatalogo.live/"]) {
+        await withEnv({ MEDIA_BASE_URL: mediaBaseUrl }, async () => {
+          const inviteRes = await panelRequest(owner, "POST", "/panel/members/invite", {
+            email: newEmail,
+            role: "editor",
+          });
+          expect(inviteRes.status).toBe(503);
+          expect(await readJson(inviteRes)).toMatchObject({
+            error: { code: "SERVICE_UNAVAILABLE", reason: "MEDIA_BASE_URL_MISSING" },
+          });
+
+          const resendRes = await panelRequest(
+            owner,
+            "POST",
+            `/panel/members/invitations/${invitation.id}/resend`,
+          );
+          expect(resendRes.status).toBe(503);
+          expect(await readJson(resendRes)).toMatchObject({
+            error: { code: "SERVICE_UNAVAILABLE", reason: "MEDIA_BASE_URL_MISSING" },
+          });
+        });
+      }
+
+      expect(emailOutbox).toHaveLength(outboxBefore);
+      const afterRow = await testEnv.DB.prepare(
+        "SELECT token_hash, expires_at, status FROM store_invitations WHERE id = ?",
+      )
+        .bind(invitation.id)
+        .first<{ token_hash: string; expires_at: number; status: string }>();
+      expect(afterRow).toEqual(beforeRow);
+      const created = await testEnv.DB.prepare(
+        "SELECT id FROM store_invitations WHERE store_id = ? AND email = ?",
+      )
+        .bind(owner.storeId, newEmail)
+        .first();
+      expect(created).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});

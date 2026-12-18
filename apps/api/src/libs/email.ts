@@ -190,12 +190,38 @@ export function resolveInviteEmailPalette(
   };
 }
 
+/** Header logo for an email: validated http(s) URL plus alt text. */
+export interface EmailLogo {
+  url: string;
+  alt: string;
+}
+
+/**
+ * Renders the header logo with inline styles compatible with email clients
+ * (no border, natural aspect ratio) and escapes both attributes. Rejects any
+ * non-http(s) URL explicitly so `javascript:`/`data:` never reach the HTML.
+ */
+function renderEmailLogo(logo: EmailLogo | undefined): string {
+  if (!logo) return "";
+  try {
+    const parsed = new URL(logo.url);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new Error("protocol");
+    }
+  } catch {
+    throw new Error("Email logo URL must be an absolute http or https URL");
+  }
+  return `<img src="${escapeHtml(logo.url)}" alt="${escapeHtml(logo.alt)}" style="max-height:48px;max-width:160px;height:auto;width:auto;display:block;margin:0 0 16px;border:0">`;
+}
+
 function renderHtml(
   title: string,
   paragraphs: string[],
   cta?: { label: string; url: string },
   palette: EmailPalette = PLATFORM_EMAIL_PALETTE,
+  logo?: EmailLogo,
 ) {
+  const header = logo ? `${renderEmailLogo(logo)}\n      ` : "";
   const body = paragraphs.map((text) => `<p style="margin:0 0 16px">${escapeHtml(text)}</p>`).join("");
   const action = cta
     ? `<p style="margin:24px 0"><a href="${escapeHtml(cta.url)}" style="background:${palette.primary};color:${palette.onPrimary};padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block">${escapeHtml(cta.label)}</a></p>`
@@ -205,7 +231,7 @@ function renderHtml(
 <html lang="es">
   <body style="margin:0;padding:24px;background:${palette.bg};font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:${palette.text}">
     <div style="max-width:560px;margin:0 auto;background:${palette.surface}${border};border-radius:12px;padding:32px">
-      <h1 style="font-size:20px;margin:0 0 16px">${escapeHtml(title)}</h1>
+      ${header}<h1 style="font-size:20px;margin:0 0 16px">${escapeHtml(title)}</h1>
       ${body}
       ${action}
       <p style="margin:24px 0 0;font-size:12px;color:${palette.textMuted}">TuCatálogo</p>
@@ -281,6 +307,8 @@ export interface InviteEmailInput {
   hours: number;
   themeId: string;
   colorMode: ColorMode;
+  /** Absolute http(s) URL of the store WebP logo; `null`/omitted renders no `<img>`. */
+  logoUrl?: string | null;
 }
 
 /** Builds a Spanish invitation email with a single-use link valid for `hours` hours. */
@@ -292,8 +320,10 @@ export function buildInviteEmail({
   hours,
   themeId,
   colorMode,
+  logoUrl,
 }: InviteEmailInput): EmailMessage {
   const palette = resolveInviteEmailPalette(themeId, colorMode);
+  const logo = logoUrl != null ? { url: logoUrl, alt: storeName } : undefined;
   const roleLabel = role === "editor" ? "Editor" : "Lector";
   const title = `Invitación a ${storeName}`;
   const paragraphs = [
@@ -306,7 +336,7 @@ export function buildInviteEmail({
     kind: "invite",
     subject: `Te invitaron a ${storeName} · TuCatálogo`,
     text: `${title}\n\n${paragraphs.join("\n")}\n\n${url}\n`,
-    html: renderHtml(title, paragraphs, { label: "Aceptar invitación", url }, palette),
+    html: renderHtml(title, paragraphs, { label: "Aceptar invitación", url }, palette, logo),
     inviteUrl: url,
   };
 }
