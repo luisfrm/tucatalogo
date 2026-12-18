@@ -13,6 +13,7 @@
     "cf-typegen": "wrangler types"
   },
   "dependencies": {
+    "@jsquash/webp": "1.5.0",
     "@tabler/icons-react": "3.59.0",
     "@tucatalogo/api-client": "workspace:*",
     "@tucatalogo/shared": "workspace:*",
