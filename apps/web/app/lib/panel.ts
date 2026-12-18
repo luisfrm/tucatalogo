@@ -1,5 +1,5 @@
 import { CURRENCY_MINOR_EXPONENT, documentUrl } from "@tucatalogo/shared";
-import type { Currency } from "@tucatalogo/types";
+import type { Currency, StoreRole } from "@tucatalogo/types";
 
 import { parseInternalPath } from "./internal-path";
 
@@ -248,5 +248,46 @@ export function withFlash(url: URL | Request, code: string): string {
 /** Etiqueta de estado del producto/categoría/slide para la UI. */
 export function productStatusLabel(isActive: boolean): string {
   return isActive ? "Visible" : "Oculto";
+}
+
+const STORE_ROLE_LABELS: Record<StoreRole, string> = {
+  owner: "Dueño",
+  editor: "Editor",
+  reader: "Lector",
+};
+
+/** Spanish display label for a store member role. */
+export function storeRoleLabel(role: StoreRole): string {
+  return STORE_ROLE_LABELS[role];
+}
+
+const INVITATION_TOKEN_REGEX = /^[\x21-\x7e]{1,256}$/;
+
+/** Checks that a query invitation token is non-empty ASCII without whitespace or control chars. */
+export function isValidInvitationTokenFormat(value: string): boolean {
+  const trimmed = value.trim();
+  return INVITATION_TOKEN_REGEX.test(trimmed);
+}
+
+/** Reads `?token=` for `/panel-admin/invitacion` and rejects empty or malformed values. */
+export function readInvitationToken(url: URL): string | null {
+  const raw = url.searchParams.get("token");
+  if (raw === null) return null;
+  const trimmed = raw.trim();
+  if (!isValidInvitationTokenFormat(trimmed)) return null;
+  return trimmed;
+}
+
+const INVITATION_EXPIRY_FORMATTER = new Intl.DateTimeFormat("es-ES", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "UTC",
+});
+
+/** Deterministic UTC Spanish timestamp for invitation expiration notices. */
+export function formatInvitationExpiry(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return `${INVITATION_EXPIRY_FORMATTER.format(date)} UTC`;
 }
 

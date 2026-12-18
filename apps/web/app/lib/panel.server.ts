@@ -2,35 +2,68 @@ import {
   ApiClientError,
   getPanelStore,
   readStoreSession,
+  type MutationFailure,
+  type ServerApiRuntime,
 } from "@tucatalogo/api-client";
-import { documentPath } from "@tucatalogo/shared";
-import type { PanelStore, StoreSessionResponse } from "@tucatalogo/types";
+import {
+  can,
+  canRead,
+  documentPath,
+  type PermissionAction,
+  type PermissionModule,
+} from "@tucatalogo/shared";
+import {
+  storeRoleSchema,
+  type PanelStore,
+  type StoreRole,
+  type StoreSessionResponse,
+  type StoreStatus,
+  type SuspendedBy,
+} from "@tucatalogo/types";
 import { data, redirect } from "react-router";
 
 import { logError } from "./log";
-import { panelHref } from "./urls";
+import { safePanelRedirect } from "./panel";
+import { panelErrorCopy, type PanelActionFailure } from "./panel-feedback";
 import {
   createRequestRuntime,
+  fail,
   resolveStoreRequest,
   throwApiFailure,
   type RequestRuntime,
 } from "./runtime.server";
-import { safePanelRedirect } from "./panel";
-import type { PanelActionFailure } from "./panel-feedback";
+import { panelHref } from "./urls";
+
+/**
+ * Store metadata needed by `PanelShell` and non-settings panel pages.
+ * Populated from `getPanelStore` for owner/editor and from `session.store`
+ * for `reader` (who does not have `settings:read` permission).
+ */
+export interface PanelStoreSummary {
+  id: string;
+  slug: string;
+  name: string;
+  status: StoreStatus;
+  logoUrl: string | null;
+  suspendedBy: SuspendedBy | null;
+  suspendedReason: string | null;
+}
 
 /**
  * Contexto de `/panel-admin` (F5).
  *
  * La tienda se resuelve **solo** del `Host` (o `?siteId` en dev/local) y la
  * sesión se lee en servidor. Nunca se acepta `storeId` del formulario: el API
- * vuelve a comprobar que la sesión pertenece al dueño de esa tienda.
+ * vuelve a comprobar que la sesión pertenece a un miembro activo de esa tienda.
  */
 export interface PanelContext {
   runtime: RequestRuntime;
   slug: string;
   siteId: string | null;
   session: StoreSessionResponse;
-  store: PanelStore;
+  role: StoreRole;
+  panelStore: PanelStore | null;
+  store: PanelStoreSummary;
   cookie: string | undefined;
 }
 
@@ -68,8 +101,9 @@ export function loginRedirect(request: Request, siteId: string | null): never {
 }
 
 /**
- * Sesión + ficha de tienda para una ruta protegida. Sin sesión → redirect al
- * login; sesión de otro reino/tienda → 403; fallo del API → 5xx con log.
+ * Sesión + rol + ficha de tienda para una ruta protegida.
+ * Sin sesión (401) o expulsado/ajeno (403) → redirect al login; rol ausente o
+ * inválido → 500 + log; `reader` no llama `getPanelStore` (evita 403).
  */
 export async function requirePanelContext(request: Request): Promise<PanelContext> {
   const resolved = resolveStoreRequest(request, createRequestRuntime(request));
@@ -80,29 +114,53 @@ export async function requirePanelContext(request: Request): Promise<PanelContex
     const result = await readStoreSession(resolved.runtime.api, context);
     session = result.data;
   } catch (error) {
-    if (error instanceof ApiClientError && error.status === 401) {
+    if (error instanceof ApiClientError && (error.status === 401 || error.status === 403)) {
       loginRedirect(request, resolved.siteId);
-    }
-    if (error instanceof ApiClientError && error.status === 403) {
-      throw data(
-        {
-          message: "Esta sesión no pertenece al dueño de la tienda.",
-          requestId: resolved.runtime.requestId,
-        },
-        { status: 403, statusText: "Forbidden" },
-      );
     }
     throwApiFailure(resolved.runtime, error, "panel.session_failed");
   }
 
-  let store: PanelStore;
-  try {
-    store = await getPanelStore(resolved.runtime.api, context);
-  } catch (error) {
-    if (error instanceof ApiClientError && error.status === 401) {
-      loginRedirect(request, resolved.siteId);
+  const parsedRole = storeRoleSchema.safeParse(session.role);
+  if (!parsedRole.success) {
+    fail(
+      resolved.runtime.requestId,
+      500,
+      "No pudimos validar tu rol en la tienda.",
+      "panel.invalid_session_role",
+      { role: session.role ?? null },
+    );
+  }
+  const role = parsedRole.data;
+
+  let panelStore: PanelStore | null = null;
+  let store: PanelStoreSummary;
+
+  if (canRead(role, "settings")) {
+    try {
+      const fetched = await getPanelStore(resolved.runtime.api, context);
+      panelStore = fetched;
+      store = fetched;
+    } catch (error) {
+      if (error instanceof ApiClientError) {
+        if (
+          error.status === 401 ||
+          (error.status === 403 && error.reason === "STORE_MISMATCH")
+        ) {
+          loginRedirect(request, resolved.siteId);
+        }
+      }
+      throwApiFailure(resolved.runtime, error, "panel.store_failed");
     }
-    throwApiFailure(resolved.runtime, error, "panel.store_failed");
+  } else {
+    store = {
+      id: session.store.id,
+      slug: session.store.slug,
+      name: session.store.name,
+      status: session.store.status,
+      logoUrl: null,
+      suspendedBy: null,
+      suspendedReason: null,
+    };
   }
 
   return {
@@ -110,8 +168,96 @@ export async function requirePanelContext(request: Request): Promise<PanelContex
     slug: resolved.slug,
     siteId: resolved.siteId,
     session,
+    role,
+    panelStore,
     store,
     cookie: context.cookie,
+  };
+}
+
+/** Enforces the shared role permission matrix in panel loaders before rendering. */
+export function requirePanelPermission(
+  context: PanelContext,
+  module: PermissionModule,
+  action: PermissionAction,
+): void {
+  if (can(context.role, module, action)) return;
+  throw data(
+    {
+      code: "FORBIDDEN",
+      reason: "ROLE_FORBIDDEN",
+      message: panelErrorCopy("FORBIDDEN", "ROLE_FORBIDDEN"),
+      requestId: context.runtime.requestId,
+    },
+    { status: 403, statusText: "Forbidden" },
+  );
+}
+
+/** Handles API failures in panel loaders: 401/STORE_MISMATCH -> login, ROLE_FORBIDDEN -> 403, else 5xx. */
+export function handlePanelLoaderError(
+  request: Request,
+  context: PanelContext,
+  error: unknown,
+  event: string,
+): never {
+  if (error instanceof ApiClientError) {
+    if (
+      error.status === 401 ||
+      (error.status === 403 && error.reason === "STORE_MISMATCH")
+    ) {
+      loginRedirect(request, context.siteId);
+    }
+    if (error.status === 403) {
+      throw data(
+        {
+          code: error.code || "FORBIDDEN",
+          reason: error.reason ?? "ROLE_FORBIDDEN",
+          message: panelErrorCopy(error.code, error.reason),
+          requestId: context.runtime.requestId,
+        },
+        { status: 403, statusText: "Forbidden" },
+      );
+    }
+  }
+  throwApiFailure(context.runtime, error, event);
+}
+
+/** Builds a `ServerApiRuntime` for `sendMutation` reusing the resolved panel context. */
+export function panelMutationRuntime(
+  context: PanelContext,
+  request: Request,
+): ServerApiRuntime {
+  return {
+    api: context.runtime.api,
+    requestId: context.runtime.requestId,
+    logError: (event, fields) => logError(event, fields),
+    apiContext: panelApiContext(request, context.slug),
+  };
+}
+
+/** Maps a `MutationFailure` from `sendMutation` to `PanelActionFailure` without raw API messages. */
+export function panelMutationFailure(
+  context: { runtime: RequestRuntime },
+  event: string,
+  failure: MutationFailure,
+  intent?: string,
+): PanelActionFailure {
+  const code = failure.code || "INTERNAL";
+  if (failure.status >= 500) {
+    logError(event, {
+      requestId: context.runtime.requestId,
+      status: failure.status,
+      code,
+      reason: failure.reason ?? null,
+    });
+  }
+  return {
+    ok: false,
+    ...(intent !== undefined ? { intent } : {}),
+    code,
+    ...(failure.reason !== undefined ? { reason: failure.reason } : {}),
+    status: failure.status,
+    fieldErrors: failure.fieldErrors ?? {},
   };
 }
 

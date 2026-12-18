@@ -23,7 +23,7 @@ const WEB_ERRORS: Record<string, string> = {
   UNAUTHORIZED: "Tu sesión caducó. Vuelve a iniciar sesión.",
   INVALID_CREDENTIALS: "Email o contraseña incorrectos.",
   FORBIDDEN: "No tienes permiso para esta acción.",
-  STORE_MISMATCH: "Ese email no es el dueño de esta tienda.",
+  STORE_MISMATCH: "No tienes acceso a esta tienda.",
   STORE_SUSPENDED_BY_ADMIN:
     "La tienda fue suspendida por el equipo de TuCatálogo. No puedes reactivarla desde el panel.",
   NOT_FOUND: "No encontramos el elemento que buscabas.",

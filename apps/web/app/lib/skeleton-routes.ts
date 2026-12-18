@@ -23,7 +23,8 @@ export const resolveSkeletonKind = createSkeletonKindResolver([
     match: (pathname) =>
       pathname === "/panel-admin/categorias" ||
       pathname === "/panel-admin/hero" ||
-      pathname === "/panel-admin/enlaces",
+      pathname === "/panel-admin/enlaces" ||
+      pathname === "/panel-admin/miembros",
   },
   { kind: "panel-form", match: (pathname) => pathname === "/panel-admin/settings" },
 ]);

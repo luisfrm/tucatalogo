@@ -58,6 +58,8 @@ export {
   logoutStore,
   forgotStorePassword,
   resetStorePassword,
+  previewStoreInvitation,
+  acceptStoreInvitation,
   // Auth console
   getConsoleInitStatus,
   initConsole,
@@ -116,6 +118,13 @@ export {
   deletePanelHero,
   reorderPanelHero,
   replacePanelHeroImages,
+  // Panel — members
+  listPanelMembers,
+  invitePanelMember,
+  resendPanelInvitation,
+  revokePanelInvitation,
+  updatePanelMemberRole,
+  removePanelMember,
   // Console
   listConsoleStores,
   getConsoleStore,

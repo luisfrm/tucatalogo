@@ -27,12 +27,21 @@ import type {
   HeroReorderInput,
   HeroUpdateInput,
   MediaImage,
+  MemberInviteAcceptInput,
+  MemberInviteAcceptResponse,
+  MemberInviteCreateInput,
+  MemberInvitePreview,
+  MemberRemoveResponse,
+  MemberRoleUpdateInput,
   OkResponse,
   PanelCategory,
   PanelCategoryList,
   PanelDeleteStoreInput,
   PanelHeroList,
   PanelHeroSlide,
+  PanelInvitation,
+  PanelMember,
+  PanelMemberList,
   PanelProduct,
   PanelProductList,
   PanelProductsQuery,
@@ -82,11 +91,17 @@ import {
   consoleStoreDetailSchema,
   consoleStoreListSchema,
   mediaImageSchema,
+  memberInviteAcceptResponseSchema,
+  memberInvitePreviewSchema,
+  memberRemoveResponseSchema,
   okResponseSchema,
   panelCategoryListSchema,
   panelCategorySchema,
   panelHeroListSchema,
   panelHeroSlideSchema,
+  panelInvitationSchema,
+  panelMemberListSchema,
+  panelMemberSchema,
   panelProductListSchema,
   panelProductSchema,
   panelStoreLinkListSchema,
@@ -375,6 +390,32 @@ export async function resetStorePassword(
   context: ApiContext = {},
 ): Promise<void> {
   await requestVoidResult(api, "/auth/store/password/reset", jsonInit("POST", context, input));
+}
+
+export async function previewStoreInvitation(
+  api: ApiClient,
+  token: string,
+  context: ApiContext = {},
+): Promise<MemberInvitePreview> {
+  return requestJsonData(
+    api,
+    `/auth/store/invitations/preview${queryString({ token })}`,
+    jsonInit("GET", context),
+    memberInvitePreviewSchema,
+  );
+}
+
+export async function acceptStoreInvitation(
+  api: ApiClient,
+  input: MemberInviteAcceptInput,
+  context: ApiContext = {},
+): Promise<MemberInviteAcceptResponse> {
+  return requestJsonData(
+    api,
+    "/auth/store/invitations/accept",
+    jsonInit("POST", context, input),
+    memberInviteAcceptResponseSchema,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -1035,6 +1076,87 @@ export async function replacePanelHeroImages(
     context,
     form,
     panelHeroSlideSchema,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Panel — members and invitations (E03)
+// ---------------------------------------------------------------------------
+
+export async function listPanelMembers(
+  api: ApiClient,
+  context: ApiContext,
+): Promise<PanelMemberList> {
+  return requestJsonData(
+    api,
+    "/panel/members",
+    jsonInit("GET", context),
+    panelMemberListSchema,
+  );
+}
+
+export async function invitePanelMember(
+  api: ApiClient,
+  context: ApiContext,
+  input: MemberInviteCreateInput,
+): Promise<PanelInvitation> {
+  return requestJsonData(
+    api,
+    "/panel/members/invite",
+    jsonInit("POST", context, input),
+    panelInvitationSchema,
+  );
+}
+
+export async function resendPanelInvitation(
+  api: ApiClient,
+  context: ApiContext,
+  invitationId: string,
+): Promise<PanelInvitation> {
+  return requestJsonData(
+    api,
+    `/panel/members/invitations/${encodeURIComponent(invitationId)}/resend`,
+    jsonInit("POST", context),
+    panelInvitationSchema,
+  );
+}
+
+export async function revokePanelInvitation(
+  api: ApiClient,
+  context: ApiContext,
+  invitationId: string,
+): Promise<void> {
+  await requestVoidResult(
+    api,
+    `/panel/members/invitations/${encodeURIComponent(invitationId)}`,
+    jsonInit("DELETE", context),
+  );
+}
+
+export async function updatePanelMemberRole(
+  api: ApiClient,
+  context: ApiContext,
+  memberId: string,
+  input: MemberRoleUpdateInput,
+): Promise<PanelMember> {
+  return requestJsonData(
+    api,
+    `/panel/members/${encodeURIComponent(memberId)}`,
+    jsonInit("PATCH", context, input),
+    panelMemberSchema,
+  );
+}
+
+export async function removePanelMember(
+  api: ApiClient,
+  context: ApiContext,
+  memberId: string,
+): Promise<MemberRemoveResponse> {
+  return requestJsonData(
+    api,
+    `/panel/members/${encodeURIComponent(memberId)}`,
+    jsonInit("DELETE", context),
+    memberRemoveResponseSchema,
   );
 }
 

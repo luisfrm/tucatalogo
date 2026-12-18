@@ -5,7 +5,7 @@ import {
   reorderPanelProducts,
   setPanelProductStatus,
 } from "@tucatalogo/api-client";
-import { documentUrl } from "@tucatalogo/shared";
+import { canWrite, documentUrl } from "@tucatalogo/shared";
 import type { PanelProductList, ProductStatusInput, ReorderInput } from "@tucatalogo/types";
 import { Button, Select } from "@tucatalogo/ui";
 import { Form, Link, data, useActionData, useFetcher, useNavigation } from "react-router";
@@ -32,9 +32,14 @@ import {
   type PanelActionData,
 } from "~/lib/panel";
 import { useLatestPanelFeedback } from "~/lib/panel-feedback";
-import { panelActionFailure, redirectTo, requirePanelContext } from "~/lib/panel.server";
+import {
+  handlePanelLoaderError,
+  panelActionFailure,
+  redirectTo,
+  requirePanelContext,
+  requirePanelPermission,
+} from "~/lib/panel.server";
 import { formatStorePrice } from "~/lib/price";
-import { throwApiFailure } from "~/lib/runtime.server";
 import { panelHref } from "~/lib/urls";
 
 async function allProductIds(
@@ -67,6 +72,7 @@ async function allProductIds(
 
 export async function loader({ request }: Route.LoaderArgs) {
   const context = await requirePanelContext(request);
+  requirePanelPermission(context, "products", "read");
   const url = documentUrl(request);
   const query = readPanelProductsQuery(url);
   const apiContext = {
@@ -86,16 +92,16 @@ export async function loader({ request }: Route.LoaderArgs) {
   ]);
 
   if (products.status === "rejected") {
-    throwApiFailure(context.runtime, products.reason, "panel.products_failed");
+    handlePanelLoaderError(request, context, products.reason, "panel.products_failed");
   }
   if (categories.status === "rejected") {
-    throwApiFailure(context.runtime, categories.reason, "panel.categories_failed");
+    handlePanelLoaderError(request, context, categories.reason, "panel.categories_failed");
   }
 
   const list: PanelProductList = products.value;
   return {
+    role: context.role,
     siteId: context.siteId,
-    currency: context.store.currency,
     query,
     page: list.page,
     pageSize: list.pageSize || PANEL_PAGE_SIZE,
@@ -133,6 +139,19 @@ export async function action({ request }: Route.ActionArgs) {
   const context = await requirePanelContext(request);
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
+  if (!canWrite(context.role, "products")) {
+    return data(
+      {
+        ok: false as const,
+        intent,
+        code: "FORBIDDEN",
+        reason: "ROLE_FORBIDDEN",
+        status: 403,
+        fieldErrors: {},
+      },
+      { status: 403 },
+    );
+  }
   const productId = String(form.get("productId") ?? "");
   const apiContext = {
     storeSlug: context.slug,
@@ -197,7 +216,9 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
     fieldErrorsPainted: false,
   });
   const pending = navigation.state === "submitting" || fetcher.state !== "idle";
-  const { query, categories, items, page, pageSize, total, hasMore, siteId, flash } = loaderData;
+  const { query, categories, items, page, pageSize, total, hasMore, siteId, flash, role } =
+    loaderData;
+  const canEdit = canWrite(role, "products");
   const categoryById = new Map(categories.map((category) => [category.id, category.name]));
   const hasFilters = Boolean(query.q || query.category || query.status !== "all");
   const outOfRange = items.length === 0 && total > 0 && page > 1;
@@ -214,9 +235,11 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
           </p>
         }
         actions={
-          <Button asChild size="md">
-            <Link to={panelHref("productos/nuevo", { siteId })}>Nuevo producto</Link>
-          </Button>
+          canEdit ? (
+            <Button asChild size="md">
+              <Link to={panelHref("productos/nuevo", { siteId })}>Nuevo producto</Link>
+            </Button>
+          ) : undefined
         }
       />
 
@@ -296,11 +319,17 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
         ) : (
           <PanelEmpty
             title="Todavía no hay productos"
-            description="Crea el primero para que aparezca en la tienda y se pueda pedir por WhatsApp."
+            description={
+              canEdit
+                ? "Crea el primero para que aparezca en la tienda y se pueda pedir por WhatsApp."
+                : "Todavía no hay productos publicados en el catálogo."
+            }
             action={
-              <Button asChild>
-                <Link to={panelHref("productos/nuevo", { siteId })}>Crear producto</Link>
-              </Button>
+              canEdit ? (
+                <Button asChild>
+                  <Link to={panelHref("productos/nuevo", { siteId })}>Crear producto</Link>
+                </Button>
+              ) : undefined
             }
           />
         )
@@ -315,7 +344,7 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
                   <th scope="col" className="px-4 py-2.5 font-medium">Precio</th>
                   <th scope="col" className="px-4 py-2.5 font-medium">Categoría</th>
                   <th scope="col" className="px-4 py-2.5 font-medium">Estado</th>
-                  <th scope="col" className="px-4 py-2.5 font-medium">Orden</th>
+                  {canEdit ? <th scope="col" className="px-4 py-2.5 font-medium">Orden</th> : null}
                   <th scope="col" className="px-4 py-2.5 text-right font-medium">Acciones</th>
                 </tr>
               </thead>
@@ -357,63 +386,71 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
                           {productStatusLabel(product.isActive)}
                         </StatusBadge>
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1">
-                          <fetcher.Form method="post">
-                            <input type="hidden" name="intent" value="reorder" />
-                            <input type="hidden" name="productId" value={product.id} />
-                            <input type="hidden" name="direction" value="up" />
-                            <Button
-                              type="submit"
-                              variant="ghost"
-                              size="icon"
-                              disabled={isFirst}
-                              loading={pending && !isFirst}
-                              aria-label={`Subir ${product.name}`}
-                            >
-                              ↑
-                            </Button>
-                          </fetcher.Form>
-                          <fetcher.Form method="post">
-                            <input type="hidden" name="intent" value="reorder" />
-                            <input type="hidden" name="productId" value={product.id} />
-                            <input type="hidden" name="direction" value="down" />
-                            <Button
-                              type="submit"
-                              variant="ghost"
-                              size="icon"
-                              disabled={isLast}
-                              loading={pending && !isLast}
-                              aria-label={`Bajar ${product.name}`}
-                            >
-                              ↓
-                            </Button>
-                          </fetcher.Form>
-                        </div>
-                      </td>
+                      {canEdit ? (
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-1">
+                            <fetcher.Form method="post">
+                              <input type="hidden" name="intent" value="reorder" />
+                              <input type="hidden" name="productId" value={product.id} />
+                              <input type="hidden" name="direction" value="up" />
+                              <Button
+                                type="submit"
+                                variant="ghost"
+                                size="icon"
+                                disabled={isFirst}
+                                loading={pending && !isFirst}
+                                aria-label={`Subir ${product.name}`}
+                              >
+                                ↑
+                              </Button>
+                            </fetcher.Form>
+                            <fetcher.Form method="post">
+                              <input type="hidden" name="intent" value="reorder" />
+                              <input type="hidden" name="productId" value={product.id} />
+                              <input type="hidden" name="direction" value="down" />
+                              <Button
+                                type="submit"
+                                variant="ghost"
+                                size="icon"
+                                disabled={isLast}
+                                loading={pending && !isLast}
+                                aria-label={`Bajar ${product.name}`}
+                              >
+                                ↓
+                              </Button>
+                            </fetcher.Form>
+                          </div>
+                        </td>
+                      ) : null}
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap items-center justify-end gap-1.5">
                           <Button asChild variant="secondary" size="sm">
-                            <Link to={panelHref(`productos/${product.id}`, { siteId })}>Editar</Link>
+                            <Link to={panelHref(`productos/${product.id}`, { siteId })}>
+                              {canEdit ? "Editar" : "Ver detalle"}
+                            </Link>
                           </Button>
-                          <fetcher.Form method="post">
-                            <input type="hidden" name="intent" value="toggle" />
-                            <input type="hidden" name="productId" value={product.id} />
-                            <input type="hidden" name="isActive" value={product.isActive ? "false" : "true"} />
-                            <Button type="submit" variant="ghost" size="sm" loading={pending}>
-                              {product.isActive ? "Ocultar" : "Mostrar"}
-                            </Button>
-                          </fetcher.Form>
-                          <ConfirmDeleteDialog
-                            triggerLabel="Eliminar"
-                            title={`Eliminar “${product.name}”`}
-                            description="Se ocultará del catálogo. Es un borrado lógico y podrás seguir viendo las imágenes hasta eliminar la tienda."
-                            confirmLabel="Eliminar producto"
-                            intent="delete"
-                            fields={{ productId: product.id }}
-                            disabled={pending}
-                            loading={pending}
-                          />
+                          {canEdit ? (
+                            <>
+                              <fetcher.Form method="post">
+                                <input type="hidden" name="intent" value="toggle" />
+                                <input type="hidden" name="productId" value={product.id} />
+                                <input type="hidden" name="isActive" value={product.isActive ? "false" : "true"} />
+                                <Button type="submit" variant="ghost" size="sm" loading={pending}>
+                                  {product.isActive ? "Ocultar" : "Mostrar"}
+                                </Button>
+                              </fetcher.Form>
+                              <ConfirmDeleteDialog
+                                triggerLabel="Eliminar"
+                                title={`Eliminar “${product.name}”`}
+                                description="Se ocultará del catálogo. Es un borrado lógico y podrás seguir viendo las imágenes hasta eliminar la tienda."
+                                confirmLabel="Eliminar producto"
+                                intent="delete"
+                                fields={{ productId: product.id }}
+                                disabled={pending}
+                                loading={pending}
+                              />
+                            </>
+                          ) : null}
                         </div>
                       </td>
                     </tr>
@@ -460,59 +497,67 @@ export default function PanelProducts({ loaderData }: Route.ComponentProps) {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <Button asChild variant="secondary" size="sm">
-                        <Link to={panelHref(`productos/${product.id}`, { siteId })}>Editar</Link>
+                        <Link to={panelHref(`productos/${product.id}`, { siteId })}>
+                          {canEdit ? "Editar" : "Ver detalle"}
+                        </Link>
                       </Button>
-                      <fetcher.Form method="post">
-                        <input type="hidden" name="intent" value="toggle" />
-                        <input type="hidden" name="productId" value={product.id} />
-                        <input type="hidden" name="isActive" value={product.isActive ? "false" : "true"} />
-                        <Button type="submit" variant="ghost" size="sm" loading={pending}>
-                          {product.isActive ? "Ocultar" : "Mostrar"}
-                        </Button>
-                      </fetcher.Form>
-                      <ConfirmDeleteDialog
-                        triggerLabel="Eliminar"
-                        title={`Eliminar “${product.name}”`}
-                        description="Se ocultará del catálogo. Es un borrado lógico."
-                        confirmLabel="Eliminar producto"
-                        intent="delete"
-                        fields={{ productId: product.id }}
-                        disabled={pending}
-                        loading={pending}
-                      />
+                      {canEdit ? (
+                        <>
+                          <fetcher.Form method="post">
+                            <input type="hidden" name="intent" value="toggle" />
+                            <input type="hidden" name="productId" value={product.id} />
+                            <input type="hidden" name="isActive" value={product.isActive ? "false" : "true"} />
+                            <Button type="submit" variant="ghost" size="sm" loading={pending}>
+                              {product.isActive ? "Ocultar" : "Mostrar"}
+                            </Button>
+                          </fetcher.Form>
+                          <ConfirmDeleteDialog
+                            triggerLabel="Eliminar"
+                            title={`Eliminar “${product.name}”`}
+                            description="Se ocultará del catálogo. Es un borrado lógico."
+                            confirmLabel="Eliminar producto"
+                            intent="delete"
+                            fields={{ productId: product.id }}
+                            disabled={pending}
+                            loading={pending}
+                          />
+                        </>
+                      ) : null}
                     </div>
-                    <div className="flex items-center gap-1">
-                      <fetcher.Form method="post">
-                        <input type="hidden" name="intent" value="reorder" />
-                        <input type="hidden" name="productId" value={product.id} />
-                        <input type="hidden" name="direction" value="up" />
-                        <Button
-                          type="submit"
-                          variant="ghost"
-                          size="icon"
-                          disabled={isFirst}
-                          loading={pending && !isFirst}
-                          aria-label={`Subir ${product.name}`}
-                        >
-                          ↑
-                        </Button>
-                      </fetcher.Form>
-                      <fetcher.Form method="post">
-                        <input type="hidden" name="intent" value="reorder" />
-                        <input type="hidden" name="productId" value={product.id} />
-                        <input type="hidden" name="direction" value="down" />
-                        <Button
-                          type="submit"
-                          variant="ghost"
-                          size="icon"
-                          disabled={isLast}
-                          loading={pending && !isLast}
-                          aria-label={`Bajar ${product.name}`}
-                        >
-                          ↓
-                        </Button>
-                      </fetcher.Form>
-                    </div>
+                    {canEdit ? (
+                      <div className="flex items-center gap-1">
+                        <fetcher.Form method="post">
+                          <input type="hidden" name="intent" value="reorder" />
+                          <input type="hidden" name="productId" value={product.id} />
+                          <input type="hidden" name="direction" value="up" />
+                          <Button
+                            type="submit"
+                            variant="ghost"
+                            size="icon"
+                            disabled={isFirst}
+                            loading={pending && !isFirst}
+                            aria-label={`Subir ${product.name}`}
+                          >
+                            ↑
+                          </Button>
+                        </fetcher.Form>
+                        <fetcher.Form method="post">
+                          <input type="hidden" name="intent" value="reorder" />
+                          <input type="hidden" name="productId" value={product.id} />
+                          <input type="hidden" name="direction" value="down" />
+                          <Button
+                            type="submit"
+                            variant="ghost"
+                            size="icon"
+                            disabled={isLast}
+                            loading={pending && !isLast}
+                            aria-label={`Bajar ${product.name}`}
+                          >
+                            ↓
+                          </Button>
+                        </fetcher.Form>
+                      </div>
+                    ) : null}
                   </div>
                 </PanelCard>
               </li>

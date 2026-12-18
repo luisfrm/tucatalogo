@@ -132,6 +132,47 @@ describe("actions de auth del panel con Request .data", () => {
     expect(JSON.stringify(actionData(result))).not.toContain("raw API credential text");
   });
 
+  it("login de editor/reader redirige al panel con cookies; expulsado (403 STORE_MISMATCH) falla sin cookies", async () => {
+    for (const role of ["editor", "reader"] as const) {
+      mocks.loginStore.mockResolvedValueOnce({
+        data: {
+          user: { id: `u-${role}`, name: role, email: `${role}@example.test` },
+          store: { id: "store-1", slug: "luna", name: "Luna", status: "active" },
+          role,
+          expiresAt: "2026-12-31T00:00:00.000Z",
+        },
+        setCookies: [`store.session_token=${role}; Path=/; HttpOnly`],
+      });
+      const request = formRequest(
+        "https://luna.localhost/panel-admin/login?siteId=luna",
+        { email: `${role}@example.test`, password: "Password123" },
+      );
+      const response = (await loginAction({ request, params: {}, context: {} } as never)) as Response;
+      expect(response).toBeInstanceOf(Response);
+      expect(response.status).toBe(303);
+      expect(response.headers.get("location")).toBe("/panel-admin?siteId=luna");
+      expect(response.headers.get("set-cookie")).toContain(`store.session_token=${role}`);
+    }
+
+    mocks.loginStore.mockRejectedValueOnce(
+      new ApiClientError(403, "FORBIDDEN", "raw mismatch", "STORE_MISMATCH"),
+    );
+    const expelled = await loginAction({
+      request: formRequest("https://luna.localhost/panel-admin/login?siteId=luna", {
+        email: "expelled@example.test",
+        password: "Password123",
+      }),
+      params: {},
+      context: {},
+    } as never);
+    expect(actionStatus(expelled)).toBe(403);
+    expect(actionData(expelled)).toMatchObject({
+      ok: false,
+      code: "FORBIDDEN",
+      reason: "STORE_MISMATCH",
+    });
+  });
+
   it("login con datos inválidos devuelve 400 con fieldErrors", async () => {
     const request = formRequest(
       "https://luna.localhost/panel-admin/login?siteId=luna",

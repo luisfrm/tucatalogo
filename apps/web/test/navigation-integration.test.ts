@@ -101,6 +101,7 @@ function renderPanel(
         children: createElement(PanelShell, {
           store: { ...panelStore, ...storeOverrides },
           user: { name: "Dueña", email: "owner@example.com" },
+          role: "owner",
           mode: "light",
           siteId: null,
           children: createElement("div", { "data-panel-content": "true" }, "Panel"),

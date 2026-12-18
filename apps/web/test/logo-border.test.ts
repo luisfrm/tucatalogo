@@ -77,6 +77,7 @@ function renderPanelShell(store: PanelStore): string {
     createElement(PanelShell, {
       store,
       user: { name: "Dueña", email: "owner@example.com" },
+      role: "owner",
       mode: "light",
       siteId: null,
       children: createElement("p", null, "Panel"),

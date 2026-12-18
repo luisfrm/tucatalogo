@@ -8,7 +8,7 @@ import {
   readStoreSession,
   type ApiClient,
 } from "@tucatalogo/api-client";
-import { documentUrl } from "@tucatalogo/shared";
+import { canRead, documentUrl } from "@tucatalogo/shared";
 import type { PanelStore, PublicStore } from "@tucatalogo/types";
 import { data } from "react-router";
 
@@ -195,7 +195,10 @@ export async function fetchPanelStoreForRoot(
   cookie: string | undefined,
 ): Promise<PanelStore | null> {
   try {
-    await readStoreSession(runtime.api, { storeSlug: slug, cookie });
+    const session = await readStoreSession(runtime.api, { storeSlug: slug, cookie });
+    if (!session.data.role || !canRead(session.data.role, "settings")) {
+      return null;
+    }
     return await getPanelStore(runtime.api, { storeSlug: slug, cookie });
   } catch (error) {
     if (error instanceof ApiClientError) {

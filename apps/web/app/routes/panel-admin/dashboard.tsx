@@ -3,7 +3,7 @@ import {
   listPanelHero,
   listPanelProducts,
 } from "@tucatalogo/api-client";
-import { documentUrl } from "@tucatalogo/shared";
+import { canRead, canWrite, documentUrl } from "@tucatalogo/shared";
 import { isThemeImplemented } from "@tucatalogo/themes";
 import { Button } from "@tucatalogo/ui";
 import { Link } from "react-router";
@@ -19,12 +19,17 @@ import {
   StatusBadge,
 } from "~/components/panel/panel-ui";
 import { panelFlashMessage } from "~/lib/panel";
-import { requirePanelContext } from "~/lib/panel.server";
-import { throwApiFailure } from "~/lib/runtime.server";
+import {
+  handlePanelLoaderError,
+  requirePanelContext,
+  requirePanelPermission,
+} from "~/lib/panel.server";
 import { homeHref, panelHref } from "~/lib/urls";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const context = await requirePanelContext(request);
+  requirePanelPermission(context, "dashboard", "read");
+
   const apiContext = {
     storeSlug: context.slug,
     cookie: context.cookie,
@@ -39,32 +44,88 @@ export async function loader({ request }: Route.LoaderArgs) {
   ]);
 
   if (allProducts.status === "rejected") {
-    throwApiFailure(context.runtime, allProducts.reason, "panel.dashboard_products_failed");
+    handlePanelLoaderError(request, context, allProducts.reason, "panel.dashboard_products_failed");
   }
   if (activeProducts.status === "rejected") {
-    throwApiFailure(context.runtime, activeProducts.reason, "panel.dashboard_active_failed");
+    handlePanelLoaderError(request, context, activeProducts.reason, "panel.dashboard_active_failed");
   }
   if (categories.status === "rejected") {
-    throwApiFailure(context.runtime, categories.reason, "panel.dashboard_categories_failed");
+    handlePanelLoaderError(request, context, categories.reason, "panel.dashboard_categories_failed");
   }
   if (hero.status === "rejected") {
-    throwApiFailure(context.runtime, hero.reason, "panel.dashboard_hero_failed");
+    handlePanelLoaderError(request, context, hero.reason, "panel.dashboard_hero_failed");
   }
 
   const store = context.store;
+  const themeId = context.panelStore?.themeId ?? null;
+  const whatsappNumber = context.panelStore?.whatsappNumber ?? null;
   const totalProducts = allProducts.value.total;
   const activeCount = activeProducts.value.total;
   const categoryCount = categories.value.items.length;
   const slideCount = hero.value.items.length;
   const activeSlides = hero.value.items.filter((slide) => slide.isActive).length;
 
+  const canWriteProducts = canWrite(context.role, "products");
+  const canWriteHero = canWrite(context.role, "hero");
+  const canReadSettings = canRead(context.role, "settings");
+  const canWriteSettings = canWrite(context.role, "settings");
+
+  const checklist: Array<{
+    key: string;
+    label: string;
+    done: boolean;
+    href: string;
+    cta: string;
+  }> = [];
+
+  if (canWriteProducts) {
+    checklist.push({
+      key: "product",
+      label: "Publica tu primer producto",
+      done: totalProducts > 0,
+      href: panelHref("productos/nuevo", { siteId: context.siteId }),
+      cta: totalProducts > 0 ? "Ver productos" : "Crear producto",
+    });
+  }
+  if (canWriteHero) {
+    checklist.push({
+      key: "hero",
+      label: "Añade un slide al hero",
+      done: slideCount > 0,
+      href: panelHref("hero", { siteId: context.siteId }),
+      cta: slideCount > 0 ? "Editar hero" : "Crear slide",
+    });
+  }
+  if (canWriteSettings) {
+    checklist.push({
+      key: "whatsapp",
+      label: "Configura el WhatsApp de pedidos",
+      done: Boolean(whatsappNumber),
+      href: panelHref("settings", { siteId: context.siteId }),
+      cta: "Revisar WhatsApp",
+    });
+    checklist.push({
+      key: "theme",
+      label: "Elige el tema de tu catálogo",
+      done: themeId ? isThemeImplemented(themeId) : false,
+      href: panelHref("settings", { siteId: context.siteId }),
+      cta: "Elegir tema",
+    });
+  }
+
   return {
+    role: context.role,
+    permissions: {
+      canWriteProducts,
+      canWriteHero,
+      canReadSettings,
+    },
     store: {
       name: store.name,
       slug: store.slug,
       status: store.status,
-      themeId: store.themeId,
-      whatsappNumber: store.whatsappNumber,
+      themeId,
+      whatsappNumber,
     },
     siteId: context.siteId,
     counts: {
@@ -75,36 +136,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       slides: slideCount,
       activeSlides,
     },
-    checklist: [
-      {
-        key: "product",
-        label: "Publica tu primer producto",
-        done: totalProducts > 0,
-        href: panelHref("productos/nuevo", { siteId: context.siteId }),
-        cta: totalProducts > 0 ? "Ver productos" : "Crear producto",
-      },
-      {
-        key: "hero",
-        label: "Añade un slide al hero",
-        done: slideCount > 0,
-        href: panelHref("hero", { siteId: context.siteId }),
-        cta: slideCount > 0 ? "Editar hero" : "Crear slide",
-      },
-      {
-        key: "whatsapp",
-        label: "Configura el WhatsApp de pedidos",
-        done: Boolean(store.whatsappNumber),
-        href: panelHref("settings", { siteId: context.siteId }),
-        cta: "Revisar WhatsApp",
-      },
-      {
-        key: "theme",
-        label: "Elige el tema de tu catálogo",
-        done: isThemeImplemented(store.themeId),
-        href: panelHref("settings", { siteId: context.siteId }),
-        cta: "Elegir tema",
-      },
-    ],
+    checklist,
     flash: panelFlashMessage(documentUrl(request).searchParams.get("ok")),
   };
 }
@@ -118,7 +150,7 @@ export function meta({ matches }: Route.MetaArgs) {
 }
 
 export default function PanelDashboard({ loaderData }: Route.ComponentProps) {
-  const { counts, checklist, store, siteId, flash } = loaderData;
+  const { counts, checklist, store, siteId, flash, permissions } = loaderData;
 
   return (
     <div className="flex flex-col gap-5">
@@ -142,9 +174,11 @@ export default function PanelDashboard({ loaderData }: Route.ComponentProps) {
             <Button asChild variant="secondary" size="md">
               <Link to={homeHref({ siteId })}>Ver tienda</Link>
             </Button>
-            <Button asChild size="md">
-              <Link to={panelHref("productos/nuevo", { siteId })}>Nuevo producto</Link>
-            </Button>
+            {permissions.canWriteProducts ? (
+              <Button asChild size="md">
+                <Link to={panelHref("productos/nuevo", { siteId })}>Nuevo producto</Link>
+              </Button>
+            ) : null}
           </>
         }
       />
@@ -165,43 +199,61 @@ export default function PanelDashboard({ loaderData }: Route.ComponentProps) {
         />
         <PanelStat
           label="WhatsApp"
-          value={store.whatsappNumber ? "Activo" : "Sin configurar"}
-          hint={store.whatsappNumber ?? "Añádelo en Ajustes"}
+          value={
+            permissions.canReadSettings
+              ? store.whatsappNumber
+                ? "Activo"
+                : "Sin configurar"
+              : "Restringido"
+          }
+          hint={
+            permissions.canReadSettings
+              ? store.whatsappNumber ?? "Añádelo en Ajustes"
+              : "Solo lectura sin acceso a Ajustes"
+          }
         />
       </section>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <PanelCard>
           <h2 className="font-heading text-base font-semibold">Primeros pasos</h2>
-          <p className="mt-1 text-sm text-text-muted">
-            Marca lo que ya está listo; cada punto lleva a la pantalla correspondiente.
-          </p>
-          <ul className="mt-3 flex flex-col divide-y divide-border">
-            {checklist.map((item) => (
-              <li key={item.key} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                <span className="flex min-w-0 items-center gap-2 text-sm">
-                  <span
-                    aria-hidden="true"
-                    className={
-                      item.done
-                        ? "grid size-5 place-items-center rounded-full bg-success text-[10px] font-bold text-[var(--color-text-inverse)]"
-                        : "grid size-5 place-items-center rounded-full border border-border-strong text-[10px] text-text-muted"
-                    }
-                  >
-                    {item.done ? "✓" : ""}
-                  </span>
-                  <span className={item.done ? "text-text-muted line-through" : ""}>{item.label}</span>
-                  <span className="sr-only">{item.done ? "Completado" : "Pendiente"}</span>
-                </span>
-                <Link
-                  to={item.href}
-                  className="text-sm font-medium text-primary underline underline-offset-4"
-                >
-                  {item.cta}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          {checklist.length > 0 ? (
+            <>
+              <p className="mt-1 text-sm text-text-muted">
+                Marca lo que ya está listo; cada punto lleva a la pantalla correspondiente.
+              </p>
+              <ul className="mt-3 flex flex-col divide-y divide-border">
+                {checklist.map((item) => (
+                  <li key={item.key} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                    <span className="flex min-w-0 items-center gap-2 text-sm">
+                      <span
+                        aria-hidden="true"
+                        className={
+                          item.done
+                            ? "grid size-5 place-items-center rounded-full bg-success text-[10px] font-bold text-[var(--color-text-inverse)]"
+                            : "grid size-5 place-items-center rounded-full border border-border-strong text-[10px] text-text-muted"
+                        }
+                      >
+                        {item.done ? "✓" : ""}
+                      </span>
+                      <span className={item.done ? "text-text-muted line-through" : ""}>{item.label}</span>
+                      <span className="sr-only">{item.done ? "Completado" : "Pendiente"}</span>
+                    </span>
+                    <Link
+                      to={item.href}
+                      className="text-sm font-medium text-primary underline underline-offset-4"
+                    >
+                      {item.cta}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="mt-1 text-sm text-text-muted">
+              Tu rol es de solo lectura. Puedes consultar productos, categorías, hero y enlaces desde el menú.
+            </p>
+          )}
         </PanelCard>
 
         <PanelCard>
@@ -211,34 +263,48 @@ export default function PanelDashboard({ loaderData }: Route.ComponentProps) {
               <dt className="text-text-muted">Dirección</dt>
               <dd className="truncate font-mono text-xs">{store.slug}</dd>
             </div>
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-text-muted">Tema</dt>
-              <dd className="font-mono text-xs">{store.themeId}</dd>
-            </div>
+            {store.themeId ? (
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-text-muted">Tema</dt>
+                <dd className="font-mono text-xs">{store.themeId}</dd>
+              </div>
+            ) : null}
             <div className="flex items-center justify-between gap-3">
               <dt className="text-text-muted">Estado</dt>
               <dd>{store.status}</dd>
             </div>
           </dl>
-          <div className="mt-4 flex flex-col gap-2">
-            <Button asChild variant="secondary" size="sm">
-              <Link to={panelHref("settings", { siteId })}>Ajustes de la tienda</Link>
-            </Button>
-            <Button asChild variant="ghost" size="sm">
-              <Link to={panelHref("hero", { siteId })}>Editar el hero</Link>
-            </Button>
-          </div>
+          {permissions.canReadSettings || permissions.canWriteHero ? (
+            <div className="mt-4 flex flex-col gap-2">
+              {permissions.canReadSettings ? (
+                <Button asChild variant="secondary" size="sm">
+                  <Link to={panelHref("settings", { siteId })}>Ajustes de la tienda</Link>
+                </Button>
+              ) : null}
+              {permissions.canWriteHero ? (
+                <Button asChild variant="ghost" size="sm">
+                  <Link to={panelHref("hero", { siteId })}>Editar el hero</Link>
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
         </PanelCard>
       </div>
 
       {counts.totalProducts === 0 ? (
         <PanelEmpty
           title="Tu catálogo está vacío"
-          description="Crea el primer producto para que aparezca en la tienda y se pueda pedir por WhatsApp."
+          description={
+            permissions.canWriteProducts
+              ? "Crea el primer producto para que aparezca en la tienda y se pueda pedir por WhatsApp."
+              : "Todavía no hay productos cargados en esta tienda."
+          }
           action={
-            <Button asChild size="md">
-              <Link to={panelHref("productos/nuevo", { siteId })}>Crear el primer producto</Link>
-            </Button>
+            permissions.canWriteProducts ? (
+              <Button asChild size="md">
+                <Link to={panelHref("productos/nuevo", { siteId })}>Crear el primer producto</Link>
+              </Button>
+            ) : undefined
           }
         />
       ) : null}

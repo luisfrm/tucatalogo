@@ -16,7 +16,9 @@ hacia `apps/api`.
 | `/color-mode` | Resource route (POST) que persiste la cookie `color_mode` y redirige |
 | `/sitemap.xml` | Sitemap por tienda: `/`, `/catalogo`, `/catalogo?category=<slug>` y `/producto/<slug>` |
 | `/robots.txt` | `Disallow: /` fuera de producción; sitemap en producción |
-| `/panel-admin` | Panel del dueño (login/CRUD/settings); `/panel-admin/enlaces` gestiona los enlaces de la home (con presets Catálogo/WhatsApp/Instagram/Facebook/TikTok/Otro) y settings incluye la bio, Dirección/Teléfono opcionales y WhatsApp con selector de país + número local |
+| `/panel-admin` | Panel por rol (`owner`, `editor`, `reader`): login/CRUD/settings; `/panel-admin/enlaces` gestiona los enlaces de la home (con presets Catálogo/WhatsApp/Instagram/Facebook/TikTok/Otro) y settings incluye la bio, Dirección/Teléfono opcionales y WhatsApp con selector de país + número local |
+| `/panel-admin/miembros` | Gestión de equipo e invitaciones pendientes (solo `owner`) |
+| `/panel-admin/invitacion` | Aceptación pública de invitación (`?token=`) con alta de nombre y contraseña |
 | `/health` | Smoke del worker (no resuelve tienda) |
 
 El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), combinable con cualquier tema; los HTML solo documentan estructura y no se sirven. El shell vitrina (barra de contacto, header sólido con marca, buscador y toggle de modo solo icono, footer con marca/contacto/categorías/copyright/moneda) envuelve `/catalogo` y `/producto`; la home `/` es la excepción sin shell (#17). No monta nav Inicio/Catálogo ni hamburguesa/menú móvil (#24: el patrón queda aislado en `app/components/mobile-nav-menu.tsx` sin usos, con `Link` de react-router y sin contadores).
@@ -162,11 +164,16 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   host-only `panel_color_mode` (panel). `lib/color-mode.ts` mantiene ambos
   lectores/emisores separados: cambiar el modo en una superficie no toca la
   cookie de la otra.
-- `/panel-admin`: el header conserva estado de la tienda, correo y el toggle de
+- `/panel-admin`: el header conserva estado de la tienda, badge del rol, correo y el toggle de
   modo; «Cerrar sesión» vive en el sidebar (escritorio y diálogo móvil) junto a
   «Ver tienda», como `<Form method="post">` a `/panel-admin/logout` con
   `Button type="submit"` (`min-h-11`, activable con clic, Enter o Space); «Salir»
   ya no aparece en el header.
+- Roles, miembros e invitaciones (#86, ver [`PLAN.md`](../../PLAN.md)):
+  - `PanelShell` y las rutas del panel filtran navegación y mutaciones con la matriz única de `@tucatalogo/shared` (`can`/`canRead`/`canWrite`): `owner` ve todo; `editor` edita Productos/Categorías/Hero/Enlaces/Ajustes/Logo sin Miembros ni suspender/reactivar/eliminar tienda; `reader` consulta Dashboard/Productos/Categorías/Hero/Enlaces en solo lectura, sin Ajustes ni Miembros ni llamadas a `getPanelStore` (por esa degradación ve avatar con inicial en lugar de logo y banner genérico sin motivo de suspensión).
+  - Un miembro expulsado (`403 STORE_MISMATCH`) es tratado como sesión inválida y redirige a `/panel-admin/login`.
+  - `/panel-admin/miembros` (solo `owner`) usa `useFetcher` + `sendMutation`/`MutationResult` y `PanelToaster` de Sonner para invitar (`editor`/`reader`), reenviar, cancelar, alternar `editor`↔`reader` y expulsar con confirmación.
+  - `/panel-admin/invitacion` (pública, fuera de `app-layout`) valida `?token=`, muestra vista previa o el copy #83 sin formulario si es inválida/expirada/usada/cancelada, y redirige a `/panel-admin/login?ok=invitation-accepted` al completar el registro.
 - La home linktree resuelve los enlaces con `listPublicStoreLinks` y los pinta
   con `Linktree` (`app/components/linktree.tsx`): logo/nombre/bio sin
   placeholders cuando faltan datos y botones `w-full`; `app/lib/home.ts`
@@ -273,9 +280,10 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   `code`/`reason` desde el mapa único de `@tucatalogo/shared`
   (`src/libs/error-copy.ts`); `app/lib/panel-feedback.ts` conserva hooks,
   contrato y lógica pura `{tone,message,id}` (nunca `error.message` crudo).
-- `ErrorBoundary` común `RouteErrorView`: copy fijo 404/503/genérico y
-  diagnóstico (con `requestId`) solo en logs; 404 sin log. Tests de actions con
-  `actionRequest` de `@tucatalogo/shared/testing`.
+- `ErrorBoundary` común `RouteErrorView`: copy fijo 403 («Sin permiso»,
+  `ROLE_FORBIDDEN`)/404/503/genérico y diagnóstico (con `requestId`) solo en
+  logs; 403/404 sin log. Tests de actions con `actionRequest` de
+  `@tucatalogo/shared/testing`.
 - `packages/api-client` transporta HTML ya formateado (precios) para no cargar
   Zod en el cliente.
 - `?category=` inexistente devuelve `404 CATEGORY_NOT_FOUND` en el API; el

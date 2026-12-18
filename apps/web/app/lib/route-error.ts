@@ -1,3 +1,4 @@
+import { resolveErrorCopy } from "@tucatalogo/shared";
 import { isRouteErrorResponse } from "react-router";
 
 export interface RouteErrorCopy {
@@ -8,6 +9,13 @@ export interface RouteErrorCopy {
 
 /** Copy fijo por status: nunca detalles internos del error. */
 export function resolveRouteErrorCopy(status: number): RouteErrorCopy {
+  if (status === 403) {
+    return {
+      status,
+      title: "Sin permiso",
+      message: resolveErrorCopy({ app: "web", code: "FORBIDDEN", reason: "ROLE_FORBIDDEN" }),
+    };
+  }
   if (status === 404) {
     return {
       status,
@@ -34,9 +42,9 @@ export function routeErrorStatus(error: unknown): number {
   return 500;
 }
 
-/** 404 no se registra: es un error esperado de navegación. */
+/** 403 and 404 are expected access/navigation boundaries and are not logged. */
 export function shouldLogRouteError(status: number): boolean {
-  return status !== 404;
+  return status !== 404 && status !== 403;
 }
 
 const loggedErrors = new WeakSet<object>();

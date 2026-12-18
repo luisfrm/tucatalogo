@@ -6,7 +6,7 @@ import {
   replacePanelHeroImages,
   updatePanelHero,
 } from "@tucatalogo/api-client";
-import { documentUrl } from "@tucatalogo/shared";
+import { canWrite, documentUrl } from "@tucatalogo/shared";
 import { ctaUrlSchema, heroUpdateSchema } from "@tucatalogo/types";
 import { Button, Checkbox } from "@tucatalogo/ui";
 import { data, useFetcher } from "react-router";
@@ -31,8 +31,12 @@ import {
   type PanelActionData,
 } from "~/lib/panel";
 import { useMutationFeedback } from "~/lib/panel-feedback";
-import { panelActionFailure, requirePanelContext } from "~/lib/panel.server";
-import { throwApiFailure } from "~/lib/runtime.server";
+import {
+  handlePanelLoaderError,
+  panelActionFailure,
+  requirePanelContext,
+  requirePanelPermission,
+} from "~/lib/panel.server";
 
 function imageFromForm(form: FormData, field: string): File | null {
   const value = form.get(field);
@@ -63,6 +67,7 @@ function ctaError(label: string, url: string): string | null {
 
 export async function loader({ request }: Route.LoaderArgs) {
   const context = await requirePanelContext(request);
+  requirePanelPermission(context, "hero", "read");
   try {
     const hero = await listPanelHero(context.runtime.api, {
       storeSlug: context.slug,
@@ -70,13 +75,14 @@ export async function loader({ request }: Route.LoaderArgs) {
       clientIp: request.headers.get("cf-connecting-ip") ?? undefined,
     });
     return {
+      role: context.role,
       siteId: context.siteId,
       items: hero.items,
       limit: hero.limit || HERO_SLIDE_LIMIT,
       flash: panelFlashMessage(documentUrl(request).searchParams.get("ok")),
     };
   } catch (error) {
-    throwApiFailure(context.runtime, error, "panel.hero_failed");
+    handlePanelLoaderError(request, context, error, "panel.hero_failed");
   }
 }
 
@@ -91,6 +97,19 @@ export async function action({ request }: Route.ActionArgs) {
   const context = await requirePanelContext(request);
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
+  if (!canWrite(context.role, "hero")) {
+    return data(
+      {
+        ok: false as const,
+        intent,
+        code: "FORBIDDEN",
+        reason: "ROLE_FORBIDDEN",
+        status: 403,
+        fieldErrors: {},
+      },
+      { status: 403 },
+    );
+  }
   const apiContext = {
     storeSlug: context.slug,
     cookie: context.cookie,
@@ -267,7 +286,8 @@ export default function PanelHero({ loaderData }: Route.ComponentProps) {
       : true;
   useMutationFeedback(fetcher.data, { fieldErrorsPainted });
   const pending = fetcher.state !== "idle";
-  const canCreate = loaderData.items.length < loaderData.limit;
+  const canEdit = canWrite(loaderData.role, "hero");
+  const canCreate = canEdit && loaderData.items.length < loaderData.limit;
   const slideFieldError = (slideId: string, field: string) =>
     fetcher.data &&
     !fetcher.data.ok &&
@@ -291,21 +311,23 @@ export default function PanelHero({ loaderData }: Route.ComponentProps) {
 
       <PanelFlash message={loaderData.flash} />
 
-      <PanelCard>
-        <h2 className="font-heading text-base font-semibold">Añadir slide</h2>
-        {canCreate ? (
-          <div className="mt-3">
-            <HeroCreateForm
-              disabled={pending}
-              defaults={{ title: "", subtitle: "", ctaLabel: "", ctaUrl: "" }}
-            />
-          </div>
-        ) : (
-          <p className="mt-1 text-sm text-text-muted">
-            Alcanzaste el máximo de {loaderData.limit} slides. Elimina uno para añadir otro.
-          </p>
-        )}
-      </PanelCard>
+      {canEdit ? (
+        <PanelCard>
+          <h2 className="font-heading text-base font-semibold">Añadir slide</h2>
+          {canCreate ? (
+            <div className="mt-3">
+              <HeroCreateForm
+                disabled={pending}
+                defaults={{ title: "", subtitle: "", ctaLabel: "", ctaUrl: "" }}
+              />
+            </div>
+          ) : (
+            <p className="mt-1 text-sm text-text-muted">
+              Alcanzaste el máximo de {loaderData.limit} slides. Elimina uno para añadir otro.
+            </p>
+          )}
+        </PanelCard>
+      ) : null}
 
       {loaderData.items.length === 0 ? (
         <PanelEmpty
@@ -337,57 +359,59 @@ export default function PanelHero({ loaderData }: Route.ComponentProps) {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <fetcher.Form method="post">
-                      <input type="hidden" name="intent" value="reorder-hero" />
-                      <input type="hidden" name="slideId" value={slide.id} />
-                      <input type="hidden" name="direction" value="up" />
-                      <Button
-                        type="submit"
-                        variant="ghost"
-                        size="icon"
-                        disabled={index === 0}
-                        loading={pending && index !== 0}
-                        aria-label="Subir slide"
-                      >
-                        ↑
-                      </Button>
-                    </fetcher.Form>
-                    <fetcher.Form method="post">
-                      <input type="hidden" name="intent" value="reorder-hero" />
-                      <input type="hidden" name="slideId" value={slide.id} />
-                      <input type="hidden" name="direction" value="down" />
-                      <Button
-                        type="submit"
-                        variant="ghost"
-                        size="icon"
-                        disabled={index === loaderData.items.length - 1}
-                        loading={pending && index !== loaderData.items.length - 1}
-                        aria-label="Bajar slide"
-                      >
-                        ↓
-                      </Button>
-                    </fetcher.Form>
-                    <fetcher.Form method="post">
-                      <input type="hidden" name="intent" value="toggle-hero" />
-                      <input type="hidden" name="slideId" value={slide.id} />
-                      <input type="hidden" name="isActive" value={slide.isActive ? "false" : "true"} />
-                      <Button type="submit" variant="secondary" size="sm" loading={pending}>
-                        {slide.isActive ? "Ocultar" : "Mostrar"}
-                      </Button>
-                    </fetcher.Form>
-                    <ConfirmDeleteDialog
-                      triggerLabel="Eliminar"
-                      title="Eliminar slide del hero"
-                      description="Se borrarán las dos imágenes (escritorio y móvil) de este slide."
-                      confirmLabel="Eliminar slide"
-                      intent="delete-hero"
-                      fields={{ slideId: slide.id }}
-                      disabled={pending}
-                      loading={pending}
-                      fetcher={fetcher}
-                    />
-                  </div>
+                  {canEdit ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <fetcher.Form method="post">
+                        <input type="hidden" name="intent" value="reorder-hero" />
+                        <input type="hidden" name="slideId" value={slide.id} />
+                        <input type="hidden" name="direction" value="up" />
+                        <Button
+                          type="submit"
+                          variant="ghost"
+                          size="icon"
+                          disabled={index === 0}
+                          loading={pending && index !== 0}
+                          aria-label="Subir slide"
+                        >
+                          ↑
+                        </Button>
+                      </fetcher.Form>
+                      <fetcher.Form method="post">
+                        <input type="hidden" name="intent" value="reorder-hero" />
+                        <input type="hidden" name="slideId" value={slide.id} />
+                        <input type="hidden" name="direction" value="down" />
+                        <Button
+                          type="submit"
+                          variant="ghost"
+                          size="icon"
+                          disabled={index === loaderData.items.length - 1}
+                          loading={pending && index !== loaderData.items.length - 1}
+                          aria-label="Bajar slide"
+                        >
+                          ↓
+                        </Button>
+                      </fetcher.Form>
+                      <fetcher.Form method="post">
+                        <input type="hidden" name="intent" value="toggle-hero" />
+                        <input type="hidden" name="slideId" value={slide.id} />
+                        <input type="hidden" name="isActive" value={slide.isActive ? "false" : "true"} />
+                        <Button type="submit" variant="secondary" size="sm" loading={pending}>
+                          {slide.isActive ? "Ocultar" : "Mostrar"}
+                        </Button>
+                      </fetcher.Form>
+                      <ConfirmDeleteDialog
+                        triggerLabel="Eliminar"
+                        title="Eliminar slide del hero"
+                        description="Se borrarán las dos imágenes (escritorio y móvil) de este slide."
+                        confirmLabel="Eliminar slide"
+                        intent="delete-hero"
+                        fields={{ slideId: slide.id }}
+                        disabled={pending}
+                        loading={pending}
+                        fetcher={fetcher}
+                      />
+                    </div>
+                  ) : null}
                 </div>
 
                 <div className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -409,120 +433,124 @@ export default function PanelHero({ loaderData }: Route.ComponentProps) {
                   </figure>
                 </div>
 
-                <details>
-                  <summary className="cursor-pointer text-sm font-medium text-primary">
-                    Editar textos, botón y visibilidad
-                  </summary>
-                  <fetcher.Form method="post" className="mt-2 flex flex-col gap-3" noValidate>
-                    <input type="hidden" name="intent" value="update-hero" />
-                    <input type="hidden" name="slideId" value={slide.id} />
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <Field
-                        id={`hero-title-${slide.id}`}
-                        label="Título"
-                        error={slideFieldError(slide.id, "title")}
-                      >
-                        <input
-                          id={`hero-title-${slide.id}`}
-                          name="title"
-                          defaultValue={slide.title ?? ""}
-                          maxLength={120}
-                          aria-invalid={Boolean(slideFieldError(slide.id, "title")) || undefined}
-                          aria-describedby={
-                            slideFieldError(slide.id, "title")
-                              ? `hero-title-${slide.id}-error`
-                              : undefined
-                          }
-                          className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
-                        />
-                      </Field>
-                      <Field
-                        id={`hero-subtitle-${slide.id}`}
-                        label="Subtítulo"
-                        error={slideFieldError(slide.id, "subtitle")}
-                      >
-                        <input
-                          id={`hero-subtitle-${slide.id}`}
-                          name="subtitle"
-                          defaultValue={slide.subtitle ?? ""}
-                          maxLength={200}
-                          aria-invalid={Boolean(slideFieldError(slide.id, "subtitle")) || undefined}
-                          aria-describedby={
-                            slideFieldError(slide.id, "subtitle")
-                              ? `hero-subtitle-${slide.id}-error`
-                              : undefined
-                          }
-                          className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
-                        />
-                      </Field>
-                      <Field
-                        id={`hero-cta-label-${slide.id}`}
-                        label="Texto del botón"
-                        error={slideFieldError(slide.id, "ctaLabel")}
-                      >
-                        <input
-                          id={`hero-cta-label-${slide.id}`}
-                          name="ctaLabel"
-                          defaultValue={slide.ctaLabel ?? ""}
-                          maxLength={40}
-                          aria-invalid={Boolean(slideFieldError(slide.id, "ctaLabel")) || undefined}
-                          aria-describedby={
-                            slideFieldError(slide.id, "ctaLabel")
-                              ? `hero-cta-label-${slide.id}-error`
-                              : undefined
-                          }
-                          className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
-                        />
-                      </Field>
-                      <Field
-                        id={`hero-cta-url-${slide.id}`}
-                        label="Enlace del botón"
-                        hint="https://… o ruta interna /…"
-                        error={slideFieldError(slide.id, "ctaUrl")}
-                      >
-                        <input
-                          id={`hero-cta-url-${slide.id}`}
-                          name="ctaUrl"
-                          defaultValue={slide.ctaUrl ?? ""}
-                          maxLength={500}
-                          aria-invalid={Boolean(slideFieldError(slide.id, "ctaUrl")) || undefined}
-                          aria-describedby={
-                            slideFieldError(slide.id, "ctaUrl")
-                              ? `hero-cta-url-${slide.id}-error`
-                              : undefined
-                          }
-                          className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
-                        />
-                      </Field>
-                    </div>
-                    <label
-                      htmlFor={`hero-active-${slide.id}`}
-                      className="flex cursor-pointer items-center gap-2 text-sm"
-                    >
-                      <Checkbox
-                        id={`hero-active-${slide.id}`}
-                        name="isActive"
-                        value="true"
-                        defaultChecked={slide.isActive}
-                      />
-                      Visible en la tienda
-                    </label>
-                    <div>
-                      <Button type="submit" variant="secondary" size="sm" loading={pending}>
-                        Guardar slide
-                      </Button>
-                    </div>
-                  </fetcher.Form>
-                </details>
+                {canEdit ? (
+                  <>
+                    <details>
+                      <summary className="cursor-pointer text-sm font-medium text-primary">
+                        Editar textos, botón y visibilidad
+                      </summary>
+                      <fetcher.Form method="post" className="mt-2 flex flex-col gap-3" noValidate>
+                        <input type="hidden" name="intent" value="update-hero" />
+                        <input type="hidden" name="slideId" value={slide.id} />
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <Field
+                            id={`hero-title-${slide.id}`}
+                            label="Título"
+                            error={slideFieldError(slide.id, "title")}
+                          >
+                            <input
+                              id={`hero-title-${slide.id}`}
+                              name="title"
+                              defaultValue={slide.title ?? ""}
+                              maxLength={120}
+                              aria-invalid={Boolean(slideFieldError(slide.id, "title")) || undefined}
+                              aria-describedby={
+                                slideFieldError(slide.id, "title")
+                                  ? `hero-title-${slide.id}-error`
+                                  : undefined
+                              }
+                              className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
+                            />
+                          </Field>
+                          <Field
+                            id={`hero-subtitle-${slide.id}`}
+                            label="Subtítulo"
+                            error={slideFieldError(slide.id, "subtitle")}
+                          >
+                            <input
+                              id={`hero-subtitle-${slide.id}`}
+                              name="subtitle"
+                              defaultValue={slide.subtitle ?? ""}
+                              maxLength={200}
+                              aria-invalid={Boolean(slideFieldError(slide.id, "subtitle")) || undefined}
+                              aria-describedby={
+                                slideFieldError(slide.id, "subtitle")
+                                  ? `hero-subtitle-${slide.id}-error`
+                                  : undefined
+                              }
+                              className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
+                            />
+                          </Field>
+                          <Field
+                            id={`hero-cta-label-${slide.id}`}
+                            label="Texto del botón"
+                            error={slideFieldError(slide.id, "ctaLabel")}
+                          >
+                            <input
+                              id={`hero-cta-label-${slide.id}`}
+                              name="ctaLabel"
+                              defaultValue={slide.ctaLabel ?? ""}
+                              maxLength={40}
+                              aria-invalid={Boolean(slideFieldError(slide.id, "ctaLabel")) || undefined}
+                              aria-describedby={
+                                slideFieldError(slide.id, "ctaLabel")
+                                  ? `hero-cta-label-${slide.id}-error`
+                                  : undefined
+                              }
+                              className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
+                            />
+                          </Field>
+                          <Field
+                            id={`hero-cta-url-${slide.id}`}
+                            label="Enlace del botón"
+                            hint="https://… o ruta interna /…"
+                            error={slideFieldError(slide.id, "ctaUrl")}
+                          >
+                            <input
+                              id={`hero-cta-url-${slide.id}`}
+                              name="ctaUrl"
+                              defaultValue={slide.ctaUrl ?? ""}
+                              maxLength={500}
+                              aria-invalid={Boolean(slideFieldError(slide.id, "ctaUrl")) || undefined}
+                              aria-describedby={
+                                slideFieldError(slide.id, "ctaUrl")
+                                  ? `hero-cta-url-${slide.id}-error`
+                                  : undefined
+                              }
+                              className="block h-11 w-full rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 text-base sm:text-sm focus-visible:border-2 focus-visible:border-[var(--color-primary)] focus-visible:outline-none aria-[invalid=true]:border-[var(--color-danger)] aria-[invalid=true]:focus-visible:border-[var(--color-danger)]"
+                            />
+                          </Field>
+                        </div>
+                        <label
+                          htmlFor={`hero-active-${slide.id}`}
+                          className="flex cursor-pointer items-center gap-2 text-sm"
+                        >
+                          <Checkbox
+                            id={`hero-active-${slide.id}`}
+                            name="isActive"
+                            value="true"
+                            defaultChecked={slide.isActive}
+                          />
+                          Visible en la tienda
+                        </label>
+                        <div>
+                          <Button type="submit" variant="secondary" size="sm" loading={pending}>
+                            Guardar slide
+                          </Button>
+                        </div>
+                      </fetcher.Form>
+                    </details>
 
-                <details>
-                  <summary className="cursor-pointer text-sm font-medium text-primary">
-                    Reemplazar imágenes
-                  </summary>
-                  <div className="mt-2">
-                    <HeroImagesForm slideId={slide.id} />
-                  </div>
-                </details>
+                    <details>
+                      <summary className="cursor-pointer text-sm font-medium text-primary">
+                        Reemplazar imágenes
+                      </summary>
+                      <div className="mt-2">
+                        <HeroImagesForm slideId={slide.id} />
+                      </div>
+                    </details>
+                  </>
+                ) : null}
               </PanelCard>
             </li>
           ))}
