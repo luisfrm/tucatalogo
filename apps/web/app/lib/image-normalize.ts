@@ -179,11 +179,87 @@ function canvasToBlob(
   });
 }
 
-function canvasToWebp(
+type WebpEncoding = "native" | "wasm";
+
+interface WebpEncoderModule {
+  encodeImageDataToWebp: (
+    imageData: ImageData,
+    options: { quality: number },
+  ) => Promise<Uint8Array>;
+}
+
+let wasmEncoderPromise: Promise<WebpEncoderModule> | null = null;
+
+/** Import dinámico cacheado del encoder WASM; solo se llama desde cliente. */
+function loadWasmEncoder(): Promise<WebpEncoderModule> {
+  if (!wasmEncoderPromise) {
+    wasmEncoderPromise = import("./webp-wasm-encoder").catch((error: unknown) => {
+      wasmEncoderPromise = null;
+      throw error;
+    });
+  }
+  return wasmEncoderPromise;
+}
+
+/** Cabecera `RIFF....WEBP` con la longitud mínima que exige el API (`readWebpSize`). */
+export function hasWebpMagicBytes(bytes: Uint8Array): boolean {
+  if (bytes.length < 26) return false;
+  return (
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  );
+}
+
+async function canvasToWebp(
   canvas: HTMLCanvasElement | OffscreenCanvas,
   quality: number,
+  encoding: WebpEncoding,
 ): Promise<Blob> {
-  return canvasToBlob(canvas, "image/webp", quality);
+  if (encoding === "native") {
+    return canvasToBlob(canvas, "image/webp", quality);
+  }
+
+  if (typeof document === "undefined") {
+    throw new ImageNormalizationError(
+      "El codificador WebP en WebAssembly solo funciona en el navegador; no subimos imágenes en otro formato.",
+    );
+  }
+
+  const context = canvas.getContext("2d");
+  if (!context) throw new ImageNormalizationError("No pudimos preparar el lienzo de la imagen.");
+  const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+
+  let encodeImageDataToWebp: WebpEncoderModule["encodeImageDataToWebp"];
+  try {
+    ({ encodeImageDataToWebp } = await loadWasmEncoder());
+  } catch {
+    throw new ImageNormalizationError(
+      "No pudimos cargar el codificador WebP del navegador. Inténtalo de nuevo; no subimos imágenes en otro formato.",
+    );
+  }
+
+  let bytes: Uint8Array;
+  try {
+    bytes = await encodeImageDataToWebp(imageData, { quality });
+  } catch {
+    throw new ImageNormalizationError(
+      "No pudimos generar el WebP con el codificador WebP del navegador. Inténtalo de nuevo; no subimos imágenes en otro formato.",
+    );
+  }
+
+  if (!hasWebpMagicBytes(bytes)) {
+    throw new ImageNormalizationError(
+      "El codificador WebP del navegador devolvió un archivo no válido. Inténtalo de nuevo; no subimos imágenes en otro formato.",
+    );
+  }
+
+  return new Blob([new Uint8Array(bytes)], { type: "image/webp" });
 }
 
 function canvasToPng(canvas: HTMLCanvasElement | OffscreenCanvas): Promise<Blob> {
@@ -263,11 +339,7 @@ export async function normalizeImage(
   const invalid = validateSourceImage(file);
   if (invalid) throw new ImageNormalizationError(invalid);
 
-  if (!supportsWebpEncoding()) {
-    throw new ImageNormalizationError(
-      "Tu navegador no puede generar WebP. Actualízalo para subir imágenes; no aceptamos otro formato.",
-    );
-  }
+  const encoding: WebpEncoding = supportsWebpEncoding() ? "native" : "wasm";
 
   const source = await loadBitmap(file);
   const { width: sourceWidth, height: sourceHeight } = sourceSize(source);
@@ -301,7 +373,7 @@ export async function normalizeImage(
   context.imageSmoothingQuality = "high";
   context.drawImage(source, sx, sy, sw, sh, 0, 0, outWidth, outHeight);
 
-  const blob = await canvasToWebp(canvas, spec.quality ?? PRODUCT_IMAGE_QUALITY);
+  const blob = await canvasToWebp(canvas, spec.quality ?? PRODUCT_IMAGE_QUALITY, encoding);
 
   if (blob.type !== "image/webp") {
     throw new ImageNormalizationError(
@@ -407,11 +479,7 @@ export async function normalizeLogo(file: File): Promise<NormalizedLogoBundle> {
   const invalid = validateSourceImage(file);
   if (invalid) throw new ImageNormalizationError(invalid);
 
-  if (!supportsWebpEncoding()) {
-    throw new ImageNormalizationError(
-      "Tu navegador no puede generar WebP. Actualízalo para subir imágenes; no aceptamos otro formato.",
-    );
-  }
+  const encoding: WebpEncoding = supportsWebpEncoding() ? "native" : "wasm";
 
   const source = await loadBitmap(file);
   try {
@@ -435,7 +503,7 @@ export async function normalizeLogo(file: File): Promise<NormalizedLogoBundle> {
       fit.height,
     );
 
-    const logoBlob = await canvasToWebp(logoCanvas, 0.9);
+    const logoBlob = await canvasToWebp(logoCanvas, 0.9, encoding);
     if (logoBlob.type !== "image/webp") {
       throw new ImageNormalizationError(
         "El navegador devolvió otro formato. No subimos imágenes que no sean WebP.",

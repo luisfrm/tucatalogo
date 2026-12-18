@@ -297,6 +297,11 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   catálogo lo muestra como estado vacío `Esa categoría no existe` (200) para no
   romper la navegación.
 
+## Imágenes
+
+- `app/lib/image-normalize.ts` valida JPG/PNG/WebP de hasta 2 MB y normaliza en el navegador a WebP real (cabecera `RIFF....WEBP`) sin EXIF: producto full 1600 + thumb 600, logo 1600 con favicon PNG 32×32 y `apple-touch-icon` PNG 180×180, y hero desktop 1600×900 / mobile 900×1200 con recorte centrado.
+- Si `supportsWebpEncoding()` es `true` (Chrome/Firefox/Edge) usa el canvas nativo (`toBlob`/`convertToBlob` con `image/webp`) sin cargar nada extra en el bundle inicial. Si es `false` (Safari/WebKit en iOS/macOS, donde `toDataURL`/`toBlob` devuelven PNG) importa bajo demanda `app/lib/webp-wasm-encoder.ts` (`@jsquash/webp` 1.5.0) y codifica el `ImageData` del canvas ya redimensionado; los `.wasm` se emiten como assets estáticos de Vite (`?url`) y el import dinámico nunca corre en SSR/Worker. El resultado se valida con la cabecera `RIFF....WEBP`; si el encoder falla al cargar o codificar se lanza un error explícito en español y nunca se sube PNG/JPEG.
+
 ## Carrito del storefront (estado cliente y UI)
 
 - Estado 100 % cliente en `app/lib/cart-store.ts` (#93, E04). Sin Zustand ni API: `useCart(slug)` usa `useSyncExternalStore` + `getServerSnapshot` con snapshot estable y persiste en `localStorage` bajo `tucatalogo:cart:<slug>`, así que dos tiendas nunca comparten items.
