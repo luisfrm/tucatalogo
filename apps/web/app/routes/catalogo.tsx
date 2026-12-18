@@ -131,8 +131,12 @@ export function meta({ matches }: Route.MetaArgs) {
 
 export default function Catalogo({ loaderData }: Route.ComponentProps) {
   const root = useRouteLoaderData<RootData>("root");
+  const store = root?.store ?? null;
+  if (!store) {
+    throw new Error("Catalogo requires the storefront store in root loader data");
+  }
   const { query, products, categories, categoryMissing, siteId } = loaderData;
-  const currency = root?.store?.currency ?? null;
+  const currency = store.currency;
   const activeCategory = categories.find((category) => category.slug === query.category);
   const hasFilters = Boolean(
     query.category || query.q || query.maxPrice !== null || query.page > 1,
@@ -212,6 +216,7 @@ export default function Catalogo({ loaderData }: Route.ComponentProps) {
                     <ProductCard
                       product={product}
                       siteId={siteId}
+                      storeSlug={store.slug}
                       categoryLabel={
                         product.categorySlug ? categoryLabels.get(product.categorySlug) ?? null : null
                       }

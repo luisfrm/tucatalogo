@@ -60,7 +60,7 @@ export interface CartStore {
   getSnapshot(): CartSnapshot;
   getServerSnapshot(): CartSnapshot;
   hydrate(): void;
-  addItem(input: CartItemInput): void;
+  addItem(input: CartItemInput, qty?: number): void;
   increment(id: string): void;
   decrement(id: string): void;
   removeItem(id: string): void;
@@ -183,18 +183,27 @@ function createSnapshot(items: readonly CartItem[]): CartSnapshot {
   };
 }
 
+function normalizeAddQty(qty: number | undefined): number {
+  if (qty === undefined || !Number.isFinite(qty)) return 1;
+  return clampCartQty(Math.trunc(qty));
+}
+
 export function addItemToCart(
   items: readonly CartItem[],
   input: CartItemInput,
+  qty: number = 1,
 ): readonly CartItem[] {
+  const units = normalizeAddQty(qty);
   const existing = items.find((item) => item.id === input.id);
   if (existing) {
     if (existing.qty >= CART_QTY_MAX) return items;
+    const nextQty = Math.min(CART_QTY_MAX, existing.qty + units);
+    if (nextQty === existing.qty) return items;
     return items.map((item) =>
-      item.id === input.id ? { ...item, qty: item.qty + 1 } : item,
+      item.id === input.id ? { ...item, qty: nextQty } : item,
     );
   }
-  return [...items, { ...input, qty: 1 }];
+  return [...items, { ...input, qty: units }];
 }
 
 export function incrementCartItem(
@@ -325,8 +334,8 @@ export function createCartStore(
       return EMPTY_CART_SNAPSHOT;
     },
     hydrate,
-    addItem(input) {
-      updateItems(addItemToCart(items, input), true);
+    addItem(input, qty) {
+      updateItems(addItemToCart(items, input, qty ?? 1), true);
     },
     increment(id) {
       updateItems(incrementCartItem(items, id), true);
@@ -374,7 +383,7 @@ function getServerCartSnapshot(): CartSnapshot {
 }
 
 export interface UseCartResult extends CartSnapshot {
-  addItem(input: CartItemInput): void;
+  addItem(input: CartItemInput, qty?: number): void;
   increment(id: string): void;
   decrement(id: string): void;
   removeItem(id: string): void;
@@ -399,7 +408,7 @@ export function useCart(slug: string): UseCartResult {
   }, [slug]);
 
   const addItem = useCallback(
-    (input: CartItemInput) => getDefaultCartStore(slug).addItem(input),
+    (input: CartItemInput, qty?: number) => getDefaultCartStore(slug).addItem(input, qty),
     [slug],
   );
   const increment = useCallback(
