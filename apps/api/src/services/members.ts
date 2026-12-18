@@ -469,14 +469,14 @@ export async function acceptStoreInvitation(
   );
 
   const email = normalizeEmail(invitation.email);
-  await assertEmailAvailableForStore(db, store.id, email);
-
-  const passwordHash = await hashPassword(input.password);
   const userId = crypto.randomUUID();
   const accountId = crypto.randomUUID();
   const memberId = crypto.randomUUID();
 
   try {
+    await assertEmailAvailableForStore(db, store.id, email);
+    const passwordHash = await hashPassword(input.password);
+
     await acceptStoreInvitationAtomically(db, {
       invitationId: invitation.id,
       storeId: store.id,
@@ -513,6 +513,11 @@ export async function acceptStoreInvitation(
         undefined,
         MEMBER_ERROR_REASONS.invitationExpired,
       );
+    }
+
+    // Preserve explicit domain errors (e.g. EMAIL_BELONGS_TO_OTHER_STORE) while invitation stays pending.
+    if (error instanceof AppError) {
+      throw error;
     }
 
     await assertEmailAvailableForStore(db, store.id, email);

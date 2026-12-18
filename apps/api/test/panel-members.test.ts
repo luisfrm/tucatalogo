@@ -726,6 +726,37 @@ describe("Public invitation preview & accept (/auth/store/invitations/*)", () =>
       .first<{ status: string }>();
     expect(raceInv?.status).toBe("pending");
 
+    // 4b. Defensive check: pending invitation whose email became a member of THIS store
+    // while invitation stays pending -> 409 ALREADY_STORE_MEMBER (no 500 or INVITATION_*).
+    const selfRaceEmail = uniqueEmail("self-race");
+    const selfRace = await inviteAndReadToken(storeA, selfRaceEmail, "reader");
+    const selfRaceUserId = crypto.randomUUID();
+    await testEnv.DB.batch([
+      testEnv.DB.prepare(
+        "INSERT INTO store_users (id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, 1, 'YaMiembro', ?, ?)",
+      ).bind(selfRaceUserId, selfRaceEmail, now, now),
+      testEnv.DB.prepare(
+        "INSERT INTO store_members (id, store_id, user_id, role, created_at, updated_at) VALUES (?, ?, ?, 'reader', ?, ?)",
+      ).bind(crypto.randomUUID(), storeA.storeId, selfRaceUserId, now, now),
+    ]);
+
+    await expectErrorReason(
+      await postJson(
+        "/auth/store/invitations/accept",
+        { token: selfRace.rawToken, name: "Ya Miembro", password: STORE_PASSWORD },
+        { "x-store-slug": storeA.slug },
+      ),
+      409,
+      "CONFLICT",
+      MEMBER_ERROR_REASONS.alreadyStoreMember,
+    );
+    const selfRaceInv = await testEnv.DB.prepare(
+      "SELECT status FROM store_invitations WHERE id = ?",
+    )
+      .bind(selfRace.invitation.id)
+      .first<{ status: string }>();
+    expect(selfRaceInv?.status).toBe("pending");
+
     // 5. Validation errors -> 400 VALIDATION_ERROR (never 500).
     for (const badBody of [
       { token: cross.rawToken, name: "A", password: STORE_PASSWORD },
