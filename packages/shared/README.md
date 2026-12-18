@@ -22,6 +22,6 @@ Un `code`/`reason` nuevo se da de alta solo en `ERROR_COPY` de ese archivo; las 
 
 ## Matriz de permisos por rol (`src/libs/permissions.ts`)
 
-- Única fuente de verdad de permisos por rol (`owner | editor | reader`) sobre los 10 módulos del panel (`dashboard`, `products`, `categories`, `hero`, `links`, `settings`, `logo`, `store_status`, `store_delete`, `members`) y acciones `read | write`:
+- Única fuente de verdad de permisos por rol (`owner | editor | reader`) sobre los 10 módulos del panel (`dashboard`, `products`, `categories`, `hero`, `links`, `settings`, `logo`, `store_status`, `store_delete`, `members`) y acciones `read | write` (ver [`docs/adr/0005-roles-por-tienda.md`](../../docs/adr/0005-roles-por-tienda.md)):
   - `ROLE_PERMISSIONS`, `PERMISSION_MODULES`, `PERMISSION_ACTIONS`.
   - Helpers puros fail-closed sin IO ni estado: `can(role, module, action)`, `canRead(role, module)`, `canWrite(role, module)` y `allowedModules(role, action?)`.

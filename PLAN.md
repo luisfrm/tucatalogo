@@ -49,8 +49,8 @@ Los comandos de este plan son los que existen hoy en `package.json` o los que ej
 | ID | Decisión | Consecuencia principal |
 | --- | --- | --- |
 | **D1** | Cuatro workers y cuatro superficies. `apps/api` (Hono, sin ruta pública), `apps/commercial` (landing + registro), `apps/web` (storefront `slug.*` **y** `/panel-admin`), `apps/console` (backoffice SaaS de tenants). **No existe `apps/panel`.** | El panel del dueño es un conjunto de rutas de `apps/web`; el console es otro worker y otro reino de auth |
-| **D2** | Auth con **dos reinos separados**: `store_users` (dueños) y `admin_users` (console). Dos instancias Better Auth, secretos distintos, cookies host-only con prefijo `store` / `console`. Mismo email permitido en ambos reinos. Una cuenta = una tienda (`store.owner_id` único). | Sin tabla `user` compartida; sin `packages/auth`; sin sesión cruzada entre tienda y console |
-| **D3** | Ciclo de vida de tienda con `status` (`pending` \| `active` \| `suspended`), `suspendedBy` (`owner` \| `admin`) y `suspendedReason`. **Sin `isActive` en `store`.** Owner solo reactiva si `suspendedBy = owner`; console reactiva siempre. Eliminar = hard delete (D1 + R2 + `store_users`) + cuarentena de slug 90 días. | Suspensión y borrado son operaciones distintas, auditables y con permisos distintos |
+| **D2** | Auth con **dos reinos separados**: `store_users` (miembros de tienda: `owner`, `editor`, `reader` vía `store_members`) y `admin_users` (console). Dos instancias Better Auth, secretos distintos, cookies host-only con prefijo `store` / `console`. Mismo email permitido en ambos reinos. Una cuenta = una tienda (`store.owner_id` único como dueño/creador + `UNIQUE(store_members.user_id)`, ver [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md)). | Sin tabla `user` compartida; sin `packages/auth`; sin sesión cruzada entre tienda y console |
+| **D3** | Ciclo de vida de tienda con `status` (`pending` \| `active` \| `suspended`), `suspendedBy` (`owner` \| `admin`) y `suspendedReason`. **Sin `isActive` en `store`.** Owner solo reactiva si `suspendedBy = owner`; console reactiva siempre. Eliminar = hard delete (D1 + R2 + `store_invitations` + `store_members` + `store_users` de todos los miembros) + cuarentena de slug 90 días. | Suspensión y borrado son operaciones distintas, auditables y con permisos distintos |
 | **D4** | Registro **sin persistir nada** hasta verificar el OTP. `signup_intent` guarda email, hash del OTP, intentos y expiración; **nunca la contraseña**. El paso 1 pide nombre, email, contraseña, nombre de tienda, slug y moneda; el slug se valida en vivo y se revalida al crear. Sin tienda `pending` ni purga a 24 h. | La creación es un único acto atómico post-OTP; no hay basura que limpiar |
 | **D5** | Imágenes: entrada máxima 2 MB; normalización **en el navegador** a WebP full 1600 px + thumb 600 px; EXIF eliminado. Hero con par desktop/mobile. Topes: 8 imágenes por producto, 10 slides de hero. | El servidor no procesa imágenes: valida y almacena. Coste de CPU y de R2 acotado |
 | **D6** | Hosts: un solo dominio `tucatalogo.live`; commercial en el apex; console en `console.tucatalogo.live`; web en `*.tucatalogo.live` (storefront + `/panel-admin`); API solo por service binding; R2 en `bucket.tucatalogo.live`. `www` → 301 al apex con Redirect Rules. Dev: `*-dev.workers.dev` + `?siteId`, sin wildcard. | El wildcard cubre solo tiendas: apex, `console` y `bucket` son hosts exactos que ganan por precedencia, y `web` rechaza esos labels como reservados |
@@ -213,8 +213,8 @@ console ────┘                          └─ R2 (por entorno)
 **H. Borrado**
 
 1. Owner: `/panel-admin/settings`, requiere contraseña + escribir el slug. Console: `DELETE /console/stores/:id` con slug de confirmación.
-2. El API verifica permiso y confirmación, escribe `audit_log` y ejecuta: listar y borrar objetos R2 bajo `stores/<storeId>/` → borrar filas hijas y `store` → borrar `store_users` del dueño (cuenta incluida) → insertar `slug_reservation` con 90 días.
-3. Respuesta 204. Sesiones de esa tienda invalidadas. Storefront 404 permanente.
+2. El API verifica permiso y confirmación y ejecuta: listar y borrar objetos R2 bajo `stores/<storeId>/` → batch atómico en D1 siguiendo el orden de §6.13 (hijos → `store_invitations` → sesiones, cuentas y verificaciones exactas → `store_members` → `store` → `store_users` de todos los miembros → `slug_reservation` con 90 días → `audit_log`; detalle en [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md)).
+3. Respuesta 204. Sesiones de todos los miembros de esa tienda invalidadas. Storefront 404 permanente.
 4. Si el borrado de R2 falla, se aborta antes de tocar D1 y se devuelve 502 con log: nunca queda una tienda viva apuntando a imágenes borradas.
 
 ---
@@ -330,7 +330,7 @@ Ninguna tabla se comparte entre reinos. El mismo email puede existir en `store_u
 | Campo | Tipo | Notas |
 | --- | --- | --- |
 | `id` | text PK | — |
-| `owner_id` | text not null | FK → `store_users.id` **sin `ON DELETE` (NO ACTION)**, **único** (una cuenta = una tienda). El borrado de tienda elimina `store` antes que `store_users`; un borrado accidental de la cuenta con tienda falla de forma visible en vez de arrastrar datos |
+| `owner_id` | text not null | FK → `store_users.id` **sin `ON DELETE` (NO ACTION)**, **único** (una cuenta = una tienda; se mantiene como dueño/creador junto con `store_members` §6.5.2, ver [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md)). El borrado de tienda elimina `store` antes que `store_users`; un borrado accidental de la cuenta con tienda falla de forma visible en vez de arrastrar datos |
 | `slug` | text not null | **Único**; formato `[a-z0-9-]`, sin reservados, sin cuarentena activa |
 | `name` | text not null | — |
 | `status` | text not null | `pending` \| `active` \| `suspended`. El flujo del MVP crea `active`; `pending` se conserva en el enum pero no lo produce ningún flujo |
@@ -383,11 +383,11 @@ Membresía por tienda (E03, issue #82): el rol vive aquí, no en `store_users`.
 | `role` | text not null | `owner` \| `editor` \| `reader` (check) |
 | `created_at`, `updated_at` | integer not null | — |
 
-`UNIQUE(store_id, user_id)`; owner único por tienda con índice único parcial `(store_id) WHERE role = 'owner'`; índice por `store_id`. Backfill de `store.owner_id` en la migración.
+`UNIQUE(store_id, user_id)`; owner único por tienda con índice único parcial `(store_id) WHERE role = 'owner'`; índice por `store_id`. Backfill de `store.owner_id` en la migración. Decisión y matriz de permisos en [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md).
 
 ### 6.5.3 `store_invitations`
 
-Invitación por email a una tienda (E03, issue #82), enlace de 48 h y un solo uso.
+Invitación por email a una tienda (E03, issue #82), enlace de 48 h y un solo uso (ver [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md)).
 
 | Campo | Tipo | Notas |
 | --- | --- | --- |
@@ -534,7 +534,7 @@ audit_log (action, created_at DESC)
 
 | Operación | Efecto |
 | --- | --- |
-| Eliminar tienda | R2 `stores/<storeId>/*` → `product_image` → `product` → `category` → `hero_slide` → `store_link` → sesiones/cuentas/verificaciones de `store_users` → `store` → `store_users` → `slug_reservation(slug, +90 d)` → `audit_log`. En ese orden, dentro de lo que permita D1 por transacción |
+| Eliminar tienda | R2 `stores/<storeId>/*` → `product_image` → `product` → `category` → `hero_slide` → `store_link` → `store_invitations` → sesiones, cuentas y verificaciones (por `value = userId` o coincidencia exacta de `identifier`) de **todos** los miembros (`owner`, `editor`, `reader`) → `store_members` → `store` → `store_users` de todos los miembros → `slug_reservation(slug, +90 d)` → `audit_log`. En ese orden, dentro de lo que permita D1 por transacción |
 | Suspender | Solo `status`, `suspended_by`, `suspended_reason`, `suspended_at`. Nada se borra |
 | Eliminar producto | `is_deleted = 1` (lógico); las imágenes y objetos R2 se conservan hasta el borrado definitivo de la tienda |
 | Eliminar imagen | Borra la fila y los dos objetos R2 (`-full`, `-thumb`) |
@@ -634,9 +634,9 @@ El OTP verifica el correo, **no** crea sesión ni tienda por sí mismo: la creac
 
 ### 7.8 Aislamiento entre reinos y tiendas
 
-- `store.owner_id` único: un dueño no puede tener dos tiendas.
+- `store.owner_id` único + `UNIQUE(store_members.user_id)`: ninguna cuenta pertenece a más de una tienda (ver [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md)).
 - Login de tienda en el host B con credenciales de un miembro de A → 403 `STORE_MISMATCH`; no se emite cookie.
-- Endpoints `/panel/*` reciben `x-store-slug` (lo fija el worker que atiende el host; en dev/local ese worker resuelve antes el `?siteId`) + sesión, verifican membresía fresca en `store_members` en cada request y aplican la matriz de permisos por rol en cada endpoint (`403 ROLE_FORBIDDEN`, detalle en `apps/api/AGENTS.md`). El API nunca lee `?siteId`.
+- Endpoints `/panel/*` reciben `x-store-slug` (lo fija el worker que atiende el host; en dev/local ese worker resuelve antes el `?siteId`) + sesión, verifican membresía fresca en `store_members` en cada request y aplican la matriz de permisos por rol en cada endpoint (`403 ROLE_FORBIDDEN`, detalle en `apps/api/AGENTS.md` y [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md)). El API nunca lee `?siteId`.
 - Endpoints `/console/*` exigen sesión `admin` con 2FA completado; no aceptan cookies de tienda.
 - Un admin del console **no** puede leer productos ni imágenes editables de una tienda; solo metadatos de la ficha (§11).
 - Tests de aislamiento A/B obligatorios (§14).
@@ -989,9 +989,9 @@ Reglas transversales del storefront:
 
 ### 11.1 Alcance
 
-**Dentro:** login/logout/sesión, listar y buscar tiendas, detalle, suspender con motivo, reactivar, eliminar con confirmación, audit log, `/init`, 2FA, reset por email.
+**Dentro:** login/logout/sesión, listar y buscar tiendas, detalle (con `owner` vía `store.owner_id`), suspender con motivo, reactivar, eliminar con confirmación (borra toda la tienda y sus miembros), audit log, `/init`, 2FA, reset por email.
 
-**Fuera:** impersonar, editar productos/hero/settings de una tienda, planes/tiers, métricas o dashboard analítico, gestión de admins, invitaciones, roles.
+**Fuera:** impersonar, editar productos/hero/settings de una tienda, planes/tiers, métricas o dashboard analítico, gestión de admins, gestión de miembros/invitaciones/roles de tienda (la gestión de miembros vive solo en `/panel-admin/miembros` para el `owner`; ver [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md)).
 
 ### 11.2 Rutas y UI
 
@@ -1291,7 +1291,7 @@ Antes de F1:
 
 ## 19. Backlog Fase 2
 
-Stripe y tiers con límites por plan · Workers Rate Limiting binding como primera capa del rate limit · variantes de producto (talla, color, tono) · Cloudflare Images · dominios propios (Cloudflare for SaaS) · carrito y checkout · roles de equipo · analítica · i18n · impersonación desde console · gestión de admins · "buscar mi tienda" · email de bienvenida · búsqueda full-text · caché en KV · Sentry · OpenAPI/Postman.
+Stripe y tiers con límites por plan (incluidos límites de asientos/`seats` por plan en V1) · traspaso de propiedad (`owner`) y cuentas multi-tienda (V2, ver [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md)) · Workers Rate Limiting binding como primera capa del rate limit · variantes de producto (talla, color, tono) · Cloudflare Images · dominios propios (Cloudflare for SaaS) · carrito y checkout · analítica · i18n · impersonación desde console · gestión de admins · "buscar mi tienda" · email de bienvenida · búsqueda full-text · caché en KV · Sentry · OpenAPI/Postman.
 
 Nada de esta lista entra en F0–F7.
 

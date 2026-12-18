@@ -17,6 +17,8 @@ import {
   type StoreInvitationStatus,
 } from "@tucatalogo/db/schema";
 
+import { storeVerificationIdentifiers } from "../libs/verifications";
+
 export interface StoreMemberWithUserRow {
   id: string;
   storeId: string;
@@ -358,7 +360,9 @@ export async function expelStoreMemberAtomically(
   db: Database,
   input: ExpelMemberInput,
 ): Promise<void> {
-  const normalizedEmail = input.userEmail.trim().toLowerCase();
+  const [plainEmail, emailIdentifier, verifyEmailIdentifier] = storeVerificationIdentifiers(
+    input.userEmail,
+  );
   await db.batch([
     db
       .delete(storeMembers)
@@ -370,7 +374,7 @@ export async function expelStoreMemberAtomically(
       .where(
         or(
           eq(storeVerifications.value, input.userId),
-          sql`lower(${storeVerifications.identifier}) in (${normalizedEmail}, ${`email:${normalizedEmail}`}, ${`verify-email:${normalizedEmail}`})`,
+          sql`lower(${storeVerifications.identifier}) in (${plainEmail}, ${emailIdentifier}, ${verifyEmailIdentifier})`,
         ),
       ),
     db.delete(storeUsers).where(eq(storeUsers.id, input.userId)),

@@ -17,7 +17,7 @@ Migraciones SQL versionadas generadas con
   `editor|reader`, estados `pending|accepted|expired|revoked`, pending única
   parcial por `(store_id, email)`). Incluye backfill idempotente (`INSERT OR
   IGNORE`) de la membresía `owner` desde `store.owner_id` para las tiendas
-  existentes.
+  existentes. Decisión de diseño en [`docs/adr/0005-roles-por-tienda.md`](../../../docs/adr/0005-roles-por-tienda.md).
 
 ## Reglas
 

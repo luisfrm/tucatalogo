@@ -119,7 +119,7 @@ describe("B7 — requestId generado por el servidor", () => {
 });
 
 describe("B8 — verifications del dueño en el hard delete", () => {
-  it("borra tokens del dueño (por value e identifier) y expirados, sin tocar los de otros", async () => {
+  it("deletes exact member verification rows and expired rows without touching substring lookalikes", async () => {
     const fixture = await createStore();
     const ownerId = await ownerIdOf(fixture.storeId);
     const now = Date.now();
@@ -129,7 +129,7 @@ describe("B8 — verifications del dueño en el hard delete", () => {
     );
 
     await testEnv.DB.batch([
-      // Reset del dueño: Better Auth guarda `reset-password:<token>` → value=userId.
+      // Owner password reset: Better Auth stores `reset-password:<token>` -> value=userId.
       insert.bind(
         crypto.randomUUID(),
         "reset-password:token-del-dueno",
@@ -138,25 +138,40 @@ describe("B8 — verifications del dueño en el hard delete", () => {
         now,
         now,
       ),
-      // Verificación de email: el email va en el identificador.
+      // Exact Better Auth email identifiers (case-insensitive).
       insert.bind(
         crypto.randomUUID(),
-        `verificar:${fixture.email}`,
+        `email:${fixture.email}`,
         "codigo-otro-valor",
         now + 30 * 60 * 1000,
         now,
         now,
       ),
-      // Mismo email en mayúsculas: la limpieza no distingue caja.
       insert.bind(
         crypto.randomUUID(),
-        `VERIFICAR:${fixture.email.toUpperCase()}`,
+        `EMAIL:${fixture.email.toUpperCase()}`,
         "codigo",
         now + 30 * 60 * 1000,
         now,
         now,
       ),
-      // Otro usuario, vigente: debe sobrevivir.
+      insert.bind(
+        crypto.randomUUID(),
+        `verify-email:${fixture.email}`,
+        "codigo-verify",
+        now + 30 * 60 * 1000,
+        now,
+        now,
+      ),
+      insert.bind(
+        crypto.randomUUID(),
+        fixture.email.toUpperCase(),
+        "codigo-plain",
+        now + 30 * 60 * 1000,
+        now,
+        now,
+      ),
+      // Unrelated user, non-expired: must survive.
       insert.bind(
         crypto.randomUUID(),
         "reset-password:token-ajeno",
@@ -165,7 +180,32 @@ describe("B8 — verifications del dueño en el hard delete", () => {
         now,
         now,
       ),
-      // Expirado: se purga aunque no sea del dueño.
+      // Substring lookalikes (not exact matches): must survive (never LIKE '%email%').
+      insert.bind(
+        crypto.randomUUID(),
+        `email:a${fixture.email}`,
+        "otro-user-id-3",
+        now + 30 * 60 * 1000,
+        now,
+        now,
+      ),
+      insert.bind(
+        crypto.randomUUID(),
+        `a${fixture.email}`,
+        "otro-user-id-4",
+        now + 30 * 60 * 1000,
+        now,
+        now,
+      ),
+      insert.bind(
+        crypto.randomUUID(),
+        `verificar:${fixture.email}`,
+        "otro-user-id-5",
+        now + 30 * 60 * 1000,
+        now,
+        now,
+      ),
+      // Expired row: purged regardless of owner.
       insert.bind(
         crypto.randomUUID(),
         "reset-password:token-expirado",
@@ -182,21 +222,29 @@ describe("B8 — verifications del dueño en el hard delete", () => {
     });
     expect(deleted.status).toBe(204);
 
-    const leftovers = await testEnv.DB.prepare(
-      "SELECT COUNT(*) AS total FROM store_verifications WHERE lower(identifier) LIKE ? OR value = ?",
+    const exactLeftovers = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_verifications WHERE value = ? OR lower(identifier) IN (?, ?, ?)",
     )
-      .bind(`%${fixture.email.toLowerCase()}%`, ownerId)
+      .bind(
+        ownerId,
+        fixture.email.toLowerCase(),
+        `email:${fixture.email.toLowerCase()}`,
+        `verify-email:${fixture.email.toLowerCase()}`,
+      )
       .first<{ total: number }>();
-    expect(leftovers?.total).toBe(0);
+    expect(exactLeftovers?.total).toBe(0);
 
     const remaining = await testEnv.DB.prepare(
       "SELECT identifier FROM store_verifications ORDER BY identifier",
     ).all<{ identifier: string }>();
-    expect(remaining.results.map((row) => row.identifier)).toEqual([
-      "reset-password:token-ajeno",
-    ]);
-    expect(JSON.stringify(remaining.results)).not.toContain(fixture.email);
-    expect(JSON.stringify(remaining.results)).not.toContain(ownerId);
+    expect(remaining.results.map((row) => row.identifier)).toEqual(
+      [
+        `a${fixture.email}`,
+        `email:a${fixture.email}`,
+        "reset-password:token-ajeno",
+        `verificar:${fixture.email}`,
+      ].sort(),
+    );
   });
 });
 

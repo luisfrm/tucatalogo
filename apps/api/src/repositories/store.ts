@@ -15,6 +15,7 @@ import {
   products,
   slugReservations,
   storeAccounts,
+  storeInvitations,
   storeLinks,
   storeMembers,
   storeSessions,
@@ -25,6 +26,11 @@ import {
   type ColorMode,
   type Currency,
 } from "@tucatalogo/db/schema";
+
+import {
+  EMAIL_VERIFICATION_PREFIX,
+  VERIFY_EMAIL_VERIFICATION_PREFIX,
+} from "../libs/verifications";
 
 export async function getStoreById(db: Database, storeId: string): Promise<Store | null> {
   const rows = await db.select().from(stores).where(eq(stores.id, storeId)).limit(1);
@@ -112,10 +118,9 @@ export interface DeleteStoreInput {
   storeId: string;
   slug: string;
   ownerId: string;
-  ownerEmail: string;
-  /** Instante del borrado: referencia para purgar verificaciones expiradas. */
+  /** Deletion timestamp used to purge expired verifications. */
   now: Date;
-  /** Cuarentena nueva del slug (PLAN §6.10). */
+  /** New slug quarantine reservation (PLAN §6.10). */
   reservation: { id: string; reservedUntil: Date; createdAt: Date };
   audit: {
     id: string;
@@ -127,19 +132,21 @@ export interface DeleteStoreInput {
   };
 }
 
-/** `%texto%` literal y en minúsculas: escapa los comodines de `LIKE`. */
-function likeContains(value: string): string {
-  const escaped = value.toLowerCase().replace(/[\\%_]/g, (char) => `\\${char}`);
-  return `%${escaped}%`;
-}
-
 /**
- * Borrado definitivo en **un único batch** (transacción de D1), en el orden de
- * PLAN §6.13: hijos → `store` → `store_users` → cuarentena del slug → audit.
+ * Hard-deletes a store in a single atomic D1 batch in PLAN §6.13 order:
+ * children -> `store_invitations` -> mark all store member `store_users` via
+ * live subquery (closing any TOCTOU window after R2 deletion) -> member
+ * sessions/accounts/exact verifications -> `store_members` -> `store` ->
+ * marked `store_users` -> slug quarantine -> audit.
  *
- * El R2 se borra antes, en el service; aquí solo se ejecuta D1.
+ * R2 objects are deleted beforehand in the service; this repository only runs D1.
  */
 export async function deleteStoreRows(db: Database, input: DeleteStoreInput): Promise<void> {
+  // Unique per-transaction sentinel in `store_users.image` (never exposed after deletion)
+  // so member sessions/accounts/verifications and users are derived inside the D1 batch
+  // in O(1) statements without a stale pre-R2 member snapshot.
+  const deleteMarker = `__deleting__:${crypto.randomUUID()}`;
+
   await db.batch([
     db.delete(productImages).where(
       sql`${productImages.productId} in (select ${products.id} from ${products} where ${products.storeId} = ${input.storeId})`,
@@ -148,27 +155,43 @@ export async function deleteStoreRows(db: Database, input: DeleteStoreInput): Pr
     db.delete(categories).where(eq(categories.storeId, input.storeId)),
     db.delete(heroSlides).where(eq(heroSlides.storeId, input.storeId)),
     db.delete(storeLinks).where(eq(storeLinks.storeId, input.storeId)),
-    db.delete(storeMembers).where(eq(storeMembers.storeId, input.storeId)),
-    db.delete(storeSessions).where(eq(storeSessions.userId, input.ownerId)),
-    db.delete(storeAccounts).where(eq(storeAccounts.userId, input.ownerId)),
-    /**
-     * Verificaciones del dueño: Better Auth guarda el reset con
-     * `identifier = reset-password:<token>` y `value = userId`, así que se
-     * borra por `value` (preciso), por identificador que contenga su email
-     * (verificación de correo) y, de paso, las ya expiradas. Todo con
-     * parámetros: sin interpolar SQL.
-     */
+    db.delete(storeInvitations).where(eq(storeInvitations.storeId, input.storeId)),
+    db
+      .update(storeUsers)
+      .set({ image: deleteMarker })
+      .where(
+        or(
+          eq(storeUsers.id, input.ownerId),
+          sql`${storeUsers.id} in (select ${storeMembers.userId} from ${storeMembers} where ${storeMembers.storeId} = ${input.storeId})`,
+        ),
+      ),
+    db
+      .delete(storeSessions)
+      .where(
+        sql`${storeSessions.userId} in (select ${storeUsers.id} from ${storeUsers} where ${storeUsers.image} = ${deleteMarker})`,
+      ),
+    db
+      .delete(storeAccounts)
+      .where(
+        sql`${storeAccounts.userId} in (select ${storeUsers.id} from ${storeUsers} where ${storeUsers.image} = ${deleteMarker})`,
+      ),
     db.delete(storeVerifications).where(
       or(
-        eq(storeVerifications.value, input.ownerId),
-        sql`lower(${storeVerifications.identifier}) like ${likeContains(input.ownerEmail)} escape '\\'`,
+        sql`${storeVerifications.value} in (select ${storeUsers.id} from ${storeUsers} where ${storeUsers.image} = ${deleteMarker})`,
+        sql`lower(${storeVerifications.identifier}) in (
+          select lower(trim(${storeUsers.email})) from ${storeUsers} where ${storeUsers.image} = ${deleteMarker}
+          union
+          select ${EMAIL_VERIFICATION_PREFIX} || lower(trim(${storeUsers.email})) from ${storeUsers} where ${storeUsers.image} = ${deleteMarker}
+          union
+          select ${VERIFY_EMAIL_VERIFICATION_PREFIX} || lower(trim(${storeUsers.email})) from ${storeUsers} where ${storeUsers.image} = ${deleteMarker}
+        )`,
         lte(storeVerifications.expiresAt, input.now),
       ),
     ),
+    db.delete(storeMembers).where(eq(storeMembers.storeId, input.storeId)),
     db.delete(stores).where(eq(stores.id, input.storeId)),
-    db.delete(storeUsers).where(eq(storeUsers.id, input.ownerId)),
-    // La cuarentena sustituye a cualquier reserva previa del mismo slug para
-    // que la constraint única no aborte el borrado completo.
+    db.delete(storeUsers).where(eq(storeUsers.image, deleteMarker)),
+    // Replace any prior reservation for the same slug so the unique constraint does not abort the batch.
     db.delete(slugReservations).where(eq(slugReservations.slug, input.slug)),
     db.insert(slugReservations).values({
       id: input.reservation.id,

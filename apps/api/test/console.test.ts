@@ -5,12 +5,13 @@ import {
   consoleRequest,
   createAdminSession,
   createStore,
+  createStoreMember,
   panelMultipart,
   panelRequest,
   readJson,
   resetAdminRealm,
 } from "./fixtures";
-import { api, cookiePair, getJson, postJson, totp, totpSecretFromUri } from "./helpers";
+import { api, cookiePair, getJson, postJson, totp, totpSecretFromUri, uniqueEmail } from "./helpers";
 import { heroForm, productImageForm } from "./webp";
 
 beforeEach(async () => {
@@ -93,6 +94,45 @@ describe("GET /console/stores", () => {
     expect(JSON.stringify(body)).not.toContain("Sandalia");
 
     expect((await consoleRequest(admin, "GET", "/console/stores/nope")).status).toBe(404);
+  });
+
+  it("keeps listing and detail scoped to the store owner when the store has members and invitations", async () => {
+    const admin = await createAdminSession();
+    const owner = await createStore({ slug: "team-store", email: uniqueEmail("team-owner") });
+    await createStoreMember(owner, "editor");
+    await createStoreMember(owner, "reader");
+    expect(
+      (
+        await panelRequest(owner, "POST", "/panel/members/invite", {
+          email: uniqueEmail("team-pending"),
+          role: "editor",
+        })
+      ).status,
+    ).toBe(201);
+
+    const listRes = await consoleRequest(admin, "GET", `/console/stores?q=${owner.slug}`);
+    expect(listRes.status).toBe(200);
+    const listBody = await readJson<{
+      items: Array<{ id: string; ownerEmail: string }>;
+      total: number;
+    }>(listRes);
+    expect(listBody.total).toBe(1);
+    expect(listBody.items).toHaveLength(1);
+    expect(listBody.items[0]).toMatchObject({
+      id: owner.storeId,
+      ownerEmail: owner.email,
+    });
+
+    const detailRes = await consoleRequest(admin, "GET", `/console/stores/${owner.storeId}`);
+    expect(detailRes.status).toBe(200);
+    const detailBody = await readJson<Record<string, unknown>>(detailRes);
+    expect(detailBody).toMatchObject({
+      id: owner.storeId,
+      ownerEmail: owner.email,
+      owner: { id: owner.userId, email: owner.email },
+    });
+    expect(detailBody).not.toHaveProperty("members");
+    expect(detailBody).not.toHaveProperty("invitations");
   });
 });
 
@@ -207,6 +247,101 @@ describe("DELETE /console/stores/:id", () => {
     expect((await consoleRequest(admin, "GET", `/console/stores/${fixture.storeId}`)).status).toBe(
       404,
     );
+  });
+
+  it("hard-deletes a store with members and invitations cleanly while keeping unrelated substring verifications", async () => {
+    const admin = await createAdminSession();
+    const owner = await createStore();
+    const editor = await createStoreMember(owner, "editor", { email: uniqueEmail("c-ed") });
+    const reader = await createStoreMember(owner, "reader", { email: uniqueEmail("c-rd") });
+    expect(
+      (
+        await panelRequest(owner, "POST", "/panel/members/invite", {
+          email: uniqueEmail("c-pending"),
+          role: "reader",
+        })
+      ).status,
+    ).toBe(201);
+
+    const product = await panelRequest(owner, "POST", "/panel/products", {
+      name: "Sandalia Equipo",
+      slug: "sandalia-equipo",
+      priceMinor: 2500,
+    });
+    const productId = (await readJson<{ id: string }>(product)).id;
+    const image = await panelMultipart(
+      owner,
+      `/panel/products/${productId}/images`,
+      productImageForm(),
+    );
+    const { fullUrl } = await readJson<{ fullUrl: string }>(image);
+    const fullKey = fullUrl.replace("http://127.0.0.1:9797/media/", "");
+
+    const now = Date.now();
+    const unrelatedVerifId = crypto.randomUUID();
+    await testEnv.DB.batch([
+      testEnv.DB.prepare(
+        "INSERT INTO store_verifications (id, identifier, value, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      ).bind(crypto.randomUUID(), `email:${editor.email}`, "ed-v", now + 60_000, now, now),
+      testEnv.DB.prepare(
+        "INSERT INTO store_verifications (id, identifier, value, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      ).bind(unrelatedVerifId, `email:prefix-${editor.email}`, "other", now + 60_000, now, now),
+    ]);
+
+    const deleted = await consoleRequest(admin, "DELETE", `/console/stores/${owner.storeId}`, {
+      confirmSlug: owner.slug,
+    });
+    expect(deleted.status).toBe(204);
+    expect(await testEnv.MEDIA_BUCKET.get(fullKey)).toBeFalsy();
+
+    const [storeCount, memberCount, invitationCount] = await Promise.all([
+      testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store WHERE id = ?")
+        .bind(owner.storeId)
+        .first<{ total: number }>(),
+      testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store_members WHERE store_id = ?")
+        .bind(owner.storeId)
+        .first<{ total: number }>(),
+      testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store_invitations WHERE store_id = ?")
+        .bind(owner.storeId)
+        .first<{ total: number }>(),
+    ]);
+    expect(storeCount?.total).toBe(0);
+    expect(memberCount?.total).toBe(0);
+    expect(invitationCount?.total).toBe(0);
+
+    for (const member of [owner, editor, reader]) {
+      const [uCount, sCount, aCount, vCount] = await Promise.all([
+        testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store_users WHERE id = ?")
+          .bind(member.userId)
+          .first<{ total: number }>(),
+        testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store_sessions WHERE user_id = ?")
+          .bind(member.userId)
+          .first<{ total: number }>(),
+        testEnv.DB.prepare("SELECT COUNT(*) AS total FROM store_accounts WHERE user_id = ?")
+          .bind(member.userId)
+          .first<{ total: number }>(),
+        testEnv.DB.prepare(
+          "SELECT COUNT(*) AS total FROM store_verifications WHERE value = ? OR lower(identifier) IN (?, ?, ?)",
+        )
+          .bind(
+            member.userId,
+            member.email.toLowerCase(),
+            `email:${member.email.toLowerCase()}`,
+            `verify-email:${member.email.toLowerCase()}`,
+          )
+          .first<{ total: number }>(),
+      ]);
+      expect(uCount?.total).toBe(0);
+      expect(sCount?.total).toBe(0);
+      expect(aCount?.total).toBe(0);
+      expect(vCount?.total).toBe(0);
+    }
+
+    expect(
+      await testEnv.DB.prepare("SELECT id FROM store_verifications WHERE id = ?")
+        .bind(unrelatedVerifId)
+        .first(),
+    ).not.toBeNull();
   });
 });
 
