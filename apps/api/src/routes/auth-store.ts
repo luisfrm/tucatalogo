@@ -25,7 +25,7 @@ import {
   storeSessionResponseSchema,
 } from "@tucatalogo/types";
 
-import { getStoreAuth } from "../auth";
+import { getStoreAuth, getStoreLogoutAuth } from "../auth";
 import { applySetCookies } from "../auth/shared";
 import { AppError } from "../errors";
 import { getClientIp } from "../libs/ip";
@@ -87,7 +87,7 @@ export const storeAuthRoutes = new Hono<AppEnv>()
     const result = await loginStore(
       c.env,
       db,
-      getStoreAuth(c.env),
+      getStoreAuth(c.env, store),
       input,
       store,
       c.req.raw,
@@ -105,7 +105,7 @@ export const storeAuthRoutes = new Hono<AppEnv>()
 
     const result = await readStoreSession(
       db,
-      getStoreAuth(c.env),
+      getStoreAuth(c.env, store),
       store,
       c.req.raw,
       getClientIp(c.req.raw.headers),
@@ -122,20 +122,23 @@ export const storeAuthRoutes = new Hono<AppEnv>()
   /** POST /auth/store/logout — invalida la fila de sesión y borra la cookie. */
   .post("/logout", async (c) => {
     const setCookies = await logoutStore(
-      getStoreAuth(c.env),
+      getStoreLogoutAuth(c.env),
       c.req.raw,
       getClientIp(c.req.raw.headers),
     );
     applySetCookies(c, setCookies);
     return c.body(null, 204);
   })
-  /** POST /auth/store/password/forgot — misma respuesta exista o no el email. */
+  /** POST /auth/store/password/forgot — misma respuesta exista o no el email en esa tienda. */
   .post("/password/forgot", async (c) => {
     const input = await parseJsonBody(c, forgotPasswordSchema);
+    const db = dbFor(c);
+    const { store } = await resolveStore(db, c.req.raw.headers);
     await requestStorePasswordReset(
       c.env,
-      dbFor(c),
-      getStoreAuth(c.env),
+      db,
+      getStoreAuth(c.env, store),
+      store,
       input,
       c.req.raw,
       getClientIp(c.req.raw.headers),
@@ -143,13 +146,15 @@ export const storeAuthRoutes = new Hono<AppEnv>()
     );
     return c.json({ ok: true }, 202);
   })
-  /** POST /auth/store/password/reset — enlace de un solo uso (30 min). */
+  /** POST /auth/store/password/reset — enlace de un solo uso (30 min), acotado a la tienda. */
   .post("/password/reset", async (c) => {
     const input = await parseJsonBody(c, resetPasswordSchema);
+    const db = dbFor(c);
+    const { store } = await resolveStore(db, c.req.raw.headers);
     await resetStorePassword(
       c.env,
-      dbFor(c),
-      getStoreAuth(c.env),
+      db,
+      getStoreAuth(c.env, store),
       input,
       c.req.raw,
       getClientIp(c.req.raw.headers),

@@ -41,11 +41,15 @@ export const requireStoreSession: MiddlewareHandler<AppEnv> = async (c, next) =>
   const db = dbFor(c);
   const { store, slug } = await resolveStore(db, c.req.raw.headers);
 
-  const auth = getStoreAuth(c.env);
+  const auth = getStoreAuth(c.env, store);
   const ip = getClientIp(c.req.raw.headers);
 
   const result = await callAuthEndpoint<unknown>(
-    auth.api.getSession({ headers: toAuthHeaders(c.req.raw, ip), asResponse: true }),
+    auth.api.getSession({
+      headers: toAuthHeaders(c.req.raw, ip),
+      query: { disableRefresh: true },
+      asResponse: true,
+    }),
   );
   const user = asSessionUser(result.data);
   if (!user) {

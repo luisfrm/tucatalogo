@@ -433,13 +433,17 @@ describe("store membership and role permissions (#84)", () => {
       });
       await expectStoreMismatch(crossedSession);
 
-      // Login attempt against store B fails with 403 STORE_MISMATCH and leaves no session.
+      // Login attempt against store B fails with 401 INVALID_CREDENTIALS (per-store isolated accounts) and leaves no cookie.
       const crossedLogin = await postJson(
         "/auth/store/login",
         { email: member.email, password: member.password },
         { "x-store-slug": storeB.slug },
       );
-      await expectStoreMismatch(crossedLogin);
+      expect(crossedLogin.status).toBe(401);
+      expect(crossedLogin.headers.getSetCookie()).toHaveLength(0);
+      expect(await readJson(crossedLogin)).toMatchObject({
+        error: { code: "UNAUTHORIZED", reason: "INVALID_CREDENTIALS" },
+      });
 
       // Store member cookie cannot open console routes.
       const toConsole = await api("/console/stores", {
