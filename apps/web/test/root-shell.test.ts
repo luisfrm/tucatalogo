@@ -33,18 +33,22 @@ vi.mock("react-router", async (importOriginal) => {
   };
 });
 
-vi.mock("@tucatalogo/ui", () => ({
-  NavigationProgress: ({ showPending }: { showPending?: boolean }) =>
-    createElement("div", { "data-nav-progress": String(showPending) }),
-  NavigationPendingProvider: ({ children }: { children: React.ReactNode }) =>
-    createElement(Fragment, null, children),
-  useNavigationPending: () => ({
-    isNavigating: false,
-    isRouteChange: false,
-    targetPathname: null,
-    showPending: false,
-  }),
-}));
+vi.mock("@tucatalogo/ui", async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    NavigationProgress: ({ showPending }: { showPending?: boolean }) =>
+      createElement("div", { "data-nav-progress": String(showPending) }),
+    NavigationPendingProvider: ({ children }: { children: React.ReactNode }) =>
+      createElement(Fragment, null, children),
+    useNavigationPending: () => ({
+      isNavigating: false,
+      isRouteChange: false,
+      targetPathname: null,
+      showPending: false,
+    }),
+  };
+});
 
 vi.mock("@tucatalogo/api-client", async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
@@ -170,6 +174,40 @@ describe("shell del storefront en root (#17)", () => {
     // La home queda como hijo directo del body, sin wrapper de skeleton/atenuación.
     expect(html).toMatch(/<\/div><main data-home="true"/);
     expect(html).not.toContain("Cargando pantalla");
+  });
+});
+
+describe("FAB del carrito montado en root (#94)", () => {
+  it("pinta el FAB del carrito en /, /catalogo y /producto/:slug", () => {
+    for (const pathname of ["/", "/catalogo", "/producto/producto-1"]) {
+      mocks.pathname = pathname;
+      const html = renderToStaticMarkup(createElement(App));
+
+      expect(html, pathname).toContain('aria-label="Ver carrito"');
+      expect(html, pathname).toContain('aria-haspopup="dialog"');
+      expect(html, pathname).toContain("z-40");
+      expect(html, pathname).toContain("tabler-icon-shopping-bag");
+      expect(html, pathname).not.toContain("artículo");
+      expect(html, pathname).not.toContain("bg-[var(--color-danger)]");
+    }
+  });
+
+  it("no pinta el FAB en /panel-admin ni cuando no hay tienda (branch storefront sin store)", () => {
+    mocks.pathname = "/panel-admin/productos";
+    mocks.data = rootData({ surface: "panel-admin", store: null });
+    let html = renderToStaticMarkup(createElement(App));
+    expect(html).not.toContain('aria-label="Ver carrito"');
+    expect(html).not.toContain("tabler-icon-shopping-bag");
+
+    mocks.pathname = "/panel-admin/productos";
+    mocks.data = rootData({ surface: "panel-admin", store: { ...store } });
+    html = renderToStaticMarkup(createElement(App));
+    expect(html).not.toContain('aria-label="Ver carrito"');
+
+    mocks.pathname = "/catalogo";
+    mocks.data = rootData({ surface: "storefront", store: null });
+    html = renderToStaticMarkup(createElement(App));
+    expect(html).not.toContain('aria-label="Ver carrito"');
   });
 });
 
