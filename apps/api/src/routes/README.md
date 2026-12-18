@@ -190,12 +190,11 @@ Reglas:
   guardan `null`). Al subir se borran los objetos previos en R2 y `DELETE
   /panel/store/logo` elimina logo y favicons de R2 y limpia las tres columnas.
 - `DELETE` reautentica con Better Auth (`verifyPassword`, sin crear sesión),
-  exige permiso `store_delete:write` (solo `owner`) y el slug exacto (`400
-  CONFIRM_SLUG_MISMATCH`), borra **R2 primero** y después D1 en un batch: hijos
-  (incluidos `store_link`, `store_invitations` y `store_members` de la tienda) →
-  sesiones, cuentas y verificaciones exactas de todos los miembros → `store` →
-  `store_users` de todos los miembros → cuarentena de slug 90 días → `audit_log`.
-  Si R2 falla → `502` y D1 queda intacto (ver `docs/adr/0005-roles-por-tienda.md`).
+  exige permiso `store_delete:write` (solo `owner`), valida el slug exacto
+  (`400 CONFIRM_SLUG_MISMATCH`) y el `owner` en D1, borra **R2 primero** y
+  después ejecuta el batch atómico en D1 según `PLAN.md` §6.13 (incluidos todos
+  los miembros e invitaciones derivados por subconsulta viva). Si R2 falla →
+  `502` y D1 queda intacto (ver `docs/adr/0005-roles-por-tienda.md`).
 
 ### Enlaces de la tienda (home linktree)
 
@@ -350,10 +349,10 @@ metadatos: no hay endpoints de productos ni imágenes editables.
   `primaryColor`).
 - Suspender exige motivo; es idempotente (actualiza motivo y audita). Reactivar
   siempre está permitido.
-- Eliminar exige el slug exacto, reutiliza el hard delete (R2 → D1 en batch con
-  `store_invitations`, `store_members` y cuentas/sesiones/verificaciones exactas
-  de todos los miembros → cuarentena → audit) y responde `502` si R2 falla, sin
-  tocar D1 (ver `docs/adr/0005-roles-por-tienda.md`).
+- Eliminar exige el slug exacto, reutiliza el hard delete (valida el `owner` en
+  D1, borra R2 primero y luego ejecuta el batch atómico de `PLAN.md` §6.13 para
+  la tienda, sus invitaciones y todos sus miembros) y responde `502` si R2
+  falla, sin tocar D1 (ver `docs/adr/0005-roles-por-tienda.md`).
 - `audit` es solo lectura y devuelve `metadata` como objeto JSON (o `null`).
 
 ---

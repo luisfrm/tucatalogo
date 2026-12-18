@@ -236,10 +236,11 @@ Para reactivar a mano, limpia los tres campos y deja `status = 'active'`.
 ## 5. Eliminar una tienda
 
 **No hay borrado manual soportado.** El borrado es un hard delete con orden
-obligatorio: R2 primero (`stores/<storeId>/`), después D1 en un batch (hijos →
-`store_invitations` → `store_members` → sesiones/cuentas/verificaciones exactas de todos los miembros → `store` → `store_users` de todos los miembros), cuarentena del slug 90 días y `audit_log`
-(`store.delete`). Si R2 falla, se aborta con 502 y D1 queda intacto. R2 no se
-puede restaurar con Time Travel. Ver [`docs/adr/0005-roles-por-tienda.md`](./adr/0005-roles-por-tienda.md).
+obligatorio: valida el `owner` en D1, borra R2 primero (`stores/<storeId>/`) y
+después ejecuta el batch atómico en D1 según `PLAN.md` §6.13 (incluidos todos
+los miembros e invitaciones derivados por subconsulta viva, cuarentena del slug
+90 días y `audit_log` `store.delete`). Si R2 falla, se aborta con 502 y D1 queda
+intacto. R2 no se puede restaurar con Time Travel. Ver [`docs/adr/0005-roles-por-tienda.md`](./adr/0005-roles-por-tienda.md).
 
 Procedimiento:
 

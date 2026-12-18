@@ -71,13 +71,15 @@ reactivación, expulsión y borrado definitivo).
      siempre. Con la tienda suspendida, `editor` y `reader` siguen entrando al
      panel con el banner informativo, sin acciones de estado (`403 ROLE_FORBIDDEN`
      si invocan `/panel/store/suspend` o `/reactivate`).
-   - **Borrado definitivo (`hardDeleteStore` / `deleteStoreRows`):** valida
-     owner/miembros, borra R2 primero (fallo → `502` sin tocar D1) y después en
-     un batch atómico elimina hijos del catálogo, `store_invitations`,
-     `store_members`, y por **cada** miembro (`owner`, `editor`, `reader`) sus
-     `store_sessions`, `store_accounts`, `store_verifications` (por `value = userId`
-     o coincidencia exacta de `identifier`, nunca `LIKE '%email%'`) y
-     `store_users`, más `store`, cuarentena del slug 90 días y `audit_log`.
+   - **Borrado definitivo (`hardDeleteStore` / `deleteStoreRows`):** valida el
+     `owner` en D1, borra R2 primero (fallo → `502` sin tocar D1) y después
+     ejecuta en un batch atómico el orden de [`PLAN.md`](../../PLAN.md) §6.13,
+     derivando todos los miembros (`owner`, `editor`, `reader`) por subconsulta
+     viva sobre `store_members` dentro del propio batch (hijos del catálogo →
+     `store_invitations` → sesiones, cuentas y verificaciones exactas por
+     `value = userId` o coincidencia exacta de `identifier`, nunca
+     `LIKE '%email%'` → `store_members` → `store` → `store_users` de todos los
+     miembros → cuarentena del slug 90 días → `audit_log`).
    - **Console:** conserva la vista de listado/detalle con join al `owner` vía
      `store.owner_id`, mantiene suspensión/reactivación y reutiliza el hard
      delete completo. No añade gestión de miembros.
