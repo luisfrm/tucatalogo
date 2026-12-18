@@ -91,3 +91,8 @@ export function hashIp(secret: string, ip: string): Promise<string> {
 export function hashEmail(secret: string, email: string): Promise<string> {
   return hmacHex(secret, `email:${email.trim().toLowerCase()}`);
 }
+
+/** HMAC-SHA256 hash for a single-use store invitation token (never stored in plaintext). */
+export function hashInvitationToken(secret: string, token: string): Promise<string> {
+  return hmacHex(secret, `invitation:${token}`);
+}

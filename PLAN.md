@@ -671,6 +671,8 @@ repositories/ → Drizzle/D1 + R2. Devuelve modelos de dominio.
 | GET | `/auth/store/session` | Sesión + tienda (para el loader) |
 | POST | `/auth/store/password/forgot` | Envía enlace |
 | POST | `/auth/store/password/reset` | Consume token y cambia contraseña |
+| GET | `/auth/store/invitations/preview?token=` | Previsualiza invitación (48 h, un solo uso, sin sesión) |
+| POST | `/auth/store/invitations/accept` | Acepta invitación fijando nombre + contraseña; crea usuario + membresía sin sesión |
 
 **Auth console**
 
@@ -712,6 +714,12 @@ repositories/ → Drizzle/D1 + R2. Devuelve modelos de dominio.
 | PATCH | `/panel/hero/reorder` | Orden completo |
 | POST | `/panel/hero/:id/images` | Multipart `desktop` + `mobile` (reemplazo del par) |
 | POST | `/panel/hero/:id/images` | Reemplaza las dos imágenes del slide |
+| GET | `/panel/members` | Lista miembros y pendientes (solo `owner`) |
+| POST | `/panel/members/invite` | Invita `editor`/`reader` por email (48 h, solo `owner`) |
+| POST | `/panel/members/invitations/:id/resend` | Rota token de invitación pendiente y reenvía (solo `owner`) |
+| DELETE | `/panel/members/invitations/:id` | Revoca invitación pendiente (solo `owner`) |
+| PATCH | `/panel/members/:id` | Cambia rol `editor`↔`reader` (solo `owner`) |
+| DELETE | `/panel/members/:id` | Expulsa miembro y borra su cuenta atómicamente (solo `owner`) |
 
 **Público (solo servidor, consumido por `web`)**
 

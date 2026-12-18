@@ -9,9 +9,14 @@
  * (el comportamiento es idéntico al de las llamadas sueltas).
  */
 import { Hono } from "hono";
+import { z } from "zod";
 
 import {
   forgotPasswordSchema,
+  invitationTokenSchema,
+  memberInviteAcceptResponseSchema,
+  memberInviteAcceptSchema,
+  memberInvitePreviewSchema,
   resetPasswordSchema,
   signupOtpSchema,
   signupSchema,
@@ -33,7 +38,9 @@ import {
   requestStorePasswordReset,
   resetStorePassword,
   resolveStore,
+  resolveStoreSlug,
 } from "../services/auth-store";
+import { acceptStoreInvitation, previewStoreInvitation } from "../services/members";
 import {
   checkSlugAvailability,
   completeSignup,
@@ -148,4 +155,36 @@ export const storeAuthRoutes = new Hono<AppEnv>()
       getClientIp(c.req.raw.headers),
     );
     return c.body(null, 204);
+  })
+  /** GET /auth/store/invitations/preview?token= — public invitation details before acceptance. */
+  .get("/invitations/preview", async (c) => {
+    const { token } = parseQuery(c, z.object({ token: invitationTokenSchema }));
+    const db = dbFor(c);
+    const expectedStoreId = resolveStoreSlug(c.req.raw.headers)
+      ? (await resolveStore(db, c.req.raw.headers)).store.id
+      : undefined;
+    const preview = await previewStoreInvitation(
+      c.env,
+      db,
+      token,
+      expectedStoreId,
+      c.get("requestId"),
+    );
+    return c.json(memberInvitePreviewSchema.parse(preview));
+  })
+  /** POST /auth/store/invitations/accept — public single-use acceptance without creating a session. */
+  .post("/invitations/accept", async (c) => {
+    const input = await parseJsonBody(c, memberInviteAcceptSchema);
+    const db = dbFor(c);
+    const expectedStoreId = resolveStoreSlug(c.req.raw.headers)
+      ? (await resolveStore(db, c.req.raw.headers)).store.id
+      : undefined;
+    const result = await acceptStoreInvitation(
+      c.env,
+      db,
+      input,
+      expectedStoreId,
+      c.get("requestId"),
+    );
+    return c.json(memberInviteAcceptResponseSchema.parse(result), 201);
   });

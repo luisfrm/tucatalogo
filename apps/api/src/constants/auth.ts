@@ -52,6 +52,13 @@ export const SIGNUP_OTP = {
 /** Enlaces de recuperación (PLAN §7.6): 30 minutos, un solo uso. */
 export const PASSWORD_RESET_TTL_SECONDS = 30 * 60;
 
+/** Store member email invitation policy (E03, issue #85): 48h, single-use. */
+export const MEMBER_INVITATION = {
+  ttlMs: 48 * 60 * 60 * 1000,
+  ttlHours: 48,
+  path: "/panel-admin/invitacion",
+} as const;
+
 /** ASCII issuer name for universal authenticator compatibility (including Microsoft Authenticator). */
 export const CONSOLE_TOTP_ISSUER = "TuCatalogo";
 
@@ -174,4 +181,17 @@ export const AUTH_MESSAGES = {
   twoFactorNotEnabled: "La autenticación en dos pasos no está activa.",
   twoFactorSetupRequired: "Primero inicia la configuración del autenticador.",
   invalidPassword: "La contraseña no es correcta.",
+} as const;
+
+/** Spanish user-facing messages for store member and invitation errors (E03). */
+export const MEMBER_MESSAGES = {
+  invitationInvalid: "La invitación no es válida. Pide una nueva al dueño de la tienda.",
+  invitationExpired: "La invitación caducó. Pide al dueño de la tienda que la reenvíe.",
+  invitationAlreadyUsed: "Esta invitación ya fue usada. Inicia sesión con tu cuenta.",
+  invitationRevoked: "Esta invitación fue cancelada por el dueño de la tienda.",
+  invitationNotFound: "No encontramos esa invitación.",
+  emailBelongsToOtherStore: "Ese correo ya pertenece a otra tienda. Usa otro correo.",
+  alreadyStoreMember: "Esa persona ya forma parte del equipo de esta tienda.",
+  memberNotFound: "No encontramos a ese miembro en la tienda.",
+  ownerRoleImmutable: "No puedes modificar ni expulsar al dueño de la tienda.",
 } as const;

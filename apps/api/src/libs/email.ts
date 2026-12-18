@@ -17,7 +17,7 @@ import { AppError } from "../errors";
 import { AUTH_MESSAGES } from "../constants/auth";
 
 /** Tipo de correo, para que el outbox de desarrollo se pueda filtrar. */
-export type EmailKind = "otp" | "reset";
+export type EmailKind = "otp" | "reset" | "invite";
 
 export interface EmailMessage {
   to: string;
@@ -29,6 +29,8 @@ export interface EmailMessage {
   code?: string;
   /** Solo en `kind: "reset"`: enlace absoluto de un solo uso. */
   resetUrl?: string;
+  /** Only in `kind: "invite"`: absolute single-use invitation link. */
+  inviteUrl?: string;
 }
 
 export interface EmailDriver {
@@ -53,6 +55,7 @@ export interface DevOutboxEntry {
   createdAt: string;
   code?: string;
   resetUrl?: string;
+  inviteUrl?: string;
 }
 
 /** Tope del ring buffer: se descarta el destinatario más antiguo. */
@@ -216,6 +219,39 @@ export function buildPasswordResetEmail({
   };
 }
 
+export interface InviteEmailInput {
+  to: string;
+  url: string;
+  storeName: string;
+  role: "editor" | "reader";
+  hours: number;
+}
+
+/** Builds a Spanish invitation email with a single-use link valid for `hours` hours. */
+export function buildInviteEmail({
+  to,
+  url,
+  storeName,
+  role,
+  hours,
+}: InviteEmailInput): EmailMessage {
+  const roleLabel = role === "editor" ? "Editor" : "Lector";
+  const title = `Invitación a ${storeName}`;
+  const paragraphs = [
+    `Te invitaron a colaborar en ${storeName} con el rol de ${roleLabel}.`,
+    `El enlace caduca en ${hours} horas y solo se puede usar una vez.`,
+    "Si no esperabas esta invitación, puedes ignorar este correo.",
+  ];
+  return {
+    to,
+    kind: "invite",
+    subject: `Te invitaron a ${storeName} · TuCatálogo`,
+    text: `${title}\n\n${paragraphs.join("\n")}\n\n${url}\n`,
+    html: renderHtml(title, paragraphs, { label: "Aceptar invitación", url }),
+    inviteUrl: url,
+  };
+}
+
 class ConsoleEmailDriver implements EmailDriver {
   readonly name = "console" as const;
 
@@ -247,6 +283,7 @@ class MemoryEmailDriver implements EmailDriver {
       createdAt: new Date().toISOString(),
       ...(message.code ? { code: message.code } : {}),
       ...(message.resetUrl ? { resetUrl: message.resetUrl } : {}),
+      ...(message.inviteUrl ? { inviteUrl: message.inviteUrl } : {}),
     });
   }
 }

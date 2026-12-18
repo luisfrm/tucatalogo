@@ -292,6 +292,38 @@ con `category_id = NULL` (`PanelCategory.productCount` cuenta productos vivos).
 - Tope de 10 slides (`400 HERO_LIMIT_REACHED`). Borrar elimina la fila **y** los
   dos objetos de R2.
 
+### Miembros e invitaciones
+
+`GET` exige `members:read` (solo `owner`); mutaciones exigen `members:write`
+(solo `owner`). `editor` y `reader` reciben `403 ROLE_FORBIDDEN`.
+
+| Método | Ruta | Entrada | Respuesta |
+| --- | --- | --- | --- |
+| GET | `/panel/members` | — | `{ members: PanelMember[], invitations: PanelInvitation[] }` (`members` ordenado con `owner` primero; `invitations` solo `pending` vigentes con `expires_at > now`, sin `tokenHash`) |
+| POST | `/panel/members/invite` | `{ email, role: "editor" \| "reader" }` | `201 PanelInvitation` (envía enlace de 48 h y un solo uso) |
+| POST | `/panel/members/invitations/:id/resend` | — | `201 PanelInvitation` (revoca la anterior y emite nuevo token con 48 h) |
+| DELETE | `/panel/members/invitations/:id` | — | `204` si `pending` vigente (marca `revoked`); `410 GONE` (`INVITATION_EXPIRED`) si vencida |
+| PATCH | `/panel/members/:id` | `{ role: "editor" \| "reader" }` | `PanelMember` |
+| DELETE | `/panel/members/:id` | — | `200 { ok: true, removedMemberId }` |
+
+- **Sin tope de miembros**: no hay límite de seats.
+- Email normalizado a minúsculas/trim; si pertenece a otra tienda → `409
+  EMAIL_BELONGS_TO_OTHER_STORE`; si ya es miembro de esta tienda → `409
+  ALREADY_STORE_MEMBER`.
+- Reenviar o volver a invitar un email con invitación `pending` revoca la
+  anterior y crea una nueva con token nuevo (guardado con hash HMAC-SHA256) y
+  48 h nuevas.
+- `DELETE /panel/members/invitations/:id`: `pending` vigente → `204` (marca
+  `revoked`); `pending` vencida → `410 GONE` `INVITATION_EXPIRED` (la marca
+  `expired`); `accepted` → `409 INVITATION_ALREADY_USED`; `revoked` → `409
+  INVITATION_REVOKED`; inexistente/ajena → `404 INVITATION_NOT_FOUND`; `:id`
+  malformado → `400 VALIDATION_ERROR`.
+- El `owner` es inmutable (`403 OWNER_ROLE_IMMUTABLE` al intentar cambiar su rol
+  o expulsarlo) y no se puede invitar con rol `owner`.
+- Expulsar borra en un único batch atómico `store_members`, `store_sessions`,
+  `store_accounts`, `store_verifications` y `store_users` (cero cuentas
+  huérfanas; las cookies del expulsado dejan de valer en el siguiente request).
+
 ---
 
 ## Console (`/console/*`)
