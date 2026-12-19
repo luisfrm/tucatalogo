@@ -1,6 +1,7 @@
 import { testEnv } from "./env";
 import { describe, expect, it, vi } from "vitest";
 
+import { app } from "../src/app";
 import { emailOutbox, findLastEmailTo } from "../src/libs/email";
 import {
   cookiePair,
@@ -741,6 +742,527 @@ describe("POST /auth/store/signup", () => {
       (await getJson("/auth/store/session", { cookie: cookieA, "x-store-slug": slugA })).status,
     ).toBe(200);
     expect((await login(sharedEmail, passA, slugA)).status).toBe(200);
+  });
+
+  it("consumes the OTP atomically on concurrent double signup with two free slugs", async () => {
+    const email = uniqueEmail("concurrent-otp");
+    const slugA = uniqueSlug("otp-race-a");
+    const slugB = uniqueSlug("otp-race-b");
+
+    expect((await requestOtp(email, slugA)).status).toBe(202);
+    const code = extractOtp(findLastEmailTo(email)!.text);
+
+    // Hold both requests at a 2-party barrier right before D1 batch() so both
+    // reliably pass findActiveSignupIntent() before either consumes the OTP.
+    const originalDb = testEnv.DB;
+    let batchArrived = 0;
+    let releaseBarrier!: () => void;
+    const barrierReady = new Promise<void>((resolve) => {
+      releaseBarrier = resolve;
+    });
+
+    const barrierDb = {
+      prepare: (query: string) => originalDb.prepare(query),
+      exec: (query: string) => originalDb.exec(query),
+      dump: () => originalDb.dump(),
+      withSession: (constraint?: string) => originalDb.withSession(constraint),
+      batch: async <T = unknown>(statements: D1PreparedStatement[]) => {
+        batchArrived += 1;
+        if (batchArrived === 2) {
+          releaseBarrier();
+        } else {
+          await Promise.race([
+            barrierReady,
+            new Promise<void>((_, reject) =>
+              setTimeout(
+                () => reject(new Error("Barrier timeout: expected 2 concurrent batch calls")),
+                5000,
+              ),
+            ),
+          ]);
+        }
+        return originalDb.batch<T>(statements);
+      },
+    } as unknown as D1Database;
+    const barrierEnv = { ...testEnv, DB: barrierDb };
+
+    const makeSignupRequest = (name: string, storeName: string, slug: string) =>
+      new Request("http://api.internal/auth/store/signup", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-client-ip": nextTestIp(),
+        },
+        body: JSON.stringify({
+          name,
+          email,
+          password: PASSWORD,
+          storeName,
+          slug,
+          currency: "USD",
+          themeId: "rose",
+          code,
+        }),
+      });
+
+    const [resA, resB] = await Promise.all([
+      app.fetch(makeSignupRequest("Race Owner A", "Race Store A", slugA), barrierEnv),
+      app.fetch(makeSignupRequest("Race Owner B", "Race Store B", slugB), barrierEnv),
+    ]);
+    expect(batchArrived).toBe(2);
+
+    const sorted = [resA, resB].sort((left, right) => left.status - right.status);
+    expect(sorted[0]!.status).toBe(201);
+    const created = (await sorted[0]!.json()) as {
+      user: { id: string };
+      store: { id: string; slug: string };
+    };
+    expect([slugA, slugB]).toContain(created.store.slug);
+
+    expect(sorted[1]!.status).toBe(400);
+    expect((await sorted[1]!.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "VALIDATION_ERROR", reason: "OTP_INVALID" },
+    });
+
+    const storeCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store WHERE slug IN (?, ?)",
+    )
+      .bind(slugA, slugB)
+      .first<{ total: number }>();
+    expect(storeCount?.total).toBe(1);
+
+    const userCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_users WHERE email = ?",
+    )
+      .bind(email)
+      .first<{ total: number }>();
+    expect(userCount?.total).toBe(1);
+
+    const accountCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_accounts WHERE user_id IN (SELECT id FROM store_users WHERE email = ?)",
+    )
+      .bind(email)
+      .first<{ total: number }>();
+    expect(accountCount?.total).toBe(1);
+
+    const memberCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_members WHERE user_id IN (SELECT id FROM store_users WHERE email = ?)",
+    )
+      .bind(email)
+      .first<{ total: number }>();
+    expect(memberCount?.total).toBe(1);
+
+    const intent = await testEnv.DB.prepare(
+      "SELECT consumed_at FROM signup_intent WHERE email = ?",
+    )
+      .bind(email)
+      .first<{ consumed_at: number | null }>();
+    expect(intent?.consumed_at).toBeGreaterThan(0);
+  });
+
+  it("rejects sequential replay of an already consumed OTP with 400 OTP_INVALID", async () => {
+    const first = await signup();
+    expect(first.response.status).toBe(201);
+
+    const replaySlug = uniqueSlug("replay");
+    const replay = await postJson(
+      "/auth/store/signup",
+      {
+        name: "Replay Owner",
+        email: first.email,
+        password: PASSWORD,
+        storeName: "Replay Store",
+        slug: replaySlug,
+        currency: "USD",
+        themeId: "rose",
+        code: first.code,
+      },
+      { "x-client-ip": nextTestIp() },
+    );
+
+    expect(replay.status).toBe(400);
+    expect((await replay.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "VALIDATION_ERROR", reason: "OTP_INVALID" },
+    });
+
+    const userCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_users WHERE email = ?",
+    )
+      .bind(first.email)
+      .first<{ total: number }>();
+    expect(userCount?.total).toBe(1);
+
+    const storeCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store WHERE owner_id IN (SELECT id FROM store_users WHERE email = ?)",
+    )
+      .bind(first.email)
+      .first<{ total: number }>();
+    expect(storeCount?.total).toBe(1);
+
+    const accountCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_accounts WHERE user_id IN (SELECT id FROM store_users WHERE email = ?)",
+    )
+      .bind(first.email)
+      .first<{ total: number }>();
+    expect(accountCount?.total).toBe(1);
+
+    const memberCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_members WHERE user_id IN (SELECT id FROM store_users WHERE email = ?)",
+    )
+      .bind(first.email)
+      .first<{ total: number }>();
+    expect(memberCount?.total).toBe(1);
+
+    const replayStoreCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store WHERE slug = ?",
+    )
+      .bind(replaySlug)
+      .first<{ total: number }>();
+    expect(replayStoreCount?.total).toBe(0);
+  });
+
+  it("aborts createStoreWithOwner batch without inserting rows when intent is already consumed", async () => {
+    const email = uniqueEmail("atomic-direct");
+    const slug1 = uniqueSlug("atomic-1");
+    const slug2 = uniqueSlug("atomic-2");
+
+    expect((await requestOtp(email, slug1)).status).toBe(202);
+    const intentRow = await testEnv.DB.prepare(
+      "SELECT id FROM signup_intent WHERE email = ?",
+    )
+      .bind(email)
+      .first<{ id: string }>();
+    expect(intentRow?.id).toBeTruthy();
+
+    const consumedAtMs = Date.now();
+    await testEnv.DB.prepare("UPDATE signup_intent SET consumed_at = ? WHERE id = ?")
+      .bind(consumedAtMs, intentRow!.id)
+      .run();
+
+    const { createDb } = await import("@tucatalogo/db");
+    const { createStoreWithOwner } = await import("../src/repositories/auth-store");
+
+    const userId = crypto.randomUUID();
+    const storeId = crypto.randomUUID();
+
+    await expect(
+      createStoreWithOwner(createDb(testEnv.DB), {
+        now: new Date(consumedAtMs),
+        intentId: intentRow!.id,
+        user: { id: userId, email, name: "Race", emailVerified: true },
+        account: { id: crypto.randomUUID(), passwordHash: "hash" },
+        store: {
+          id: storeId,
+          slug: slug2,
+          name: "Race Store",
+          status: "active",
+          themeId: "rose",
+          primaryColor: "#321F1A",
+          colorModeDefault: "light",
+          currency: "USD",
+          plan: "free",
+          whatsappNumber: null,
+          whatsappMessageTemplate: "¡Hola {tienda}!",
+        },
+        ownerMember: { id: crypto.randomUUID() },
+      }),
+    ).rejects.toThrow();
+
+    const userCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_users WHERE id = ?",
+    )
+      .bind(userId)
+      .first<{ total: number }>();
+    expect(userCount?.total).toBe(0);
+
+    const accountCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_accounts WHERE user_id = ?",
+    )
+      .bind(userId)
+      .first<{ total: number }>();
+    expect(accountCount?.total).toBe(0);
+
+    const storeCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store WHERE slug = ?",
+    )
+      .bind(slug2)
+      .first<{ total: number }>();
+    expect(storeCount?.total).toBe(0);
+
+    const memberCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_members WHERE user_id = ?",
+    )
+      .bind(userId)
+      .first<{ total: number }>();
+    expect(memberCount?.total).toBe(0);
+
+    const persistedIntent = await testEnv.DB.prepare(
+      "SELECT consumed_at FROM signup_intent WHERE id = ?",
+    )
+      .bind(intentRow!.id)
+      .first<{ consumed_at: number | null }>();
+    expect(persistedIntent?.consumed_at).toBe(consumedAtMs);
+  });
+
+  it("rolls back signup_intent claim on slug conflict inside batch and allows retrying with a free slug", async () => {
+    const email = uniqueEmail("slug-rollback");
+    const conflictingSlug = uniqueSlug("slug-rollback-taken");
+    const retrySlug = uniqueSlug("slug-rollback-retry");
+
+    expect((await requestOtp(email, conflictingSlug)).status).toBe(202);
+    const code = extractOtp(findLastEmailTo(email)!.text);
+
+    // Inject a competing store with the same slug right before D1 batch() so
+    // assertSlugFree passes and the UNIQUE(store.slug) violation fires inside
+    // the transaction after Statement 1 has already claimed the OTP intent.
+    const originalDb = testEnv.DB;
+    const competingStoreId = crypto.randomUUID();
+    const competingOwnerId = crypto.randomUUID();
+    let injected = false;
+
+    const conflictDb = {
+      prepare: (query: string) => originalDb.prepare(query),
+      exec: (query: string) => originalDb.exec(query),
+      dump: () => originalDb.dump(),
+      withSession: (constraint?: string) => originalDb.withSession(constraint),
+      batch: async <T = unknown>(statements: D1PreparedStatement[]) => {
+        if (!injected) {
+          injected = true;
+          const now = Date.now();
+          await originalDb.batch([
+            originalDb
+              .prepare(
+                "INSERT INTO store_users (id, store_id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, ?, 1, 'Competing Owner', ?, ?)",
+              )
+              .bind(competingOwnerId, competingStoreId, uniqueEmail("competing"), now, now),
+            originalDb
+              .prepare(
+                "INSERT INTO store (id, owner_id, slug, name, status, theme_id, primary_color, color_mode_default, currency, plan, created_at, updated_at) VALUES (?, ?, ?, 'Competing Store', 'active', 'rose', '#321F1A', 'light', 'USD', 'free', ?, ?)",
+              )
+              .bind(competingStoreId, competingOwnerId, conflictingSlug, now, now),
+          ]);
+        }
+        return originalDb.batch<T>(statements);
+      },
+    } as unknown as D1Database;
+
+    const conflictResponse = await app.fetch(
+      new Request("http://api.internal/auth/store/signup", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-client-ip": nextTestIp(),
+        },
+        body: JSON.stringify({
+          name: "Rollback Owner",
+          email,
+          password: PASSWORD,
+          storeName: "Rollback Store",
+          slug: conflictingSlug,
+          currency: "USD",
+          themeId: "rose",
+          code,
+        }),
+      }),
+      { ...testEnv, DB: conflictDb },
+    );
+
+    expect(injected).toBe(true);
+    expect(conflictResponse.status).toBe(409);
+    expect((await conflictResponse.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "CONFLICT", reason: "SLUG_TAKEN" },
+    });
+
+    const intentAfterRollback = await testEnv.DB.prepare(
+      "SELECT consumed_at FROM signup_intent WHERE email = ?",
+    )
+      .bind(email)
+      .first<{ consumed_at: number | null }>();
+    expect(intentAfterRollback?.consumed_at).toBeNull();
+
+    const userCountBeforeRetry = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_users WHERE email = ?",
+    )
+      .bind(email)
+      .first<{ total: number }>();
+    expect(userCountBeforeRetry?.total).toBe(0);
+
+    const accountCountBeforeRetry = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_accounts WHERE user_id IN (SELECT id FROM store_users WHERE email = ?)",
+    )
+      .bind(email)
+      .first<{ total: number }>();
+    expect(accountCountBeforeRetry?.total).toBe(0);
+
+    const memberCountBeforeRetry = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_members WHERE user_id IN (SELECT id FROM store_users WHERE email = ?)",
+    )
+      .bind(email)
+      .first<{ total: number }>();
+    expect(memberCountBeforeRetry?.total).toBe(0);
+
+    const competingStoreRow = await testEnv.DB.prepare("SELECT id FROM store WHERE slug = ?")
+      .bind(conflictingSlug)
+      .first<{ id: string }>();
+    expect(competingStoreRow?.id).toBe(competingStoreId);
+
+    const retry = await postJson(
+      "/auth/store/signup",
+      {
+        name: "Rollback Owner",
+        email,
+        password: PASSWORD,
+        storeName: "Rollback Store",
+        slug: retrySlug,
+        currency: "USD",
+        themeId: "rose",
+        code,
+      },
+      { "x-client-ip": nextTestIp() },
+    );
+    expect(retry.status).toBe(201);
+
+    const userCountAfterRetry = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_users WHERE email = ?",
+    )
+      .bind(email)
+      .first<{ total: number }>();
+    expect(userCountAfterRetry?.total).toBe(1);
+
+    const accountCountAfterRetry = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_accounts WHERE user_id IN (SELECT id FROM store_users WHERE email = ?)",
+    )
+      .bind(email)
+      .first<{ total: number }>();
+    expect(accountCountAfterRetry?.total).toBe(1);
+
+    const memberCountAfterRetry = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_members WHERE user_id IN (SELECT id FROM store_users WHERE email = ?)",
+    )
+      .bind(email)
+      .first<{ total: number }>();
+    expect(memberCountAfterRetry?.total).toBe(1);
+
+    const retryStoreCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store WHERE slug = ?",
+    )
+      .bind(retrySlug)
+      .first<{ total: number }>();
+    expect(retryStoreCount?.total).toBe(1);
+
+    const intentAfterRetry = await testEnv.DB.prepare(
+      "SELECT consumed_at FROM signup_intent WHERE email = ?",
+    )
+      .bind(email)
+      .first<{ consumed_at: number | null }>();
+    expect(intentAfterRetry?.consumed_at).toBeGreaterThan(0);
+  });
+
+  it("returns 500 INTERNAL and logs structured error without PII on unclassified batch failure even if slug is taken", async () => {
+    const email = uniqueEmail("unclassified-batch");
+    const slug = uniqueSlug("unclassified-slug");
+
+    expect((await requestOtp(email, slug)).status).toBe(202);
+    const code = extractOtp(findLastEmailTo(email)!.text);
+    const intentRow = await testEnv.DB.prepare("SELECT id FROM signup_intent WHERE email = ?")
+      .bind(email)
+      .first<{ id: string }>();
+    expect(intentRow?.id).toBeTruthy();
+
+    // Populate the slug before throwing an unrelated I/O error so we prove the
+    // error mapper does not misclassify unknown failures as 409 SLUG_TAKEN.
+    const originalDb = testEnv.DB;
+    const competingStoreId = crypto.randomUUID();
+    const competingOwnerId = crypto.randomUUID();
+    const failingDb = {
+      prepare: (query: string) => originalDb.prepare(query),
+      exec: (query: string) => originalDb.exec(query),
+      dump: () => originalDb.dump(),
+      withSession: (constraint?: string) => originalDb.withSession(constraint),
+      batch: async () => {
+        const now = Date.now();
+        await originalDb.batch([
+          originalDb
+            .prepare(
+              "INSERT INTO store_users (id, store_id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, ?, 1, 'Other Owner', ?, ?)",
+            )
+            .bind(competingOwnerId, competingStoreId, uniqueEmail("other-owner"), now, now),
+          originalDb
+            .prepare(
+              "INSERT INTO store (id, owner_id, slug, name, status, theme_id, primary_color, color_mode_default, currency, plan, created_at, updated_at) VALUES (?, ?, ?, 'Other Store', 'active', 'rose', '#321F1A', 'light', 'USD', 'free', ?, ?)",
+            )
+            .bind(competingStoreId, competingOwnerId, slug, now, now),
+        ]);
+        throw new Error("D1_ERROR: SQLITE_IOERR");
+      },
+    } as unknown as D1Database;
+
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const response = await app.fetch(
+        new Request("http://api.internal/auth/store/signup", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-client-ip": nextTestIp(),
+          },
+          body: JSON.stringify({
+            name: "Error Owner",
+            email,
+            password: PASSWORD,
+            storeName: "Error Store",
+            slug,
+            currency: "USD",
+            themeId: "rose",
+            code,
+          }),
+        }),
+        { ...testEnv, DB: failingDb },
+      );
+
+      expect(response.status).toBe(500);
+      const body = (await response.json()) as ApiErrorBody;
+      expect(body.error.code).toBe("INTERNAL");
+      expect(body.error.reason).toBeUndefined();
+      expect(body.error.requestId).toBeTruthy();
+
+      expect(errorSpy).toHaveBeenCalled();
+      const rawLogs = errorSpy.mock.calls.map((args) => args.map(String).join(" "));
+      const parsedEntry = rawLogs
+        .map((line) => {
+          try {
+            return JSON.parse(line) as Record<string, unknown>;
+          } catch {
+            return null;
+          }
+        })
+        .find((entry) => entry?.level === "error" && entry?.intentId === intentRow!.id);
+
+      expect(parsedEntry).toBeTruthy();
+      expect(parsedEntry?.requestId).toBe(body.error.requestId);
+      expect(JSON.stringify(parsedEntry)).toContain("SQLITE_IOERR");
+
+      const joinedLogs = rawLogs.join("\n");
+      expect(joinedLogs).not.toContain(email);
+      expect(joinedLogs).not.toContain(PASSWORD);
+      expect(joinedLogs).not.toContain(code);
+    } finally {
+      errorSpy.mockRestore();
+    }
+
+    const intentAfterFailure = await testEnv.DB.prepare(
+      "SELECT consumed_at FROM signup_intent WHERE id = ?",
+    )
+      .bind(intentRow!.id)
+      .first<{ consumed_at: number | null }>();
+    expect(intentAfterFailure?.consumed_at).toBeNull();
+
+    const userCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_users WHERE email = ?",
+    )
+      .bind(email)
+      .first<{ total: number }>();
+    expect(userCount?.total).toBe(0);
   });
 });
 

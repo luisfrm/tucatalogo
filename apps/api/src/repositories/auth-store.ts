@@ -5,7 +5,7 @@
  * `signup_intent` en **un único `batch`** de D1 (atómico): nunca queda un
  * usuario sin tienda ni una tienda sin dueño.
  */
-import { and, eq, isNull, or } from "@tucatalogo/db";
+import { and, eq, gt, isNull, lt, or, sql } from "@tucatalogo/db";
 
 import type { Database } from "@tucatalogo/db";
 import {
@@ -17,6 +17,16 @@ import {
   storeUsers,
   type Currency,
 } from "@tucatalogo/db/schema";
+
+import { SIGNUP_OTP } from "../constants/auth";
+
+/**
+ * In-transaction sentinel written to `signup_intent.consumed_at` so the
+ * `store_users.email` subquery only matches the row claimed by this batch,
+ * even when two concurrent requests share the exact same `now` millisecond.
+ * Committed rows only ever store `NULL` or a positive epoch timestamp.
+ */
+const SIGNUP_INTENT_CLAIM_SENTINEL = new Date(-1);
 
 export interface StoreRow {
   id: string;
@@ -138,10 +148,19 @@ export interface CreateStoreWithOwnerInput {
 }
 
 /**
- * Atomic write for final signup. `store.slug` enforces store slug uniqueness:
- * if another request claimed the slug first, D1 aborts the entire batch and
- * the service translates the conflict to 409. `store_users(store_id, email)`
- * scopes email uniqueness per store so the same email can own or join multiple
+ * Atomic write for final signup (D1 `batch` runs in a single transaction).
+ *
+ * Statement 1 claims the `signup_intent` with `SIGNUP_INTENT_CLAIM_SENTINEL`
+ * only if it is unconsumed, unexpired, belongs to `user.email`, and has
+ * remaining attempts. Statement 2 derives `store_users.email` from that claimed
+ * row; if Statement 1 updated 0 rows, the subquery evaluates to `NULL`,
+ * violating `store_users.email NOT NULL` and rolling back the entire batch.
+ * Statement 6 replaces the sentinel with `now` before commit.
+ *
+ * `store.slug` enforces store slug uniqueness: if another request claimed the
+ * slug first, D1 aborts the entire batch (including the intent claim) and the
+ * service translates the conflict to 409. `store_users(store_id, email)` scopes
+ * email uniqueness per store so the same email can own or join multiple
  * independent stores.
  */
 export async function createStoreWithOwner(
@@ -151,16 +170,25 @@ export async function createStoreWithOwner(
   const { now, user, account, store } = input;
 
   await db.batch([
-    // El intent solo se consume si sigue libre: si ya se usó, no hay updates
-    // y el service lo detecta con el `returning` de su propia comprobación.
+    // Claim the intent only while it is still active and valid for this email.
     db
       .update(signupIntents)
-      .set({ consumedAt: now })
-      .where(and(eq(signupIntents.id, input.intentId), isNull(signupIntents.consumedAt))),
+      .set({ consumedAt: SIGNUP_INTENT_CLAIM_SENTINEL })
+      .where(
+        and(
+          eq(signupIntents.id, input.intentId),
+          eq(signupIntents.email, user.email),
+          isNull(signupIntents.consumedAt),
+          gt(signupIntents.expiresAt, now),
+          lt(signupIntents.attempts, SIGNUP_OTP.maxAttempts),
+        ),
+      ),
+    // Tie the user insert to the claim via NOT NULL email subquery so a 0-row
+    // claim aborts the whole D1 batch even under identical `now` timestamps.
     db.insert(storeUsers).values({
       id: user.id,
       storeId: store.id,
-      email: user.email,
+      email: sql<string>`(SELECT ${signupIntents.email} FROM ${signupIntents} WHERE ${signupIntents.id} = ${input.intentId} AND ${signupIntents.consumedAt} = ${SIGNUP_INTENT_CLAIM_SENTINEL.getTime()})`,
       name: user.name,
       emailVerified: user.emailVerified,
       createdAt: now,
@@ -199,6 +227,16 @@ export async function createStoreWithOwner(
       createdAt: now,
       updatedAt: now,
     }),
+    // Finalize consumption timestamp before committing the transaction.
+    db
+      .update(signupIntents)
+      .set({ consumedAt: now })
+      .where(
+        and(
+          eq(signupIntents.id, input.intentId),
+          eq(signupIntents.consumedAt, SIGNUP_INTENT_CLAIM_SENTINEL),
+        ),
+      ),
   ]);
 }
 

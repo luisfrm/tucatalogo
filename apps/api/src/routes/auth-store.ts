@@ -74,6 +74,8 @@ export const storeAuthRoutes = new Hono<AppEnv>()
       dbFor(c),
       input,
       getClientIp(c.req.raw.headers),
+      new Date(),
+      c.get("requestId"),
     );
     return c.json(result, 201);
   })

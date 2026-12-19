@@ -41,6 +41,7 @@ import {
 import {
   consumeSignupIntent,
   findActiveSignupIntent,
+  findSignupIntentById,
   hasActiveSlugReservation,
   incrementSignupIntentAttempts,
   isSlugTaken,
@@ -214,11 +215,86 @@ export async function requestSignupOtp(
   };
 }
 
-function translateUniqueViolation(error: unknown): AppError {
-  const message = error instanceof Error ? error.message : String(error);
-  if (message.includes("store.slug")) {
+function errorContains(error: unknown, needle: string): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current !== null && current !== undefined; depth += 1) {
+    const message = current instanceof Error ? current.message : String(current);
+    if (message.includes(needle)) return true;
+    current =
+      typeof current === "object" && "cause" in current
+        ? (current as { cause?: unknown }).cause
+        : undefined;
+  }
+  return false;
+}
+
+function stripQueryParams(text: string): string {
+  return text.replace(/\nparams:[^\n]*/g, "");
+}
+
+function summarizeWriteError(error: unknown): {
+  errorName: string;
+  errorMessage: string;
+  causeMessage?: string;
+  stack?: string;
+} {
+  const errorName = error instanceof Error ? error.name : typeof error;
+  const errorMessage = stripQueryParams(error instanceof Error ? error.message : String(error));
+  const cause =
+    typeof error === "object" && error !== null && "cause" in error
+      ? (error as { cause?: unknown }).cause
+      : undefined;
+  const causeMessage =
+    cause instanceof Error
+      ? stripQueryParams(cause.message)
+      : cause !== undefined
+        ? stripQueryParams(String(cause))
+        : undefined;
+  const stack =
+    error instanceof Error && error.stack ? stripQueryParams(error.stack) : undefined;
+  return {
+    errorName,
+    errorMessage,
+    ...(causeMessage ? { causeMessage } : {}),
+    ...(stack ? { stack } : {}),
+  };
+}
+
+async function translateSignupWriteError(
+  db: Database,
+  intentId: string,
+  now: Date,
+  error: unknown,
+  requestId?: string,
+): Promise<AppError> {
+  // Check authoritative intent state first so a lost concurrent OTP race maps
+  // to OTP_INVALID/EXPIRED/ATTEMPTS_EXHAUSTED rather than a generic 500.
+  const latestIntent = await findSignupIntentById(db, intentId);
+  if (!latestIntent || latestIntent.consumedAt !== null) {
+    return invalid(AUTH_REASONS.otpInvalid, AUTH_MESSAGES.otpInvalid);
+  }
+  if (latestIntent.expiresAt.getTime() <= now.getTime()) {
+    return invalid(AUTH_REASONS.otpExpired, AUTH_MESSAGES.otpExpired);
+  }
+  if (latestIntent.attempts >= SIGNUP_OTP.maxAttempts) {
+    return invalid(AUTH_REASONS.otpAttemptsExhausted, AUTH_MESSAGES.otpAttemptsExhausted);
+  }
+
+  // Only map to 409 SLUG_TAKEN when the error chain reports the store.slug constraint.
+  if (errorContains(error, "store.slug")) {
     return new AppError("CONFLICT", AUTH_MESSAGES.slugTaken, undefined, AUTH_REASONS.slugTaken);
   }
+
+  console.error(
+    JSON.stringify({
+      level: "error",
+      ...(requestId ? { requestId } : {}),
+      message: "Failed to persist store signup batch",
+      intentId,
+      ...summarizeWriteError(error),
+    }),
+  );
+
   return new AppError("INTERNAL", "No pudimos crear la tienda. Inténtalo de nuevo.");
 }
 
@@ -232,6 +308,7 @@ export async function completeSignup(
   input: SignupInput,
   ip: string,
   now: Date = new Date(),
+  requestId?: string,
 ): Promise<SignupResponse> {
   const secret = env.BETTER_AUTH_SECRET_STORE;
   if (!secret) {
@@ -309,7 +386,7 @@ export async function completeSignup(
       ownerMember: { id: crypto.randomUUID() },
     });
   } catch (error) {
-    throw translateUniqueViolation(error);
+    throw await translateSignupWriteError(db, intent.id, now, error, requestId);
   }
 
   const user = await findStoreUserById(db, userId);
