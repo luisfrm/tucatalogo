@@ -228,12 +228,44 @@ function errorContains(error: unknown, needle: string): boolean {
   return false;
 }
 
+function stripQueryParams(text: string): string {
+  return text.replace(/\nparams:[^\n]*/g, "");
+}
+
+function summarizeWriteError(error: unknown): {
+  errorName: string;
+  errorMessage: string;
+  causeMessage?: string;
+  stack?: string;
+} {
+  const errorName = error instanceof Error ? error.name : typeof error;
+  const errorMessage = stripQueryParams(error instanceof Error ? error.message : String(error));
+  const cause =
+    typeof error === "object" && error !== null && "cause" in error
+      ? (error as { cause?: unknown }).cause
+      : undefined;
+  const causeMessage =
+    cause instanceof Error
+      ? stripQueryParams(cause.message)
+      : cause !== undefined
+        ? stripQueryParams(String(cause))
+        : undefined;
+  const stack =
+    error instanceof Error && error.stack ? stripQueryParams(error.stack) : undefined;
+  return {
+    errorName,
+    errorMessage,
+    ...(causeMessage ? { causeMessage } : {}),
+    ...(stack ? { stack } : {}),
+  };
+}
+
 async function translateSignupWriteError(
   db: Database,
   intentId: string,
-  slug: string,
   now: Date,
   error: unknown,
+  requestId?: string,
 ): Promise<AppError> {
   // Check authoritative intent state first so a lost concurrent OTP race maps
   // to OTP_INVALID/EXPIRED/ATTEMPTS_EXHAUSTED rather than a generic 500.
@@ -248,9 +280,20 @@ async function translateSignupWriteError(
     return invalid(AUTH_REASONS.otpAttemptsExhausted, AUTH_MESSAGES.otpAttemptsExhausted);
   }
 
-  if (errorContains(error, "store.slug") || (await isSlugTaken(db, slug))) {
+  // Only map to 409 SLUG_TAKEN when the error chain reports the store.slug constraint.
+  if (errorContains(error, "store.slug")) {
     return new AppError("CONFLICT", AUTH_MESSAGES.slugTaken, undefined, AUTH_REASONS.slugTaken);
   }
+
+  console.error(
+    JSON.stringify({
+      level: "error",
+      ...(requestId ? { requestId } : {}),
+      message: "Failed to persist store signup batch",
+      intentId,
+      ...summarizeWriteError(error),
+    }),
+  );
 
   return new AppError("INTERNAL", "No pudimos crear la tienda. Inténtalo de nuevo.");
 }
@@ -265,6 +308,7 @@ export async function completeSignup(
   input: SignupInput,
   ip: string,
   now: Date = new Date(),
+  requestId?: string,
 ): Promise<SignupResponse> {
   const secret = env.BETTER_AUTH_SECRET_STORE;
   if (!secret) {
@@ -342,7 +386,7 @@ export async function completeSignup(
       ownerMember: { id: crypto.randomUUID() },
     });
   } catch (error) {
-    throw await translateSignupWriteError(db, intent.id, slug, now, error);
+    throw await translateSignupWriteError(db, intent.id, now, error, requestId);
   }
 
   const user = await findStoreUserById(db, userId);
