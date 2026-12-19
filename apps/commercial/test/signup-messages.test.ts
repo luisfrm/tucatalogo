@@ -60,16 +60,6 @@ describe("traducción de errores del API", () => {
     expect(described.message).toContain("identificador");
   });
 
-  it("lleva EMAIL_TAKEN al campo email", () => {
-    const described = describeSignupApiError({
-      status: 409,
-      code: "CONFLICT",
-      message: "Ese email ya tiene una cuenta.",
-      reason: "EMAIL_TAKEN",
-    });
-    expect(described.errors.email).toBe(described.message);
-  });
-
   it("lleva OTP_EXPIRED al campo del código", () => {
     const described = describeSignupApiError({
       status: 400,

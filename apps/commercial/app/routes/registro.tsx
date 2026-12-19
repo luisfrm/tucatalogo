@@ -442,8 +442,7 @@ export default function Registro({ loaderData }: Route.ComponentProps) {
     if (
       payload.reason === "SLUG_TAKEN" ||
       payload.reason === "SLUG_RESERVED" ||
-      payload.reason === "SLUG_QUARANTINED" ||
-      payload.reason === "EMAIL_TAKEN"
+      payload.reason === "SLUG_QUARANTINED"
     ) {
       setStep(1);
       setSlugStatus({ kind: "idle" });
@@ -477,8 +476,7 @@ export default function Registro({ loaderData }: Route.ComponentProps) {
       payload.reason === "SLUG_TAKEN" ||
       payload.reason === "SLUG_QUARANTINED" ||
       payload.reason === "SLUG_FORMAT" ||
-      payload.reason === "SLUG_RESERVED" ||
-      payload.reason === "EMAIL_TAKEN"
+      payload.reason === "SLUG_RESERVED"
     ) {
       setErrors(payload.errors);
       setNotice({ tone: "error", text: payload.message });
