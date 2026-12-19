@@ -774,7 +774,7 @@ repositories/ → Drizzle/D1 + R2. Devuelve modelos de dominio.
 | `UNAUTHORIZED` | 401 | Sin sesión o credenciales incorrectas |
 | `FORBIDDEN` | 403 | Sesión de otra tienda/reino; reactivar suspensión admin |
 | `NOT_FOUND` | 404 | Tienda, producto o slug inexistente |
-| `CONFLICT` | 409 | Slug/email ocupado, cuarentena |
+| `CONFLICT` | 409 | Slug ocupado/en cuarentena, miembro ya existente en la misma tienda o invitación ya usada |
 | `GONE` | 410 | `/init` ya consumido |
 | `RATE_LIMITED` | 429 | Con `Retry-After` |
 | `INTERNAL` | 500 | Fallo no previsto; mensaje genérico en español + `requestId` |

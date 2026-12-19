@@ -1,14 +1,16 @@
 /**
- * Registro de tienda sin persistir nada antes del OTP (PLAN §4.5 A / §7.3).
+ * Store signup without persisting anything before OTP verification (PLAN §4.5 A / §7.3).
  *
- * - `slug-check`: solo lectura, informa formato/reservado/ocupado/cuarentena.
- * - `signup/otp`: Turnstile + rate limits, crea o renueva `signup_intent`
- *   (hash del código, 10 min, 5 intentos, reenvío a 60 s) y envía el código.
- * - `signup`: payload completo + código; verifica y consume el intent,
- *   revalida email y slug y crea usuario + tienda de forma atómica.
+ * - `slug-check`: read-only check for format, reserved, taken, and quarantined slugs.
+ * - `signup/otp`: Turnstile + rate limits, creates or refreshes `signup_intent`
+ *   (OTP hash, 10 min TTL, 5 attempts, 60 s resend cooldown) and sends the code.
+ * - `signup`: full payload + code; verifies and consumes the intent, revalidates
+ *   slug availability (emails are store-agnostic across stores, see
+ *   `docs/adr/0006-correo-agnostico-entre-tiendas.md`), and atomically creates
+ *   `store_users` (scoped by `store_id`), `store`, and `owner` membership.
  *
- * La contraseña **nunca** se guarda antes del último paso: solo viaja en ese
- * POST y se transforma en hash dentro de la misma transacción.
+ * Passwords are **never** persisted before the final step: they only travel in
+ * that POST and are hashed inside the same flow.
  */
 import { getSlugRejectionReason, normalizeSlugInput } from "@tucatalogo/shared";
 import type { Database } from "@tucatalogo/db";

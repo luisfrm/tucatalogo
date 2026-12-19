@@ -1,6 +1,6 @@
 /**
- * Repositorio del registro (PLAN §6.4 / §7.3): `signup_intent` y comprobación
- * de disponibilidad de slug/email. Drizzle/D1 solo aquí.
+ * Signup repository (PLAN §6.4 / §7.3): `signup_intent` and slug availability
+ * checks (emails are store-agnostic across stores; see ADR 0006). Drizzle/D1 only here.
  */
 import { and, desc, eq, gt, isNull, lt, sql } from "@tucatalogo/db";
 
