@@ -961,6 +961,111 @@ describe("Public invitation preview & accept (/auth/store/invitations/*)", () =>
         .first<{ store_id: string }>(),
     ).toEqual({ store_id: storeB.storeId });
   });
+
+  it("returns 500 INTERNAL with requestId and no PII when an orphan store_users row exists without store_members", async () => {
+    const owner = await createStore();
+    const now = Date.now();
+    const orphanInviteEmail = uniqueEmail("orphan-invite");
+    const orphanInviteUserId = crypto.randomUUID();
+    const orphanAcceptEmail = uniqueEmail("orphan-accept");
+    const orphanAcceptUserId = crypto.randomUUID();
+
+    // Seed pending invitation before creating the corrupt orphan row for accept.
+    const { invitation: pendingAcceptInv, rawToken } = await inviteAndReadToken(
+      owner,
+      orphanAcceptEmail,
+      "reader",
+    );
+
+    await testEnv.DB.batch([
+      testEnv.DB.prepare(
+        "INSERT INTO store_users (id, store_id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, ?, 1, 'Huérfano', ?, ?)",
+      ).bind(orphanInviteUserId, owner.storeId, orphanInviteEmail, now, now),
+      testEnv.DB.prepare(
+        "INSERT INTO store_users (id, store_id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, ?, 1, 'Huérfano', ?, ?)",
+      ).bind(orphanAcceptUserId, owner.storeId, orphanAcceptEmail, now, now),
+    ]);
+
+    const outboxBefore = emailOutbox.length;
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const inviteRes = await panelRequest(owner, "POST", "/panel/members/invite", {
+        email: orphanInviteEmail,
+        role: "editor",
+      });
+      expect(inviteRes.status).toBe(500);
+      const inviteBody = await readJson<{
+        error: { code: string; message: string; requestId: string };
+      }>(inviteRes);
+      expect(inviteBody.error.code).toBe("INTERNAL");
+      expect(inviteBody.error.requestId).toBeTruthy();
+      expect(JSON.stringify(inviteBody)).not.toContain(orphanInviteEmail);
+
+      expect(emailOutbox).toHaveLength(outboxBefore);
+      expect(
+        await testEnv.DB.prepare(
+          "SELECT id FROM store_invitations WHERE store_id = ? AND email = ?",
+        )
+          .bind(owner.storeId, orphanInviteEmail)
+          .first(),
+      ).toBeNull();
+
+      const acceptRes = await postJson(
+        "/auth/store/invitations/accept",
+        { token: rawToken, name: "Nuevo", password: STORE_PASSWORD },
+        { "x-store-slug": owner.slug },
+      );
+      expect(acceptRes.status).toBe(500);
+      const acceptBody = await readJson<{
+        error: { code: string; message: string; requestId: string };
+      }>(acceptRes);
+      expect(acceptBody.error.code).toBe("INTERNAL");
+      expect(acceptBody.error.requestId).toBeTruthy();
+      expect(JSON.stringify(acceptBody)).not.toContain(orphanAcceptEmail);
+
+      const invRow = await testEnv.DB.prepare(
+        "SELECT status FROM store_invitations WHERE id = ?",
+      )
+        .bind(pendingAcceptInv.id)
+        .first<{ status: string }>();
+      expect(invRow?.status).toBe("pending");
+
+      expect(
+        await testEnv.DB.prepare(
+          "SELECT id FROM store_members WHERE store_id = ? AND user_id = ?",
+        )
+          .bind(owner.storeId, orphanAcceptUserId)
+          .first(),
+      ).toBeNull();
+      const memberCount = await testEnv.DB.prepare(
+        "SELECT COUNT(*) AS total FROM store_members WHERE store_id = ?",
+      )
+        .bind(owner.storeId)
+        .first<{ total: number }>();
+      expect(memberCount?.total).toBe(1);
+
+      expect(
+        await testEnv.DB.prepare("SELECT id FROM store_accounts WHERE user_id = ?")
+          .bind(orphanAcceptUserId)
+          .first(),
+      ).toBeNull();
+      const userCount = await testEnv.DB.prepare(
+        "SELECT COUNT(*) AS total FROM store_users WHERE store_id = ? AND email = ?",
+      )
+        .bind(owner.storeId, orphanAcceptEmail)
+        .first<{ total: number }>();
+      expect(userCount?.total).toBe(1);
+
+      const logs = spy.mock.calls.map((call) => call.map(String).join(" ")).join("\n");
+      expect(logs).toContain(inviteBody.error.requestId);
+      expect(logs).toContain(acceptBody.error.requestId);
+      expect(logs).toContain(owner.storeId);
+      expect(logs).not.toContain(orphanInviteEmail);
+      expect(logs).not.toContain(orphanAcceptEmail);
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
 
 describe("PATCH /panel/members/:id & DELETE /panel/members/:id", () => {
