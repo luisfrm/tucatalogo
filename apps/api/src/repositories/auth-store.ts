@@ -58,30 +58,6 @@ export async function findStoreBySlug(db: Database, slug: string): Promise<Store
   return (rows[0] as StoreRow | undefined) ?? null;
 }
 
-/** Resolves the store and membership row for any store member (`owner`, `editor`, or `reader`). */
-export async function findStoreByMemberUserId(
-  db: Database,
-  userId: string,
-): Promise<{ store: StoreRow; membership: StoreMemberRow } | null> {
-  const rows = await db
-    .select({
-      store: stores,
-      membership: {
-        id: storeMembers.id,
-        storeId: storeMembers.storeId,
-        userId: storeMembers.userId,
-        role: storeMembers.role,
-      },
-    })
-    .from(storeMembers)
-    .innerJoin(stores, eq(stores.id, storeMembers.storeId))
-    .where(eq(storeMembers.userId, userId))
-    .limit(1);
-  const row = rows[0];
-  if (!row) return null;
-  return { store: row.store as StoreRow, membership: row.membership };
-}
-
 /**
  * Fetches both the user's membership and the store's `owner` membership row(s)
  * in one query so services can validate membership and the owner invariant

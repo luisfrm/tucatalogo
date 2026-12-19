@@ -377,7 +377,7 @@ export async function logoutStore(
 export async function forgotStorePassword(
   api: ApiClient,
   input: ForgotPasswordInput,
-  context: ApiContext = {},
+  context: ApiContext & { storeSlug: string },
 ): Promise<void> {
   await requestJsonData<OkResponse>(
     api,
@@ -390,7 +390,7 @@ export async function forgotStorePassword(
 export async function resetStorePassword(
   api: ApiClient,
   input: ResetPasswordInput,
-  context: ApiContext = {},
+  context: ApiContext & { storeSlug: string },
 ): Promise<void> {
   await requestVoidResult(api, "/auth/store/password/reset", jsonInit("POST", context, input));
 }

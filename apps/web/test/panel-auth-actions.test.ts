@@ -270,6 +270,11 @@ describe("actions de auth del panel con Request .data", () => {
     expect(ok.status).toBe(303);
     expect(ok.headers.get("location")).toBe("/panel-admin/login?ok=password-reset&siteId=luna");
     expect(ok.headers.get("location")).not.toContain(".data");
+    expect(mocks.resetStorePassword).toHaveBeenLastCalledWith(
+      expect.anything(),
+      { token: "tok", password: "Password123" },
+      expect.objectContaining({ storeSlug: "luna" }),
+    );
   });
 
   it("recuperar devuelve fieldErrors, ok genérico y fallo 503 tipado", async () => {
@@ -295,6 +300,11 @@ describe("actions de auth del panel con Request .data", () => {
       context: {},
     } as never);
     expect(actionData(ok)).toMatchObject({ ok: true, code: "forgot-sent" });
+    expect(mocks.forgotStorePassword).toHaveBeenLastCalledWith(
+      expect.anything(),
+      { email: "owner@example.test" },
+      expect.objectContaining({ storeSlug: "luna" }),
+    );
 
     mocks.forgotStorePassword.mockRejectedValueOnce(
       new ApiClientError(503, "SERVICE_UNAVAILABLE", "raw forgot message"),

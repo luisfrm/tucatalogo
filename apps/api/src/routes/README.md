@@ -31,7 +31,7 @@ consume por service binding desde `web`, `commercial` y `console`, a través de
 | Cabecera | Cuándo | Notas |
 | --- | --- | --- |
 | `cookie` | Siempre que el navegador tenga sesión | Se reenvía **tal cual**. El API emite `Set-Cookie` host-only con prefijo `store` / `console`. |
-| `x-store-slug` | Todo `/panel/*` | Slug resuelto del `Host` (o `?siteId` en dev/local) **en el servidor**. El worker debe sobrescribir cualquier valor del navegador. El API nunca acepta `storeId` del body ni del query. |
+| `x-store-slug` | Todo `/panel/*` y `/auth/store/{login,session,password/forgot,password/reset}` | Slug resuelto del `Host` (o `?siteId` en dev/local) **en el servidor**. El worker debe sobrescribir cualquier valor del navegador. El API nunca acepta `storeId` del body ni del query. |
 | `x-client-ip` | Opcional | IP real del cliente para rate limit y `session.ip_address`. Se guarda hasheada. |
 
 Al devolver la respuesta del API al navegador, copiar **todos** los `Set-Cookie`

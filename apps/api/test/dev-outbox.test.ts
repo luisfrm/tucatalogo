@@ -76,7 +76,9 @@ describe("GET /dev/outbox (local + memory)", () => {
     const slug = uniqueSlug();
     await signupFully(email, slug);
 
-    expect((await postJson("/auth/store/password/forgot", { email })).status).toBe(202);
+    expect(
+      (await postJson("/auth/store/password/forgot", { email }, { "x-store-slug": slug })).status,
+    ).toBe(202);
 
     const response = await getJson(`/dev/outbox?to=${encodeURIComponent(`  ${email.toUpperCase()}  `)}`);
     expect(response.status).toBe(200);

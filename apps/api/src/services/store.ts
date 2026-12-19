@@ -571,7 +571,7 @@ export async function deleteStoreByOwner(
     );
   }
 
-  const auth = getStoreAuth(env);
+  const auth = getStoreAuth(env, context.store);
   let verified: { status?: boolean };
   try {
     const result = await callAuthEndpoint<{ status?: boolean }>(

@@ -30,6 +30,7 @@ import {
 import {
   EMAIL_VERIFICATION_PREFIX,
   VERIFY_EMAIL_VERIFICATION_PREFIX,
+  storeVerificationPrefix,
 } from "../libs/verifications";
 
 export async function getStoreById(db: Database, storeId: string): Promise<Store | null> {
@@ -146,6 +147,7 @@ export async function deleteStoreRows(db: Database, input: DeleteStoreInput): Pr
   // so member sessions/accounts/verifications and users are derived inside the D1 batch
   // in O(1) statements without a stale pre-R2 member snapshot.
   const deleteMarker = `__deleting__:${crypto.randomUUID()}`;
+  const storeScopePrefix = storeVerificationPrefix(input.storeId).toLowerCase();
 
   await db.batch([
     db.delete(productImages).where(
@@ -162,6 +164,7 @@ export async function deleteStoreRows(db: Database, input: DeleteStoreInput): Pr
       .where(
         or(
           eq(storeUsers.id, input.ownerId),
+          eq(storeUsers.storeId, input.storeId),
           sql`${storeUsers.id} in (select ${storeMembers.userId} from ${storeMembers} where ${storeMembers.storeId} = ${input.storeId})`,
         ),
       ),
@@ -178,12 +181,39 @@ export async function deleteStoreRows(db: Database, input: DeleteStoreInput): Pr
     db.delete(storeVerifications).where(
       or(
         sql`${storeVerifications.value} in (select ${storeUsers.id} from ${storeUsers} where ${storeUsers.image} = ${deleteMarker})`,
+        // Store-scoped email verification identifiers for deleted members of this store.
         sql`lower(${storeVerifications.identifier}) in (
-          select lower(trim(${storeUsers.email})) from ${storeUsers} where ${storeUsers.image} = ${deleteMarker}
+          select ${storeScopePrefix} || lower(trim(${storeUsers.email})) from ${storeUsers} where ${storeUsers.image} = ${deleteMarker}
           union
-          select ${EMAIL_VERIFICATION_PREFIX} || lower(trim(${storeUsers.email})) from ${storeUsers} where ${storeUsers.image} = ${deleteMarker}
+          select ${storeScopePrefix} || ${EMAIL_VERIFICATION_PREFIX} || lower(trim(${storeUsers.email})) from ${storeUsers} where ${storeUsers.image} = ${deleteMarker}
           union
-          select ${VERIFY_EMAIL_VERIFICATION_PREFIX} || lower(trim(${storeUsers.email})) from ${storeUsers} where ${storeUsers.image} = ${deleteMarker}
+          select ${storeScopePrefix} || ${VERIFY_EMAIL_VERIFICATION_PREFIX} || lower(trim(${storeUsers.email})) from ${storeUsers} where ${storeUsers.image} = ${deleteMarker}
+        )`,
+        // Legacy unprefixed email identifiers: purge only when no other store shares the email.
+        sql`lower(${storeVerifications.identifier}) in (
+          select lower(trim(u.email)) from store_users u
+            where u.image = ${deleteMarker}
+              and not exists (
+                select 1 from store_users other
+                where other.store_id != ${input.storeId}
+                  and lower(trim(other.email)) = lower(trim(u.email))
+              )
+          union
+          select ${EMAIL_VERIFICATION_PREFIX} || lower(trim(u.email)) from store_users u
+            where u.image = ${deleteMarker}
+              and not exists (
+                select 1 from store_users other
+                where other.store_id != ${input.storeId}
+                  and lower(trim(other.email)) = lower(trim(u.email))
+              )
+          union
+          select ${VERIFY_EMAIL_VERIFICATION_PREFIX} || lower(trim(u.email)) from store_users u
+            where u.image = ${deleteMarker}
+              and not exists (
+                select 1 from store_users other
+                where other.store_id != ${input.storeId}
+                  and lower(trim(other.email)) = lower(trim(u.email))
+              )
         )`,
         lte(storeVerifications.expiresAt, input.now),
       ),

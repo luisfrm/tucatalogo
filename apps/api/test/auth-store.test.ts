@@ -601,19 +601,18 @@ describe("login de tienda", () => {
     });
   });
 
-  it("devuelve 403 si el dueño es de otra tienda y no emite cookie", async () => {
+  it("rechaza con 401 sin cookie si el correo solo existe en otra tienda (cuentas independientes)", async () => {
     const owner = await signup();
     const other = await signup();
 
     const response = await login(owner.email, PASSWORD, other.slug);
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(401);
     expect(hasCookie(response, "store.session_token")).toBe(false);
     expect((await response.json()) as ApiErrorBody).toMatchObject({
-      error: { code: "FORBIDDEN", reason: "STORE_MISMATCH" },
+      error: { code: "UNAUTHORIZED", reason: "INVALID_CREDENTIALS" },
     });
 
-    // La sesión creada durante el intento se revoca: la cookie no existe y el
-    // token no quedó vivo en D1.
+    // Ninguna sesión se creó en D1 durante el intento en host ajeno.
     const sessions = await testEnv.DB.prepare(
       "SELECT COUNT(*) AS total FROM store_sessions WHERE user_id = (SELECT id FROM store_users WHERE email = ?)",
     )
@@ -738,13 +737,21 @@ describe("sesión de tienda", () => {
 
 describe("recuperación de contraseña de tienda", () => {
   it("responde igual para emails existentes e inexistentes", async () => {
-    const { email } = await signup();
+    const { email, slug } = await signup();
 
-    const known = await postJson("/auth/store/password/forgot", { email });
+    const known = await postJson(
+      "/auth/store/password/forgot",
+      { email },
+      { "x-store-slug": slug },
+    );
     expect(known.status).toBe(202);
     const knownBody = (await known.json()) as { ok: boolean };
 
-    const unknown = await postJson("/auth/store/password/forgot", { email: uniqueEmail("nadie") });
+    const unknown = await postJson(
+      "/auth/store/password/forgot",
+      { email: uniqueEmail("nadie") },
+      { "x-store-slug": slug },
+    );
     expect(unknown.status).toBe(202);
     expect(await unknown.json()).toEqual(knownBody);
 
@@ -758,14 +765,20 @@ describe("recuperación de contraseña de tienda", () => {
     const loginResponse = await login(email, PASSWORD, slug);
     const cookie = cookiePair(loginResponse, "store.session_token");
 
-    expect((await postJson("/auth/store/password/forgot", { email })).status).toBe(202);
+    expect(
+      (await postJson("/auth/store/password/forgot", { email }, { "x-store-slug": slug })).status,
+    ).toBe(202);
     const message = findLastEmailTo(email)!;
     const token = extractResetToken(message.text);
 
-    const reset = await postJson("/auth/store/password/reset", {
-      token,
-      password: "NuevaContraseña456",
-    });
+    const reset = await postJson(
+      "/auth/store/password/reset",
+      {
+        token,
+        password: "NuevaContraseña456",
+      },
+      { "x-store-slug": slug },
+    );
     expect(reset.status).toBe(204);
 
     // La sesión anterior quedó revocada.
@@ -776,10 +789,14 @@ describe("recuperación de contraseña de tienda", () => {
     expect(staleSession.status).toBe(401);
 
     // El enlace es de un solo uso.
-    const reuse = await postJson("/auth/store/password/reset", {
-      token,
-      password: "OtraContraseña789",
-    });
+    const reuse = await postJson(
+      "/auth/store/password/reset",
+      {
+        token,
+        password: "OtraContraseña789",
+      },
+      { "x-store-slug": slug },
+    );
     expect(reuse.status).toBe(400);
 
     expect((await login(email, PASSWORD, slug)).status).toBe(401);
@@ -787,22 +804,29 @@ describe("recuperación de contraseña de tienda", () => {
   });
 
   it("limita las peticiones de reset por email", async () => {
-    const { email } = await signup();
+    const { email, slug } = await signup();
     for (let i = 0; i < 3; i += 1) {
-      expect((await postJson("/auth/store/password/forgot", { email })).status).toBe(202);
+      expect(
+        (await postJson("/auth/store/password/forgot", { email }, { "x-store-slug": slug })).status,
+      ).toBe(202);
     }
-    const blocked = await postJson("/auth/store/password/forgot", { email });
+    const blocked = await postJson(
+      "/auth/store/password/forgot",
+      { email },
+      { "x-store-slug": slug },
+    );
     expect(blocked.status).toBe(429);
   });
 
   it("B4: limita los tokens de reset inválidos por IP", async () => {
+    const { slug } = await signup();
     const ip = nextTestIp();
 
     for (let attempt = 0; attempt < 10; attempt += 1) {
       const response = await postJson(
         "/auth/store/password/reset",
         { token: `inventado-${attempt}`, password: "OtraClave123" },
-        { "x-client-ip": ip },
+        { "x-store-slug": slug, "x-client-ip": ip },
       );
       expect(response.status).toBe(400);
       expect((await response.json()) as ApiErrorBody).toMatchObject({
@@ -813,7 +837,7 @@ describe("recuperación de contraseña de tienda", () => {
     const blocked = await postJson(
       "/auth/store/password/reset",
       { token: "inventado-final", password: "OtraClave123" },
-      { "x-client-ip": ip },
+      { "x-store-slug": slug, "x-client-ip": ip },
     );
     expect(blocked.status).toBe(429);
     expect(blocked.headers.get("retry-after")).toBeTruthy();
@@ -881,8 +905,12 @@ describe("membresía por tienda en auth-store (#84)", () => {
         user: { email: memberEmail },
       });
 
-      // Reset de contraseña resuelve la tienda desde store_members (sin ser owner).
-      const forgotRes = await postJson("/auth/store/password/forgot", { email: memberEmail });
+      // Reset de contraseña resuelve la tienda desde x-store-slug y valida membresía en store_members.
+      const forgotRes = await postJson(
+        "/auth/store/password/forgot",
+        { email: memberEmail },
+        { "x-store-slug": owner.slug },
+      );
       expect(forgotRes.status).toBe(202);
       const resetEmail = findLastEmailTo(memberEmail);
       expect(resetEmail).toBeTruthy();
@@ -890,10 +918,14 @@ describe("membresía por tienda en auth-store (#84)", () => {
       const token = extractResetToken(resetEmail!.text);
 
       const newPassword = "MiembroPassword456";
-      const resetRes = await postJson("/auth/store/password/reset", {
-        token,
-        password: newPassword,
-      });
+      const resetRes = await postJson(
+        "/auth/store/password/reset",
+        {
+          token,
+          password: newPassword,
+        },
+        { "x-store-slug": owner.slug },
+      );
       expect(resetRes.status).toBe(204);
 
       // Sesión anterior revocada por el reset.
@@ -917,20 +949,26 @@ describe("membresía por tienda en auth-store (#84)", () => {
 
   it("usuario sin membresía que pide reset recibe 202 anti-enumeración y no se envía correo", async () => {
     const { hashPassword } = await import("better-auth/crypto");
+    const owner = await signup();
+    const storeBody = (await owner.response.json()) as { store: { id: string } };
     const email = uniqueEmail("sin-membresia");
     const userId = crypto.randomUUID();
     const now = Date.now();
     await testEnv.DB.batch([
       testEnv.DB.prepare(
         "INSERT INTO store_users (id, store_id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, ?, 1, 'Ex', ?, ?)",
-      ).bind(userId, crypto.randomUUID(), email, now, now),
+      ).bind(userId, storeBody.store.id, email, now, now),
       testEnv.DB.prepare(
         "INSERT INTO store_accounts (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
       ).bind(crypto.randomUUID(), userId, userId, await hashPassword(PASSWORD), now, now),
     ]);
 
     const before = emailOutbox.length;
-    const forgot = await postJson("/auth/store/password/forgot", { email });
+    const forgot = await postJson(
+      "/auth/store/password/forgot",
+      { email },
+      { "x-store-slug": owner.slug },
+    );
     expect(forgot.status).toBe(202);
     expect(emailOutbox.length).toBe(before);
   });
@@ -1017,9 +1055,13 @@ describe("membresía por tienda en auth-store (#84)", () => {
       .run();
 
     const outboxBeforeA = emailOutbox.length;
-    const forgotDeletedOwner = await postJson("/auth/store/password/forgot", {
-      email: editorEmail,
-    });
+    const forgotDeletedOwner = await postJson(
+      "/auth/store/password/forgot",
+      {
+        email: editorEmail,
+      },
+      { "x-store-slug": owner.slug },
+    );
     expect(forgotDeletedOwner.status).toBe(202);
     expect(emailOutbox.length).toBe(outboxBeforeA);
     expect(findLastEmailTo(editorEmail)).toBeUndefined();
@@ -1030,21 +1072,27 @@ describe("membresía por tienda en auth-store (#84)", () => {
       .run();
 
     const outboxBeforeB = emailOutbox.length;
-    const forgotDivergent = await postJson("/auth/store/password/forgot", {
-      email: editorEmail,
-    });
+    const forgotDivergent = await postJson(
+      "/auth/store/password/forgot",
+      {
+        email: editorEmail,
+      },
+      { "x-store-slug": owner.slug },
+    );
     expect(forgotDivergent.status).toBe(202);
     expect(emailOutbox.length).toBe(outboxBeforeB);
     expect(findLastEmailTo(editorEmail)).toBeUndefined();
 
     // Verify requestId propagation and PII-free structured error logging directly at service boundary.
     const testRequestId = crypto.randomUUID();
+    const storeScope = { id: storeBody.store.id, slug: owner.slug, ownerId: storeBody.user.id };
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       await requestStorePasswordReset(
         testEnv,
         createDb(testEnv.DB),
-        getStoreAuth(testEnv),
+        getStoreAuth(testEnv, storeScope),
+        storeScope,
         { email: editorEmail },
         new Request("http://api.internal/auth/store/password/forgot", { method: "POST" }),
         nextTestIp(),
@@ -1061,5 +1109,518 @@ describe("membresía por tienda en auth-store (#84)", () => {
     } finally {
       errorSpy.mockRestore();
     }
+  });
+});
+
+describe("aislamiento por tienda en Better Auth (#129)", () => {
+  async function seedStoreWithOwner(options: {
+    email: string;
+    password: string;
+    slug?: string;
+    name?: string;
+  }) {
+    const { hashPassword } = await import("better-auth/crypto");
+    const slug = options.slug ?? uniqueSlug("iso");
+    const storeId = crypto.randomUUID();
+    const userId = crypto.randomUUID();
+    const memberId = crypto.randomUUID();
+    const now = Date.now();
+    const passwordHash = await hashPassword(options.password);
+
+    await testEnv.DB.batch([
+      testEnv.DB.prepare(
+        "INSERT INTO store_users (id, store_id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?)",
+      ).bind(userId, storeId, options.email.toLowerCase(), options.name ?? "Ana", now, now),
+      testEnv.DB.prepare(
+        "INSERT INTO store_accounts (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
+      ).bind(crypto.randomUUID(), userId, userId, passwordHash, now, now),
+      testEnv.DB.prepare(
+        "INSERT INTO store (id, owner_id, slug, name, status, theme_id, primary_color, color_mode_default, currency, plan, created_at, updated_at) VALUES (?, ?, ?, ?, 'active', 'rose', '#c45d6e', 'light', 'USD', 'free', ?, ?)",
+      ).bind(storeId, userId, slug, `Tienda ${slug}`, now, now),
+      testEnv.DB.prepare(
+        "INSERT INTO store_members (id, store_id, user_id, role, created_at, updated_at) VALUES (?, ?, ?, 'owner', ?, ?)",
+      ).bind(memberId, storeId, userId, now, now),
+    ]);
+
+    return { storeId, userId, memberId, slug, email: options.email.toLowerCase(), password: options.password };
+  }
+
+  async function seedStoreMember(options: {
+    storeId: string;
+    email: string;
+    password: string;
+    role: "editor" | "reader";
+    name?: string;
+  }) {
+    const { hashPassword } = await import("better-auth/crypto");
+    const userId = crypto.randomUUID();
+    const memberId = crypto.randomUUID();
+    const now = Date.now();
+    const passwordHash = await hashPassword(options.password);
+
+    await testEnv.DB.batch([
+      testEnv.DB.prepare(
+        "INSERT INTO store_users (id, store_id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?)",
+      ).bind(userId, options.storeId, options.email.toLowerCase(), options.name ?? "Miembro", now, now),
+      testEnv.DB.prepare(
+        "INSERT INTO store_accounts (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
+      ).bind(crypto.randomUUID(), userId, userId, passwordHash, now, now),
+      testEnv.DB.prepare(
+        "INSERT INTO store_members (id, store_id, user_id, role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      ).bind(memberId, options.storeId, userId, options.role, now, now),
+    ]);
+
+    return { userId, memberId, email: options.email.toLowerCase(), password: options.password };
+  }
+
+  it("password/forgot y password/reset exigen x-store-slug válido (mismo error que login)", async () => {
+    const storeA = await seedStoreWithOwner({
+      email: uniqueEmail("slug-req-a"),
+      password: "PasswordA123",
+    });
+    const storeB = await seedStoreWithOwner({
+      email: uniqueEmail("slug-req-b"),
+      password: "PasswordB123",
+    });
+
+    // Sin x-store-slug -> 400 STORE_SLUG_MISSING
+    const forgotMissing = await postJson("/auth/store/password/forgot", { email: storeA.email });
+    expect(forgotMissing.status).toBe(400);
+    expect((await forgotMissing.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "VALIDATION_ERROR", reason: "STORE_SLUG_MISSING" },
+    });
+
+    // Con ?siteId pero sin x-store-slug -> 400 STORE_SLUG_MISSING
+    const forgotSiteId = await postJson(
+      `/auth/store/password/forgot?siteId=${storeA.storeId}`,
+      { email: storeA.email },
+    );
+    expect(forgotSiteId.status).toBe(400);
+    expect((await forgotSiteId.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "VALIDATION_ERROR", reason: "STORE_SLUG_MISSING" },
+    });
+
+    // Slug reservado/inválido -> 400 STORE_SLUG_INVALID
+    const forgotInvalid = await postJson(
+      "/auth/store/password/forgot",
+      { email: storeA.email },
+      { "x-store-slug": "www" },
+    );
+    expect(forgotInvalid.status).toBe(400);
+    expect((await forgotInvalid.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "VALIDATION_ERROR", reason: "STORE_SLUG_INVALID" },
+    });
+
+    // Tienda inexistente -> 404 STORE_NOT_FOUND
+    const forgotUnknown = await postJson(
+      "/auth/store/password/forgot",
+      { email: storeA.email },
+      { "x-store-slug": uniqueSlug("no-existe") },
+    );
+    expect(forgotUnknown.status).toBe(404);
+    expect((await forgotUnknown.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "NOT_FOUND", reason: "STORE_NOT_FOUND" },
+    });
+
+    // Mismas validaciones en /auth/store/password/reset
+    const resetMissing = await postJson("/auth/store/password/reset", {
+      token: "tok-missing-slug",
+      password: "NuevaPassword123",
+    });
+    expect(resetMissing.status).toBe(400);
+    expect((await resetMissing.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "VALIDATION_ERROR", reason: "STORE_SLUG_MISSING" },
+    });
+
+    const resetInvalid = await postJson(
+      "/auth/store/password/reset",
+      { token: "tok-invalid-slug", password: "NuevaPassword123" },
+      { "x-store-slug": "www" },
+    );
+    expect(resetInvalid.status).toBe(400);
+    expect((await resetInvalid.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "VALIDATION_ERROR", reason: "STORE_SLUG_INVALID" },
+    });
+
+    const resetUnknown = await postJson(
+      "/auth/store/password/reset",
+      { token: "tok-unknown-slug", password: "NuevaPassword123" },
+      { "x-store-slug": uniqueSlug("no-existe") },
+    );
+    expect(resetUnknown.status).toBe(404);
+    expect((await resetUnknown.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "NOT_FOUND", reason: "STORE_NOT_FOUND" },
+    });
+
+    // Correo existente en A pero NO en B -> 202 anti-enumeración en host B, sin enviar correo ni crear verificación.
+    const outboxBefore = emailOutbox.length;
+    const forgotOtherStore = await postJson(
+      "/auth/store/password/forgot",
+      { email: storeA.email },
+      { "x-store-slug": storeB.slug },
+    );
+    expect(forgotOtherStore.status).toBe(202);
+    expect(await forgotOtherStore.json()).toEqual({ ok: true });
+    expect(emailOutbox.length).toBe(outboxBefore);
+    const verifsForA = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_verifications WHERE value = ?",
+    )
+      .bind(storeA.userId)
+      .first<{ total: number }>();
+    expect(verifsForA?.total).toBe(0);
+  });
+
+  it("aislamiento A/B: mismo correo con contraseñas distintas, login aislado, cookie ajena 403 STORE_MISMATCH sin cookie y console rechazada", async () => {
+    const sharedEmail = uniqueEmail("ana-ab");
+    const passA = "PassTiendaA123";
+    const passB = "PassTiendaB456";
+
+    const storeA = await seedStoreWithOwner({ email: sharedEmail, password: passA, name: "Ana A" });
+    const storeB = await seedStoreWithOwner({ email: sharedEmail, password: passB, name: "Ana B" });
+    const storeC = await seedStoreWithOwner({
+      email: uniqueEmail("otra-c"),
+      password: "PassTiendaC789",
+    });
+
+    // Login A con PassA -> 200
+    const loginA = await login(sharedEmail, passA, storeA.slug);
+    expect(loginA.status).toBe(200);
+    expect(hasCookie(loginA, "store.session_token")).toBe(true);
+    const bodyA = (await loginA.json()) as { user: { id: string; email: string }; store: { id: string } };
+    expect(bodyA.user.id).toBe(storeA.userId);
+    expect(bodyA.store.id).toBe(storeA.storeId);
+    const cookieA = cookiePair(loginA, "store.session_token");
+
+    // Login B con PassB -> 200
+    const loginB = await login(sharedEmail, passB, storeB.slug);
+    expect(loginB.status).toBe(200);
+    expect(hasCookie(loginB, "store.session_token")).toBe(true);
+    const bodyB = (await loginB.json()) as { user: { id: string; email: string }; store: { id: string } };
+    expect(bodyB.user.id).toBe(storeB.userId);
+    expect(bodyB.store.id).toBe(storeB.storeId);
+    const cookieB = cookiePair(loginB, "store.session_token");
+
+    // Contraseña de A en host B -> 401 INVALID_CREDENTIALS sin cookie
+    const wrongPassInB = await login(sharedEmail, passA, storeB.slug);
+    expect(wrongPassInB.status).toBe(401);
+    expect(hasCookie(wrongPassInB, "store.session_token")).toBe(false);
+    expect((await wrongPassInB.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "UNAUTHORIZED", reason: "INVALID_CREDENTIALS" },
+    });
+
+    // Contraseña de B en host A -> 401 INVALID_CREDENTIALS sin cookie
+    const wrongPassInA = await login(sharedEmail, passB, storeA.slug);
+    expect(wrongPassInA.status).toBe(401);
+    expect(hasCookie(wrongPassInA, "store.session_token")).toBe(false);
+    expect((await wrongPassInA.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "UNAUTHORIZED", reason: "INVALID_CREDENTIALS" },
+    });
+
+    // Credenciales de A en host C (donde sharedEmail no existe) -> 401 sin cookie ni sesión nueva
+    const loginInC = await login(sharedEmail, passA, storeC.slug);
+    expect(loginInC.status).toBe(401);
+    expect(hasCookie(loginInC, "store.session_token")).toBe(false);
+    expect((await loginInC.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "UNAUTHORIZED", reason: "INVALID_CREDENTIALS" },
+    });
+
+    // Cookie de A en host B con sesión elegible para sliding refresh:
+    // debe devolver 403 STORE_MISMATCH sin emitir cookie ni extender expires_at en D1.
+    const staleExpiryMs = Date.now() + 5 * 24 * 60 * 60 * 1000;
+    await testEnv.DB.prepare("UPDATE store_sessions SET expires_at = ? WHERE user_id = ?")
+      .bind(staleExpiryMs, storeA.userId)
+      .run();
+
+    const sessionAInB = await getJson("/auth/store/session", {
+      cookie: cookieA,
+      "x-store-slug": storeB.slug,
+    });
+    expect(sessionAInB.status).toBe(403);
+    expect(setCookies(sessionAInB)).toHaveLength(0);
+    expect((await sessionAInB.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "FORBIDDEN", reason: "STORE_MISMATCH" },
+    });
+
+    const panelAInB = await getJson("/panel/store", {
+      cookie: cookieA,
+      "x-store-slug": storeB.slug,
+    });
+    expect(panelAInB.status).toBe(403);
+    expect(setCookies(panelAInB)).toHaveLength(0);
+    expect((await panelAInB.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "FORBIDDEN", reason: "STORE_MISMATCH" },
+    });
+
+    const sessionRowAfterCrossHost = await testEnv.DB.prepare(
+      "SELECT expires_at FROM store_sessions WHERE user_id = ?",
+    )
+      .bind(storeA.userId)
+      .first<{ expires_at: number }>();
+    expect(sessionRowAfterCrossHost?.expires_at).toBe(staleExpiryMs);
+
+    // Cookie de A en su propio host A sí refresca y emite cookie renovada; cookie de B sigue válida en B.
+    const sessionAInA = await getJson("/auth/store/session", {
+      cookie: cookieA,
+      "x-store-slug": storeA.slug,
+    });
+    expect(sessionAInA.status).toBe(200);
+    expect(hasCookie(sessionAInA, "store.session_token")).toBe(true);
+    expect((await getJson("/auth/store/session", { cookie: cookieB, "x-store-slug": storeB.slug })).status).toBe(200);
+
+    // Cookie de console sigue rechazada en el reino store
+    const consoleInA = await getJson("/auth/store/session", {
+      cookie: "console.session_token=falso",
+      "x-store-slug": storeA.slug,
+    });
+    expect(consoleInA.status).toBe(401);
+    expect(hasCookie(consoleInA, "store.session_token")).toBe(false);
+  });
+
+  it("reset de contraseña en A solo cambia A, revoca solo sesiones de A y no consume/invalida el reset pendiente de B", async () => {
+    const sharedEmail = uniqueEmail("ana-reset");
+    const passA = "PassResetA123";
+    const passB = "PassResetB456";
+    const newPassA = "NuevaPassA999";
+    const newPassB = "NuevaPassB888";
+
+    const storeA = await seedStoreWithOwner({ email: sharedEmail, password: passA });
+    const storeB = await seedStoreWithOwner({ email: sharedEmail, password: passB });
+
+    const cookieA = cookiePair(await login(sharedEmail, passA, storeA.slug), "store.session_token");
+    const cookieB = cookiePair(await login(sharedEmail, passB, storeB.slug), "store.session_token");
+
+    // Pedir reset en A -> enlace al host de A
+    const forgotA = await postJson(
+      "/auth/store/password/forgot",
+      { email: sharedEmail },
+      { "x-store-slug": storeA.slug },
+    );
+    expect(forgotA.status).toBe(202);
+    const emailA = findLastEmailTo(sharedEmail);
+    expect(emailA).toBeTruthy();
+    expect(emailA!.text).toContain(`http://${storeA.slug}.localhost:5173/panel-admin/reset-password`);
+    const tokenA = extractResetToken(emailA!.text);
+
+    // Pedir reset en B -> enlace al host de B
+    const forgotB = await postJson(
+      "/auth/store/password/forgot",
+      { email: sharedEmail },
+      { "x-store-slug": storeB.slug },
+    );
+    expect(forgotB.status).toBe(202);
+    const emailB = findLastEmailTo(sharedEmail);
+    expect(emailB).toBeTruthy();
+    expect(emailB!.text).toContain(`http://${storeB.slug}.localhost:5173/panel-admin/reset-password`);
+    const tokenB = extractResetToken(emailB!.text);
+    expect(tokenB).not.toBe(tokenA);
+
+    // Ambas filas en store_verifications quedan acotadas por prefijo store:<storeId>:
+    const verifA = await testEnv.DB.prepare(
+      "SELECT identifier, value FROM store_verifications WHERE identifier = ?",
+    )
+      .bind(`store:${storeA.storeId}:reset-password:${tokenA}`)
+      .first<{ identifier: string; value: string }>();
+    const verifB = await testEnv.DB.prepare(
+      "SELECT identifier, value FROM store_verifications WHERE identifier = ?",
+    )
+      .bind(`store:${storeB.storeId}:reset-password:${tokenB}`)
+      .first<{ identifier: string; value: string }>();
+    expect(verifA?.value).toBe(storeA.userId);
+    expect(verifB?.value).toBe(storeB.userId);
+
+    // Intentar usar tokenA en host B -> 400 RESET_TOKEN_INVALID sin consumir tokenA ni tocar B
+    const crossReset = await postJson(
+      "/auth/store/password/reset",
+      { token: tokenA, password: "HackPassword999" },
+      { "x-store-slug": storeB.slug },
+    );
+    expect(crossReset.status).toBe(400);
+    expect((await crossReset.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "VALIDATION_ERROR", reason: "RESET_TOKEN_INVALID" },
+    });
+
+    // Ejecutar reset en A con tokenA -> 204
+    const resetA = await postJson(
+      "/auth/store/password/reset",
+      { token: tokenA, password: newPassA },
+      { "x-store-slug": storeA.slug },
+    );
+    expect(resetA.status).toBe(204);
+
+    // A: sesión revocada, contraseña vieja rechazada, contraseña nueva aceptada
+    expect((await getJson("/auth/store/session", { cookie: cookieA, "x-store-slug": storeA.slug })).status).toBe(401);
+    expect((await login(sharedEmail, passA, storeA.slug)).status).toBe(401);
+    expect((await login(sharedEmail, newPassA, storeA.slug)).status).toBe(200);
+
+    // B: sesión intacta, contraseña original intacta y tokenB sigue siendo válido
+    expect((await getJson("/auth/store/session", { cookie: cookieB, "x-store-slug": storeB.slug })).status).toBe(200);
+    expect((await login(sharedEmail, passB, storeB.slug)).status).toBe(200);
+
+    const resetB = await postJson(
+      "/auth/store/password/reset",
+      { token: tokenB, password: newPassB },
+      { "x-store-slug": storeB.slug },
+    );
+    expect(resetB.status).toBe(204);
+    expect((await login(sharedEmail, newPassB, storeB.slug)).status).toBe(200);
+    // A sigue con newPassA sin cambios
+    expect((await login(sharedEmail, newPassA, storeA.slug)).status).toBe(200);
+  });
+
+  it("borrar tienda A o expulsar miembro de A no toca cuenta, contraseña, sesión ni verificaciones de B con el mismo correo", async () => {
+    const sharedOwnerEmail = uniqueEmail("ana-del-store");
+    const passA = "DeletePassA123";
+    const passB = "DeletePassB456";
+
+    const storeA = await seedStoreWithOwner({ email: sharedOwnerEmail, password: passA });
+    const storeB = await seedStoreWithOwner({ email: sharedOwnerEmail, password: passB });
+
+    const cookieA = cookiePair(await login(sharedOwnerEmail, passA, storeA.slug), "store.session_token");
+    const cookieB = cookiePair(await login(sharedOwnerEmail, passB, storeB.slug), "store.session_token");
+
+    // Crear resets pendientes en ambas tiendas + verificaciones email scoped en ambas
+    expect(
+      (await postJson("/auth/store/password/forgot", { email: sharedOwnerEmail }, { "x-store-slug": storeA.slug })).status,
+    ).toBe(202);
+    expect(
+      (await postJson("/auth/store/password/forgot", { email: sharedOwnerEmail }, { "x-store-slug": storeB.slug })).status,
+    ).toBe(202);
+    const tokenB = extractResetToken(findLastEmailTo(sharedOwnerEmail)!.text);
+
+    const now = Date.now();
+    const verifEmailAId = crypto.randomUUID();
+    const verifEmailBId = crypto.randomUUID();
+    const verifLegacySharedId = crypto.randomUUID();
+    await testEnv.DB.batch([
+      testEnv.DB.prepare(
+        "INSERT INTO store_verifications (id, identifier, value, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      ).bind(verifEmailAId, `store:${storeA.storeId}:email:${sharedOwnerEmail}`, "va", now + 60_000, now, now),
+      testEnv.DB.prepare(
+        "INSERT INTO store_verifications (id, identifier, value, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      ).bind(verifEmailBId, `store:${storeB.storeId}:email:${sharedOwnerEmail}`, "vb", now + 60_000, now, now),
+      testEnv.DB.prepare(
+        "INSERT INTO store_verifications (id, identifier, value, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      ).bind(verifLegacySharedId, `email:${sharedOwnerEmail}`, "v-legacy", now + 60_000, now, now),
+    ]);
+
+    // Borrar tienda A vía DELETE /panel/store
+    const deleteA = await (await import("./helpers")).api("/panel/store", {
+      method: "DELETE",
+      headers: {
+        "content-type": "application/json",
+        cookie: cookieA,
+        "x-store-slug": storeA.slug,
+        "x-client-ip": nextTestIp(),
+      },
+      body: JSON.stringify({ password: passA, confirmSlug: storeA.slug }),
+    });
+    expect(deleteA.status).toBe(204);
+
+    // Verificaciones de A borradas; cuenta, sesión, contraseña y verificaciones de B intactas
+    expect(
+      await testEnv.DB.prepare("SELECT id FROM store_verifications WHERE id = ?").bind(verifEmailAId).first(),
+    ).toBeNull();
+    expect(
+      await testEnv.DB.prepare("SELECT id FROM store_verifications WHERE id = ?").bind(verifEmailBId).first(),
+    ).not.toBeNull();
+    expect(
+      await testEnv.DB.prepare("SELECT id FROM store_verifications WHERE id = ?").bind(verifLegacySharedId).first(),
+    ).not.toBeNull();
+    expect((await getJson("/auth/store/session", { cookie: cookieB, "x-store-slug": storeB.slug })).status).toBe(200);
+    expect((await login(sharedOwnerEmail, passB, storeB.slug)).status).toBe(200);
+    expect(
+      (
+        await postJson(
+          "/auth/store/password/reset",
+          { token: tokenB, password: "AfterDeleteA789" },
+          { "x-store-slug": storeB.slug },
+        )
+      ).status,
+    ).toBe(204);
+
+    // Ahora probar expulsión de miembro con mismo correo en dos tiendas vivas
+    const sharedMemberEmail = uniqueEmail("ana-expel");
+    const store1 = await seedStoreWithOwner({ email: uniqueEmail("owner-1"), password: "OwnerPass111" });
+    const store2 = await seedStoreWithOwner({ email: uniqueEmail("owner-2"), password: "OwnerPass222" });
+
+    const member1 = await seedStoreMember({
+      storeId: store1.storeId,
+      email: sharedMemberEmail,
+      password: "MemberPass111",
+      role: "editor",
+    });
+    const member2 = await seedStoreMember({
+      storeId: store2.storeId,
+      email: sharedMemberEmail,
+      password: "MemberPass222",
+      role: "editor",
+    });
+
+    const owner1Cookie = cookiePair(await login(store1.email, store1.password, store1.slug), "store.session_token");
+    const member1Cookie = cookiePair(await login(sharedMemberEmail, member1.password, store1.slug), "store.session_token");
+    const member2Cookie = cookiePair(await login(sharedMemberEmail, member2.password, store2.slug), "store.session_token");
+
+    expect(
+      (await postJson("/auth/store/password/forgot", { email: sharedMemberEmail }, { "x-store-slug": store1.slug })).status,
+    ).toBe(202);
+    expect(
+      (await postJson("/auth/store/password/forgot", { email: sharedMemberEmail }, { "x-store-slug": store2.slug })).status,
+    ).toBe(202);
+    const member2ResetToken = extractResetToken(findLastEmailTo(sharedMemberEmail)!.text);
+
+    const verifM1Id = crypto.randomUUID();
+    const verifM2Id = crypto.randomUUID();
+    const verifMemberLegacySharedId = crypto.randomUUID();
+    await testEnv.DB.batch([
+      testEnv.DB.prepare(
+        "INSERT INTO store_verifications (id, identifier, value, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      ).bind(verifM1Id, `store:${store1.storeId}:email:${sharedMemberEmail}`, "vm1", now + 60_000, now, now),
+      testEnv.DB.prepare(
+        "INSERT INTO store_verifications (id, identifier, value, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      ).bind(verifM2Id, `store:${store2.storeId}:email:${sharedMemberEmail}`, "vm2", now + 60_000, now, now),
+      testEnv.DB.prepare(
+        "INSERT INTO store_verifications (id, identifier, value, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      ).bind(verifMemberLegacySharedId, `email:${sharedMemberEmail}`, "vm-legacy", now + 60_000, now, now),
+    ]);
+
+    const expelRes = await (await import("./helpers")).api(`/panel/members/${member1.memberId}`, {
+      method: "DELETE",
+      headers: {
+        cookie: owner1Cookie,
+        "x-store-slug": store1.slug,
+        "x-client-ip": nextTestIp(),
+      },
+    });
+    expect(expelRes.status).toBe(200);
+
+    // Miembro 1 eliminado; Miembro 2 intacto
+    expect(
+      await testEnv.DB.prepare("SELECT id FROM store_users WHERE id = ?").bind(member1.userId).first(),
+    ).toBeNull();
+    expect(
+      await testEnv.DB.prepare("SELECT id FROM store_verifications WHERE id = ?").bind(verifM1Id).first(),
+    ).toBeNull();
+    expect((await getJson("/auth/store/session", { cookie: member1Cookie, "x-store-slug": store1.slug })).status).toBe(401);
+
+    expect(
+      await testEnv.DB.prepare("SELECT id FROM store_users WHERE id = ?").bind(member2.userId).first(),
+    ).not.toBeNull();
+    expect(
+      await testEnv.DB.prepare("SELECT id FROM store_verifications WHERE id = ?").bind(verifM2Id).first(),
+    ).not.toBeNull();
+    expect(
+      await testEnv.DB.prepare("SELECT id FROM store_verifications WHERE id = ?").bind(verifMemberLegacySharedId).first(),
+    ).not.toBeNull();
+    expect((await getJson("/auth/store/session", { cookie: member2Cookie, "x-store-slug": store2.slug })).status).toBe(200);
+    expect((await login(sharedMemberEmail, member2.password, store2.slug)).status).toBe(200);
+    expect(
+      (
+        await postJson(
+          "/auth/store/password/reset",
+          { token: member2ResetToken, password: "AfterExpelMember222" },
+          { "x-store-slug": store2.slug },
+        )
+      ).status,
+    ).toBe(204);
   });
 });

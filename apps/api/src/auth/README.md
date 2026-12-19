@@ -1,9 +1,12 @@
 # Autenticación (F2)
 
-Dos instancias de **better-auth 1.7.25** sobre D1 (Drizzle), una por reino.
-Ninguna de las dos monta el handler HTTP de la librería: el API expone rutas
-propias (`/auth/store/*`, `/auth/console/*`) que validan Zod, aplican rate
-limits y llaman a `auth.api.*` en servidor.
+Dos reinos de **better-auth 1.7.25** sobre D1 (Drizzle): `console` (global para
+admins) y `store` (acotado por `storeId` resuelto en servidor desde
+`x-store-slug`, E05 #129, de modo que cada tienda solo lee y escribe sus
+propios `store_users` y sus propias `store_verifications` bajo
+`store:<storeId>:`). Ninguno monta el handler HTTP de la librería: el API
+expone rutas propias (`/auth/store/*`, `/auth/console/*`) que validan Zod,
+aplican rate limits y llaman a `auth.api.*` en servidor.
 
 ## Contrato para los frontends (service binding)
 
@@ -32,7 +35,7 @@ limits y llaman a `auth.api.*` en servidor.
 
 | Cabecera | Uso | Obligatoria |
 | --- | --- | --- |
-| `x-store-slug` | Reino tienda: login, session. Nunca se lee del body. | Sí en `/auth/store/login` y `/auth/store/session` |
+| `x-store-slug` | Reino tienda: login, session y recuperación de contraseña (`forgot`/`reset`). Nunca se lee del body. | Sí en `/auth/store/login`, `/auth/store/session`, `/auth/store/password/forgot` y `/auth/store/password/reset` |
 | `x-client-ip` | Rate limits y `session.ip_address`. | No |
 
 `storeId` sale **siempre** de la sesión + tienda resuelta en servidor (relectura
@@ -120,8 +123,8 @@ enlace en el log de `wrangler dev`.
 | POST | `/auth/store/login` | 200 `{ user, store, role, expiresAt }` + cookie (cualquier miembro en `store_members`) |
 | GET | `/auth/store/session` | 200 `{ user, store, role, expiresAt }` (membresía fresca) |
 | POST | `/auth/store/logout` | 204 + cookies de borrado |
-| POST | `/auth/store/password/forgot` | 202 `{ ok: true }` (siempre; enlace resuelto vía `store_members`) |
-| POST | `/auth/store/password/reset` | 204 |
+| POST | `/auth/store/password/forgot` | 202 `{ ok: true }` (exige `x-store-slug`; misma respuesta exista o no el email **en esa tienda**; verifica membresía activa en la tienda resuelta) |
+| POST | `/auth/store/password/reset` | 204 (exige `x-store-slug`; verificaciones acotadas a `store:<storeId>:` y cambio/revocación solo para el usuario de esa tienda) |
 | GET | `/auth/store/invitations/preview?token=` | 200 `{ email, role, expiresAt, store }` (sin sesión; valida token 48 h) |
 | POST | `/auth/store/invitations/accept` | 201 `{ user, store, role, expiresAt }` (crea `store_users` con `email_verified=1` + `store_accounts` + `store_members`, sin crear sesión) |
 | GET | `/auth/console/init-status` | 200 `{ available }` |

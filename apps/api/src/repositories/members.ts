@@ -17,7 +17,10 @@ import {
   type StoreInvitationStatus,
 } from "@tucatalogo/db/schema";
 
-import { storeVerificationIdentifiers } from "../libs/verifications";
+import {
+  scopedStoreVerificationIdentifiers,
+  storeVerificationIdentifiers,
+} from "../libs/verifications";
 
 export interface StoreMemberWithUserRow {
   id: string;
@@ -361,6 +364,10 @@ export async function expelStoreMemberAtomically(
   db: Database,
   input: ExpelMemberInput,
 ): Promise<void> {
+  const [scopedPlain, scopedEmail, scopedVerifyEmail] = scopedStoreVerificationIdentifiers(
+    input.storeId,
+    input.userEmail,
+  );
   const [plainEmail, emailIdentifier, verifyEmailIdentifier] = storeVerificationIdentifiers(
     input.userEmail,
   );
@@ -375,7 +382,9 @@ export async function expelStoreMemberAtomically(
       .where(
         or(
           eq(storeVerifications.value, input.userId),
-          sql`lower(${storeVerifications.identifier}) in (${plainEmail}, ${emailIdentifier}, ${verifyEmailIdentifier})`,
+          sql`lower(${storeVerifications.identifier}) in (${scopedPlain}, ${scopedEmail}, ${scopedVerifyEmail})`,
+          // Legacy unprefixed email identifiers: purge only when no other store shares the email.
+          sql`(lower(${storeVerifications.identifier}) in (${plainEmail}, ${emailIdentifier}, ${verifyEmailIdentifier}) and not exists (select 1 from store_users other where other.store_id != ${input.storeId} and lower(trim(other.email)) = ${plainEmail}))`,
         ),
       ),
     db.delete(storeUsers).where(eq(storeUsers.id, input.userId)),

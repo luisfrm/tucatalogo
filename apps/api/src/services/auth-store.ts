@@ -36,7 +36,7 @@ import {
 import { assertRateLimit } from "./rate-limit";
 import { hashEmail, hashIp } from "../libs/crypto";
 import { asSessionExpiry, asSessionUser, callAuthEndpoint, toAppError, AuthEndpointError, toAuthHeaders } from "../auth/shared";
-import type { StoreAuth } from "../auth/store";
+import type { StoreAuth, StoreAuthScope, StoreLogoutAuth } from "../auth/store";
 
 export interface ResolvedStore {
   store: StoreRow;
@@ -95,7 +95,7 @@ export interface StoreMembership {
  */
 export async function resolveStoreMembership(
   db: Database,
-  store: StoreRow,
+  store: Pick<StoreRow, "id" | "ownerId">,
   userId: string,
   requestId?: string,
 ): Promise<StoreMembership> {
@@ -164,7 +164,7 @@ export async function loginStore(
   await assertRateLimit(
     db,
     "storeLogin",
-    `${await hashEmail(secret, input.email)}:${await hashIp(secret, ip)}`,
+    `${store.id}:${await hashEmail(secret, input.email)}:${await hashIp(secret, ip)}`,
   );
 
   const headers = toAuthHeaders(request, ip);
@@ -233,14 +233,34 @@ export async function readStoreSession(
   ip: string,
   requestId?: string,
 ): Promise<StoreSessionResult | null> {
-  const result = await callAuthEndpoint<unknown>(
-    auth.api.getSession({ headers: toAuthHeaders(request, ip), asResponse: true }),
+  const headers = toAuthHeaders(request, ip);
+  // Read without refreshing first so a cookie from another store cannot extend
+  // its session in D1 or emit a Set-Cookie before membership is verified.
+  let result = await callAuthEndpoint<unknown>(
+    auth.api.getSession({
+      headers,
+      query: { disableRefresh: true },
+      asResponse: true,
+    }),
   );
 
   const user = asSessionUser(result.data);
   if (!user) return null;
 
   const membership = await resolveStoreMembership(db, store, user.id, requestId);
+
+  const expiresAtIso = asSessionExpiry(result.data);
+  const expiresAtMs = Date.parse(expiresAtIso);
+  const { expiresInSeconds, updateAgeSeconds } = SESSION_POLICY.store;
+  const needsRefresh =
+    Number.isFinite(expiresAtMs) &&
+    expiresAtMs - expiresInSeconds * 1000 + updateAgeSeconds * 1000 <= Date.now();
+
+  if (needsRefresh) {
+    result = await callAuthEndpoint<unknown>(
+      auth.api.getSession({ headers, asResponse: true }),
+    );
+  }
 
   return {
     session: {
@@ -255,7 +275,7 @@ export async function readStoreSession(
 
 /** `POST /auth/store/logout`: invalida la fila de sesión y borra la cookie. */
 export async function logoutStore(
-  auth: StoreAuth,
+  auth: StoreLogoutAuth,
   request: Request,
   ip: string,
 ): Promise<string[]> {
@@ -265,11 +285,12 @@ export async function logoutStore(
   return result.setCookies;
 }
 
-/** `POST /auth/store/password/forgot`: misma respuesta exista o no el email. */
+/** `POST /auth/store/password/forgot`: misma respuesta exista o no el email en esa tienda. */
 export async function requestStorePasswordReset(
   env: Env,
   db: Database,
   auth: StoreAuth,
+  store: StoreAuthScope,
   input: ForgotPasswordInput,
   request: Request,
   ip: string,
@@ -283,7 +304,7 @@ export async function requestStorePasswordReset(
   await assertRateLimit(
     db,
     "passwordResetByEmail",
-    `${await hashEmail(secret, input.email)}`,
+    `${store.id}:${await hashEmail(secret, input.email)}`,
   );
   await assertRateLimit(db, "passwordResetByIp", await hashIp(secret, ip));
 
