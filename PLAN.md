@@ -49,7 +49,7 @@ Los comandos de este plan son los que existen hoy en `package.json` o los que ej
 | ID | Decisión | Consecuencia principal |
 | --- | --- | --- |
 | **D1** | Cuatro workers y cuatro superficies. `apps/api` (Hono, sin ruta pública), `apps/commercial` (landing + registro), `apps/web` (storefront `slug.*` **y** `/panel-admin`), `apps/console` (backoffice SaaS de tenants). **No existe `apps/panel`.** | El panel del dueño es un conjunto de rutas de `apps/web`; el console es otro worker y otro reino de auth |
-| **D2** | Auth con **dos reinos separados**: `store_users` (miembros de tienda: `owner`, `editor`, `reader` vía `store_members`) y `admin_users` (console). Dos instancias Better Auth, secretos distintos, cookies host-only con prefijo `store` / `console`. Mismo email permitido en ambos reinos. Una cuenta = una tienda (`store.owner_id` único como dueño/creador + `UNIQUE(store_members.user_id)`, ver [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md)). | Sin tabla `user` compartida; sin `packages/auth`; sin sesión cruzada entre tienda y console |
+| **D2** | Auth con **dos reinos separados**: `store_users` (miembros de tienda: `owner`, `editor`, `reader` vía `store_members`, con `store_id` + `UNIQUE(store_id, email)`) y `admin_users` (console). Dos instancias Better Auth, secretos distintos, cookies host-only con prefijo `store` / `console`. Mismo email permitido en ambos reinos y entre distintas tiendas como cuentas independientes (contraseña, rol y sesión propios). Una cuenta (`store_users.id`) = una tienda (`store.owner_id` único como dueño/creador + `UNIQUE(store_members.user_id)`, ver [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md) y [`docs/adr/0006-correo-agnostico-entre-tiendas.md`](./docs/adr/0006-correo-agnostico-entre-tiendas.md)). | Sin tabla `user` compartida; sin `packages/auth`; sin sesión cruzada entre tienda y console ni entre tiendas |
 | **D3** | Ciclo de vida de tienda con `status` (`pending` \| `active` \| `suspended`), `suspendedBy` (`owner` \| `admin`) y `suspendedReason`. **Sin `isActive` en `store`.** Owner solo reactiva si `suspendedBy = owner`; console reactiva siempre. Eliminar = hard delete (D1 + R2 + `store_invitations` + `store_members` + `store_users` de todos los miembros) + cuarentena de slug 90 días. | Suspensión y borrado son operaciones distintas, auditables y con permisos distintos |
 | **D4** | Registro **sin persistir nada** hasta verificar el OTP. `signup_intent` guarda email, hash del OTP, intentos y expiración; **nunca la contraseña**. El paso 1 pide nombre, email, contraseña, nombre de tienda, slug y moneda; el slug se valida en vivo y se revalida al crear. Sin tienda `pending` ni purga a 24 h. | La creación es un único acto atómico post-OTP; no hay basura que limpiar |
 | **D5** | Imágenes: entrada máxima 2 MB; normalización **en el navegador** a WebP full 1600 px + thumb 600 px; EXIF eliminado. Hero con par desktop/mobile. Topes: 8 imágenes por producto, 10 slides de hero. | El servidor no procesa imágenes: valida y almacena. Coste de CPU y de R2 acotado |
@@ -161,13 +161,13 @@ console ────┘                          └─ R2 (por entorno)
 1. Paso 1: nombre, email, contraseña, nombre de tienda, slug, moneda. Validación Zod en cliente; el slug se comprueba en vivo contra `GET /auth/store/slug-check` (formato, reservados, ocupado, cuarentena).
 2. Paso 2: tema con preview real (`packages/themes`, mismo render que el storefront).
 3. Paso 3: `POST /auth/store/signup/otp` {email, slug, turnstileToken}. El API valida Turnstile, formato y disponibilidad, crea `signup_intent` (email, hash del OTP, `attempts = 0`, `expires_at = now + 10 min`) y envía el código de 6 caracteres por Resend. Reenvío con espera de 60 s y límite por hora.
-4. Paso 4: `POST /auth/store/signup` con **el payload completo otra vez** + código. El API verifica el intent (expiración, intentos, hash), lo consume en una transacción, **revalida email y slug** (las constraints únicas son la última palabra), crea `store_users` + `store` (`status = active`) + la membresía `owner` en `store_members` en el mismo batch atómico y devuelve la confirmación con enlaces a la tienda y a `/panel-admin`.
+4. Paso 4: `POST /auth/store/signup` con **el payload completo otra vez** + código. El API verifica el intent (expiración, intentos, hash), lo consume en una transacción, **revalida el slug** (ocupado o en cuarentena; el email es agnóstico entre tiendas), crea `store_users` (con `store_id` de la tienda nueva) + `store` (`status = active`) + la membresía `owner` en `store_members` en el mismo batch atómico y devuelve la confirmación con enlaces a la tienda y a `/panel-admin`.
 5. La contraseña **no se persiste nunca** antes de este último paso: viaja solo en el formulario y en ese POST. El OTP no crea sesión: la cookie de tienda solo puede fijarse en el host de la tienda, así que el dueño inicia sesión en `slug.tucatalogo.live/panel-admin/login`.
 
 **B. Login de tienda**
 
 1. `slug.tucatalogo.live/panel-admin/login` → action same-origin → `POST /auth/store/login`.
-2. El API resuelve la tienda desde `x-store-slug` (cabecera que fija el worker que atiende el host; para resolver la tienda no usa el body ni `?siteId`), autentica contra Better Auth `store` y exige membresía en `store_members` (releída fresca por request; invariante `role='owner'` ↔ `store.owner_id`). Sin membresía en esa tienda → 403 `STORE_MISMATCH` (no se filtra si el email existe); la autorización por rol la aplica la matriz de permisos (`apps/api/AGENTS.md`). En dev/local el worker frontal resuelve antes el `?siteId`, pero la comprobación de membresía y permisos no cambia.
+2. El API resuelve la tienda desde `x-store-slug` (cabecera que fija el worker que atiende el host; para resolver la tienda no usa el body ni `?siteId`), autentica contra Better Auth `store` acotado por `storeId` y exige membresía en `store_members` (releída fresca por request; invariante `role='owner'` ↔ `store.owner_id`). Si el correo no existe en esa tienda o la contraseña no corresponde a esa cuenta → `401 INVALID_CREDENTIALS` sin emitir cookie (`403 STORE_MISMATCH` queda como defensa ante cookies de otra tienda o falta de membresía tras autenticar); la autorización por rol la aplica la matriz de permisos (`apps/api/AGENTS.md`). En dev/local el worker frontal resuelve antes el `?siteId`, pero la comprobación de membresía y permisos no cambia.
 3. Cookie host-only con prefijo `store` en `slug.tucatalogo.live`. Sin `domain=.tucatalogo.live`.
 4. Logout borra la sesión en D1 y la cookie. Sesión inválida/expirada → redirect a login desde el loader.
 
@@ -296,12 +296,12 @@ Nota: `apps/*/app/routes` corresponde al layout de React Router framework mode; 
 
 | Tabla | Campos clave | Constraints |
 | --- | --- | --- |
-| `store_users` | `id`, `email`, `email_verified`, `name`, `image`, `created_at`, `updated_at` | `email` único (normalizado). **Sin** columnas ni tabla de 2FA (no aplica al dueño) |
+| `store_users` | `id`, `store_id`, `email`, `email_verified`, `name`, `image`, `created_at`, `updated_at` | `store_id` NOT NULL (sin FK por el ciclo con `store.owner_id`); `UNIQUE(store_id, email)` (normalizado) e índice `(store_id)` (E05, ver [`docs/adr/0006-correo-agnostico-entre-tiendas.md`](./docs/adr/0006-correo-agnostico-entre-tiendas.md)). **Sin** columnas ni tabla de 2FA (no aplica al dueño) |
 | `store_sessions` | `id`, `user_id`, `token`, `expires_at`, `ip_address`, `user_agent`, `created_at`, `updated_at` | `token` único; FK cascade |
 | `store_accounts` | `id`, `user_id`, `account_id`, `provider_id`, `password`, `access_token`, `refresh_token`, `id_token`, `access_token_expires_at`, `refresh_token_expires_at`, `scope`, `created_at`, `updated_at` | FK cascade; único (`provider_id`, `account_id`). Campos OAuth nullable, no usados en el MVP |
-| `store_verifications` | `id`, `identifier`, `value`, `expires_at`, `created_at`, `updated_at` | Índice `(identifier)`; usado por OTP y reset |
+| `store_verifications` | `id`, `identifier`, `value`, `expires_at`, `created_at`, `updated_at` | Índice `(identifier)`; usado por OTP y reset (prefijo `store:<storeId>:` en el reino tienda) |
 
-Ninguna tabla se comparte entre reinos. El mismo email puede existir en `store_users` y en `admin_users`: son identidades distintas.
+Ninguna tabla se comparte entre reinos. El mismo email puede existir en `store_users` (en tiendas distintas, como cuentas independientes) y en `admin_users`: son identidades distintas.
 
 **Compatibilidad con Better Auth (F2):**
 
@@ -330,7 +330,7 @@ Ninguna tabla se comparte entre reinos. El mismo email puede existir en `store_u
 | Campo | Tipo | Notas |
 | --- | --- | --- |
 | `id` | text PK | — |
-| `owner_id` | text not null | FK → `store_users.id` **sin `ON DELETE` (NO ACTION)**, **único** (una cuenta = una tienda; se mantiene como dueño/creador junto con `store_members` §6.5.2, ver [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md)). El borrado de tienda elimina `store` antes que `store_users`; un borrado accidental de la cuenta con tienda falla de forma visible en vez de arrastrar datos |
+| `owner_id` | text not null | FK → `store_users.id` **sin `ON DELETE` (NO ACTION)**, **único** (una cuenta `store_users.id` = una tienda; el mismo email puede crear otras tiendas con cuentas independientes, ver [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md) y [`docs/adr/0006-correo-agnostico-entre-tiendas.md`](./docs/adr/0006-correo-agnostico-entre-tiendas.md)). El borrado de tienda elimina `store` antes que `store_users`; un borrado accidental de la cuenta con tienda falla de forma visible en vez de arrastrar datos |
 | `slug` | text not null | **Único**; formato `[a-z0-9-]`, sin reservados, sin cuarentena activa |
 | `name` | text not null | — |
 | `status` | text not null | `pending` \| `active` \| `suspended`. El flujo del MVP crea `active`; `pending` se conserva en el enum pero no lo produce ningún flujo |
@@ -379,7 +379,7 @@ Membresía por tienda (E03, issue #82): el rol vive aquí, no en `store_users`.
 | --- | --- | --- |
 | `id` | text PK | — |
 | `store_id` | text not null | FK → `store` (cascade) |
-| `user_id` | text not null | FK → `store_users.id` sin cascade; `UNIQUE(user_id)` (una cuenta = una tienda) |
+| `user_id` | text not null | FK → `store_users.id` sin cascade; `UNIQUE(user_id)` (una cuenta `store_users.id` = una tienda; el mismo email puede tener cuentas independientes en otras tiendas, E05) |
 | `role` | text not null | `owner` \| `editor` \| `reader` (check) |
 | `created_at`, `updated_at` | integer not null | — |
 
@@ -504,7 +504,7 @@ store.slug                              UNIQUE
 store.owner_id                          UNIQUE
 category (store_id, slug)               UNIQUE
 admin_users.email                       UNIQUE
-store_users.email                       UNIQUE
+store_users (store_id, email)           UNIQUE
 slug_reservation.slug                   UNIQUE
 admin_sessions.token / store_sessions.token  UNIQUE
 admin_accounts (provider_id, account_id)     UNIQUE
@@ -522,6 +522,7 @@ product (store_id, category_id)
 product_image (product_id, sort_order)
 hero_slide (store_id, is_active, sort_order)
 store_link (store_id, sort_order)
+store_users (store_id)
 signup_intent (email)
 signup_intent (expires_at)
 slug_reservation (reserved_until)
@@ -582,7 +583,7 @@ Los nombres exactos de opciones (`cookiePrefix`, `advanced`, `basePath`, plugins
 | Almacenamiento | Hash en `signup_intent.otp_hash` |
 | Uso | Único (`consumed_at`) |
 | Anti-abuso | Turnstile en la petición de OTP + rate limit por email e IP |
-| Enumeración | Respuesta idéntica exista o no el email |
+| Enumeración / email | Un email ya usado en otra tienda recibe el OTP y completa el registro con una cuenta independiente (`store_users.store_id`); solo se rechaza por slug ocupado o en cuarentena (E05 #130) |
 
 El OTP verifica el correo, **no** crea sesión ni tienda por sí mismo: la creación ocurre en el POST final (§4.5 A).
 
@@ -634,8 +635,10 @@ El OTP verifica el correo, **no** crea sesión ni tienda por sí mismo: la creac
 
 ### 7.8 Aislamiento entre reinos y tiendas
 
-- `store.owner_id` único + `UNIQUE(store_members.user_id)`: ninguna cuenta pertenece a más de una tienda (ver [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md)).
-- Login de tienda en el host B con credenciales de un miembro de A → 403 `STORE_MISMATCH`; no se emite cookie.
+- `store_users.store_id` + `UNIQUE(store_id, email)`, `store.owner_id` único y `UNIQUE(store_members.user_id)`: cada cuenta (`store_users.id`) pertenece a una única tienda, pero el mismo correo puede existir en varias tiendas como cuentas independientes con contraseñas, roles y sesiones propias (ver [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md) y [`docs/adr/0006-correo-agnostico-entre-tiendas.md`](./docs/adr/0006-correo-agnostico-entre-tiendas.md)).
+- Better Auth del reino `store` y `store_verifications` (`store:<storeId>:...`) están acotados por el `storeId` resuelto en servidor desde `x-store-slug`.
+- Login de tienda en el host B con un correo inexistente en B o con contraseña de A → `401 INVALID_CREDENTIALS` sin emitir cookie. Cookie de sesión de A en host B → `403 STORE_MISMATCH` sin emitir ni extender `Set-Cookie`.
+- Expulsar un miembro o borrar una tienda solo afecta a la fila de esa tienda y no toca cuentas, sesiones ni verificaciones de otras tiendas que compartan el mismo correo.
 - Endpoints `/panel/*` reciben `x-store-slug` (lo fija el worker que atiende el host; en dev/local ese worker resuelve antes el `?siteId`) + sesión, verifican membresía fresca en `store_members` en cada request y aplican la matriz de permisos por rol en cada endpoint (`403 ROLE_FORBIDDEN`, detalle en `apps/api/AGENTS.md` y [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md)). El API nunca lee `?siteId`.
 - Endpoints `/console/*` exigen sesión `admin` con 2FA completado; no aceptan cookies de tienda.
 - Un admin del console **no** puede leer productos ni imágenes editables de una tienda; solo metadatos de la ficha (§11).
@@ -1291,7 +1294,7 @@ Antes de F1:
 
 ## 19. Backlog Fase 2
 
-Stripe y tiers con límites por plan (incluidos límites de asientos/`seats` por plan en V1) · traspaso de propiedad (`owner`) y cuentas multi-tienda (V2, ver [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md)) · Workers Rate Limiting binding como primera capa del rate limit · variantes de producto (talla, color, tono) · Cloudflare Images · dominios propios (Cloudflare for SaaS) · stock, opciones de entrega y checkout configurable · analítica · i18n · impersonación desde console · gestión de admins · "buscar mi tienda" · email de bienvenida · búsqueda full-text · caché en KV · Sentry · OpenAPI/Postman.
+Stripe y tiers con límites por plan (incluidos límites de asientos/`seats` por plan en V1) · traspaso de propiedad (`owner`, V2; ver [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md) — las cuentas independientes por tienda con el mismo correo ya están en el MVP, E05 [`docs/adr/0006-correo-agnostico-entre-tiendas.md`](./docs/adr/0006-correo-agnostico-entre-tiendas.md)) · Workers Rate Limiting binding como primera capa del rate limit · variantes de producto (talla, color, tono) · Cloudflare Images · dominios propios (Cloudflare for SaaS) · stock, opciones de entrega y checkout configurable · analítica · i18n · impersonación desde console · gestión de admins · "buscar mi tienda" · email de bienvenida · búsqueda full-text · caché en KV · Sentry · OpenAPI/Postman.
 
 Nada de esta lista entra en F0–F7.
 

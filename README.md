@@ -374,6 +374,7 @@ Convenciones:
 | [`docs/adr/0003-store-primary-color-expand-contract.md`](./docs/adr/0003-store-primary-color-expand-contract.md) | Retiro de `primaryColor` del contrato y plan expand/contract de la columna legada |
 | [`docs/adr/0004-request-navigation-contract.md`](./docs/adr/0004-request-navigation-contract.md) | Contrato único de peticiones, navegación y feedback (#20) + checklist de revisión |
 | [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md) | Roles y membresía por tienda (`store_members`, matriz, invitaciones y ciclo de vida, E03) |
+| [`docs/adr/0006-correo-agnostico-entre-tiendas.md`](./docs/adr/0006-correo-agnostico-entre-tiendas.md) | Correo agnóstico entre tiendas y cuentas independientes por tienda (E05 #128–#130) |
 | [`apps/web/README.md`](./apps/web/README.md) | Web: storefront por subdominio, panel, tema y contrato de datos |
 
 ## Pendiente cloud

@@ -325,9 +325,12 @@ con `category_id = NULL` (`PanelCategory.productCount` cuenta productos vivos).
 | DELETE | `/panel/members/:id` | — | `200 { ok: true, removedMemberId }` |
 
 - **Sin tope de miembros**: no hay límite de seats.
-- Email normalizado a minúsculas/trim; si pertenece a otra tienda → `409
-  EMAIL_BELONGS_TO_OTHER_STORE`; si ya es miembro de esta tienda → `409
-  ALREADY_STORE_MEMBER`.
+- Email normalizado a minúsculas/trim; el correo es agnóstico entre tiendas
+  (se permite invitar, reenviar y aceptar un correo que ya exista en otra
+  tienda, creando una cuenta `store_users` independiente acotada al `store_id`
+  de la tienda invitante). Si ya es miembro de esta tienda → `409
+  ALREADY_STORE_MEMBER`. Ver
+  [`docs/adr/0006-correo-agnostico-entre-tiendas.md`](../../../../docs/adr/0006-correo-agnostico-entre-tiendas.md).
 - Reenviar o volver a invitar un email con invitación `pending` revoca la
   anterior y crea una nueva con token nuevo (guardado con hash HMAC-SHA256) y
   48 h nuevas.

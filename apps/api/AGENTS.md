@@ -11,7 +11,7 @@ Hono sobre Workers. ÚNICO worker con acceso a D1 y R2. Sin ruta pública: solo 
 - Envelope de error único: `{ error: { code, message, details?, requestId } }`.
 
 ## Endpoints (detalle en PLAN.md §8.2)
-- Auth tienda: slug-check, signup/otp, signup (crea usuario + tienda + membresía `owner` tras verificar el OTP), login (exige `x-store-slug` y membresía en `store_members`), logout, session, password forgot/reset (exigen `x-store-slug`, acotan `store_users` y `store_verifications` al `storeId` resuelto y `forgot` verifica membresía activa en `store_members`), invitations/preview e invitations/accept (48 h, un solo uso, crea cuenta + membresía sin sesión).
+- Auth tienda: slug-check, signup/otp, signup (correo agnóstico entre tiendas; crea `store_users` con `store_id` + tienda + membresía `owner` tras verificar el OTP), login (exige `x-store-slug` y membresía en `store_members`; `401` si el correo/contraseña no existe en esa tienda), logout, session, password forgot/reset (exigen `x-store-slug`, acotan `store_users` y `store_verifications` al `storeId` resuelto y `forgot` verifica membresía activa en `store_members`), invitations/preview e invitations/accept (48 h, un solo uso; admite correos ya usados en otras tiendas y solo bloquea `409 ALREADY_STORE_MEMBER` en la misma tienda; crea cuenta independiente + membresía sin sesión).
 - Auth console: init, login, 2fa/verify, 2fa/setup, logout, session, password forgot/reset.
 - Panel (sesión `store` con membresía fresca y matriz de roles en `requirePermission`): store (GET/PATCH con `settings`; contacto y bio incluidos, `primaryColor` fuera del contrato), logo (`logo`), suspend/reactivate (`store_status`), DELETE store (`store_delete`), links (CRUD + reorder, tope 10, `links`), products (+status, images, reorder, `products`), categories (`categories`), hero (+reorder, `hero`), members (listar/invitar/reenviar/revocar/cambiar rol `editor`↔`reader`/expulsar con limpieza atómica de `store_users`, solo `owner`, `members`, sin tope). Denegado por rol → `403 ROLE_FORBIDDEN`; sin membresía o tienda ajena → `403 STORE_MISMATCH`. Invariante `role='owner'` ↔ `store.owner_id` → `500` sin fallback si diverge.
 - Público (solo servidor): `/public/:slug/store|links|hero|products|products/status|products/:productSlug|categories|sitemap`. Solo `is_active = 1 AND is_deleted = 0` y tiendas `active` (`products/status` expone además `inactive` y `deleted` solo con `{ id, status }`, sin filtrar otra tienda).
@@ -27,7 +27,7 @@ Hono sobre Workers. ÚNICO worker con acceso a D1 y R2. Sin ruta pública: solo 
 ## Registro
 - **Nada se persiste antes del OTP.** `signup_intent` guarda solo email, hash del OTP, intentos, expiración, último envío, consumo e `ip_hash`; nunca contraseña, nombre ni slug.
 - OTP: 6 caracteres, 10 min, 5 intentos, reenvío a 60 s con tope por hora, un solo uso, comparación en tiempo constante.
-- El POST final revalida email y slug y crea usuario + tienda `active` + membresía `owner` en `store_members` de forma atómica. El OTP no crea sesión: el dueño inicia sesión en `/panel-admin/login` de su host.
+- El POST final revalida el slug (ocupado o en cuarentena; el email es agnóstico entre tiendas, E05 [`docs/adr/0006-correo-agnostico-entre-tiendas.md`](../../docs/adr/0006-correo-agnostico-entre-tiendas.md)) y crea `store_users` (con `store_id`) + tienda `active` + membresía `owner` en `store_members` de forma atómica. El OTP no crea sesión: el dueño inicia sesión en `/panel-admin/login` de su host.
 - Turnstile en la petición de OTP, verificado en servidor.
 
 ## Console
