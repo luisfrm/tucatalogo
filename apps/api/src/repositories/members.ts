@@ -129,6 +129,7 @@ export async function findStoreMemberById(
 
 export async function findStoreUserWithMembershipByEmail(
   db: Database,
+  storeId: string,
   email: string,
 ): Promise<StoreUserWithMembershipRow | null> {
   const rows = await db
@@ -141,8 +142,11 @@ export async function findStoreUserWithMembershipByEmail(
       memberRole: storeMembers.role,
     })
     .from(storeUsers)
-    .leftJoin(storeMembers, eq(storeMembers.userId, storeUsers.id))
-    .where(eq(storeUsers.email, email))
+    .leftJoin(
+      storeMembers,
+      and(eq(storeMembers.userId, storeUsers.id), eq(storeMembers.storeId, storeId)),
+    )
+    .where(and(eq(storeUsers.storeId, storeId), eq(storeUsers.email, email)))
     .limit(1);
   return rows[0] ?? null;
 }

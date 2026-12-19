@@ -42,7 +42,6 @@ import {
   hasActiveSlugReservation,
   incrementSignupIntentAttempts,
   isSlugTaken,
-  isStoreEmailTaken,
   replaceSignupIntent,
 } from "../repositories/signup";
 import { sendSignupOtpEmail, storeOrigin } from "./auth-email";
@@ -146,8 +145,9 @@ export interface SignupOtpResult {
 /**
  * `POST /auth/store/signup/otp`.
  *
- * Anti-enumeración (PLAN §7.3): si el email ya tiene cuenta, la respuesta es
- * idéntica y **no** se envía un código. El aviso real llega en el POST final.
+ * Emails are independent per store (E05 #130): an email already used in
+ * another store still receives an OTP as long as Turnstile, rate limits, and
+ * slug availability pass.
  */
 export async function requestSignupOtp(
   env: Env,
@@ -169,16 +169,7 @@ export async function requestSignupOtp(
   await assertRateLimit(db, "otpRequestByIp", ipKey);
   await assertRateLimit(db, "otpRequestByEmail", emailKey);
 
-  const emailTaken = await isStoreEmailTaken(db, input.email);
   await assertSlugFree(db, slug, now);
-
-  if (emailTaken) {
-    return {
-      ok: true,
-      resendAfterSeconds: Math.ceil(SIGNUP_OTP.resendCooldownMs / 1000),
-      expiresInMinutes: Math.round(SIGNUP_OTP.ttlMs / 60000),
-    };
-  }
 
   const previous = await findActiveSignupIntent(db, input.email);
   if (previous) {
@@ -223,17 +214,8 @@ export async function requestSignupOtp(
 
 function translateUniqueViolation(error: unknown): AppError {
   const message = error instanceof Error ? error.message : String(error);
-  if (message.includes("store_users.email")) {
-    return new AppError("CONFLICT", AUTH_MESSAGES.emailTaken, undefined, AUTH_REASONS.emailTaken);
-  }
   if (message.includes("store.slug")) {
     return new AppError("CONFLICT", AUTH_MESSAGES.slugTaken, undefined, AUTH_REASONS.slugTaken);
-  }
-  if (message.includes("store.owner_id")) {
-    return new AppError("CONFLICT", AUTH_MESSAGES.emailTaken, undefined, AUTH_REASONS.emailTaken);
-  }
-  if (message.includes("store_members.user_id")) {
-    return new AppError("CONFLICT", AUTH_MESSAGES.emailTaken, undefined, AUTH_REASONS.emailTaken);
   }
   return new AppError("INTERNAL", "No pudimos crear la tienda. Inténtalo de nuevo.");
 }
@@ -281,10 +263,7 @@ export async function completeSignup(
     throw invalid(AUTH_REASONS.otpInvalid, AUTH_MESSAGES.otpInvalid);
   }
 
-  // Revalidación obligatoria: entre el OTP y este POST pudo cambiar el mundo.
-  if (await isStoreEmailTaken(db, input.email)) {
-    throw new AppError("CONFLICT", AUTH_MESSAGES.emailTaken, undefined, AUTH_REASONS.emailTaken);
-  }
+  // Revalidate slug availability: another store may have claimed it after OTP.
   await assertSlugFree(db, slug, now);
 
   let theme: ThemeDefinition;

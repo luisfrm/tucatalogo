@@ -79,8 +79,9 @@ async function assertEmailAvailableForStore(
   db: Database,
   storeId: string,
   email: string,
+  requestId?: string,
 ): Promise<void> {
-  const existing = await findStoreUserWithMembershipByEmail(db, email);
+  const existing = await findStoreUserWithMembershipByEmail(db, storeId, email);
   if (!existing) return;
 
   if (existing.memberStoreId === storeId) {
@@ -92,12 +93,17 @@ async function assertEmailAvailableForStore(
     );
   }
 
-  throw new AppError(
-    "CONFLICT",
-    MEMBER_MESSAGES.emailBelongsToOtherStore,
-    undefined,
-    MEMBER_ERROR_REASONS.emailBelongsToOtherStore,
+  // An orphan store_users row scoped to this store without store_members is corrupt state.
+  console.error(
+    JSON.stringify({
+      level: "error",
+      ...(requestId ? { requestId } : {}),
+      message: "Store user exists for store without membership row",
+      storeId,
+      userId: existing.userId,
+    }),
   );
+  throw new AppError("INTERNAL", "Error interno. Inténtalo de nuevo.");
 }
 
 function toPanelMember(row: StoreMemberWithUserRow, store: Store, requestId?: string): PanelMember {
@@ -221,7 +227,7 @@ async function issueStoreInvitation(
   // is a 503 (MEDIA_BASE_URL_MISSING), never a silent host fallback.
   const logoUrl = context.store.logoKey ? toMediaUrl(env, context.store.logoKey) : null;
 
-  await assertEmailAvailableForStore(db, context.store.id, email);
+  await assertEmailAvailableForStore(db, context.store.id, email, context.requestId);
 
   const token = randomToken(32);
   const tokenHash = await hashInvitationToken(secret, token);
@@ -504,7 +510,7 @@ export async function acceptStoreInvitation(
   const memberId = crypto.randomUUID();
 
   try {
-    await assertEmailAvailableForStore(db, store.id, email);
+    await assertEmailAvailableForStore(db, store.id, email, requestId);
     const passwordHash = await hashPassword(input.password);
 
     await acceptStoreInvitationAtomically(db, {
@@ -545,12 +551,12 @@ export async function acceptStoreInvitation(
       );
     }
 
-    // Preserve explicit domain errors (e.g. EMAIL_BELONGS_TO_OTHER_STORE) while invitation stays pending.
+    // Preserve explicit domain errors (e.g. ALREADY_STORE_MEMBER) while invitation stays pending.
     if (error instanceof AppError) {
       throw error;
     }
 
-    await assertEmailAvailableForStore(db, store.id, email);
+    await assertEmailAvailableForStore(db, store.id, email, requestId);
 
     console.error(
       JSON.stringify({

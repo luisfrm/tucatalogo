@@ -278,9 +278,6 @@ export const ERROR_COPY: Readonly<Record<string, ErrorCopyEntry>> = {
   INVITATION_PENDING: {
     web: "Ya existe una invitación pendiente para ese correo.",
   },
-  EMAIL_BELONGS_TO_OTHER_STORE: {
-    web: "Ese correo ya pertenece a otra tienda. Usa otro correo.",
-  },
   ALREADY_STORE_MEMBER: {
     web: "Esa persona ya forma parte del equipo de esta tienda.",
   },

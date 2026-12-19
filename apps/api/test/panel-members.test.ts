@@ -387,12 +387,11 @@ describe("POST /panel/members/invite, resend, and revoke", () => {
     expect(previewRes.status).toBe(200);
   });
 
-  it("rejects invalid invite inputs, owner role, existing store members, emails from other stores, non-owners, and cross-store resend/revoke", async () => {
+  it("rejects invalid invite inputs, owner role, existing store members, non-owners, and cross-store resend/revoke", async () => {
     const storeA = await createStore();
     const storeB = await createStore();
     const editorA = await createStoreMember(storeA, "editor");
     const readerA = await createStoreMember(storeA, "reader");
-    const editorB = await createStoreMember(storeB, "editor");
 
     // Non-owner roles cannot invite, resend, or revoke.
     const { invitation: invA } = await inviteAndReadToken(storeA, uniqueEmail("target"), "reader");
@@ -433,22 +432,6 @@ describe("POST /panel/members/invite, resend, and revoke", () => {
       expect(res.status).toBe(400);
       expect(await readJson(res)).toMatchObject({ error: { code: "VALIDATION_ERROR" } });
     }
-
-    // Inviting an email belonging to another store (ownerB or editorB) -> 409 EMAIL_BELONGS_TO_OTHER_STORE, no email sent.
-    const outboxBeforeOther = emailOutbox.length;
-    for (const otherEmail of [storeB.email, editorB.email]) {
-      const res = await panelRequest(storeA, "POST", "/panel/members/invite", {
-        email: otherEmail,
-        role: "editor",
-      });
-      await expectErrorReason(
-        res,
-        409,
-        "CONFLICT",
-        MEMBER_ERROR_REASONS.emailBelongsToOtherStore,
-      );
-    }
-    expect(emailOutbox).toHaveLength(outboxBeforeOther);
 
     // Inviting an existing member of THIS store (owner or editor) -> 409 ALREADY_STORE_MEMBER, no email sent.
     const outboxBeforeSelf = emailOutbox.length;
@@ -695,38 +678,9 @@ describe("Public invitation preview & accept (/auth/store/invitations/*)", () =>
       MEMBER_ERROR_REASONS.invitationInvalid,
     );
 
-    // 4. Defensive check: email gets registered in another store after invite was sent.
-    const raceEmail = uniqueEmail("race");
-    const race = await inviteAndReadToken(storeA, raceEmail, "editor");
-    const raceUserId = crypto.randomUUID();
     const now = Date.now();
-    await testEnv.DB.batch([
-      testEnv.DB.prepare(
-        "INSERT INTO store_users (id, store_id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, ?, 1, 'Otro', ?, ?)",
-      ).bind(raceUserId, storeB.storeId, raceEmail, now, now),
-      testEnv.DB.prepare(
-        "INSERT INTO store_members (id, store_id, user_id, role, created_at, updated_at) VALUES (?, ?, ?, 'editor', ?, ?)",
-      ).bind(crypto.randomUUID(), storeB.storeId, raceUserId, now, now),
-    ]);
 
-    await expectErrorReason(
-      await postJson(
-        "/auth/store/invitations/accept",
-        { token: race.rawToken, name: "Race", password: STORE_PASSWORD },
-        { "x-store-slug": storeA.slug },
-      ),
-      409,
-      "CONFLICT",
-      MEMBER_ERROR_REASONS.emailBelongsToOtherStore,
-    );
-    const raceInv = await testEnv.DB.prepare(
-      "SELECT status FROM store_invitations WHERE id = ?",
-    )
-      .bind(race.invitation.id)
-      .first<{ status: string }>();
-    expect(raceInv?.status).toBe("pending");
-
-    // 4b. Defensive check: pending invitation whose email became a member of THIS store
+    // 4. Defensive check: pending invitation whose email became a member of THIS store
     // while invitation stays pending -> 409 ALREADY_STORE_MEMBER (no 500 or INVITATION_*).
     const selfRaceEmail = uniqueEmail("self-race");
     const selfRace = await inviteAndReadToken(storeA, selfRaceEmail, "reader");
@@ -796,6 +750,216 @@ describe("Public invitation preview & accept (/auth/store/invitations/*)", () =>
       "CONFLICT",
       MEMBER_ERROR_REASONS.invitationAlreadyUsed,
     );
+  });
+
+  it("allows inviting, resending, and accepting an email already used in another store as an independent account (E05 #130)", async () => {
+    const storeA = await createStore();
+    const storeB = await createStore();
+    const editorBPass = "EditorBPass123!";
+    const editorB = await createStoreMember(storeB, "editor", { password: editorBPass });
+
+    // Inviting storeB's owner and editor emails into storeA succeeds and sends emails.
+    const outboxBefore = emailOutbox.length;
+    const ownerInvite = await inviteAndReadToken(storeA, storeB.email, "reader");
+    expect(ownerInvite.invitation.status).toBe("pending");
+
+    const editorInvite = await inviteAndReadToken(storeA, editorB.email, "editor");
+    expect(editorInvite.invitation.status).toBe("pending");
+    expect(emailOutbox.length).toBe(outboxBefore + 2);
+
+    // Resending the invitation for an email that exists in another store also succeeds and rotates token.
+    const resendRes = await panelRequest(
+      storeA,
+      "POST",
+      `/panel/members/invitations/${editorInvite.invitation.id}/resend`,
+    );
+    expect(resendRes.status).toBe(201);
+    const resent = panelInvitationSchema.parse(await readJson(resendRes));
+    expect(resent.id).not.toBe(editorInvite.invitation.id);
+    const resentToken = extractInviteToken(findLastEmailTo(editorB.email)!.text);
+    expect(resentToken).not.toBe(editorInvite.rawToken);
+
+    // Accept on storeA with a different password than storeB.
+    const passA = "EditorAPass456!";
+    const acceptRes = await postJson(
+      "/auth/store/invitations/accept",
+      { token: resentToken, name: "Ana en Tienda A", password: passA },
+      { "x-store-slug": storeA.slug },
+    );
+    expect(acceptRes.status).toBe(201);
+    expect(hasLiveCookie(acceptRes, "store.session_token")).toBe(false);
+    expect(acceptRes.headers.getSetCookie()).toHaveLength(0);
+
+    const accepted = memberInviteAcceptResponseSchema.parse(await readJson(acceptRes));
+    expect(accepted.user.email).toBe(editorB.email);
+    expect(accepted.user.id).not.toBe(editorB.userId);
+    expect(accepted.store.id).toBe(storeA.storeId);
+    expect(accepted.role).toBe("editor");
+
+    // Verify new store_users row scoped to storeA and store_members row created.
+    const dbUserA = await testEnv.DB.prepare(
+      "SELECT store_id, email_verified FROM store_users WHERE id = ?",
+    )
+      .bind(accepted.user.id)
+      .first<{ store_id: string; email_verified: number }>();
+    expect(dbUserA).toEqual({ store_id: storeA.storeId, email_verified: 1 });
+
+    // Store B keeps its password and live session.
+    expect(
+      (await getJson("/auth/store/session", { cookie: editorB.cookie, "x-store-slug": storeB.slug }))
+        .status,
+    ).toBe(200);
+    expect(
+      (
+        await postJson(
+          "/auth/store/login",
+          { email: editorB.email, password: editorBPass },
+          { "x-store-slug": storeB.slug },
+        )
+      ).status,
+    ).toBe(200);
+
+    // Store A login works with the new password and accesses /panel/products.
+    const loginA = await postJson(
+      "/auth/store/login",
+      { email: editorB.email, password: passA },
+      { "x-store-slug": storeA.slug },
+    );
+    expect(loginA.status).toBe(200);
+    expect(await readJson(loginA)).toMatchObject({ role: "editor", store: { id: storeA.storeId } });
+    const cookieA = cookiePair(loginA, "store.session_token");
+
+    expect(
+      (await api("/panel/products", { headers: { cookie: cookieA, "x-store-slug": storeA.slug } }))
+        .status,
+    ).toBe(200);
+
+    // Cross-store credentials and session cookies are rejected.
+    const passAOnB = await postJson(
+      "/auth/store/login",
+      { email: editorB.email, password: passA },
+      { "x-store-slug": storeB.slug },
+    );
+    expect(passAOnB.status).toBe(401);
+    expect(hasLiveCookie(passAOnB, "store.session_token")).toBe(false);
+
+    const passBOnA = await postJson(
+      "/auth/store/login",
+      { email: editorB.email, password: editorBPass },
+      { "x-store-slug": storeA.slug },
+    );
+    expect(passBOnA.status).toBe(401);
+    expect(hasLiveCookie(passBOnA, "store.session_token")).toBe(false);
+
+    await expectErrorReason(
+      await api("/panel/store", { headers: { cookie: cookieA, "x-store-slug": storeB.slug } }),
+      403,
+      "FORBIDDEN",
+      "STORE_MISMATCH",
+    );
+    await expectErrorReason(
+      await api("/panel/store", { headers: { cookie: editorB.cookie, "x-store-slug": storeA.slug } }),
+      403,
+      "FORBIDDEN",
+      "STORE_MISMATCH",
+    );
+
+    // Re-inviting the same email to storeA now fails with 409 ALREADY_STORE_MEMBER.
+    await expectErrorReason(
+      await panelRequest(storeA, "POST", "/panel/members/invite", {
+        email: editorB.email,
+        role: "reader",
+      }),
+      409,
+      "CONFLICT",
+      MEMBER_ERROR_REASONS.alreadyStoreMember,
+    );
+
+    // Expelling the member from storeA removes storeA rows and leaves storeB completely intact.
+    const memberRowA = await testEnv.DB.prepare(
+      "SELECT id FROM store_members WHERE store_id = ? AND user_id = ?",
+    )
+      .bind(storeA.storeId, accepted.user.id)
+      .first<{ id: string }>();
+    expect(memberRowA).toBeTruthy();
+
+    expect((await panelRequest(storeA, "DELETE", `/panel/members/${memberRowA!.id}`)).status).toBe(
+      200,
+    );
+    expect(
+      await testEnv.DB.prepare("SELECT id FROM store_users WHERE id = ?")
+        .bind(accepted.user.id)
+        .first(),
+    ).toBeNull();
+    expect(
+      await testEnv.DB.prepare("SELECT id FROM store_accounts WHERE user_id = ?")
+        .bind(accepted.user.id)
+        .first(),
+    ).toBeNull();
+    expect(
+      await testEnv.DB.prepare("SELECT id FROM store_sessions WHERE user_id = ?")
+        .bind(accepted.user.id)
+        .first(),
+    ).toBeNull();
+    expect(
+      await testEnv.DB.prepare("SELECT id FROM store_members WHERE id = ?")
+        .bind(memberRowA!.id)
+        .first(),
+    ).toBeNull();
+
+    // Store B member, password, and session survive expulsion from storeA.
+    expect(
+      await testEnv.DB.prepare("SELECT id FROM store_users WHERE id = ?")
+        .bind(editorB.userId)
+        .first(),
+    ).not.toBeNull();
+    expect(
+      (await getJson("/auth/store/session", { cookie: editorB.cookie, "x-store-slug": storeB.slug }))
+        .status,
+    ).toBe(200);
+    expect(
+      (
+        await postJson(
+          "/auth/store/login",
+          { email: editorB.email, password: editorBPass },
+          { "x-store-slug": storeB.slug },
+        )
+      ).status,
+    ).toBe(200);
+  });
+
+  it("accepts a pending invitation in storeA even if the email joined storeB before acceptance", async () => {
+    const storeA = await createStore();
+    const storeB = await createStore();
+    const raceEmail = uniqueEmail("race-cross-store");
+    const race = await inviteAndReadToken(storeA, raceEmail, "editor");
+    const otherUserId = crypto.randomUUID();
+    const now = Date.now();
+    await testEnv.DB.batch([
+      testEnv.DB.prepare(
+        "INSERT INTO store_users (id, store_id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, ?, 1, 'Otro', ?, ?)",
+      ).bind(otherUserId, storeB.storeId, raceEmail, now, now),
+      testEnv.DB.prepare(
+        "INSERT INTO store_members (id, store_id, user_id, role, created_at, updated_at) VALUES (?, ?, ?, 'editor', ?, ?)",
+      ).bind(crypto.randomUUID(), storeB.storeId, otherUserId, now, now),
+    ]);
+
+    const acceptRes = await postJson(
+      "/auth/store/invitations/accept",
+      { token: race.rawToken, name: "Race A", password: STORE_PASSWORD },
+      { "x-store-slug": storeA.slug },
+    );
+    expect(acceptRes.status).toBe(201);
+    const accepted = memberInviteAcceptResponseSchema.parse(await readJson(acceptRes));
+    expect(accepted.user.id).not.toBe(otherUserId);
+    expect(accepted.store.id).toBe(storeA.storeId);
+
+    // Store B row remains untouched.
+    expect(
+      await testEnv.DB.prepare("SELECT store_id FROM store_users WHERE id = ?")
+        .bind(otherUserId)
+        .first<{ store_id: string }>(),
+    ).toEqual({ store_id: storeB.storeId });
   });
 });
 

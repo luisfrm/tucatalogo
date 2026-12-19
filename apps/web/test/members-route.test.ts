@@ -284,10 +284,9 @@ describe("/panel-admin/miembros action con sendMutation", () => {
     expect(errors.role).toBeTruthy();
   });
 
-  it("mapea errores de dominio (ALREADY_STORE_MEMBER / EMAIL_BELONGS_TO_OTHER_STORE / INVITATION_PENDING) sin message crudo", async () => {
+  it("mapea errores de dominio (ALREADY_STORE_MEMBER / INVITATION_PENDING) sin message crudo", async () => {
     for (const reason of [
       "ALREADY_STORE_MEMBER",
-      "EMAIL_BELONGS_TO_OTHER_STORE",
       "INVITATION_PENDING",
     ]) {
       mocks.sendMutation.mockResolvedValueOnce({

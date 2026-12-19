@@ -5,7 +5,7 @@
 import { and, desc, eq, gt, isNull, lt, sql } from "@tucatalogo/db";
 
 import type { Database } from "@tucatalogo/db";
-import { signupIntents, slugReservations, stores, storeUsers } from "@tucatalogo/db/schema";
+import { signupIntents, slugReservations, stores } from "@tucatalogo/db/schema";
 
 export interface SignupIntentRecord {
   id: string;
@@ -112,16 +112,6 @@ export async function hasActiveSlugReservation(
     .select({ id: slugReservations.id })
     .from(slugReservations)
     .where(and(eq(slugReservations.slug, slug), gt(slugReservations.reservedUntil, now)))
-    .limit(1);
-  return rows.length > 0;
-}
-
-/** Email ya registrado en el reino tienda. */
-export async function isStoreEmailTaken(db: Database, email: string): Promise<boolean> {
-  const rows = await db
-    .select({ id: storeUsers.id })
-    .from(storeUsers)
-    .where(eq(storeUsers.email, email))
     .limit(1);
   return rows.length > 0;
 }
