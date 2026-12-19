@@ -90,10 +90,6 @@ export const ERROR_COPY: Readonly<Record<string, ErrorCopyEntry>> = {
   PRODUCT_SLUG_TAKEN: {
     web: "Ese identificador de producto ya está en uso.",
   },
-  EMAIL_TAKEN: {
-    web: "Ese correo ya está registrado.",
-    commercial: "Ese email ya tiene una cuenta. Inicia sesión en tu panel o usa otro email.",
-  },
   CATEGORY_NOT_FOUND: {
     web: "La categoría seleccionada no existe.",
     console: "La categoría no existe.",
@@ -339,7 +335,6 @@ export const REASON_FIELDS: Readonly<Record<string, string>> = {
   SLUG_QUARANTINED: "slug",
   SLUG_FORMAT: "slug",
   STORE_SLUG_INVALID: "slug",
-  EMAIL_TAKEN: "email",
   OTP_INVALID: "code",
   OTP_EXPIRED: "code",
   OTP_ATTEMPTS_EXHAUSTED: "code",
