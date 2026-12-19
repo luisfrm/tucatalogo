@@ -332,5 +332,7 @@ describe("member and invitation output schemas", () => {
       removedMemberId: "mem-2",
     });
     expect(Object.values(MEMBER_ERROR_REASONS)).toContain("ROLE_FORBIDDEN");
+    expect(Object.values(MEMBER_ERROR_REASONS)).toContain("ALREADY_STORE_MEMBER");
+    expect(Object.values(MEMBER_ERROR_REASONS)).not.toContain("EMAIL_BELONGS_TO_OTHER_STORE");
   });
 });

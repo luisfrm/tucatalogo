@@ -138,12 +138,11 @@ export interface CreateStoreWithOwnerInput {
 }
 
 /**
- * Escritura atómica del registro final. Las constraints únicas
- * (`store.slug`, `store.owner_id`) son la última palabra en la carrera de
- * registro: si otro registro ganó la carrera, D1 aborta el batch completo y el
- * service traduce el fallo a 409. `store_users(store_id, email)` protege
- * duplicados dentro de una misma tienda; la unicidad global de email en el
- * registro depende de `isStoreEmailTaken` hasta que #130 retire ese bloqueo.
+ * Atomic write for final signup. `store.slug` enforces store slug uniqueness:
+ * if another request claimed the slug first, D1 aborts the entire batch and
+ * the service translates the conflict to 409. `store_users(store_id, email)`
+ * scopes email uniqueness per store so the same email can own or join multiple
+ * independent stores.
  */
 export async function createStoreWithOwner(
   db: Database,

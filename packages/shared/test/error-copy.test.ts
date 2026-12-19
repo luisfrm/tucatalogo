@@ -329,7 +329,6 @@ describe("store members and invitations copy (E03)", () => {
     INVITATION_REVOKED: "Esta invitación fue cancelada por el dueño de la tienda.",
     INVITATION_NOT_FOUND: "No encontramos esa invitación.",
     INVITATION_PENDING: "Ya existe una invitación pendiente para ese correo.",
-    EMAIL_BELONGS_TO_OTHER_STORE: "Ese correo ya pertenece a otra tienda. Usa otro correo.",
     ALREADY_STORE_MEMBER: "Esa persona ya forma parte del equipo de esta tienda.",
     ROLE_FORBIDDEN: "Tu rol no tiene permiso para realizar esta acción.",
     MEMBER_NOT_FOUND: "No encontramos a ese miembro en la tienda.",
@@ -355,13 +354,13 @@ describe("store members and invitations copy (E03)", () => {
     expect(resolveErrorCopy({ app: "web", code: "FORBIDDEN", reason: "ROLE_FORBIDDEN" })).toBe(
       EXPECTED_MEMBER_REASONS.ROLE_FORBIDDEN,
     );
+    expect(Object.values(MEMBER_ERROR_REASONS)).not.toContain("EMAIL_BELONGS_TO_OTHER_STORE");
     expect(
       resolveErrorCopy({
         app: "web",
-        code: "CONFLICT",
         reason: "EMAIL_BELONGS_TO_OTHER_STORE",
       }),
-    ).toBe(EXPECTED_MEMBER_REASONS.EMAIL_BELONGS_TO_OTHER_STORE);
+    ).toBe(defaultErrorCopy("web"));
     expect(
       resolveErrorCopy({ app: "web", code: "CONFLICT", reason: "ALREADY_STORE_MEMBER" }),
     ).toBe(EXPECTED_MEMBER_REASONS.ALREADY_STORE_MEMBER);

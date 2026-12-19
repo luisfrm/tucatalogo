@@ -28,7 +28,6 @@ export const MEMBER_ERROR_REASONS = {
   invitationRevoked: "INVITATION_REVOKED",
   invitationNotFound: "INVITATION_NOT_FOUND",
   invitationPending: "INVITATION_PENDING",
-  emailBelongsToOtherStore: "EMAIL_BELONGS_TO_OTHER_STORE",
   alreadyStoreMember: "ALREADY_STORE_MEMBER",
   roleForbidden: "ROLE_FORBIDDEN",
   memberNotFound: "MEMBER_NOT_FOUND",

@@ -118,15 +118,15 @@ enlace en el log de `wrangler dev`.
 | Método | Ruta | Respuesta |
 | --- | --- | --- |
 | GET | `/auth/store/slug-check?slug=` | 200 `{ slug, available, reason, links }` |
-| POST | `/auth/store/signup/otp` | 202 `{ ok, resendAfterSeconds, expiresInMinutes }` |
-| POST | `/auth/store/signup` | 201 `{ user, store, links }` |
+| POST | `/auth/store/signup/otp` | 202 `{ ok, resendAfterSeconds, expiresInMinutes }` (envía OTP aunque el correo ya exista en otra tienda; solo rechaza por slug inválido/ocupado/en cuarentena) |
+| POST | `/auth/store/signup` | 201 `{ user, store, links }` (revalida slug y crea `store_users` con `store_id` propio + tienda + membresía `owner`) |
 | POST | `/auth/store/login` | 200 `{ user, store, role, expiresAt }` + cookie (cualquier miembro en `store_members`) |
 | GET | `/auth/store/session` | 200 `{ user, store, role, expiresAt }` (membresía fresca) |
 | POST | `/auth/store/logout` | 204 + cookies de borrado |
 | POST | `/auth/store/password/forgot` | 202 `{ ok: true }` (exige `x-store-slug`; misma respuesta exista o no el email **en esa tienda**; verifica membresía activa en la tienda resuelta) |
 | POST | `/auth/store/password/reset` | 204 (exige `x-store-slug`; verificaciones acotadas a `store:<storeId>:` y cambio/revocación solo para el usuario de esa tienda) |
 | GET | `/auth/store/invitations/preview?token=` | 200 `{ email, role, expiresAt, store }` (sin sesión; valida token 48 h) |
-| POST | `/auth/store/invitations/accept` | 201 `{ user, store, role, expiresAt }` (crea `store_users` con `email_verified=1` + `store_accounts` + `store_members`, sin crear sesión) |
+| POST | `/auth/store/invitations/accept` | 201 `{ user, store, role, expiresAt }` (crea `store_users` nuevo con `store_id` de la tienda invitante y `email_verified=1` + `store_accounts` + `store_members`, aunque el correo exista en otra tienda; sin crear sesión) |
 | GET | `/auth/console/init-status` | 200 `{ available }` |
 | POST | `/auth/console/init` | 201 `{ admin }` + cookie de sesión |
 | POST | `/auth/console/login` | 200 `{ admin, twoFactorRequired }` (+ cookie de sesión o challenge) |

@@ -17,7 +17,7 @@ Anterior/Siguiente, progreso visible y estado conservado entre pasos.
 3. OTP de 6 caracteres con reenvío (60 s), expiración e intentos agotados. Turnstile en la petición de OTP (verificado en servidor).
 4. Confirmación con enlaces a `slug.tucatalogo.live` y a `/panel-admin`.
 
-- **Nada se persiste antes del OTP.** El envío final lleva el payload completo (incluida la contraseña) y el servidor revalida email y slug.
+- **Nada se persiste antes del OTP.** El envío final lleva el payload completo (incluida la contraseña) y el servidor revalida el slug (el correo es agnóstico entre tiendas; ver [`docs/adr/0006-correo-agnostico-entre-tiendas.md`](../../docs/adr/0006-correo-agnostico-entre-tiendas.md)).
 - Nunca guardes contraseña ni OTP en `localStorage` ni `sessionStorage`.
 - Si algo falla (Turnstile, envío de OTP), se muestra el error; nunca se continúa como si nada.
 - Accesible por teclado, foco gestionado entre pasos y `aria-live` para errores.

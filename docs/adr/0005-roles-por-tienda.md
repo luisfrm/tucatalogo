@@ -9,10 +9,17 @@
 ## Contexto
 
 En el MVP inicial una tienda tenía un único usuario (`store.owner_id` en
-`store_users`). Para permitir equipos dentro de una tienda sin abrir cuentas
-multi-tienda ni romper el modelo de dos reinos, hacía falta incorporar roles por
+`store_users`). Para permitir equipos dentro de una tienda sin compartir
+credenciales ni romper el modelo de dos reinos, hacía falta incorporar roles por
 tienda, invitaciones seguras y un ciclo de vida consistente (suspensión,
 reactivación, expulsión y borrado definitivo).
+
+> **Enmienda E05 (2026-12-18):** tras #128, #129 y #130, `store_users` incluye
+> `store_id` con `UNIQUE(store_id, email)` y cada cuenta (`store_users.id`)
+> sigue perteneciendo a una única tienda (`UNIQUE(store_members.user_id)`), pero
+> el mismo correo puede existir en varias tiendas como cuentas independientes
+> con su propia contraseña y sesión. Ver
+> [`docs/adr/0006-correo-agnostico-entre-tiendas.md`](./0006-correo-agnostico-entre-tiendas.md).
 
 ## Decisión
 
@@ -103,7 +110,9 @@ reactivación, expulsión y borrado definitivo).
 ## Qué queda fuera (roadmap)
 
 - **V1:** límites de asientos (`seats`) por plan de facturación (hoy sin tope).
-- **V2:** traspaso de propiedad (`owner`) y cuentas multi-tienda.
+- **V2:** traspaso de propiedad (`owner`). Las cuentas independientes por
+  tienda con el mismo correo ya forman parte del MVP (E05, ver
+  [`docs/adr/0006-correo-agnostico-entre-tiendas.md`](./0006-correo-agnostico-entre-tiendas.md)).
 - **Console:** gestión de miembros o invitaciones desde el backoffice SaaS.
 
 ## Consecuencias

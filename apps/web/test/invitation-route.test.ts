@@ -253,11 +253,11 @@ describe("/panel-admin/invitacion action con Request .data", () => {
     expect(location).not.toContain("_routes");
   });
 
-  it("error del API en accept (EXPIRADA / YA USADA / EMAIL_BELONGS_TO_OTHER_STORE) no expone message crudo", async () => {
+  it("error del API en accept (EXPIRADA / YA USADA / ALREADY_STORE_MEMBER) no expone message crudo", async () => {
     for (const [status, code, reason] of [
       [410, "GONE", "INVITATION_EXPIRED"],
       [409, "CONFLICT", "INVITATION_ALREADY_USED"],
-      [409, "CONFLICT", "EMAIL_BELONGS_TO_OTHER_STORE"],
+      [409, "CONFLICT", "ALREADY_STORE_MEMBER"],
     ] as const) {
       mocks.acceptStoreInvitation.mockRejectedValueOnce(
         new ApiClientError(status, code, "raw accept text", reason),

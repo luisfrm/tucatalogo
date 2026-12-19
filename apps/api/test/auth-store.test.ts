@@ -409,26 +409,27 @@ describe("POST /auth/store/signup", () => {
     expect(blocked.headers.get("retry-after")).toBeTruthy();
   });
 
-  it("rechaza email y slug duplicados en la revalidación final", async () => {
+  it("permite email creado en otra tienda durante la ventana OTP y rechaza slug ocupado o en cuarentena", async () => {
     const first = await signup();
     expect(first.response.status).toBe(201);
 
-    // Carrera real: el intent se crea con un email libre y, antes del POST
-    // final, otra petición registra esa cuenta/slug. El API revalida con las
-    // comprobaciones de aplicación vigentes (para el email, isStoreEmailTaken
-    // mantiene la unicidad global hasta #130) y responde 409.
+    // Real race: the intent starts with a free email and, before the final POST,
+    // another store registers the same email. Signup must succeed with a new
+    // store_users row scoped to the new store.
     const email = uniqueEmail("carrera");
     const slug = uniqueSlug("carrera");
     expect((await requestOtp(email, slug)).status).toBe(202);
     const code = extractOtp(findLastEmailTo(email)!.text);
 
+    const otherStoreId = crypto.randomUUID();
+    const otherUserId = crypto.randomUUID();
     await testEnv.DB.prepare(
       "INSERT INTO store_users (id, store_id, email, email_verified, name, created_at, updated_at) VALUES (?, ?, ?, 1, 'Otro', ?, ?)",
     )
-      .bind(crypto.randomUUID(), crypto.randomUUID(), email, Date.now(), Date.now())
+      .bind(otherUserId, otherStoreId, email, Date.now(), Date.now())
       .run();
 
-    const duplicatedEmail = await postJson(
+    const sameEmailAllowed = await postJson(
       "/auth/store/signup",
       {
         name: "Dueña",
@@ -442,12 +443,20 @@ describe("POST /auth/store/signup", () => {
       },
       { "x-client-ip": nextTestIp() },
     );
-    expect(duplicatedEmail.status).toBe(409);
-    expect((await duplicatedEmail.json()) as ApiErrorBody).toMatchObject({
-      error: { code: "CONFLICT", reason: "EMAIL_TAKEN" },
-    });
+    expect(sameEmailAllowed.status).toBe(201);
+    const createdBody = (await sameEmailAllowed.json()) as {
+      user: { id: string; email: string };
+      store: { id: string; slug: string };
+    };
+    expect(createdBody.user.id).not.toBe(otherUserId);
+    const newUserRow = await testEnv.DB.prepare(
+      "SELECT store_id, email FROM store_users WHERE id = ?",
+    )
+      .bind(createdBody.user.id)
+      .first<{ store_id: string; email: string }>();
+    expect(newUserRow).toEqual({ store_id: createdBody.store.id, email });
 
-    // Mismo escenario para el slug: otro dueño lo tomó antes del POST final.
+    // Slug race: another owner took the slug before the final POST.
     const email2 = uniqueEmail("carrera2");
     const slug2 = uniqueSlug("carrera2");
     expect((await requestOtp(email2, slug2)).status).toBe(202);
@@ -482,6 +491,49 @@ describe("POST /auth/store/signup", () => {
     expect(duplicatedSlug.status).toBe(409);
     expect((await duplicatedSlug.json()) as ApiErrorBody).toMatchObject({
       error: { code: "CONFLICT", reason: "SLUG_TAKEN" },
+    });
+
+    // Quarantined slug: rejected both at OTP request and final signup revalidation.
+    const quarantinedSlug = uniqueSlug("cuarentena-signup");
+    await testEnv.DB.prepare(
+      "INSERT INTO slug_reservation (id, slug, store_id, reason, reserved_until, created_at) VALUES (?, ?, NULL, 'deleted', ?, ?)",
+    )
+      .bind(crypto.randomUUID(), quarantinedSlug, now + 86_400_000, now)
+      .run();
+
+    const otpQuarantined = await requestOtp(email2, quarantinedSlug);
+    expect(otpQuarantined.status).toBe(409);
+    expect((await otpQuarantined.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "CONFLICT", reason: "SLUG_QUARANTINED" },
+    });
+
+    const email3 = uniqueEmail("carrera3");
+    const slug3 = uniqueSlug("carrera3");
+    expect((await requestOtp(email3, slug3)).status).toBe(202);
+    const code3 = extractOtp(findLastEmailTo(email3)!.text);
+    await testEnv.DB.prepare(
+      "INSERT INTO slug_reservation (id, slug, store_id, reason, reserved_until, created_at) VALUES (?, ?, NULL, 'deleted', ?, ?)",
+    )
+      .bind(crypto.randomUUID(), slug3, now + 86_400_000, now)
+      .run();
+
+    const signupQuarantined = await postJson(
+      "/auth/store/signup",
+      {
+        name: "Dueña",
+        email: email3,
+        password: PASSWORD,
+        storeName: "Tienda",
+        slug: slug3,
+        currency: "USD",
+        themeId: "rose",
+        code: code3,
+      },
+      { "x-client-ip": nextTestIp() },
+    );
+    expect(signupQuarantined.status).toBe(409);
+    expect((await signupQuarantined.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "CONFLICT", reason: "SLUG_QUARANTINED" },
     });
   });
 
@@ -525,32 +577,170 @@ describe("POST /auth/store/signup", () => {
     expect(response.status).toBe(400);
   });
 
-  it("no revela si el email existe al pedir el OTP", async () => {
-    const { email, slug } = await signup();
-    const other = uniqueSlug();
-    const before = emailOutbox.length;
+  it("permite registrar una segunda tienda con el mismo correo como cuenta independiente (E05 #130)", async () => {
+    const sharedEmail = uniqueEmail("multi-store-signup");
+    const passA = "PassTiendaA123!";
+    const passB = "PassTiendaB456!";
+    const slugA = uniqueSlug("tienda-a");
+    const slugB = uniqueSlug("tienda-b");
 
-    const response = await requestOtp(email, other);
-    expect(response.status).toBe(202);
-    // Misma respuesta, pero no se envía código para una cuenta existente.
-    expect(emailOutbox.length).toBe(before);
-    expect(slug).toBeTruthy();
-
-    const finalResponse = await postJson(
+    // Store A signup and login.
+    expect((await requestOtp(sharedEmail, slugA)).status).toBe(202);
+    const codeA = extractOtp(findLastEmailTo(sharedEmail)!.text);
+    const signupA = await postJson(
       "/auth/store/signup",
       {
-        name: "Otra",
-        email,
-        password: PASSWORD,
-        storeName: "Otra tienda",
-        slug: other,
+        name: "Ana Tienda A",
+        email: sharedEmail,
+        password: passA,
+        storeName: "Tienda A",
+        slug: slugA,
         currency: "USD",
         themeId: "rose",
-        code: "123456",
+        code: codeA,
       },
       { "x-client-ip": nextTestIp() },
     );
-    expect(finalResponse.status).toBe(400);
+    expect(signupA.status).toBe(201);
+    const bodyA = (await signupA.json()) as {
+      user: { id: string; email: string };
+      store: { id: string; slug: string };
+    };
+    const loginA = await login(sharedEmail, passA, slugA);
+    expect(loginA.status).toBe(200);
+    const cookieA = cookiePair(loginA, "store.session_token");
+
+    // Requesting OTP for Store B with the same email sends a fresh OTP email.
+    const outboxBeforeB = emailOutbox.length;
+    const otpB = await requestOtp(sharedEmail, slugB);
+    expect(otpB.status).toBe(202);
+    expect(emailOutbox.length).toBe(outboxBeforeB + 1);
+    const codeB = extractOtp(findLastEmailTo(sharedEmail)!.text);
+
+    // Same email with a taken slug still fails with SLUG_TAKEN (3rd OTP request in window).
+    const takenSlugOtp = await requestOtp(sharedEmail, slugA);
+    expect(takenSlugOtp.status).toBe(409);
+    expect((await takenSlugOtp.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "CONFLICT", reason: "SLUG_TAKEN" },
+    });
+
+    // Completing signup for Store B creates an independent store_users row and owner membership.
+    const signupB = await postJson(
+      "/auth/store/signup",
+      {
+        name: "Ana Tienda B",
+        email: sharedEmail,
+        password: passB,
+        storeName: "Tienda B",
+        slug: slugB,
+        currency: "EUR",
+        themeId: "rose",
+        code: codeB,
+      },
+      { "x-client-ip": nextTestIp() },
+    );
+    expect(signupB.status).toBe(201);
+    const bodyB = (await signupB.json()) as {
+      user: { id: string; email: string };
+      store: { id: string; slug: string };
+    };
+    expect(bodyB.user.id).not.toBe(bodyA.user.id);
+    expect(bodyB.store.id).not.toBe(bodyA.store.id);
+
+    const userRowB = await testEnv.DB.prepare(
+      "SELECT store_id, email FROM store_users WHERE id = ?",
+    )
+      .bind(bodyB.user.id)
+      .first<{ store_id: string; email: string }>();
+    expect(userRowB).toEqual({ store_id: bodyB.store.id, email: sharedEmail });
+
+    const ownerMemberB = await testEnv.DB.prepare(
+      "SELECT store_id, user_id, role FROM store_members WHERE store_id = ? AND user_id = ?",
+    )
+      .bind(bodyB.store.id, bodyB.user.id)
+      .first<{ store_id: string; user_id: string; role: string }>();
+    expect(ownerMemberB).toEqual({
+      store_id: bodyB.store.id,
+      user_id: bodyB.user.id,
+      role: "owner",
+    });
+
+    // Independent login and cross-store rejection.
+    const loginAAgain = await login(sharedEmail, passA, slugA);
+    expect(loginAAgain.status).toBe(200);
+    expect(((await loginAAgain.json()) as { user: { id: string }; store: { id: string } })).toMatchObject({
+      user: { id: bodyA.user.id },
+      store: { id: bodyA.store.id },
+    });
+
+    const loginB = await login(sharedEmail, passB, slugB);
+    expect(loginB.status).toBe(200);
+    expect(((await loginB.json()) as { user: { id: string }; store: { id: string } })).toMatchObject({
+      user: { id: bodyB.user.id },
+      store: { id: bodyB.store.id },
+    });
+    const cookieB = cookiePair(loginB, "store.session_token");
+
+    const passBOnA = await login(sharedEmail, passB, slugA);
+    expect(passBOnA.status).toBe(401);
+    expect(hasCookie(passBOnA, "store.session_token")).toBe(false);
+    expect((await passBOnA.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "UNAUTHORIZED", reason: "INVALID_CREDENTIALS" },
+    });
+
+    const passAOnB = await login(sharedEmail, passA, slugB);
+    expect(passAOnB.status).toBe(401);
+    expect(hasCookie(passAOnB, "store.session_token")).toBe(false);
+    expect((await passAOnB.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "UNAUTHORIZED", reason: "INVALID_CREDENTIALS" },
+    });
+
+    const cookieBOnASession = await getJson("/auth/store/session", {
+      cookie: cookieB,
+      "x-store-slug": slugA,
+    });
+    expect(cookieBOnASession.status).toBe(403);
+    expect(setCookies(cookieBOnASession)).toHaveLength(0);
+    expect((await cookieBOnASession.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "FORBIDDEN", reason: "STORE_MISMATCH" },
+    });
+
+    const cookieBOnAPanel = await getJson("/panel/store", {
+      cookie: cookieB,
+      "x-store-slug": slugA,
+    });
+    expect(cookieBOnAPanel.status).toBe(403);
+    expect(setCookies(cookieBOnAPanel)).toHaveLength(0);
+    expect((await cookieBOnAPanel.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "FORBIDDEN", reason: "STORE_MISMATCH" },
+    });
+
+    const cookieAOnBSession = await getJson("/auth/store/session", {
+      cookie: cookieA,
+      "x-store-slug": slugB,
+    });
+    expect(cookieAOnBSession.status).toBe(403);
+    expect((await cookieAOnBSession.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "FORBIDDEN", reason: "STORE_MISMATCH" },
+    });
+
+    // Deleting Store B leaves Store A's account, password, and session intact.
+    const deleteB = await (await import("./helpers")).api("/panel/store", {
+      method: "DELETE",
+      headers: {
+        "content-type": "application/json",
+        cookie: cookieB,
+        "x-store-slug": slugB,
+        "x-client-ip": nextTestIp(),
+      },
+      body: JSON.stringify({ password: passB, confirmSlug: slugB }),
+    });
+    expect(deleteB.status).toBe(204);
+
+    expect(
+      (await getJson("/auth/store/session", { cookie: cookieA, "x-store-slug": slugA })).status,
+    ).toBe(200);
+    expect((await login(sharedEmail, passA, slugA)).status).toBe(200);
   });
 });
 

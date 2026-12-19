@@ -1,14 +1,16 @@
 /**
- * Registro de tienda sin persistir nada antes del OTP (PLAN §4.5 A / §7.3).
+ * Store signup without persisting anything before OTP verification (PLAN §4.5 A / §7.3).
  *
- * - `slug-check`: solo lectura, informa formato/reservado/ocupado/cuarentena.
- * - `signup/otp`: Turnstile + rate limits, crea o renueva `signup_intent`
- *   (hash del código, 10 min, 5 intentos, reenvío a 60 s) y envía el código.
- * - `signup`: payload completo + código; verifica y consume el intent,
- *   revalida email y slug y crea usuario + tienda de forma atómica.
+ * - `slug-check`: read-only check for format, reserved, taken, and quarantined slugs.
+ * - `signup/otp`: Turnstile + rate limits, creates or refreshes `signup_intent`
+ *   (OTP hash, 10 min TTL, 5 attempts, 60 s resend cooldown) and sends the code.
+ * - `signup`: full payload + code; verifies and consumes the intent, revalidates
+ *   slug availability (emails are store-agnostic across stores, see
+ *   `docs/adr/0006-correo-agnostico-entre-tiendas.md`), and atomically creates
+ *   `store_users` (scoped by `store_id`), `store`, and `owner` membership.
  *
- * La contraseña **nunca** se guarda antes del último paso: solo viaja en ese
- * POST y se transforma en hash dentro de la misma transacción.
+ * Passwords are **never** persisted before the final step: they only travel in
+ * that POST and are hashed inside the same flow.
  */
 import { getSlugRejectionReason, normalizeSlugInput } from "@tucatalogo/shared";
 import type { Database } from "@tucatalogo/db";
@@ -42,7 +44,6 @@ import {
   hasActiveSlugReservation,
   incrementSignupIntentAttempts,
   isSlugTaken,
-  isStoreEmailTaken,
   replaceSignupIntent,
 } from "../repositories/signup";
 import { sendSignupOtpEmail, storeOrigin } from "./auth-email";
@@ -146,8 +147,9 @@ export interface SignupOtpResult {
 /**
  * `POST /auth/store/signup/otp`.
  *
- * Anti-enumeración (PLAN §7.3): si el email ya tiene cuenta, la respuesta es
- * idéntica y **no** se envía un código. El aviso real llega en el POST final.
+ * Emails are independent per store (E05 #130): an email already used in
+ * another store still receives an OTP as long as Turnstile, rate limits, and
+ * slug availability pass.
  */
 export async function requestSignupOtp(
   env: Env,
@@ -169,16 +171,7 @@ export async function requestSignupOtp(
   await assertRateLimit(db, "otpRequestByIp", ipKey);
   await assertRateLimit(db, "otpRequestByEmail", emailKey);
 
-  const emailTaken = await isStoreEmailTaken(db, input.email);
   await assertSlugFree(db, slug, now);
-
-  if (emailTaken) {
-    return {
-      ok: true,
-      resendAfterSeconds: Math.ceil(SIGNUP_OTP.resendCooldownMs / 1000),
-      expiresInMinutes: Math.round(SIGNUP_OTP.ttlMs / 60000),
-    };
-  }
 
   const previous = await findActiveSignupIntent(db, input.email);
   if (previous) {
@@ -223,17 +216,8 @@ export async function requestSignupOtp(
 
 function translateUniqueViolation(error: unknown): AppError {
   const message = error instanceof Error ? error.message : String(error);
-  if (message.includes("store_users.email")) {
-    return new AppError("CONFLICT", AUTH_MESSAGES.emailTaken, undefined, AUTH_REASONS.emailTaken);
-  }
   if (message.includes("store.slug")) {
     return new AppError("CONFLICT", AUTH_MESSAGES.slugTaken, undefined, AUTH_REASONS.slugTaken);
-  }
-  if (message.includes("store.owner_id")) {
-    return new AppError("CONFLICT", AUTH_MESSAGES.emailTaken, undefined, AUTH_REASONS.emailTaken);
-  }
-  if (message.includes("store_members.user_id")) {
-    return new AppError("CONFLICT", AUTH_MESSAGES.emailTaken, undefined, AUTH_REASONS.emailTaken);
   }
   return new AppError("INTERNAL", "No pudimos crear la tienda. Inténtalo de nuevo.");
 }
@@ -281,10 +265,7 @@ export async function completeSignup(
     throw invalid(AUTH_REASONS.otpInvalid, AUTH_MESSAGES.otpInvalid);
   }
 
-  // Revalidación obligatoria: entre el OTP y este POST pudo cambiar el mundo.
-  if (await isStoreEmailTaken(db, input.email)) {
-    throw new AppError("CONFLICT", AUTH_MESSAGES.emailTaken, undefined, AUTH_REASONS.emailTaken);
-  }
+  // Revalidate slug availability: another store may have claimed it after OTP.
   await assertSlugFree(db, slug, now);
 
   let theme: ThemeDefinition;
