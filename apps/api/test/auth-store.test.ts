@@ -1,6 +1,7 @@
 import { testEnv } from "./env";
 import { describe, expect, it, vi } from "vitest";
 
+import { app } from "../src/app";
 import { emailOutbox, findLastEmailTo } from "../src/libs/email";
 import {
   cookiePair,
@@ -741,6 +742,266 @@ describe("POST /auth/store/signup", () => {
       (await getJson("/auth/store/session", { cookie: cookieA, "x-store-slug": slugA })).status,
     ).toBe(200);
     expect((await login(sharedEmail, passA, slugA)).status).toBe(200);
+  });
+
+  it("consumes the OTP atomically on concurrent double signup with two free slugs", async () => {
+    const email = uniqueEmail("concurrent-otp");
+    const slugA = uniqueSlug("otp-race-a");
+    const slugB = uniqueSlug("otp-race-b");
+
+    expect((await requestOtp(email, slugA)).status).toBe(202);
+    const code = extractOtp(findLastEmailTo(email)!.text);
+
+    // Hold both requests at a 2-party barrier right before D1 batch() so both
+    // reliably pass findActiveSignupIntent() before either consumes the OTP.
+    const originalDb = testEnv.DB;
+    let batchArrived = 0;
+    let releaseBarrier!: () => void;
+    const barrierReady = new Promise<void>((resolve) => {
+      releaseBarrier = resolve;
+    });
+
+    const barrierDb = {
+      prepare: (query: string) => originalDb.prepare(query),
+      exec: (query: string) => originalDb.exec(query),
+      dump: () => originalDb.dump(),
+      withSession: (constraint?: string) => originalDb.withSession(constraint),
+      batch: async <T = unknown>(statements: D1PreparedStatement[]) => {
+        batchArrived += 1;
+        if (batchArrived === 2) {
+          releaseBarrier();
+        } else {
+          await Promise.race([
+            barrierReady,
+            new Promise<void>((_, reject) =>
+              setTimeout(
+                () => reject(new Error("Barrier timeout: expected 2 concurrent batch calls")),
+                5000,
+              ),
+            ),
+          ]);
+        }
+        return originalDb.batch<T>(statements);
+      },
+    } as unknown as D1Database;
+    const barrierEnv = { ...testEnv, DB: barrierDb };
+
+    const makeSignupRequest = (name: string, storeName: string, slug: string) =>
+      new Request("http://api.internal/auth/store/signup", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-client-ip": nextTestIp(),
+        },
+        body: JSON.stringify({
+          name,
+          email,
+          password: PASSWORD,
+          storeName,
+          slug,
+          currency: "USD",
+          themeId: "rose",
+          code,
+        }),
+      });
+
+    const [resA, resB] = await Promise.all([
+      app.fetch(makeSignupRequest("Race Owner A", "Race Store A", slugA), barrierEnv),
+      app.fetch(makeSignupRequest("Race Owner B", "Race Store B", slugB), barrierEnv),
+    ]);
+    expect(batchArrived).toBe(2);
+
+    const sorted = [resA, resB].sort((left, right) => left.status - right.status);
+    expect(sorted[0]!.status).toBe(201);
+    const created = (await sorted[0]!.json()) as {
+      user: { id: string };
+      store: { id: string; slug: string };
+    };
+    expect([slugA, slugB]).toContain(created.store.slug);
+
+    expect(sorted[1]!.status).toBe(400);
+    expect((await sorted[1]!.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "VALIDATION_ERROR", reason: "OTP_INVALID" },
+    });
+
+    const storeCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store WHERE slug IN (?, ?)",
+    )
+      .bind(slugA, slugB)
+      .first<{ total: number }>();
+    expect(storeCount?.total).toBe(1);
+
+    const userCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_users WHERE email = ?",
+    )
+      .bind(email)
+      .first<{ total: number }>();
+    expect(userCount?.total).toBe(1);
+
+    const accountCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_accounts WHERE user_id IN (SELECT id FROM store_users WHERE email = ?)",
+    )
+      .bind(email)
+      .first<{ total: number }>();
+    expect(accountCount?.total).toBe(1);
+
+    const memberCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_members WHERE user_id IN (SELECT id FROM store_users WHERE email = ?)",
+    )
+      .bind(email)
+      .first<{ total: number }>();
+    expect(memberCount?.total).toBe(1);
+
+    const intent = await testEnv.DB.prepare(
+      "SELECT consumed_at FROM signup_intent WHERE email = ?",
+    )
+      .bind(email)
+      .first<{ consumed_at: number | null }>();
+    expect(intent?.consumed_at).toBeGreaterThan(0);
+  });
+
+  it("rejects sequential replay of an already consumed OTP with 400 OTP_INVALID", async () => {
+    const first = await signup();
+    expect(first.response.status).toBe(201);
+
+    const replaySlug = uniqueSlug("replay");
+    const replay = await postJson(
+      "/auth/store/signup",
+      {
+        name: "Replay Owner",
+        email: first.email,
+        password: PASSWORD,
+        storeName: "Replay Store",
+        slug: replaySlug,
+        currency: "USD",
+        themeId: "rose",
+        code: first.code,
+      },
+      { "x-client-ip": nextTestIp() },
+    );
+
+    expect(replay.status).toBe(400);
+    expect((await replay.json()) as ApiErrorBody).toMatchObject({
+      error: { code: "VALIDATION_ERROR", reason: "OTP_INVALID" },
+    });
+
+    const userCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_users WHERE email = ?",
+    )
+      .bind(first.email)
+      .first<{ total: number }>();
+    expect(userCount?.total).toBe(1);
+
+    const storeCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store WHERE owner_id IN (SELECT id FROM store_users WHERE email = ?)",
+    )
+      .bind(first.email)
+      .first<{ total: number }>();
+    expect(storeCount?.total).toBe(1);
+
+    const accountCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_accounts WHERE user_id IN (SELECT id FROM store_users WHERE email = ?)",
+    )
+      .bind(first.email)
+      .first<{ total: number }>();
+    expect(accountCount?.total).toBe(1);
+
+    const memberCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_members WHERE user_id IN (SELECT id FROM store_users WHERE email = ?)",
+    )
+      .bind(first.email)
+      .first<{ total: number }>();
+    expect(memberCount?.total).toBe(1);
+
+    const replayStoreCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store WHERE slug = ?",
+    )
+      .bind(replaySlug)
+      .first<{ total: number }>();
+    expect(replayStoreCount?.total).toBe(0);
+  });
+
+  it("aborts createStoreWithOwner batch without inserting rows when intent is already consumed", async () => {
+    const email = uniqueEmail("atomic-direct");
+    const slug1 = uniqueSlug("atomic-1");
+    const slug2 = uniqueSlug("atomic-2");
+
+    expect((await requestOtp(email, slug1)).status).toBe(202);
+    const intentRow = await testEnv.DB.prepare(
+      "SELECT id FROM signup_intent WHERE email = ?",
+    )
+      .bind(email)
+      .first<{ id: string }>();
+    expect(intentRow?.id).toBeTruthy();
+
+    const consumedAtMs = Date.now();
+    await testEnv.DB.prepare("UPDATE signup_intent SET consumed_at = ? WHERE id = ?")
+      .bind(consumedAtMs, intentRow!.id)
+      .run();
+
+    const { createDb } = await import("@tucatalogo/db");
+    const { createStoreWithOwner } = await import("../src/repositories/auth-store");
+
+    const userId = crypto.randomUUID();
+    const storeId = crypto.randomUUID();
+
+    await expect(
+      createStoreWithOwner(createDb(testEnv.DB), {
+        now: new Date(consumedAtMs),
+        intentId: intentRow!.id,
+        user: { id: userId, email, name: "Race", emailVerified: true },
+        account: { id: crypto.randomUUID(), passwordHash: "hash" },
+        store: {
+          id: storeId,
+          slug: slug2,
+          name: "Race Store",
+          status: "active",
+          themeId: "rose",
+          primaryColor: "#321F1A",
+          colorModeDefault: "light",
+          currency: "USD",
+          plan: "free",
+          whatsappNumber: null,
+          whatsappMessageTemplate: "¡Hola {tienda}!",
+        },
+        ownerMember: { id: crypto.randomUUID() },
+      }),
+    ).rejects.toThrow();
+
+    const userCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_users WHERE id = ?",
+    )
+      .bind(userId)
+      .first<{ total: number }>();
+    expect(userCount?.total).toBe(0);
+
+    const accountCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_accounts WHERE user_id = ?",
+    )
+      .bind(userId)
+      .first<{ total: number }>();
+    expect(accountCount?.total).toBe(0);
+
+    const storeCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store WHERE slug = ?",
+    )
+      .bind(slug2)
+      .first<{ total: number }>();
+    expect(storeCount?.total).toBe(0);
+
+    const memberCount = await testEnv.DB.prepare(
+      "SELECT COUNT(*) AS total FROM store_members WHERE user_id = ?",
+    )
+      .bind(userId)
+      .first<{ total: number }>();
+    expect(memberCount?.total).toBe(0);
+
+    const persistedIntent = await testEnv.DB.prepare(
+      "SELECT consumed_at FROM signup_intent WHERE id = ?",
+    )
+      .bind(intentRow!.id)
+      .first<{ consumed_at: number | null }>();
+    expect(persistedIntent?.consumed_at).toBe(consumedAtMs);
   });
 });
 

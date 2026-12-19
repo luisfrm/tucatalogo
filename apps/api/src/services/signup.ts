@@ -41,6 +41,7 @@ import {
 import {
   consumeSignupIntent,
   findActiveSignupIntent,
+  findSignupIntentById,
   hasActiveSlugReservation,
   incrementSignupIntentAttempts,
   isSlugTaken,
@@ -214,11 +215,43 @@ export async function requestSignupOtp(
   };
 }
 
-function translateUniqueViolation(error: unknown): AppError {
-  const message = error instanceof Error ? error.message : String(error);
-  if (message.includes("store.slug")) {
+function errorContains(error: unknown, needle: string): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current !== null && current !== undefined; depth += 1) {
+    const message = current instanceof Error ? current.message : String(current);
+    if (message.includes(needle)) return true;
+    current =
+      typeof current === "object" && "cause" in current
+        ? (current as { cause?: unknown }).cause
+        : undefined;
+  }
+  return false;
+}
+
+async function translateSignupWriteError(
+  db: Database,
+  intentId: string,
+  slug: string,
+  now: Date,
+  error: unknown,
+): Promise<AppError> {
+  // Check authoritative intent state first so a lost concurrent OTP race maps
+  // to OTP_INVALID/EXPIRED/ATTEMPTS_EXHAUSTED rather than a generic 500.
+  const latestIntent = await findSignupIntentById(db, intentId);
+  if (!latestIntent || latestIntent.consumedAt !== null) {
+    return invalid(AUTH_REASONS.otpInvalid, AUTH_MESSAGES.otpInvalid);
+  }
+  if (latestIntent.expiresAt.getTime() <= now.getTime()) {
+    return invalid(AUTH_REASONS.otpExpired, AUTH_MESSAGES.otpExpired);
+  }
+  if (latestIntent.attempts >= SIGNUP_OTP.maxAttempts) {
+    return invalid(AUTH_REASONS.otpAttemptsExhausted, AUTH_MESSAGES.otpAttemptsExhausted);
+  }
+
+  if (errorContains(error, "store.slug") || (await isSlugTaken(db, slug))) {
     return new AppError("CONFLICT", AUTH_MESSAGES.slugTaken, undefined, AUTH_REASONS.slugTaken);
   }
+
   return new AppError("INTERNAL", "No pudimos crear la tienda. Inténtalo de nuevo.");
 }
 
@@ -309,7 +342,7 @@ export async function completeSignup(
       ownerMember: { id: crypto.randomUUID() },
     });
   } catch (error) {
-    throw translateUniqueViolation(error);
+    throw await translateSignupWriteError(db, intent.id, slug, now, error);
   }
 
   const user = await findStoreUserById(db, userId);

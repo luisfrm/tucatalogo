@@ -33,6 +33,19 @@ export async function findActiveSignupIntent(
   return rows[0] ?? null;
 }
 
+/** Fetches a signup intent by primary key regardless of consumption state. */
+export async function findSignupIntentById(
+  db: Database,
+  intentId: string,
+): Promise<SignupIntentRecord | null> {
+  const rows = await db
+    .select()
+    .from(signupIntents)
+    .where(eq(signupIntents.id, intentId))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
 /**
  * Crea un intent nuevo e invalida los anteriores del mismo email en un solo
  * `batch` (atómico en D1): un código viejo nunca sigue siendo válido.
