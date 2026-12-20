@@ -312,9 +312,10 @@ export function SettingsForm({
         </Field>
 
         <div className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-2">
-          <Field id={`${idPrefix}-phone-country`} label="País del teléfono">
+          <Field id={`${idPrefix}-phone-country`} label="Código de país">
             <Select
               id={`${idPrefix}-phone-country`}
+              aria-label="Código de país del teléfono"
               items={PHONE_COUNTRY_OPTIONS}
               value={phoneCountry}
               onValueChange={(value) => handlePhoneCountryChange(value)}
@@ -354,9 +355,10 @@ export function SettingsForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-2">
-          <Field id={`${idPrefix}-whatsapp-country`} label="País de WhatsApp">
+          <Field id={`${idPrefix}-whatsapp-country`} label="Código de país">
             <Select
               id={`${idPrefix}-whatsapp-country`}
+              aria-label="Código de país de WhatsApp"
               items={PHONE_COUNTRY_OPTIONS}
               value={whatsappCountry}
               onValueChange={(value) => handleWhatsappCountryChange(value)}

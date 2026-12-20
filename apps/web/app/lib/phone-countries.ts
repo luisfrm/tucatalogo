@@ -1,9 +1,10 @@
 /**
- * Países con código telefónico para los campos Teléfono y WhatsApp del panel.
+ * Calling code options for the panel's Phone and WhatsApp selectors.
  *
- * El contrato externo no cambia: el formulario compone `phone`
- * (`+<código> <local>`) y `whatsappNumber` (`<código><local>`, E.164 sin `+`).
- * Con «Otro» se conserva el valor internacional completo tal cual.
+ * Options display only the numeric prefix (`+58`, `+34`, `+57`, `+54`, `+1`)
+ * plus `"Otro"`. The external contract is unchanged: the form composes `phone`
+ * (`+<code> <local>`) and `whatsappNumber` (`<code><local>`, E.164 without `+`).
+ * With `"Otro"`, the full international value is preserved as entered.
  */
 
 export const PHONE_COUNTRIES = [
@@ -23,7 +24,7 @@ export const DEFAULT_PHONE_COUNTRY: PhoneCountry = "VE";
 export const PHONE_COUNTRY_OPTIONS: readonly { value: PhoneCountry; label: string }[] = [
   ...PHONE_COUNTRIES.map((country) => ({
     value: country.id,
-    label: `${country.name} (+${country.code})`,
+    label: `+${country.code}`,
   })),
   { value: OTHER_PHONE_COUNTRY, label: "Otro" },
 ];

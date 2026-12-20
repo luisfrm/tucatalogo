@@ -11,15 +11,28 @@ import {
 } from "../app/lib/phone-countries";
 
 describe("selector de país para Teléfono y WhatsApp", () => {
-  it("expone los países de las monedas soportadas y «Otro», con Venezuela por defecto", () => {
+  it("exposes prefix-only labels and «Otro», defaulting to Venezuela", () => {
+    expect(PHONE_COUNTRY_OPTIONS.map((option) => option.value)).toEqual([
+      "VE",
+      "ES",
+      "CO",
+      "AR",
+      "US",
+      "OTHER",
+    ]);
     expect(PHONE_COUNTRY_OPTIONS.map((option) => option.label)).toEqual([
-      "Venezuela (+58)",
-      "España (+34)",
-      "Colombia (+57)",
-      "Argentina (+54)",
-      "Estados Unidos (+1)",
+      "+58",
+      "+34",
+      "+57",
+      "+54",
+      "+1",
       "Otro",
     ]);
+    for (const countryName of ["Venezuela", "España", "Colombia", "Argentina", "Estados Unidos"]) {
+      for (const option of PHONE_COUNTRY_OPTIONS) {
+        expect(option.label).not.toContain(countryName);
+      }
+    }
     expect(DEFAULT_PHONE_COUNTRY).toBe("VE");
     expect(OTHER_PHONE_COUNTRY).toBe("OTHER");
   });

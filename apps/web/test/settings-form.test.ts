@@ -1,7 +1,77 @@
-import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const mocks = vi.hoisted(() => ({
+  fetcherData: undefined as Record<string, unknown> | undefined,
+}));
+
+vi.mock("react-router", () => ({
+  Form: ({ children, ...props }: Record<string, unknown>) =>
+    createElement("form", props, children as React.ReactNode),
+  Link: ({ children, to, ...props }: Record<string, unknown>) =>
+    createElement(
+      "a",
+      { href: typeof to === "string" ? to : "#", ...props },
+      children as React.ReactNode,
+    ),
+  useFetcher: () => ({
+    data: mocks.fetcherData,
+    state: "idle",
+    Form: ({ children, ...props }: Record<string, unknown>) =>
+      createElement("form", props, children as React.ReactNode),
+  }),
+  useNavigation: () => ({ state: "idle" }),
+  useSubmit: () => vi.fn(),
+  useNavigate: () => vi.fn(),
+}));
+
+vi.mock("@tucatalogo/ui", async (importOriginal) => {
+  const actual = (await importOriginal()) as Record<string, unknown>;
+  return {
+    ...actual,
+    ThemeSelector: () => createElement("div", { "data-theme-selector": "true" }),
+  };
+});
+
+import { SettingsForm } from "../app/components/panel/settings-form";
 import formSource from "../app/components/panel/settings-form.tsx?raw";
 import settingsSource from "../app/routes/panel-admin/settings.tsx?raw";
+
+const baseStore: {
+  name: string;
+  themeId: string;
+  colorModeDefault: string;
+  currency: string;
+  whatsappNumber: string | null;
+  whatsappMessageTemplate: string | null;
+  address: string | null;
+  phone: string | null;
+  bio: string | null;
+} = {
+  name: "Tienda",
+  themeId: "rose",
+  colorModeDefault: "light",
+  currency: "USD",
+  whatsappNumber: null,
+  whatsappMessageTemplate: null,
+  address: null,
+  phone: null,
+  bio: null,
+};
+
+function renderSettings(overrides: Partial<typeof baseStore> = {}): string {
+  return renderToStaticMarkup(
+    createElement(SettingsForm as never, {
+      store: { ...baseStore, ...overrides },
+      themes: [],
+    } as never),
+  );
+}
+
+beforeEach(() => {
+  mocks.fetcherData = undefined;
+});
 
 describe("ajustes del panel sin color de tienda", () => {
   it("no muestra control ni texto de color principal", () => {
@@ -48,24 +118,92 @@ describe("ajustes del panel sin color de tienda", () => {
     expect(formSource).toContain("composePhone");
     expect(formSource).toContain("composeWhatsappNumber");
 
-    // Dos Select de @tucatalogo/ui controlados con label accesible, invalid y aria-describedby.
-    expect(formSource).toContain("País del teléfono");
-    expect(formSource).toContain("País de WhatsApp");
+    // Two controlled @tucatalogo/ui Select components share the visible label
+    // and expose distinct accessible names via aria-label, plus invalid/aria-describedby.
+    expect(formSource).not.toContain("País del teléfono");
+    expect(formSource).not.toContain("País de WhatsApp");
+    expect(formSource).toContain('label="Código de país"');
+    expect(formSource).toContain('aria-label="Código de país del teléfono"');
+    expect(formSource).toContain('aria-label="Código de país de WhatsApp"');
     expect(formSource).toContain("value={phoneCountry}");
     expect(formSource).toContain("value={whatsappCountry}");
     expect(formSource).toContain("onValueChange={(value) => handlePhoneCountryChange");
     expect(formSource).toContain("onValueChange={(value) => handleWhatsappCountryChange");
 
-    // Hidden inputs con los mismos nombres y formatos actuales; el input visible no los duplica.
+    // Hidden inputs keep the same names and formats; visible inputs do not duplicate them.
     expect(formSource).toContain('<input type="hidden" name="phone"');
     expect(formSource).toContain('<input type="hidden" name="whatsappNumber"');
     expect(formSource).toContain("composePhone(phoneCountry, phoneLocal)");
     expect(formSource).toContain("composeWhatsappNumber(whatsappCountry, whatsappLocal)");
 
-    // Hints explican local vs «Otro» y el ejemplo internacional se conserva.
+    // Hints keep explaining local vs "Otro" and the international example.
     expect(formSource).toContain("Otro");
     expect(formSource).toContain("+52 55 4820 9130");
     expect(formSource).toContain("Número local");
     expect(formSource).toContain("fieldErrors.whatsappNumber");
+  });
+
+  it("renders two visible «Código de país» labels with distinct combobox accessible names and hints", () => {
+    const html = renderSettings();
+
+    const codeLabels = html.match(/<label[^>]*>Código de país<\/label>/g) ?? [];
+    expect(codeLabels).toHaveLength(2);
+    expect(html).not.toContain("País del teléfono");
+    expect(html).not.toContain("País de WhatsApp");
+    expect(html).not.toContain("Venezuela");
+
+    const phoneCombo = html.match(
+      /<button[^>]*role="combobox"[^>]*aria-label="Código de país del teléfono"[^>]*>/,
+    );
+    expect(phoneCombo?.[0]).toBeTruthy();
+    expect(phoneCombo?.[0]).toMatch(/aria-describedby="[^"]+-phone-hint"/);
+
+    const whatsappCombo = html.match(
+      /<button[^>]*role="combobox"[^>]*aria-label="Código de país de WhatsApp"[^>]*>/,
+    );
+    expect(whatsappCombo?.[0]).toBeTruthy();
+    expect(whatsappCombo?.[0]).toMatch(/aria-describedby="[^"]+-whatsapp-hint"/);
+
+    expect(html).toContain('<input type="hidden" name="phone" value=""/>');
+    expect(html).toContain('<input type="hidden" name="whatsappNumber" value=""/>');
+  });
+
+  it("wires aria-invalid and error aria-describedby onto both combobox triggers on validation error", () => {
+    mocks.fetcherData = {
+      ok: false,
+      intent: "save-store",
+      code: "VALIDATION_ERROR",
+      status: 400,
+      fieldErrors: {
+        phone: "Teléfono inválido.",
+        whatsappNumber: "WhatsApp inválido.",
+      },
+    };
+
+    const html = renderSettings();
+
+    const phoneCombo = html.match(
+      /<button[^>]*role="combobox"[^>]*aria-label="Código de país del teléfono"[^>]*>/,
+    );
+    expect(phoneCombo?.[0]).toContain('aria-invalid="true"');
+    expect(phoneCombo?.[0]).toMatch(/aria-describedby="[^"]+-phone-error"/);
+
+    const whatsappCombo = html.match(
+      /<button[^>]*role="combobox"[^>]*aria-label="Código de país de WhatsApp"[^>]*>/,
+    );
+    expect(whatsappCombo?.[0]).toContain('aria-invalid="true"');
+    expect(whatsappCombo?.[0]).toMatch(/aria-describedby="[^"]+-whatsapp-error"/);
+  });
+
+  it("preserves non-listed prefixes under «Otro» without altering stored values", () => {
+    const html = renderSettings({
+      phone: "+52 55 4820 9130",
+      whatsappNumber: "525548209130",
+    });
+
+    expect(html).toContain('<input type="hidden" name="phone" value="+52 55 4820 9130"/>');
+    expect(html).toContain('<input type="hidden" name="whatsappNumber" value="525548209130"/>');
+    expect(html).toContain('placeholder="+52 55 4820 9130"');
+    expect(html).toContain('placeholder="584141234567"');
   });
 });
