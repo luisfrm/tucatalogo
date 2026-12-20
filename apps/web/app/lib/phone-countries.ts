@@ -8,11 +8,11 @@
  */
 
 export const PHONE_COUNTRIES = [
-  { id: "VE", name: "Venezuela", code: "58" },
-  { id: "ES", name: "España", code: "34" },
-  { id: "CO", name: "Colombia", code: "57" },
-  { id: "AR", name: "Argentina", code: "54" },
-  { id: "US", name: "Estados Unidos", code: "1" },
+  { id: "VE", code: "58" },
+  { id: "ES", code: "34" },
+  { id: "CO", code: "57" },
+  { id: "AR", code: "54" },
+  { id: "US", code: "1" },
 ] as const;
 
 export type ListedPhoneCountry = (typeof PHONE_COUNTRIES)[number]["id"];

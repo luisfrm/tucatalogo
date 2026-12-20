@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_PHONE_COUNTRY,
   OTHER_PHONE_COUNTRY,
+  PHONE_COUNTRIES,
   PHONE_COUNTRY_OPTIONS,
   composePhone,
   composeWhatsappNumber,
@@ -33,6 +34,13 @@ describe("selector de país para Teléfono y WhatsApp", () => {
         expect(option.label).not.toContain(countryName);
       }
     }
+    expect(PHONE_COUNTRIES).toEqual([
+      { id: "VE", code: "58" },
+      { id: "ES", code: "34" },
+      { id: "CO", code: "57" },
+      { id: "AR", code: "54" },
+      { id: "US", code: "1" },
+    ]);
     expect(DEFAULT_PHONE_COUNTRY).toBe("VE");
     expect(OTHER_PHONE_COUNTRY).toBe("OTHER");
   });
