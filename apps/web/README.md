@@ -128,17 +128,18 @@ El layout de referencia es el **layout vitrina** (`layouts/vitrina/*.html`), com
   envía `primaryColor` al API. La página no inyecta CSS global de los 5 temas ni
   `@font-face` decorativas: cada preview declara sus variables y fuentes dentro
   de su contenedor.
-- Teléfono y WhatsApp en `/panel-admin/settings` usan un `Select` de país
-  (`app/lib/phone-countries.ts`: Venezuela (+58) por defecto vacío, España (+34),
-  Colombia (+57), Argentina (+54), Estados Unidos (+1) y «Otro») + input de
-  número local. Al guardar se mantienen los mismos campos y formatos
-  (`phone` = `+<código> <local>`, `whatsappNumber` = `<código><local>` E.164 sin
-  `+`; con «Otro» se envía el número internacional completo intacto). Al cargar
-  un valor guardado se separa país/local por el prefijo más largo («58», «34»,
-  «57», «54» y luego «1»); si el prefijo no está listado (p. ej. `+52`) se
-  preselecciona «Otro» sin reinterpretar. Vacío guarda `null`; país elegido con
-  local vacío muestra error en español en `fieldErrors.phone`/`fieldErrors.whatsappNumber`
-  y no persiste el código solo.
+- Teléfono y WhatsApp en `/panel-admin/settings` usan un `Select` con label
+  visible «Código de país» y nombre accesible distinto vía `aria-label`
+  («Código de país del teléfono» / «Código de país de WhatsApp»), con opciones
+  de solo prefijo (`app/lib/phone-countries.ts`: `+58` por defecto vacío, `+34`,
+  `+57`, `+54`, `+1` y «Otro») + input de número local. Al guardar se mantienen
+  los mismos campos y formatos (`phone` = `+<código> <local>`, `whatsappNumber` =
+  `<código><local>` E.164 sin `+`; con «Otro» se envía el número internacional
+  completo intacto). Al cargar un valor guardado se separa país/local por el
+  prefijo más largo («58», «34», «57», «54» y luego «1»); si el prefijo no está
+  listado (p. ej. `+52`) se preselecciona «Otro» sin reinterpretar. Vacío guarda
+  `null`; país elegido con local vacío muestra error en español en
+  `fieldErrors.phone`/`fieldErrors.whatsappNumber` y no persiste el código solo.
 - Presets de `/panel-admin/enlaces` (`app/lib/link-presets.ts` + tarjeta «Nuevo
   enlace» de `links.tsx`): botones Catálogo (`label` «Catálogo», url
   `/catalogo`), WhatsApp (`https://wa.me/<número>`, usando el `whatsappNumber`

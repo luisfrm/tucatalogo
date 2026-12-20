@@ -1,17 +1,18 @@
 /**
- * Países con código telefónico para los campos Teléfono y WhatsApp del panel.
+ * Calling code options for the panel's Phone and WhatsApp selectors.
  *
- * El contrato externo no cambia: el formulario compone `phone`
- * (`+<código> <local>`) y `whatsappNumber` (`<código><local>`, E.164 sin `+`).
- * Con «Otro» se conserva el valor internacional completo tal cual.
+ * Options display only the numeric prefix (`+58`, `+34`, `+57`, `+54`, `+1`)
+ * plus `"Otro"`. The external contract is unchanged: the form composes `phone`
+ * (`+<code> <local>`) and `whatsappNumber` (`<code><local>`, E.164 without `+`).
+ * With `"Otro"`, the full international value is preserved as entered.
  */
 
 export const PHONE_COUNTRIES = [
-  { id: "VE", name: "Venezuela", code: "58" },
-  { id: "ES", name: "España", code: "34" },
-  { id: "CO", name: "Colombia", code: "57" },
-  { id: "AR", name: "Argentina", code: "54" },
-  { id: "US", name: "Estados Unidos", code: "1" },
+  { id: "VE", code: "58" },
+  { id: "ES", code: "34" },
+  { id: "CO", code: "57" },
+  { id: "AR", code: "54" },
+  { id: "US", code: "1" },
 ] as const;
 
 export type ListedPhoneCountry = (typeof PHONE_COUNTRIES)[number]["id"];
@@ -23,7 +24,7 @@ export const DEFAULT_PHONE_COUNTRY: PhoneCountry = "VE";
 export const PHONE_COUNTRY_OPTIONS: readonly { value: PhoneCountry; label: string }[] = [
   ...PHONE_COUNTRIES.map((country) => ({
     value: country.id,
-    label: `${country.name} (+${country.code})`,
+    label: `+${country.code}`,
   })),
   { value: OTHER_PHONE_COUNTRY, label: "Otro" },
 ];

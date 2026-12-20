@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_PHONE_COUNTRY,
   OTHER_PHONE_COUNTRY,
+  PHONE_COUNTRIES,
   PHONE_COUNTRY_OPTIONS,
   composePhone,
   composeWhatsappNumber,
@@ -11,14 +12,34 @@ import {
 } from "../app/lib/phone-countries";
 
 describe("selector de país para Teléfono y WhatsApp", () => {
-  it("expone los países de las monedas soportadas y «Otro», con Venezuela por defecto", () => {
+  it("exposes prefix-only labels and «Otro», defaulting to Venezuela", () => {
+    expect(PHONE_COUNTRY_OPTIONS.map((option) => option.value)).toEqual([
+      "VE",
+      "ES",
+      "CO",
+      "AR",
+      "US",
+      "OTHER",
+    ]);
     expect(PHONE_COUNTRY_OPTIONS.map((option) => option.label)).toEqual([
-      "Venezuela (+58)",
-      "España (+34)",
-      "Colombia (+57)",
-      "Argentina (+54)",
-      "Estados Unidos (+1)",
+      "+58",
+      "+34",
+      "+57",
+      "+54",
+      "+1",
       "Otro",
+    ]);
+    for (const countryName of ["Venezuela", "España", "Colombia", "Argentina", "Estados Unidos"]) {
+      for (const option of PHONE_COUNTRY_OPTIONS) {
+        expect(option.label).not.toContain(countryName);
+      }
+    }
+    expect(PHONE_COUNTRIES).toEqual([
+      { id: "VE", code: "58" },
+      { id: "ES", code: "34" },
+      { id: "CO", code: "57" },
+      { id: "AR", code: "54" },
+      { id: "US", code: "1" },
     ]);
     expect(DEFAULT_PHONE_COUNTRY).toBe("VE");
     expect(OTHER_PHONE_COUNTRY).toBe("OTHER");
