@@ -311,7 +311,7 @@ export function SettingsForm({
           />
         </Field>
 
-        <div className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-2">
+        <div className="grid grid-cols-[max-content_minmax(0,1fr)] gap-2">
           <Field id={`${idPrefix}-phone-country`} label="Código de país">
             <Select
               id={`${idPrefix}-phone-country`}
@@ -354,7 +354,7 @@ export function SettingsForm({
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-2">
+        <div className="grid grid-cols-[max-content_minmax(0,1fr)] gap-2">
           <Field id={`${idPrefix}-whatsapp-country`} label="Código de país">
             <Select
               id={`${idPrefix}-whatsapp-country`}

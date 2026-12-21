@@ -212,6 +212,20 @@ describe("action de /panel-admin/settings con Request .data", () => {
     expect(actionData(tooLong)?.fieldErrors?.phone).toBeTruthy();
   });
 
+  it("rechaza con 400 el código de país suelto cuando falta el número local", async () => {
+    const result = await action({
+      request: saveRequest({ phone: "+58", whatsappNumber: "58" }),
+      params: {},
+      context: {},
+    } as never);
+
+    expect(mocks.updatePanelStore).not.toHaveBeenCalled();
+    expect(actionStatus(result)).toBe(400);
+    expect(actionData(result)).toMatchObject({ ok: false, code: "VALIDATION_ERROR" });
+    expect(actionData(result)?.fieldErrors?.phone).toBeTruthy();
+    expect(actionData(result)?.fieldErrors?.whatsappNumber).toBeTruthy();
+  });
+
   it("rechaza con 400 un WhatsApp compuesto con menos de 8 o más de 15 dígitos", async () => {
     for (const bad of ["5812345", "5812345678901234"]) {
       const result = await action({
