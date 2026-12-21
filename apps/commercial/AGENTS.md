@@ -1,6 +1,6 @@
 # apps/commercial — reglas
 
-Servida en `tucatalogo.live` (apex; `www` llega por 301). Landing y registro. Datos solo por service binding.
+Servida en `tucatalogo.live` (apex; `www` llega por 301). Landing y registro. Datos solo por service binding (invariante en `AGENTS.md`).
 
 ## Landing
 - En español: propuesta de valor, ejemplos reales de temas, cómo funciona y CTA.
@@ -8,7 +8,7 @@ Servida en `tucatalogo.live` (apex; `www` llega por 301). Landing y registro. Da
 - Mobile-first, Lighthouse ≥ 90, SEO y Open Graph básicos. Enlaces a términos y privacidad.
 
 - Previews de temas: reutilizan `ThemePreview`/`ThemeSelector` de `@tucatalogo/ui` (variables y fuentes del tema aisladas en su contenedor con el emisor único de `packages/themes`); no hay hoja global con los 5 temas ni loader de fuentes propio.
-- Controles y envíos usan `Button` de `@tucatalogo/ui` (#61): los switchers/pills de la landing y del paso de tema son `Button` dentro de grupos con `role="group"`/`aria-pressed`, y los envíos (OTP, Continuar) usan `loading` conservando su etiqueta de reposo; la cuenta atrás mantiene sus textos y `disabled`.
+- Controles y envíos usan `Button` de `@tucatalogo/ui`: los switchers/pills de la landing y del paso de tema son `Button` dentro de grupos con `role="group"`/`aria-pressed`, y los envíos (OTP, Continuar) usan `loading` conservando su etiqueta de reposo; la cuenta atrás mantiene sus textos y `disabled`.
 
 ## Registro de 4 pasos
 Anterior/Siguiente, progreso visible y estado conservado entre pasos.
@@ -21,7 +21,7 @@ Anterior/Siguiente, progreso visible y estado conservado entre pasos.
 - Nunca guardes contraseña ni OTP en `localStorage` ni `sessionStorage`.
 - Si algo falla (Turnstile, envío de OTP), se muestra el error; nunca se continúa como si nada.
 - Accesible por teclado, foco gestionado entre pasos y `aria-live` para errores.
-- El copy de errores (`reason`/`code`) y de la comprobación de slug se resuelve con el mapa único de `@tucatalogo/shared` (`resolveSignupApiError`/`resolveSlugCheckCopy`); `app/features/signup/messages.ts` solo adapta la forma del error y el alias de campo, sin mapas locales ni `describeApiError`.
+- El copy de errores (`reason`/`code`) y de la comprobación de slug sigue el mapa único de `@tucatalogo/shared` (invariante en `AGENTS.md`; ver también `docs/adr/0004-request-navigation-contract.md`): `resolveSignupApiError`/`resolveSlugCheckCopy`; `app/features/signup/messages.ts` solo adapta la forma del error y el alias de campo, sin mapas locales ni `describeApiError`.
 
 ## Loading de navegación
-- Compartido con `web` y `console` (#60): el Layout de `root` ejecuta `useNavigationPending`, monta `NavigationProgress` y comparte el estado con `NavigationPendingProvider`. Las páginas envuelven su contenido en `PendingMain` (`components/pending-main.tsx`), que consume `NavigationPendingContent`/`useNavigationPendingView` y declara las rutas del skeleton en `app/lib/skeleton-routes.ts` (`/registro` → `panel-form`, resto `generic`). Mismo anti-flicker de 120 ms, skeleton en cross-route con `<main>` `aria-busy` y contenido saliente oculto, atenuación en same-route; las mutaciones con `useFetcher` no lo disparan. Si la navegación acaba en ErrorBoundary el estado vuelve a `idle` y no queda barra ni skeleton colgados.
+- Loading de navegación: mecanismo compartido en `packages/ui/AGENTS.md`; reglas de rutas en `app/lib/skeleton-routes.ts` (`/registro` → `panel-form`, resto `generic`). Las páginas envuelven su contenido en `PendingMain` (`components/pending-main.tsx`), que consume `NavigationPendingContent`/`useNavigationPendingView`.

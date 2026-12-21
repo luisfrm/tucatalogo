@@ -1,13 +1,13 @@
 # apps/api — reglas
 
-Hono sobre Workers. ÚNICO worker con acceso a D1 y R2. Sin ruta pública: solo service binding.
+Hono sobre Workers. ÚNICO worker con acceso a D1 y R2. Sin ruta pública (invariante en `AGENTS.md`).
 
 ## Arquitectura
 - Capas estrictas **Route > Service > Repository**:
   - `routes/`: HTTP, Zod de entrada y salida, status, envelope de error, `requestId`.
   - `services/`: reglas de negocio y permisos. **No importan Drizzle.**
   - `repositories/`: Drizzle/D1 y R2.
-- El `storeId` lo resuelve el servidor (sesión o slug del `Host`). Ningún handler lo acepta del body ni de la query.
+- El `storeId` lo resuelve el servidor (sesión o slug del `Host`); invariante en `AGENTS.md`.
 - Envelope de error único: `{ error: { code, message, details?, requestId } }`.
 
 ## Endpoints (detalle en PLAN.md §8.2)
@@ -17,7 +17,7 @@ Hono sobre Workers. ÚNICO worker con acceso a D1 y R2. Sin ruta pública: solo 
 - Público (solo servidor): `/public/:slug/store|links|hero|products|products/status|products/:productSlug|categories|sitemap`. Solo `is_active = 1 AND is_deleted = 0` y tiendas `active` (`products/status` expone además `inactive` y `deleted` solo con `{ id, status }`, sin filtrar otra tienda).
 - Console (sesión admin con 2FA): stores (listado/detalle), suspend, reactivate, delete, audit.
 - `/health`: valida env/config, D1 y `MEDIA_BASE_URL`; 503 si algo falta.
-- `/media/*`: **solo dev/local**, sirve objetos de R2 para `MEDIA_BASE_URL=http://127.0.0.1:9797/media`. En prod no se monta.
+- `/media/*`: **solo dev/local**, sirve objetos de R2 para `MEDIA_BASE_URL` local (invariante en `AGENTS.md`). En prod no se monta.
 
 ## Auth: dos reinos
 - `store` (miembros de tienda: `owner|editor|reader` vía `store_members`) y `console` (admins) son dos instancias Better Auth **separadas**: tablas `store_*` / `admin_*`, secretos `BETTER_AUTH_SECRET_STORE` / `BETTER_AUTH_SECRET_CONSOLE` (solo en api), base paths `/auth/store/*` y `/auth/console/*`. Detalle de roles e invariantes en [`docs/adr/0005-roles-por-tienda.md`](../../docs/adr/0005-roles-por-tienda.md).

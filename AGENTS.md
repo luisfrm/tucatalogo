@@ -67,17 +67,14 @@ packages/config      tsconfig, eslint, tailwind
 - CI/CD prod-only: `ci.yml` (PR/push) y `deploy-prod.yml` (cada push a la rama de producción y `workflow_dispatch`, sin Environments ni aprobaciones). Migraciones antes del deploy; orden api → web/commercial/console; smoke en `/health` de cada frontend. La api se valida con `wrangler deployments status` + D1 remoto, nunca con `curl`.
 - Si falta un binding o una variable, la app responde 503 + log.
 
-## Peticiones, navegación y feedback
+## Peticiones y navegación
 
-Contrato completo y decisiones en [`docs/adr/0004-request-navigation-contract.md`](./docs/adr/0004-request-navigation-contract.md); `PLAN.md` sigue siendo la fuente de verdad de producto y arquitectura (server-first, el navegador nunca llama al API). Reglas operativas:
+Contrato completo y decisiones en [`docs/adr/0004-request-navigation-contract.md`](./docs/adr/0004-request-navigation-contract.md) (`PLAN.md` sigue siendo la fuente de verdad de producto y arquitectura; server-first, el navegador nunca llama al API).
 
-- Peticiones al API solo en servidor vía `packages/api-client`: `createServerApi(runtime)` (`request()`/`json<T>()`, `forwardRequestHeaders` con allowlist sin `host`, `ApiResponseError(path, status, code)`) y mutaciones con `sendMutation<T>(runtime, request, path, method, input, parse)` / `MutationResult<T>`. Binding/transporte ausente → 503 + log sin `fetch`; salida validada con Zod de `packages/types` (una salida 2xx inválida lanza).
-- Envelope de error anidado `{error:{code,message,reason,details,requestId}}`; la UI resuelve copy en español por `code`/`reason` desde el mapa único de `packages/shared` (`src/libs/error-copy.ts`: `resolveErrorCopy({app,...})`, `resolveSuccessCopy`, `resolveFieldErrors`, `resolveSlugCheckCopy`), nunca pinta `error.message` crudo, y pinta `fieldErrors` por campo. Web, console y commercial no mantienen mapas locales; un `code`/`reason` nuevo se da de alta solo en `packages/shared`. En console, los fallos `INTERNAL`/`VALIDATION_ERROR` con mensaje específico por ruta de la API se resuelven con el copy canónico del `code` (la UI ignora `error.message`; para otro texto hace falta un `code`/`reason` estable con entrada en el mapa).
-- Destinos de navegación con `panelHref`/`storeHref`/`catalogHref` fijos o `documentPath`/`documentUrl` de `packages/shared` (quitan `.data` final y `_routes`); nunca desde `request.url`.
-- Actions del panel: `{ok:true,...}`/`{ok:false,code,fieldErrors?}` o `throw redirect(ruta canónica)`. Las mutaciones que no navegan usan `useFetcher`/`fetcher.Form` + revalidación + aviso único con toast de Sonner (`useMutationFeedback`/`useLatestPanelFeedback` y un solo `<Toaster />` del panel, `PanelToaster`, SSR-safe, con tokens del panel) sin `?ok=`; las que navegan usan redirect canónico. `PanelFlash` (`?ok=`) y la validación inline (`PanelAlert`/`fieldErrors`) se quedan inline; los errores con `fieldErrors` no disparan toast si la pantalla los pinta inline (`fieldErrorsPainted: false` cuando no los pinta), y `product-form`/`settings-form` suprimen el toast cuando hay `showInlineError`.
-- ErrorBoundary común (`RouteErrorView`) con copy fijo 404/503/genérico; diagnóstico (status/path/name/message/stack/requestId) solo en logs; 404 sin log.
-- Patrones prohibidos en `apps/*` (guard `apps/web/test/navigation-hygiene.test.ts`): `new URL(request.url)` fuera del helper normalizador; `new Response(` con `location` manual; `.data` literal en código de app (helpers en `packages/shared`); `fetch(` en módulos de `apps/web/app` o componentes/rutas TSX de cualquier app; `window.location`. Excepción legítima: `fetch` externo de librerías servidor del API (Resend/Turnstile) no es componente y queda fuera del guard.
-- Tests de actions de `apps/*`: usar `actionRequest(url, init)` de `@tucatalogo/shared/testing` (fabrica `Request` POST `.data?_routes=...`); ningún action test con URL limpia.
+- Peticiones al API solo en servidor vía `packages/api-client`; envelope de error `{error:{code,message,reason,details,requestId}}` y copy en español desde el mapa único de `packages/shared` (`src/libs/error-copy.ts`), nunca `error.message` crudo.
+- Destinos de navegación con `panelHref`/`storeHref`/`catalogHref` o `documentPath`/`documentUrl` de `packages/shared`; nunca desde `request.url`.
+- Tests de actions de `apps/*` con `actionRequest(url, init)` de `@tucatalogo/shared/testing`.
+- Detalle operativo y patrones prohibidos: `apps/web/AGENTS.md`, `apps/console/AGENTS.md`, `apps/commercial/AGENTS.md`, `packages/api-client` y el guard `apps/web/test/navigation-hygiene.test.ts`.
 
 ## Calidad
 
@@ -90,7 +87,7 @@ Contrato completo y decisiones en [`docs/adr/0004-request-navigation-contract.md
 <!-- ai-factory:start -->
 ## AI Factory
 
-Este repositorio trabaja con la AI Factory (agentes `po`, `orchestrator`, `dev`, `dev-pro`, `reviewer`, `integrator`; skill `ai-factory`).
+Este repositorio trabaja con la AI Factory (agentes `po`, `orchestrator`, `dev`, `dev-pro`, `dev-agy`, `dev-agy-pro`, `reviewer`, `reviewer-agy`, `integrator`, `explore`; skill `ai-factory`).
 
 - Cómo funciona y cómo instalarla en otra PC: `.factory/README.md`.
 - Comandos, ramas, rutas de riesgo y recursos compartidos: `.factory/profile.md`. No inventes comandos que no estén ahí o en `package.json`.
