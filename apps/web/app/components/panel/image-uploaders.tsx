@@ -219,6 +219,12 @@ export function LogoUploader({ currentLogoUrl }: { currentLogoUrl: string | null
     if (fetcher.data && !fetcher.data.ok) setPhase("idle");
   }, [fetcher.data]);
 
+  function handleFiles(files: File[]) {
+    const [first] = files;
+    setError(null);
+    setFile(first ?? null);
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
@@ -275,18 +281,15 @@ export function LogoUploader({ currentLogoUrl }: { currentLogoUrl: string | null
         </div>
       </div>
 
-      <input
+      <ImageDropzone
         ref={inputRef}
         id="store-logo"
-        name="logo"
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
+        title="Arrastra tu logo aquí o haz clic para elegirlo"
+        hint="JPG, PNG o WebP · máx. 2 MB · se optimiza a WebP en tu navegador y genera el favicon"
+        multiple={false}
         disabled={busy}
-        onChange={(event) => {
-          setError(null);
-          setFile(event.currentTarget.files?.[0] ?? null);
-        }}
-        className="block w-full cursor-pointer rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-[var(--color-primary-subtle)] file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-text disabled:opacity-60"
+        busy={busy}
+        onFiles={handleFiles}
       />
 
       <div className="flex flex-wrap items-center gap-2">
