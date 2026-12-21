@@ -7,9 +7,9 @@
 | Señal | Cómo se reconoce en este proyecto | Peso | Motivo |
 |---|---|---|---|
 | Ruta de riesgo | las de `.factory/profile.md` (p. ej. auth, pagos, permisos) | 2 | |
-| Esquema / datos | EJEMPLO: `packages/database/**`, `supabase/migrations/**` | 2 | |
-| Contrato compartido | EJEMPLO: `packages/shared/**` | 1 | |
-| Cruza áreas | 2 o más de: EJEMPLO `apps/*`, `packages/*` | 1 | |
+| Esquema / datos | `packages/db/**` | 2 | |
+| Contrato compartido | `packages/types/**`, `packages/api-client/**`, `packages/shared/**`, `packages/themes/**` | 1 | |
+| Cruza áreas | 2 o más de: `apps/*`, `packages/*` | 1 | |
 | Tamaño | más de 8 archivos esperados | 1 | |
 | Criterios | más de 5 criterios de aceptación | 1 | |
 

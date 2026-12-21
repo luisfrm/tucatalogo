@@ -1,12 +1,10 @@
 # Perfil del proyecto (AI Factory)
 
 > Versionado. Única fuente de comandos y reglas operativas del proyecto para los agentes.
-> Generado por el kit con tus respuestas. Revisa cada `VERIFICAR` contra tu `package.json`:
-> un comando que no existe se marca `no existe`, nunca se inventa.
 
 ## Repositorio
 - repo: tucatalogo
-- github: VERIFICAR owner/tucatalogo
+- github: luisfrm/tucatalogo
 - rama_base: main            # de aquí salen las features y aquí van las PRs
 - rama_prod: main            # despliega a producción: solo el dueño
 - ramas_protegidas: main, master, develop
@@ -29,27 +27,37 @@
 
 ## Comandos ligeros (dev, en cualquier modo)
 - instalar: pnpm install --frozen-lockfile
-- lint: pnpm lint             # VERIFICAR
-- typecheck: pnpm typecheck   # VERIFICAR
-- tests_dirigidos: pnpm --filter <paquete> test -- <patrón>   # VERIFICAR
+- lint: pnpm lint
+- typecheck: pnpm typecheck
+- tests_dirigidos: pnpm --filter <paquete> test -- <patrón>
+- db:generate: pnpm db:generate
 
 ## Comprobaciones pesadas (scripts con guardia: solo funcionan en la carpeta principal)
 # Cada script del package.json raíz empieza por `node .factory/bin/main-only.mjs && ...`
-- suite_completa: pnpm test:all   # CREAR: "node .factory/bin/main-only.mjs && <tu comando de tests completo>"
-- e2e: pnpm test:e2e              # CREAR: "node .factory/bin/main-only.mjs && playwright test"
-- migraciones_aplicar_local: pnpm db:migrate:local   # CREAR: "node .factory/bin/main-only.mjs && wrangler d1 migrations apply <BINDING> --local"
+- suite_completa: pnpm test:all
+- e2e: pnpm test:e2e
+- migraciones_aplicar_local: pnpm db:migrate:local
 - reposo: git switch main
 # Las ejecuta el dev en modo directo y el integrador en modo paralelo.
 
 ## Rutas de riesgo (revisión ciega doble, `risk:critical`)
-- TODO   # p. ej. auth, aislamiento entre clientes/tenants, borrado de datos, pagos
+- auth y sesiones: `apps/api/src/auth/**`; `apps/api/src/routes/auth-*.ts`; `apps/api/src/services/auth-*.ts`; `apps/api/src/repositories/auth-*.ts`; `apps/api/src/middleware/session.ts`; `apps/api/src/libs/{crypto,verifications,totp,turnstile}.ts`; `apps/web/app/routes/panel-admin/{login,logout,recuperar,restablecer,invitacion,members,app-layout}.tsx`; `apps/web/app/lib/panel.server.ts`; `apps/console/app/routes/{init,login,two-factor,forgot-password,reset-password}.tsx`; `apps/console/app/lib/session.server.ts`; `apps/commercial/app/features/signup/**`
+- aislamiento entre tiendas: `apps/api/src/middleware/{store-context,public-store,session}.ts`; `apps/api/src/services/store.ts`; `apps/api/src/repositories/{store,members}.ts`; `apps/api/src/routes/{panel*,console,public*}.ts`; `apps/web/app/lib/{host,panel,panel.server,store-context}.ts`
+- borrado de datos y media (R2): `apps/api/src/services/{console,store,media,audit}.ts`; `apps/api/src/repositories/{console,store,media,audit}.ts`; `apps/api/src/routes/{console,media,panel-store}.ts`; `apps/api/src/libs/media.ts`
+- carrito y pedido por WhatsApp: `packages/shared/src/libs/cart-whatsapp.ts`; `apps/web/app/lib/{cart-store,cart-reconcile,cart-ui,whatsapp}.ts`; `apps/web/app/routes/cart-check.ts`; `apps/web/app/components/{cart-fab,cart-sheet}.tsx`
 
 ## Recursos compartidos (serializar)
-- migraciones: VERIFICAR carpeta de drizzle-kit   # una tarea `schema` a la vez; generar con `drizzle-kit generate` solo en esa tarea
-- contrato: TODO ruta      # tipos/schemas compartidos: cambios de contrato antes que sus consumidores
+- migraciones: packages/db/migrations   # una tarea `schema` a la vez; generar con `pnpm db:generate` (drizzle-kit generate) solo en esa tarea
+- contrato: packages/types, packages/api-client, packages/shared, packages/themes   # cambios de contrato antes que sus consumidores
+- puertos y estado local: api 9797, web 5173, commercial 5174, console 5175; D1/R2 locales `tucatalogo-local`; e2e con `workers: 1`   # no correr dos `pnpm dev`/e2e a la vez
 
 ## Documentación que mantiene quien implementa
-- TODO   # p. ej. README de cada app, docs/env.md
+- `README.md`, `docs/env.md`, `docs/runbook.md`, `docs/deploy.md`, `docs/adr/*.md`
+- `README.md` y `AGENTS.md` de cada app o paquete cuyo contrato cambie
+
+## Servicios locales
+- ninguno (los tests usan D1/R2 de Miniflare; Playwright usa Chromium local)
 
 ## Notas
-- TODO
+- Playwright necesita Chromium instalado (`pnpm exec playwright install chromium`) para `test:e2e` y scripts de marca.
+- El CI ejecuta `pnpm test` (raíz), `pnpm lint`, `pnpm typecheck` y `pnpm build`; solo `test:all`, `test:e2e` y `db:migrate:local` llevan guardia.

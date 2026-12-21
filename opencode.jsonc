@@ -47,6 +47,28 @@
       "resource": "shell:*gh api*",
       "effect": "deny"
     },
+    // R1b. Base de datos: migraciones a la compartida, push y seeds, prohibidos a agentes.
+    // `*db:migrate` exacto y `*db:migrate *` dejan pasar `db:migrate:local`.
+    {
+      "action": "tool.use",
+      "resource": "shell:*db:migrate",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*db:migrate *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*db:push*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*db:seed*",
+      "effect": "deny"
+    },
     // R2. Sin force push ni push a ramas protegidas (la barrera real son los rulesets de GitHub).
     {
       "action": "tool.use",

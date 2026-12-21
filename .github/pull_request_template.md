@@ -48,6 +48,10 @@ Tests nuevos:
 
 - <qué no se pudo probar y por qué>.
 
+## Cómo revertir
+
+<qué hace falta para deshacer el cambio si el `git revert` no basta>.
+
 ## Riesgo
 
 <Bajo | Medio | Alto>.
