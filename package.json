@@ -23,6 +23,8 @@
     "brand:build": "node scripts/brand/build.mjs",
     "brand:preview": "node scripts/brand/preview.mjs",
     "db:seed:local": "pnpm --filter @tucatalogo/db seed:local",
+    "db:generate": "pnpm --filter @tucatalogo/db generate",
+    "db:migrate": "pnpm --filter @tucatalogo/db migrate:prod",
     "test:e2e": "node .factory/bin/main-only.mjs && playwright test",
     "db:migrate:local": "node .factory/bin/main-only.mjs && pnpm --filter @tucatalogo/db migrate:local",
     "test:all": "node .factory/bin/main-only.mjs && pnpm -r test"
