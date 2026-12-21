@@ -143,6 +143,25 @@ describe("ajustes del panel sin color de tienda", () => {
     expect(formSource).toContain("fieldErrors.whatsappNumber");
   });
 
+  it("acota la columna «Código de país» a su contenido y deja el resto al número local", () => {
+    expect(formSource).not.toContain("9rem");
+    expect(formSource).not.toContain("grid-cols-[minmax(0,9rem)");
+
+    const html = renderSettings();
+    const countryGrids = html.match(/grid-cols-\[max-content_minmax\(0,1fr\)\]/g) ?? [];
+    expect(countryGrids).toHaveLength(2);
+  });
+
+  it("compone los hidden inputs con país +58 y local 4141234567 sin cambiar el contrato", () => {
+    const html = renderSettings({
+      phone: "+58 4141234567",
+      whatsappNumber: "584141234567",
+    });
+
+    expect(html).toContain('<input type="hidden" name="phone" value="+58 4141234567"/>');
+    expect(html).toContain('<input type="hidden" name="whatsappNumber" value="584141234567"/>');
+  });
+
   it("renders two visible «Código de país» labels with distinct combobox accessible names and hints", () => {
     const html = renderSettings();
 
