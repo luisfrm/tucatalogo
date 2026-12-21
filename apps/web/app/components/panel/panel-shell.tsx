@@ -42,7 +42,7 @@ export interface PanelShellProps {
 }
 
 const NAV_ITEMS = [
-  { to: "", label: "Resumen", end: true },
+  { to: "", label: "Dashboard", end: true },
   { to: "productos", label: "Productos" },
   { to: "categorias", label: "Categorías" },
   { to: "hero", label: "Hero" },

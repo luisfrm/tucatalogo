@@ -3,7 +3,7 @@ import {
   listPanelHero,
   listPanelProducts,
 } from "@tucatalogo/api-client";
-import { canRead, canWrite, documentUrl } from "@tucatalogo/shared";
+import { PROD_HOSTS, canRead, canWrite, documentUrl } from "@tucatalogo/shared";
 import { isThemeImplemented } from "@tucatalogo/themes";
 import { Button } from "@tucatalogo/ui";
 import { Link } from "react-router";
@@ -144,18 +144,19 @@ export async function loader({ request }: Route.LoaderArgs) {
 export function meta({ matches }: Route.MetaArgs) {
   const data = matches.at(-1)?.loaderData as { store?: { name?: string } } | undefined;
   return [
-    { title: `Resumen · ${data?.store?.name ?? "Panel"}` },
+    { title: `Dashboard · ${data?.store?.name ?? "Panel"}` },
     { name: "robots", content: "noindex, nofollow" },
   ];
 }
 
 export default function PanelDashboard({ loaderData }: Route.ComponentProps) {
   const { counts, checklist, store, siteId, flash, permissions } = loaderData;
+  const publicUrl = `https://${store.slug}.${PROD_HOSTS.storefrontRoot}`;
 
   return (
     <div className="flex flex-col gap-5">
       <PanelPageHeader
-        eyebrow="Resumen"
+        eyebrow="Dashboard"
         title={`Hola, ${store.name}`}
         description={
           <p>
@@ -260,8 +261,8 @@ export default function PanelDashboard({ loaderData }: Route.ComponentProps) {
           <h2 className="font-heading text-base font-semibold">Tu tienda</h2>
           <dl className="mt-3 flex flex-col gap-2 text-sm">
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-text-muted">Dirección</dt>
-              <dd className="truncate font-mono text-xs">{store.slug}</dd>
+              <dt className="text-text-muted">URL pública</dt>
+              <dd className="select-all break-all text-right font-mono text-xs">{publicUrl}</dd>
             </div>
             {store.themeId ? (
               <div className="flex items-center justify-between gap-3">
@@ -269,10 +270,6 @@ export default function PanelDashboard({ loaderData }: Route.ComponentProps) {
                 <dd className="font-mono text-xs">{store.themeId}</dd>
               </div>
             ) : null}
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-text-muted">Estado</dt>
-              <dd>{store.status}</dd>
-            </div>
           </dl>
           {permissions.canReadSettings || permissions.canWriteHero ? (
             <div className="mt-4 flex flex-col gap-2">

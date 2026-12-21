@@ -142,6 +142,7 @@ describe("PanelShell — navegación y avisos por rol (#86)", () => {
     expect(aside).toContain('href="/panel-admin/miembros"');
     expect(aside).toContain("Ajustes");
     expect(aside).toContain("Miembros");
+    expect(html).toContain("Tu tienda está suspendida");
     expect(html).toContain("Reactivar");
   });
 
@@ -160,7 +161,7 @@ describe("PanelShell — navegación y avisos por rol (#86)", () => {
     expect(html).not.toContain("Reactivar");
   });
 
-  it("reader ve Resumen/Productos/Categorías/Hero/Enlaces sin Ajustes ni Miembros", () => {
+  it("reader ve Dashboard/Productos/Categorías/Hero/Enlaces sin Ajustes ni Miembros", () => {
     const html = renderPanel({
       role: "reader",
       storeOverrides: { status: "suspended", suspendedBy: "owner" },
@@ -169,7 +170,9 @@ describe("PanelShell — navegación y avisos por rol (#86)", () => {
     const header = tagContent(html, "header");
 
     expect(header).toContain("Lector");
-    expect(aside).toContain("Resumen");
+    expect(aside).toContain("Dashboard");
+    expect(aside).not.toContain("Resumen");
+    expect(aside).toContain('href="/panel-admin"');
     expect(aside).toContain("Productos");
     expect(aside).toContain("Categorías");
     expect(aside).toContain("Hero");
@@ -179,5 +182,18 @@ describe("PanelShell — navegación y avisos por rol (#86)", () => {
     expect(aside).not.toContain('href="/panel-admin/miembros"');
     expect(aside).not.toContain("Miembros");
     expect(html).not.toContain("Reactivar");
+  });
+
+  it("«Dashboard» sustituye a «Resumen» en escritorio y diálogo móvil sin cambiar la ruta", () => {
+    const aside = tagContent(renderPanel(), "aside");
+    const dialog =
+      panelShellSource.match(/<DialogContent[\s\S]*?<\/DialogContent>/)?.[0] ?? "";
+
+    expect(aside).toContain(">Dashboard<");
+    expect(aside).not.toContain("Resumen");
+    expect(dialog).toContain("<NavList");
+    expect(panelShellSource.match(/<NavList/g)).toHaveLength(2);
+    expect(panelShellSource).toContain('{ to: "", label: "Dashboard", end: true }');
+    expect(panelShellSource).not.toContain('label: "Resumen"');
   });
 });

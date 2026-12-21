@@ -28,11 +28,12 @@ test("publica el catálogo completo desde el panel", async ({ page }) => {
   await test.step("login del dueño", async () => {
     await loginPanel(page, store.slug, store.email, store.password);
     await savePanelSession(page);
-    // El chrome del panel muestra solo el nombre de la tienda; el slug vive en el dashboard.
+    // El chrome del panel muestra solo el nombre de la tienda; la URL pública vive en el dashboard.
     await expect(page.getByRole("link", { name: store.storeName, exact: true })).toBeVisible();
     await expect(page.locator("aside")).not.toContainText(store.slug);
-    await expect(page.getByText("Dirección")).toBeVisible();
-    await expect(page.getByText(store.slug, { exact: true })).toBeVisible();
+    await expect(page.getByText("Dashboard", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Dirección")).toHaveCount(0);
+    await expect(page.getByText(`https://${store.slug}.tucatalogo.live`, { exact: true })).toBeVisible();
   });
 
   await test.step("crea una categoría", async () => {
