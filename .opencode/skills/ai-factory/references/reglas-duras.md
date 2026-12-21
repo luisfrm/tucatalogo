@@ -9,3 +9,4 @@
 7. Las herramientas no se actualizan desde un agente.
 8. Cambiar permisos, políticas o la configuración de otro agente es decisión del dueño.
 9. Si algo te es denegado, no busques otra vía: repórtalo.
+10. Ningún agente arranca, para ni reinicia servicios o aplicaciones de la máquina (Docker Desktop, el motor de Docker, bases de datos instaladas, emuladores, servicios del sistema). Los arranca el dueño. Única excepción: el orquestador con `node .factory/bin/services.mjs --start <servicio>`, si el perfil lo permite para ese servicio. Si un servicio no responde, lo que lo necesita no se ejecuta y se declara en el informe y en la PR. Los scripts del proyecto que levantan contenedores de test sobre un servicio ya arrancado sí se pueden usar; en modo paralelo, si el servicio es compartido (mismo contenedor o puerto), los ejecuta el integrador.

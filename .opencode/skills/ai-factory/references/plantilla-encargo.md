@@ -28,6 +28,7 @@ Paso 0: (paralelo) mueve tu sesión a la ruta; (los dos) comprueba `pwd` y `git 
 - Instalar: <...>   Lint: <...>   Typecheck: <...>   Tests dirigidos: <...>
 - Comprobaciones pesadas (scripts con guardia): suite <...>, migraciones locales <...>, e2e <...>
   - Directo: ejecútalas antes de terminar.   Paralelo: no; las ejecuta el integrador.
+- Servicios locales: <docker: disponible | docker: NO disponible → no ejecutes <comandos o tests>; no intentes arrancarlo | no aplica>
 
 ## Docs a actualizar
 <README de la app, docs/env.md sección X, runbook... o "ninguna">

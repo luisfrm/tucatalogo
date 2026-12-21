@@ -52,18 +52,20 @@ La carpeta principal es un recurso único: solo la usa una sesión a la vez (dev
 
 ## 2. Preparar la rama y lanzar al dev
 
+**Servicios locales:** si los comandos o tests de la tarea necesitan un servicio del perfil, compruébalo antes con `node .factory/bin/services.mjs` y rellena la línea `Servicios locales` del encargo (detalle en tu agente, sección "Servicios locales"). Un servicio caído no bloquea la tarea: avisas al dueño y sigues sin lo que lo necesita.
+
 1. `git fetch origin`. Rama: `<tipo>/<tarea>-<slug>` (sin issue: `<tipo>/<tarea>`) (`feat`, `fix`, `chore`…). Base de la rama: `origin/<rama destino>` o la rama de la tarea de la que depende.
 2. **Directo:** comprueba que la carpeta principal está libre (`sesiones.md`) y limpia (`git status --porcelain` vacío); si no, pregunta al dueño. Luego `git switch -c <rama> <base>`.
    **Paralelo:** `git worktree add -b <rama> <dir_worktrees>/<tarea>-<slug> <base>`; comprueba con `git -C <ruta> branch --show-current`. `<dir_worktrees>` es el del perfil y está **fuera del proyecto**. Nunca crees un worktree dentro del proyecto (ni en `.factory/`): el IDE, vitest, eslint y la búsqueda lo verían como código. Si crearlo fuera falla o te pide un permiso que no tienes, para y dímelo; no pruebes otra ruta.
 3. Escribe `.factory/state/dispatch/<tarea>.md` con `plantilla-encargo.md` (modo, ruta, rama, base y entrega).
 4. Agente, con `.factory/reparto.md`:
-   - Si el dueño lo indicó (`--dev`, `--pro`, `--agy` o "que lo haga X"), ese, sin más.
-   - Si no, calcula el nivel de complejidad con las señales de `reparto.md` y el mapa de `explore`, y aplica sus reglas fijas y sus niveles. Nunca eliges `dev-agy` solo: si el nivel lo sugiere, propónlo en una línea y espera respuesta.
+   - Si el dueño lo indicó (`--dev`, `--pro`, `--agy`, `--agy-pro` o "que lo haga X"), ese, sin más.
+   - Si no, calcula el nivel de complejidad con las señales de `reparto.md` y el mapa de `explore`, y aplica sus reglas fijas y sus niveles. Un agente con agy, solo si `reparto.md` lo asigna; si dice "propone", propónlo en una línea y espera respuesta.
    - Si el issue tiene etiqueta `complejidad:*` y tu cálculo da otro nivel, cambia la etiqueta (`gh issue edit <n> --remove-label … --add-label …`) y dilo.
    - Di siempre por qué: `#21 → dev-pro (media: esquema + 2 áreas)`.
    - Sin `reparto.md`: `dev` por defecto; `dev-pro` si cruza varios módulos, es `risk:critical` o `dev` falló dos rondas.
    - Anota el modelo exacto del agente (`references/metricas.md`) en el encargo y en su fila de `sesiones.md`.
-   `dev-agy` solo si el dueño lo pide (`--agy`) o acepta tu propuesta para una tarea muy pesada. Mismo encargo y mismo flujo; tarda más.
+   `dev-agy` / `dev-agy-pro`: si el dueño lo pide o `reparto.md` lo asigna; si `reparto.md` dice "propone", pregunta. Mismo encargo y mismo flujo; tardan más.
 5. Lanza el subagente con el CONTENIDO COMPLETO del encargo como prompt.
 6. Anota en `sesiones.md` (una fila por sesión, ver `registro.md`) y en el issue: `factory:in-progress` y un comentario con modo, rama y entrega.
 
@@ -76,7 +78,7 @@ La carpeta principal es un recurso único: solo la usa una sesión a la vez (dev
 ## 4. Revisión
 
 1. **Primera revisión de una tarea: `reviewer` en sesión NUEVA.** Pásale modo, ruta, rama, rama base y sha del `merge-base`, criterios de aceptación, áreas y rutas de riesgo. NO le pases el informe del dev.
-2. `risk:critical`: DOS revisores en sesiones nuevas, con el mismo encargo y sin ver el resultado del otro. Hallazgo de ambos = confirmado. Hallazgo de uno solo = **desempate**, sin leer tú el código:
+2. `risk:critical`: DOS revisores en sesiones nuevas, con el mismo encargo y sin ver el resultado del otro. El revisor `-a` es `reviewer` y el `-b` es `reviewer-agy` (otra familia de modelos: no comparten puntos ciegos). Hallazgo de ambos = confirmado. Hallazgo de uno solo = **desempate**, sin leer tú el código:
    - continúa la sesión del revisor que no lo vio con ese hallazgo concreto (archivo:línea y escenario): "¿Lo confirmas o lo descartas, con evidencia?";
    - si confirma, confirmado; si lo descarta con evidencia y el otro revisor no la rebate al pasársela, descartado;
    - si siguen sin coincidir, confirmado (ante la duda, se corrige) y me lo cuentas en una línea.
@@ -87,8 +89,8 @@ La carpeta principal es un recurso único: solo la usa una sesión a la vez (dev
 
 ## 5. Verificación antes de entregar
 
-- **Directo:** el dev ya ejecutó suite, migraciones locales y e2e. Compruébalo en su informe; si faltan, continúa su sesión para que los ejecute. Con `dev-agy`, si el informe de agy no las trae o salieron bloqueadas, no se las pidas al puente (no ejecuta nada): lanza `integrator` en modo **verificar** con la rama, en la carpeta principal.
 - **Nunca las ejecutas tú.**
+- **Servicios locales:** antes de verificar, vuelve a comprobarlos (`node .factory/bin/services.mjs`). Si ya responden y algo quedó `Sin ejecutar por servicios`, pídelo ahora a quien toca. Si siguen caídos, se entrega igual y va a "No probado" de la PR.
 - **Paralelo, entrega `por-tarea` o `sin-pr`:** con la carpeta principal libre, lanza `integrator` en modo **verificar** con la rama (o varias, que verifica una por una). Si es una tarea apilada, verifica la previa primero.
 - **Entrega `una-pr` (cualquier modo):** cuando todas las tareas de la entrega tengan `APTO`, lanza `integrator` en modo **unir** con la rama de entrega, la base y las ramas EN ORDEN (schema y contrato primero).
 - Resultado del integrador:
@@ -102,7 +104,7 @@ La carpeta principal es un recurso único: solo la usa una sesión a la vez (dev
 
 **`por-tarea`:** continúa la sesión del dev (mismo `sessionID`) con este mensaje:
 
-> Crea la PR. Base: `<rama destino o rama de la tarea previa>`. Título: `<tipo>(<ámbito>): <descripción> (#<issue>)`. Closes #<issue>. Refs: <…>. Depends on: <#PR previa o nada>. Revisión: <revisor(es), rondas y qué se corrigió>. Verificado: <lo que ejecutaste tú, el dev o el integrador, con resultados>. No probado: <…>. Riesgo: <Bajo|Medio|Alto y por qué>. Cómo revertir: <lo que sepas: migraciones, flags, datos>. Métricas (publícalas tal cual como comentario de la PR): <bloque de `references/metricas.md` relleno>.
+> Crea la PR. Base: `<rama destino o rama de la tarea previa>`. Título: `<tipo>(<ámbito>): <descripción> (#<issue>)`. Closes #<issue>. Refs: <…>. Depends on: <#PR previa o nada>. Revisión: <revisor(es), rondas y qué se corrigió>. Verificado: <lo que ejecutaste tú, el dev o el integrador, con resultados>. No probado: <… y lo que quedó sin ejecutar por servicios, con el motivo>. Riesgo: <Bajo|Medio|Alto y por qué>. Cómo revertir: <lo que sepas: migraciones, flags, datos>. Métricas (publícalas tal cual como comentario de la PR): <bloque de `references/metricas.md` relleno>.
 
 El dev crea la PR, publica el comentario de métricas, vigila el CI hasta que termina (y corrige si falla por su código) y devuelve la URL con el resultado del CI.
 

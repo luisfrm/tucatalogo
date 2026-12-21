@@ -68,7 +68,8 @@ function rows() {
 }
 
 function taskFiles(t) {
-  const re = new RegExp(`^${esc(t)}(-\\d+(-[a-z0-9]+)?)?\\.(md|json|log)$`);
+  // también lo del revisor con agy de esa tarea (clave rev-<tarea>)
+  const re = new RegExp(`^(rev-)?${esc(t)}(-\\d+(-[a-z0-9]+)?)?\\.(md|json|log)$`);
   const out = [];
   for (const d of DIRS) {
     const dir = path.join(STATE, d);

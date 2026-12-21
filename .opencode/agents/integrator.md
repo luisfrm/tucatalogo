@@ -10,6 +10,18 @@ permissions:
   - { action: edit, resource: "*", effect: deny }
   - { action: shell, resource: "gh *", effect: deny }
   - { action: shell, resource: "* gh *", effect: deny }
+  # Servicios de la máquina (Docker Desktop, motores, servicios del sistema): los arranca el dueño.
+  - { action: shell, resource: "*services.mjs*--start*", effect: deny }
+  - { action: shell, resource: "docker desktop *", effect: deny }
+  - { action: shell, resource: "*Docker Desktop*", effect: deny }
+  - { action: shell, resource: "*com.docker*", effect: deny }
+  - { action: shell, resource: "Start-Process*", effect: deny }
+  - { action: shell, resource: "systemctl *", effect: deny }
+  - { action: shell, resource: "service *", effect: deny }
+  - { action: shell, resource: "net start*", effect: deny }
+  - { action: shell, resource: "sc start*", effect: deny }
+  - { action: shell, resource: "colima *", effect: deny }
+  - { action: shell, resource: "open -a *", effect: deny }
   - { action: shell, resource: "*git rebase*", effect: deny }
   - { action: shell, resource: "*git reset --hard*", effect: deny }
   - { action: shell, resource: "*git clean*", effect: deny }
@@ -34,7 +46,8 @@ El encargo dice el modo:
 1. `pwd` debe ser la carpeta principal que indica el encargo. Si no, BLOCKED.
 2. `git status --porcelain` debe estar vacío. Excepción: en modo verificar, si la carpeta ya está en la rama a verificar (modo directo, `git branch --show-current`), no cambies de rama y sigue aunque haya cambios sin commitear del dueño; lístalos en el informe ("los resultados incluyen estos cambios"). En cualquier otro caso, si no está vacío, BLOCKED con la lista de archivos.
 3. Carga la skill `ai-factory` y lee `references/plantilla-informe.md` y `references/memoria-engram.md`. Lee `.factory/profile.md`.
-4. `git fetch origin`.
+4. Si el perfil tiene servicios locales: `node .factory/bin/services.mjs`. Lo que necesite un servicio que responde `NO` no se ejecuta (ni intentas arrancarlo): en el informe, `no ejecutado: <servicio> no disponible`.
+5. `git fetch origin`.
 
 ## Modo verificar
 Por cada rama del encargo, en el orden dado:

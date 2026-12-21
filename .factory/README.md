@@ -1,6 +1,6 @@
 # AI Factory en este repositorio
 
-Este repo trae su propia fábrica de agentes para opencode V2. Todo está en el repo: si lo clonas en otra PC, la fábrica viene con él. Se instaló y se actualiza con `install.mjs` del kit `ai-factory-kit`; la versión y las opciones están en `.factory/kit.json`.
+Este repo trae su propia fábrica de agentes para opencode V2. Todo está en el repo: si lo clonas en otra PC, la fábrica viene con él. Se instaló y se actualiza con el comando `ai-factory-kit` del kit; la versión y las opciones están en `.factory/kit.json`.
 
 ## Qué hay y dónde
 
@@ -33,7 +33,8 @@ Los agentes no llevan nada del proyecto. Lo del proyecto va en `AGENTS.md`, en l
 | `po` | Ideas → issues con criterios de aceptación (`factory:draft`). Tú los apruebas (`factory:ready`) |
 | `orchestrator` | Con el que hablas. Prepara ramas, delega, registra sesiones, pide revisiones, abre PRs |
 | `dev` / `dev-pro` | Una tarea con TDD. Modo directo (carpeta del proyecto) o paralelo (worktree). Abre su PR cuando el orquestador se lo pide |
-| `dev-agy` | Dev externo: la tarea la hace Antigravity CLI (agy). Solo si lo pides (`/feature --agy …`). Su puente hace el push y la PR |
+| `dev-agy` / `dev-agy-pro` | Devs externos: la tarea la hace Antigravity CLI (agy), cada uno con su modelo. Si lo pides (`/feature --agy …`) o lo asigna `reparto.md`. Su puente hace el push y la PR |
+| `reviewer-agy` | Segundo revisor ciego con agy (otra familia de modelos) en las tareas `risk:critical`. Solo lectura: si agy toca algo, la revisión no cuenta |
 | `reviewer` | Revisión. Sesión nueva por tarea; la misma en sus re-revisiones |
 | `integrator` | Ejecuta las comprobaciones pesadas en la carpeta principal (modo paralelo) y une ramas cuando pides una sola PR |
 
@@ -83,14 +84,14 @@ Desde la carpeta del proyecto:
 
 En Windows, si un worktree no se puede borrar porque hay archivos en uso, cierra lo que use esa carpeta (editor, terminal, servidor de desarrollo, tests) y vuelve a ejecutarlo.
 
-## dev-agy (Antigravity CLI)
+## Agentes con agy (Antigravity CLI)
 
 `dev-agy` no programa: es un puente. Lanza `agy` sin interfaz con el encargo en la carpeta de la tarea, espera, devuelve su informe y, cuando el orquestador lo pide, hace push y crea la PR con `.factory/bin/agy-dev.mjs` (que se niega con ramas protegidas, PRs contra producción o cambios sin commitear). Las correcciones siguen la misma conversación de agy.
 
 Antes de usarlo, en cada PC:
 1. Instala agy y abre `agy` una vez en una terminal para iniciar sesión (sin eso, el modo sin interfaz falla).
-2. **agy no obedece los permisos de opencode.** Copia el bloque `permissions` de `.factory/agy-permisos.json` a `C:\Users\<tu usuario>\.gemini\antigravity-cli\settings.json` (si ya tienes uno, fusiónalo). Son reglas globales de agy: afectan a todo lo que hagas con él. Revísalas con `/permissions` dentro de agy. Las reglas de GitHub sobre `main` y `develop` siguen siendo la barrera final.
-3. El modelo y el tiempo máximo están en `.factory/profile.md` (`agy_modelo`, `agy_timeout`). Lista de modelos: `agy models`.
+2. **Configuración de agy:** el instalador (install y `--update`) añade a tu configuración global de agy (`~/.gemini/antigravity-cli/settings.json`; en Windows `C:\Users\<tu usuario>\.gemini\antigravity-cli\settings.json`) la confianza en la carpeta del proyecto y en la de sus worktrees (`trustedWorkspaces`) y las reglas deny/allow de `.factory/agy-permisos.json`. Solo añade, nunca quita lo tuyo, y deja una copia en `settings.json.ai-factory.bak`. Con `--sin-config-agy` no lo toca. Va ahí porque agy solo lee permisos y confianza de su configuración global: un repositorio no puede declararse de confianza a sí mismo. Las reglas de GitHub sobre `main` y `develop` siguen siendo la barrera final.
+3. El modelo de cada agente con agy está en su archivo (`Tu modelo de agy:`); se cambia con `ai-factory-kit <ruta> --update --agy-model … --agy-pro-model … --agy-reviewer-model …`. El tiempo máximo de cada ronda, en `.factory/profile.md` (`agy_timeout`). Lista de modelos: `agy models`.
 
 Funciona igual en Windows, Linux y macOS, sin configurar nada distinto: el script detecta el sistema. En Windows lanza agy con PowerShell en una consola oculta (para que sus comandos no abran ventanas); en Linux y macOS, como proceso independiente. En todos basta con que `agy` funcione en una terminal. La configuración de permisos de agy está en `~/.gemini/antigravity-cli/settings.json` (en Windows, `C:\Users\<tu usuario>\.gemini\antigravity-cli\settings.json`).
 
@@ -104,10 +105,10 @@ En la terminal, dentro de la carpeta del repo:
 
 ## Actualizar la fábrica
 
-Con el kit (`ai-factory-kit`), desde cualquier carpeta:
+Con el comando del kit (`ai-factory-kit`; si no lo tienes, en la carpeta del kit `pnpm link --global` una vez), desde cualquier carpeta:
 
 ```bash
-node <ruta-del-kit>/install.mjs <ruta-de-este-proyecto> --update
+ai-factory-kit <ruta-de-este-proyecto> --update
 ```
 
 Reemplaza solo lo que es del kit: agentes, comandos, skill, `.factory/README.md`, `.factory/DRILL.md`, la guardia y el bloque de la fábrica en `AGENTS.md`. Usa las mismas opciones de la instalación (están en `.factory/kit.json`). Para cambiar el modelo de los agentes: `--update --model proveedor/modelo`.
@@ -117,7 +118,7 @@ No toca `opencode.jsonc`, `.factory/profile.md`, `.factory/state/` ni tus reglas
 ## Llevar la fábrica a otro proyecto
 
 ```bash
-node <ruta-del-kit>/install.mjs <ruta-del-otro-proyecto> --stack cloudflare --model proveedor/modelo --move-legacy
+ai-factory-kit <ruta-del-otro-proyecto> --stack cloudflare --model proveedor/modelo --move-legacy
 ```
 
 Quita `--stack cloudflare` si ese proyecto no usa Cloudflare. Los detalles están en el README del kit.

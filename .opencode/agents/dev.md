@@ -36,6 +36,18 @@ permissions:
   - { action: shell, resource: "*git switch*", effect: deny }
   - { action: shell, resource: "*rm -rf*", effect: ask }
   - { action: engram_mem_delete, resource: "*", effect: deny }
+  # Servicios de la máquina (Docker Desktop, motores, servicios del sistema): los arranca el dueño.
+  - { action: shell, resource: "*services.mjs*--start*", effect: deny }
+  - { action: shell, resource: "docker desktop *", effect: deny }
+  - { action: shell, resource: "*Docker Desktop*", effect: deny }
+  - { action: shell, resource: "*com.docker*", effect: deny }
+  - { action: shell, resource: "Start-Process*", effect: deny }
+  - { action: shell, resource: "systemctl *", effect: deny }
+  - { action: shell, resource: "service *", effect: deny }
+  - { action: shell, resource: "net start*", effect: deny }
+  - { action: shell, resource: "sc start*", effect: deny }
+  - { action: shell, resource: "colima *", effect: deny }
+  - { action: shell, resource: "open -a *", effect: deny }
   # Servidores de desarrollo: se lanzan solo desde los scripts del perfil.
   - { action: shell, resource: "pnpm dev*", effect: deny }
   - { action: shell, resource: "npm run dev*", effect: deny }
@@ -71,7 +83,8 @@ En los dos modos, después:
 
 ## Qué ejecutas y qué no
 - **Sí:** instalar, lint, typecheck y tests dirigidos (comandos del perfil); en modo directo, además, las comprobaciones pesadas con los scripts del perfil; git en tu rama (commit y push de tu rama).
-- **No:** servidores de desarrollo, e2e o migraciones a mano (solo con los scripts del perfil), despliegues, nada `--remote`, issues. Tabla completa: "Quién ejecuta qué" en la skill `ai-factory`.
+- **No:** servidores de desarrollo, e2e o migraciones a mano (solo con los scripts del perfil), despliegues, nada `--remote`, issues, ni arrancar servicios de la máquina (Docker Desktop, motores, servicios del sistema).
+- **Servicios locales:** el encargo dice si están disponibles. Si dice `NO disponible`, no ejecutes lo que los necesita ni intentes arrancarlos: tests unitarios, lint y typecheck, y en el informe `no ejecutado: <servicio> no disponible`. Si un comando falla porque un servicio no responde (p. ej. no conecta con Docker), igual: anótalo y sigue con lo demás. Los scripts del proyecto que levantan contenedores de test sobre un servicio ya arrancado (p. ej. `test:db:up`) sí los puedes ejecutar. Tabla completa: "Quién ejecuta qué" en la skill `ai-factory`.
 
 ## Cómo trabajas
 - **Para buscar en el código** usa las herramientas `glob` y `grep` y lee solo los fragmentos que necesitas; empieza por "Archivos esperados" y "Lee primero" del encargo. No puedes lanzar `explore` ni otros subagentes (opencode no lo permite desde un subagente). Si el mapa del encargo no basta y la búsqueda se alarga, devuelve BLOCKED pidiendo al orquestador que lance `explore` con tu pregunta concreta.

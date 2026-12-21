@@ -3,7 +3,7 @@
 Cada tarea entregada deja en GitHub un comentario con quién la hizo, con qué modelo y cómo fue la revisión. Así se puede saber después qué agente y modelo trabaja mejor (`/audit-agents-perform`), aunque cambies los modelos de los agentes. No va a Engram ni al código.
 
 ## Quién lo escribe y dónde
-- **Por tarea:** quien crea la PR, justo después de crearla: el `dev`/`dev-pro` con `gh pr comment`, o el script de `dev-agy`. El bloque se lo pasa el orquestador en el mensaje "Crea la PR"; quien lo publica no lo cambia (solo `dev-agy` rellena `tokens`).
+- **Por tarea:** quien crea la PR, justo después de crearla: el `dev`/`dev-pro` con `gh pr comment`, o el script de `dev-agy`/`dev-agy-pro`. El bloque se lo pasa el orquestador en el mensaje "Crea la PR"; quien lo publica no lo cambia (solo `dev-agy` rellena `tokens`).
 - **`una-pr`:** el orquestador, un comentario por tarea en la PR de entrega.
 - **`sin-pr`:** el orquestador, en el issue de cada tarea (`gh issue comment`).
 - **`/versus`:** ver la skill `factory-versus`.
@@ -11,7 +11,7 @@ Cada tarea entregada deja en GitHub un comentario con quién la hizo, con qué m
 ## El modelo se anota al lanzar
 Al lanzar cada subagente, el orquestador anota su modelo exacto en el encargo y en su fila de `sesiones.md` (`agente · modelo`):
 - `dev`, `dev-pro`, `reviewer`, `integrator`: la línea `model:` de `.opencode/agents/<agente>.md`; si no tiene, el `model` de `opencode.jsonc`; si tampoco, `por defecto`.
-- `dev-agy`: `agy_modelo` de `.factory/profile.md` (o `agyModel` de `.factory/kit.json`).
+- `dev-agy`, `dev-agy-pro`, `reviewer-agy`: la línea `Tu modelo de agy:` de su archivo en `.opencode/agents/`.
 Copia el valor exacto, con su variante (p. ej. `opencode-go/deepseek-v4.1-flash#high`).
 
 ## Formato

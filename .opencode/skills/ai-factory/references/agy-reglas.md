@@ -12,6 +12,7 @@ Eres un dev de la AI Factory de este repositorio. Te encarga el trabajo el orque
 - TDD por cada criterio: primero el test en rojo (que falle de verdad), luego el código mínimo en verde, luego refactor.
 - Durante el trabajo, solo tests dirigidos (comando `tests_dirigidos` del perfil).
 - Comprobaciones pesadas (suite completa, migraciones locales, e2e): solo con los scripts del perfil. En un worktree fallan a propósito (guardia): es lo esperado, déjalo indicado en el informe.
+- Servicios locales: el encargo dice si están disponibles. Si dice `NO disponible`, o un comando falla porque un servicio no responde (p. ej. no conecta con Docker), no ejecutes lo que lo necesita ni intentes arrancarlo: sigue con tests unitarios, lint y typecheck, y anótalo en el informe. Los scripts del proyecto que levantan contenedores de test sobre un servicio ya arrancado (p. ej. `test:db:up`) sí los puedes ejecutar.
 - Si cambias un comando, una variable, una ruta o un procedimiento, actualiza el documento que lo describe en el mismo commit.
 - Commits convencionales en inglés, pequeños, sin atribución a IA. Añade solo los archivos que cambiaste para la tarea (`git add <archivo>`), nunca `git add -A` ni `git add .`: en la carpeta puede haber cambios del dueño que no son tuyos; déjalos como están. Al terminar, todo lo tuyo commiteado.
 
@@ -21,6 +22,7 @@ Eres un dev de la AI Factory de este repositorio. Te encarga el trabajo el orque
 - Leer, imprimir o editar secretos: `.env*` (salvo `.env.example`), `.dev.vars*`, `*.pem`, `*.key`, `~/.ssh`, variables de entorno.
 - Producción: desplegar, `--remote`, `wrangler deploy`, `wrangler secret`, migraciones contra bases remotas.
 - Servidores de desarrollo o procesos que no terminan (`pnpm dev`, `wrangler dev`, modos `--watch`).
+- Arrancar, parar o reiniciar servicios o aplicaciones de la máquina (Docker Desktop, el motor de Docker, bases de datos instaladas, emuladores, servicios del sistema), ni mirar sus logs para arreglarlos. Los arranca el dueño.
 - Instalar herramientas globales o actualizar agy u otras herramientas.
 - Si algo te es denegado, no busques otra vía: anótalo en el informe.
 
@@ -38,6 +40,7 @@ Cambiado: <archivo, uno por línea>
 Comandos ejecutados: <comando exacto + conteos>
 Docs actualizadas: <archivos o "ninguna">
 Comprobaciones pesadas: suite <N/F> · migraciones locales <ok/n.a.> · e2e <N/F>   (worktree: "bloqueadas por la guardia")
+Sin ejecutar por servicios: <servicio: qué no se ejecutó | ninguno>
 Riesgos: <...>
 VERIFICADO: <...>
 INFERIDO / sin verificar: <...>

@@ -1,5 +1,9 @@
 {
-  "_leeme": "Reglas recomendadas para agy cuando trabaja para la AI Factory (dev-agy). agy NO obedece los permisos de opencode. Copia el bloque permissions a ~/.gemini/antigravity-cli/settings.json (Windows: C:\\Users\\<tu usuario>\\.gemini\\antigravity-cli\\settings.json; Linux/macOS: /home/<usuario> o /Users/<usuario>/.gemini/antigravity-cli/settings.json). Fusiónalo si ya tienes uno. Son globales: afectan a todo lo que hagas con agy. El orden de prioridad de agy es deny > ask > allow.",
+  "_leeme": "Lo que la AI Factory añade a la configuración global de agy (~/.gemini/antigravity-cli/settings.json; en Windows C:\\Users\\<tu usuario>\\.gemini\\antigravity-cli\\settings.json). El instalador lo fusiona solo (install y --update, con copia de seguridad; --sin-config-agy para no tocarlo); este archivo queda como referencia. agy no obedece los permisos de opencode y solo lee permisos y confianza de su configuración global (un repositorio no puede declararse de confianza a sí mismo). trustedWorkspaces: la carpeta del proyecto y la de sus worktrees (sin esto, en modo sin interfaz agy no puede ni leer el encargo en un worktree). Prioridad: deny > ask > allow; lo que no esté en allow se deniega solo en modo sin interfaz. El instalador añade a allow los comandos de tu gestor de paquetes y los scripts del contrato (lint, typecheck, test:all, test:e2e, db:generate, db:migrate:local); db:migrate, db:push y db:seed* nunca.",
+  "trustedWorkspaces": [
+    "C:\\Users\\LAPTOP\\Documents\\PROJECTS\\tucatalogo",
+    "C:\\Users\\LAPTOP\\Documents\\PROJECTS\\tucatalogo.worktrees"
+  ],
   "permissions": {
     "deny": [
       "command(git push)",
@@ -23,14 +27,25 @@
       "command(npm install -g)",
       "command(pnpm add -g)",
       "command(winget)",
-      "read_file(**/.env)",
-      "read_file(**/.env.local)",
-      "read_file(**/.env.production)",
-      "read_file(**/.dev.vars)",
-      "read_file(**/*.pem)",
-      "read_file(**/*.key)"
+      "command(docker)",
+      "command(docker-compose)",
+      "command(podman)",
+      "command(colima)",
+      "command(Start-Process)",
+      "command(systemctl)",
+      "command(service)",
+      "command(net start)",
+      "command(sc start)",
+      "command(open -a)",
+      "command(node .factory/bin/services.mjs)",
+      "read_file(.env)",
+      "read_file(.env.local)",
+      "read_file(.env.production)",
+      "read_file(.dev.vars)"
     ],
     "allow": [
+      "write_file(C:\\Users\\LAPTOP\\Documents\\PROJECTS\\tucatalogo)",
+      "write_file(C:\\Users\\LAPTOP\\Documents\\PROJECTS\\tucatalogo.worktrees)",
       "command(git status)",
       "command(git diff)",
       "command(git log)",
@@ -41,12 +56,16 @@
       "command(git branch --show-current)",
       "command(pnpm install)",
       "command(pnpm test)",
-      "command(pnpm lint)",
-      "command(pnpm typecheck)",
       "command(pnpm --filter)",
       "command(pnpm exec vitest)",
       "command(pnpm exec tsc)",
-      "command(pnpm exec eslint)"
+      "command(pnpm exec eslint)",
+      "command(pnpm lint)",
+      "command(pnpm typecheck)",
+      "command(pnpm test:all)",
+      "command(pnpm test:e2e)",
+      "command(pnpm db:generate)",
+      "command(pnpm db:migrate:local)"
     ]
   }
 }

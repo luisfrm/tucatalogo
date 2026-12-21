@@ -18,7 +18,7 @@
 |---|---|---|
 | baja | 0–1 | dev |
 | media | 2–3 | dev-pro |
-| alta | 4 o más | dev-pro; el orquestador propone dev-agy (nunca lo elige solo) |
+| alta | 4 o más | dev-pro; |
 
 ## Reglas fijas (ganan a los niveles)
 - (ninguna)

@@ -1,5 +1,5 @@
 {
-  "version": "0.5.4",
+  "version": "0.6.2",
   "frontend": [
     "react-router"
   ],
@@ -23,14 +23,18 @@
   "model": "opencode-go/deepseek-v4.1-flash#high",
   "base": "main",
   "prod": "main",
-  "agyModel": "gemini-pro-orchestrator-neon",
+  "agyModel": "gemini-helium-high",
+  "agyProModel": "gemini-pro-orchestrator-neon",
+  "agyReviewerModel": "gemini-helium-high",
   "agentModels": {
-    "dev-agy": "opencode-go/deepseek-v4.1-flash",
-    "dev-pro": "opencode-go/deepseek-v4.1-flash#high",
+    "dev-agy": "opencode-go/deepseek-v4.1-flash#high",
+    "dev-agy-pro": "opencode-go/deepseek-v4.1-flash#high",
+    "dev-pro": "google-ai-plan/gemini-4-neon",
     "dev": "opencode-go/deepseek-v4.1-flash#high",
     "integrator": "opencode-go/deepseek-v4.1-flash#high",
     "orchestrator": "opencode-go/deepseek-v4.1-flash#high",
     "po": "opencode-go/glm-5.3#high",
+    "reviewer-agy": "opencode-go/deepseek-v4.1-flash#high",
     "reviewer": "opencode-go/deepseek-v4.1-flash#high"
   }
 }

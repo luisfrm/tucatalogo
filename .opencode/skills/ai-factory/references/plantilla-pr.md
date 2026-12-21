@@ -72,7 +72,7 @@ Entrega `por-tarea`: el dev de la tarea, con su informe y los datos que le pasa 
 - **Verificado en entorno real:** solo lo que alguien ejecutó de verdad (e2e, migraciones locales, prueba manual). Si no hubo nada, escribe "Nada todavía" y explícalo en "No probado".
 - **Tests:** "Base" es el resultado en la rama base antes del cambio y "Esta PR" el resultado con el cambio (de los informes del dev y del integrador). Nunca inventes números: si falta un dato, pon "sin dato".
 - **Revisión:** qué revisor, cuántas rondas y qué se corrigió (el orquestador lo tiene en `.factory/state/reviews/` y se lo pasa al dev). Es lo único que queda de la revisión cuando la tarea se limpia: incluye los hallazgos que quedaron sin corregir.
-- **No probado:** lo que los informes marcan como INFERIDO o no verificable.
+- **No probado:** lo que los informes marcan como INFERIDO o no verificable, y lo que no se ejecutó porque un servicio local no estaba disponible (línea "Sin ejecutar por servicios" de los informes), con el motivo: "Tests de integración de api-worker: no ejecutados, docker no disponible".
 - **Riesgo:** Alto si toca una ruta de riesgo del perfil (`risk:critical`) o migraciones; Medio si cambia un contrato compartido; Bajo en el resto.
 - **Cómo revertir:** siempre. Si hay migraciones, explica si son compatibles hacia atrás (el revert del código basta) o qué hay que hacer con el esquema y los datos. Si hay feature flag, di cuál apagar.
 - Sin atribución a IA en el cuerpo ni en los commits (qué agente y modelo la hizo queda en el comentario de métricas que deja el orquestador). Sin secretos ni datos reales.
