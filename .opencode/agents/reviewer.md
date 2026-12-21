@@ -8,6 +8,7 @@ permissions:
   - { action: glob, resource: "*", effect: allow }
   - { action: grep, resource: "*", effect: allow }
   - { action: skill, resource: "*", effect: allow }
+  - { action: external_directory, resource: "*tucatalogo.worktrees*", effect: allow }
   # Lectura de git
   - { action: shell, resource: "git status *", effect: allow }
   - { action: shell, resource: "git log *", effect: allow }

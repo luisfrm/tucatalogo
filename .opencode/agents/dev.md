@@ -7,6 +7,7 @@ permissions:
   - { action: subagent, resource: "*", effect: deny }
   - { action: question, resource: "*", effect: deny }
   - { action: external_directory, resource: "*", effect: deny }
+  - { action: external_directory, resource: "*tucatalogo.worktrees*", effect: allow }
   - { action: shell, resource: "gh *", effect: deny }
   - { action: shell, resource: "* gh *", effect: deny }
   # Lectura de GitHub permitida (issues, PRs, CI). Crear, editar, comentar o hacer merge, no.
