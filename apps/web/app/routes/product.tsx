@@ -12,6 +12,7 @@ import { notFound, resolveStoreQuery, throwApiFailure } from "~/lib/runtime.serv
 import { seoDescriptors, truncateText } from "~/lib/seo";
 import type { RootData } from "~/lib/store-context";
 import { catalogHref, homeHref, productHref } from "~/lib/urls";
+import { useTrackProductView } from "~/lib/use-track-product-view";
 import { resolveWhatsappLink } from "~/lib/whatsapp";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -100,6 +101,7 @@ export default function Product({ loaderData }: Route.ComponentProps) {
   }
   const { product, related, siteId, priceLabel } = loaderData;
   const whatsapp = resolveWhatsappLink(product.whatsappUrl);
+  useTrackProductView(product.id, siteId);
 
   return (
     <article className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
@@ -164,6 +166,7 @@ export default function Product({ loaderData }: Route.ComponentProps) {
 
           <AddToCart
             storeSlug={store.slug}
+            siteId={siteId}
             product={{
               id: product.id,
               slug: product.slug,

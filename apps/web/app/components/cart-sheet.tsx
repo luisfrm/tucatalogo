@@ -42,6 +42,7 @@ import {
 } from "~/lib/cart-store";
 import { closeCartSheet, setCartSheetOpen, useCartSheetOpen } from "~/lib/cart-ui";
 import type { StoreSummary } from "~/lib/store-context";
+import { trackWhatsappOrder } from "~/lib/store-events";
 import { cartCheckHref, catalogHref } from "~/lib/urls";
 
 import { CartFabButton } from "./cart-fab";
@@ -299,7 +300,23 @@ export function CartSheetContent({
             </div>
             {whatsappUrl ? (
               <Button asChild variant="whatsapp" size="lg" fullWidth>
-                <a href={whatsappUrl} target="_blank" rel="noopener noreferrer">
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    // Analítica fire-and-forget (issue 154): beacon síncrono antes
+                    // de que el navegador abra wa.me; sin preventDefault ni espera.
+                    try {
+                      trackWhatsappOrder(
+                        availableItems.map((item) => item.id),
+                        { siteId },
+                      );
+                    } catch {
+                      // El pedido se abre igual.
+                    }
+                  }}
+                >
                   <IconBrandWhatsapp
                     aria-hidden="true"
                     focusable="false"

@@ -4,6 +4,7 @@ import { Link } from "react-router";
 
 import { CART_QTY_MAX, useCart } from "~/lib/cart-store";
 import { notifyCartAdded } from "~/lib/cart-toast";
+import { trackAddToCart } from "~/lib/store-events";
 import { humanizeCategorySlug, productHref } from "~/lib/urls";
 import { resolveWhatsappLink } from "~/lib/whatsapp";
 
@@ -77,6 +78,12 @@ export function ProductCard({
       image: product.image?.thumbUrl ?? null,
     });
     notifyCartAdded();
+    // Analítica fire-and-forget (issue 154): 1 evento por clic, nunca bloquea el carrito.
+    try {
+      trackAddToCart(product.id, { siteId });
+    } catch {
+      // Sin efecto visible para el usuario.
+    }
   };
 
   return (

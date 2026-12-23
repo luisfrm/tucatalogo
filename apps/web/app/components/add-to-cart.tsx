@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { CART_QTY_MAX, CART_QTY_MIN, useCart } from "~/lib/cart-store";
 import { notifyCartAdded } from "~/lib/cart-toast";
+import { trackAddToCart } from "~/lib/store-events";
 
 const STEPPER_BUTTON_CLASSES =
   "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface text-text transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40";
@@ -30,9 +31,12 @@ export interface AddToCartProduct {
 export function AddToCart({
   product,
   storeSlug,
+  siteId = null,
 }: {
   product: AddToCartProduct;
   storeSlug: string;
+  /** `?siteId` de la request (solo dev/local), para el beacon de analítica. */
+  siteId?: string | null;
 }) {
   const cart = useCart(storeSlug);
   const [qty, setQty] = useState(CART_QTY_MIN);
@@ -51,6 +55,13 @@ export function AddToCart({
     };
     cart.addItem(input, qty);
     notifyCartAdded();
+    // Analítica fire-and-forget (issue 154): 1 evento por clic (no `qty`),
+    // igual que el `+` de la card, para contar intenciones de compra.
+    try {
+      trackAddToCart(product.id, { siteId });
+    } catch {
+      // Sin efecto visible para el usuario.
+    }
   };
 
   return (
