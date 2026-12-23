@@ -407,7 +407,10 @@ secretos, GitHub Environment `prod`). Lo que falta:
   `BETTER_AUTH_SECRET_CONSOLE`, `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`) son
   **Environment secrets de `prod`** y se aplican con el
   workflow **manual** `sync-secrets` (`target: prod`, `confirm: sync`), que ejecuta
-  `wrangler secret put --env prod`. `wrangler deploy` no aplica secretos. Ojo:
+  `wrangler secret put --env prod`. Hay un quinto secreto manual fuera de
+  `sync-secrets`, `ANALYTICS_READ_TOKEN` (cron de estadísticas); ver
+  [`docs/deploy.md`](./docs/deploy.md#analytics-engine-y-cron-de-estadísticas-e06-153).
+  `wrangler deploy` no aplica secretos. Ojo:
   `--env prod` es de Wrangler, el `environment: prod` es de GitHub. La
   `TURNSTILE_SITE_KEY` de prod es pública y vive en
   `apps/commercial/wrangler.jsonc` (el Environment `prod` guarda una copia

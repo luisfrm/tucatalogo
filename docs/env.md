@@ -31,6 +31,9 @@ no contiene secretos reales: donde aplica se usa `REPLACE_ME_*`.
   Environment `prod` no tiene reglas de protección ni aprobaciones: agrupa
   secretos y variables por destino, no añade un paso humano. En dev, si se
   despliega a mano, se usan `wrangler secret put --env dev` con valores distintos.
+  `ANALYTICS_READ_TOKEN` es un **quinto secreto manual**, fuera de `sync-secrets`
+  (`wrangler secret put ANALYTICS_READ_TOKEN --env prod`); ver
+  [`deploy.md`](./deploy.md#analytics-engine-y-cron-de-estadísticas-e06-153).
   Cada dev define sus valores locales en su `.dev.vars` (nunca se versionan).
 
 ## Reglas
@@ -91,8 +94,8 @@ Leyenda de tipo: **var** = configuración no secreta; **secreto** = Worker secre
 | `MEDIA_BUCKET` | `tucatalogo-local` | `tucatalogo-media-dev` | `tucatalogo-media-prod` | binding | R2 |
 | `STATS_EVENTS` | dataset `tucatalogo_stats_local` (Miniflare, sin red) | dataset `tucatalogo_stats_dev` | dataset `tucatalogo_stats_prod` | binding | Workers Analytics Engine (`analytics_engine_datasets`). Lo escribe `POST /public/:slug/events`; sin binding → 503 + log. El dataset se crea solo con la primera escritura |
 | `ANALYTICS_DATASET` | `tucatalogo_stats_local` | `tucatalogo_stats_dev` | `tucatalogo_stats_prod` | var | Mismo nombre que el dataset de `STATS_EVENTS` (es la tabla de la SQL API). Solo identificador SQL simple (`[A-Za-z_][A-Za-z0-9_]*`); inválida → el cron falla con log |
-| `ANALYTICS_ACCOUNT_ID` | — (el cron no corre en local) | `REPLACE_ME_DEV_CF_ACCOUNT_ID` | `REPLACE_ME_PROD_CF_ACCOUNT_ID` (lo fija el owner) | var | Account ID de Cloudflare (32 hex, no es secreto) para la SQL API. Ausente, placeholder o mal formado → el cron falla con log; la ingesta sigue funcionando |
-| `ANALYTICS_READ_TOKEN` | — | secreto | secreto (`wrangler secret put --env prod`, no está en `sync-secrets`) | secreto | Token de API con **Account → Account Analytics → Read**, solo lectura. Lo usa únicamente el cron horario; nunca en `wrangler.jsonc` ni en logs. Sin token → el cron falla con log; la ingesta sigue funcionando |
+| `ANALYTICS_ACCOUNT_ID` | — (opcional en `.dev.vars`; solo con `wrangler dev --test-scheduled`) | `REPLACE_ME_DEV_CF_ACCOUNT_ID` | `REPLACE_ME_PROD_CF_ACCOUNT_ID` (lo fija el owner) | var | Account ID de Cloudflare (32 hex, no es secreto) para la SQL API. Ausente, placeholder o mal formado → el cron falla con log; la ingesta sigue funcionando |
+| `ANALYTICS_READ_TOKEN` | — (opcional en `.dev.vars`; solo con `wrangler dev --test-scheduled`) | secreto | secreto (`wrangler secret put --env prod`, no está en `sync-secrets`) | secreto | Token de API con **Account → Account Analytics → Read**, solo lectura. Lo usa únicamente el cron horario; nunca en `wrangler.jsonc` ni en logs. Sin token → el cron falla con log; la ingesta sigue funcionando |
 
 #### Correo en local con Resend
 
@@ -190,6 +193,11 @@ Hay dos niveles de credenciales a propósito:
   atados a un entorno concreto.
 - **4 Environment secrets** de runtime en `prod`, que solo existen como worker
   secrets del api y se copian con `sync-secrets`.
+
+> `ANALYTICS_READ_TOKEN` (cron de estadísticas) es un quinto secreto del api que
+> **no** está en `sync-secrets` ni en el Environment `prod`: el owner lo aplica a
+> mano con `wrangler secret put`. Ver
+> [`deploy.md`](./deploy.md#analytics-engine-y-cron-de-estadísticas-e06-153).
 
 | Nombre | Tipo | Dónde | Uso |
 | --- | --- | --- | --- |

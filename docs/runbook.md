@@ -479,6 +479,23 @@ punto. En local:
 cuenta real; sin ellos falla con log, que es lo esperado). Si el cron estuvo
 caído más de un día, los días anteriores a ayer **no** se recalculan solos.
 
+**Ventana y volumen por ejecución:** la consulta cubre `[ayer 00:00, mañana
+00:00)` UTC (zona `Etc/UTC` explícita); una fila de un día posterior (borde de
+medianoche) se omite y cuenta en `skipped`. Cada ejecución escribe una fila por
+(tienda, producto, día) con actividad en ayer u hoy, aunque no haya cambiado:
+`N` filas → 1 `DELETE` de purga + `ceil(N / 11)` `INSERT … ON CONFLICT DO UPDATE`
+multi-fila (11 filas × 9 parámetros ≤ 100), todo en **un** `db.batch` (una sola
+query contra el límite por invocación). Orientativo: 500 pares activos →
+46 sentencias por hora y unas 12.000 filas UPSERT al día, más las escrituras de
+índice que D1 suma por fila (límite Free de D1: 100.000 filas escritas/día).
+
+**Carrera con un borrado:** entre la lectura de los dueños de los productos y el
+`batch`, una tienda puede eliminarse (hard delete de sus productos). Entonces la
+FK de `product_stats_daily` hace fallar el `batch` entero: D1 revierte también la
+purga, el cron registra `stats.aggregate` con `level: error` y la ejecución
+falla. No hace falta intervenir: la siguiente hora vuelve a leer los dueños,
+omite ese par y recalcula los dos días.
+
 **Fallos típicos** (todos con log `stats.aggregate` y sin escrituras parciales):
 
 | `message` | Causa | Acción |
