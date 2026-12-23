@@ -108,8 +108,8 @@ async function statsOf(storeId: string) {
   return results;
 }
 
-function run(env: TestEnv, fetchStub: typeof fetch) {
-  return aggregateStats(env, createDb(env.DB), { fetch: fetchStub, now: NOW, requestId: "cron-test" });
+function run(env: TestEnv, fetchStub: typeof fetch, now: Date = NOW) {
+  return aggregateStats(env, createDb(env.DB), { fetch: fetchStub, now, requestId: "cron-test" });
 }
 
 function captureErrors(): string[] {
@@ -144,7 +144,10 @@ describe("cron de estadísticas: consulta a la SQL API", () => {
     const query = call?.body ?? "";
     expect(query).toContain(`FROM ${DATASET}`);
     expect(query).toContain("SUM(_sample_interval * double1)");
-    expect(query).toContain(`toDateTime('${YESTERDAY} 00:00:00')`);
+    // Ventana [ayer 00:00, mañana 00:00) en UTC explícito, también al formatear el día.
+    expect(query).toContain(`timestamp >= toDateTime('${YESTERDAY} 00:00:00', 'Etc/UTC')`);
+    expect(query).toContain(`timestamp < toDateTime('2026-12-23 00:00:00', 'Etc/UTC')`);
+    expect(query).toContain("formatDateTime(timestamp, '%Y-%m-%d', 'Etc/UTC')");
     expect(query).toMatch(/GROUP BY storeId, productId, eventType, day/);
     expect(query).toContain("FORMAT JSON");
   });
@@ -218,6 +221,66 @@ describe("cron de estadísticas: escritura en D1", () => {
       ].sort(),
     );
     expect(await statsOf(other.storeId)).toEqual([]);
+  });
+
+  it("un evento del día siguiente (borde de medianoche) no aborta la ejecución ni se escribe", async () => {
+    const store = await createStore();
+    const product = await insertProduct(store.storeId);
+    const { fetchStub } = sqlApi({
+      body: aeBody([
+        { storeId: store.storeId, productId: product, eventType: "product_view", day: TODAY, total: 2 },
+        { storeId: store.storeId, productId: product, eventType: "product_view", day: "2026-12-23", total: 5 },
+      ]),
+    });
+
+    const result = await run(config(), fetchStub);
+
+    expect(await statsOf(store.storeId)).toEqual([
+      { productId: product, date: TODAY, productViews: 2, addToCart: 0, whatsappOrders: 0 },
+    ]);
+    expect(result.written).toBe(1);
+  });
+
+  it("escribe en varios bloques multi-fila (≤ 100 parámetros) y sigue siendo idempotente", async () => {
+    const store = await createStore();
+    const products = await Promise.all(Array.from({ length: 15 }, () => insertProduct(store.storeId)));
+    const rows: AeRow[] = products.flatMap((productId, index) => [
+      { storeId: store.storeId, productId, eventType: "product_view", day: TODAY, total: index + 1 },
+      { storeId: store.storeId, productId, eventType: "add_to_cart", day: YESTERDAY, total: index + 2 },
+    ]);
+    const { fetchStub } = sqlApi({ body: aeBody(rows) });
+    const prepare = vi.spyOn(testEnv.DB, "prepare");
+
+    await run(config(), fetchStub);
+    const inserts = prepare.mock.calls
+      .map(([query]) => String(query))
+      .filter((query) => /^insert into "product_stats_daily"/i.test(query));
+    const first = await statsOf(store.storeId);
+    await run(config(), fetchStub);
+
+    // 30 filas (15 productos × 2 días) a 9 parámetros → bloques de 11 filas: 3 sentencias.
+    expect(inserts).toHaveLength(3);
+    for (const query of inserts) {
+      expect((query.match(/\?/g) ?? []).length).toBeLessThanOrEqual(100);
+    }
+    expect(first).toHaveLength(30);
+    expect(await statsOf(store.storeId)).toEqual(first);
+    const viewsOf = new Map(first.filter((row) => row.date === TODAY).map((row) => [row.productId, row.productViews]));
+    products.forEach((productId, index) => expect(viewsOf.get(productId)).toBe(index + 1));
+  });
+
+  it("29 de febrero: la purga hace clamp al último día del mes de hace 12 meses", async () => {
+    const store = await createStore();
+    const product = await insertProduct(store.storeId);
+    await insertStats(store.storeId, product, "2027-02-27", [1, 1, 1]);
+    await insertStats(store.storeId, product, "2027-02-28", [2, 2, 2]);
+    await insertStats(store.storeId, product, "2027-03-01", [3, 3, 3]);
+    const { fetchStub } = sqlApi({ body: aeBody([]) });
+
+    const result = await run(config(), fetchStub, new Date("2028-02-29T10:00:00.000Z"));
+
+    expect(result.purgeBefore).toBe("2027-02-28");
+    expect((await statsOf(store.storeId)).map((row) => row.date)).toEqual(["2027-02-28", "2027-03-01"]);
   });
 
   it("purga en la misma ejecución las filas de más de 12 meses", async () => {

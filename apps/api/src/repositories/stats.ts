@@ -186,10 +186,19 @@ export interface DailyStatsUpsertRow extends StatsCountsRow {
   date: string;
 }
 
+/** Parámetros enlazados por fila del UPSERT (las 9 columnas de la tabla). */
+const UPSERT_PARAMS_PER_ROW = 9;
+/** Filas por sentencia: 11 × 9 = 99 ≤ 100 parámetros de D1. */
+export const UPSERT_ROWS_PER_STATEMENT = Math.floor(100 / UPSERT_PARAMS_PER_ROW);
+
 /**
  * Sobrescribe (no suma) los agregados de cada (tienda, producto, día) y purga
  * las filas con `date < purgeBefore`, todo en un único `batch` (transacción
  * D1): o se aplica entero o no se aplica nada.
+ *
+ * Los UPSERT van en sentencias multi-fila de como mucho
+ * `UPSERT_ROWS_PER_STATEMENT` filas; `excluded.*` fija los conteos de cada fila
+ * (idempotente). Las filas deben ser únicas por (tienda, producto, día).
  */
 export async function replaceDailyStats(
   db: Database,
@@ -197,30 +206,36 @@ export async function replaceDailyStats(
   purgeBefore: string,
   now: number,
 ): Promise<void> {
-  const upserts = rows.map((row) =>
-    db
-      .insert(productStatsDaily)
-      .values({
-        id: crypto.randomUUID(),
-        storeId: row.storeId,
-        productId: row.productId,
-        date: row.date,
-        productViews: row.productViews,
-        addToCart: row.addToCart,
-        whatsappOrders: row.whatsappOrders,
-        createdAt: new Date(now),
-        updatedAt: new Date(now),
-      })
-      .onConflictDoUpdate({
-        target: [productStatsDaily.storeId, productStatsDaily.productId, productStatsDaily.date],
-        set: {
-          productViews: row.productViews,
-          addToCart: row.addToCart,
-          whatsappOrders: row.whatsappOrders,
-          updatedAt: new Date(now),
-        },
-      }),
-  );
+  const upserts = [];
+  for (let index = 0; index < rows.length; index += UPSERT_ROWS_PER_STATEMENT) {
+    const block = rows.slice(index, index + UPSERT_ROWS_PER_STATEMENT);
+    upserts.push(
+      db
+        .insert(productStatsDaily)
+        .values(
+          block.map((row) => ({
+            id: crypto.randomUUID(),
+            storeId: row.storeId,
+            productId: row.productId,
+            date: row.date,
+            productViews: row.productViews,
+            addToCart: row.addToCart,
+            whatsappOrders: row.whatsappOrders,
+            createdAt: new Date(now),
+            updatedAt: new Date(now),
+          })),
+        )
+        .onConflictDoUpdate({
+          target: [productStatsDaily.storeId, productStatsDaily.productId, productStatsDaily.date],
+          set: {
+            productViews: sql`excluded.product_views`,
+            addToCart: sql`excluded.add_to_cart`,
+            whatsappOrders: sql`excluded.whatsapp_orders`,
+            updatedAt: sql`excluded.updated_at`,
+          },
+        }),
+    );
+  }
   const purge = db.delete(productStatsDaily).where(lt(productStatsDaily.date, purgeBefore));
   await db.batch([purge, ...upserts]);
 }
