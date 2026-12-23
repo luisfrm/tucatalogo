@@ -19,10 +19,11 @@ Esquema D1 (SQLite) con Drizzle, migraciones y seeds. Modelo completo en PLAN.md
 - `slug_reservation`: slug único, store_id sin FK, reason, reserved_until (+90 días).
 - `audit_log`: actor_type, actor_id, store_id y store_slug sin FK (sobreviven al borrado), action, target, metadata JSON acotado, ip_hash, created_at. Append-only.
 - `rate_limit_counter`: ventana fija, sujeto hasheado.
+- `product_stats_daily` (E06, issue #152): id, store_id (FK cascade), product_id (FK cascade), date (día **UTC** `YYYY-MM-DD`, texto con CHECK de forma), product_views, add_to_cart, whatsapp_orders (enteros ≥ 0, CHECK; sin DEFAULT: el cron de #153 escribe siempre los tres en su UPSERT), timestamps. `UNIQUE(store_id, product_id, date)` (clave de idempotencia del cron) e índice `(store_id, date)`. Solo conteos, sin datos personales; la lee `GET /panel/stats`.
 
 ## Reglas
 - Timestamps `integer` epoch ms; booleanos 0/1; dinero en unidad mínima. Sin `default` en estado o configuración: lo asigna el service.
-- Índices por `store_id`; `(store_id, category_id)`; `(product_id, sort_order)`; `(store_id, is_active, sort_order)` en hero; `(store_id, sort_order)` en `store_link`; `email` en `signup_intent`; `reserved_until`; `audit_log` por tienda, actor y acción.
+- Índices por `store_id`; `(store_id, category_id)`; `(product_id, sort_order)`; `(store_id, is_active, sort_order)` en hero; `(store_id, sort_order)` en `store_link`; `email` en `signup_intent`; `reserved_until`; `(store_id, date)` en `product_stats_daily`; `audit_log` por tienda, actor y acción.
 - FKs `on delete cascade` en hijos de tienda/producto; `set null` solo en `product.category_id`.
 - Migraciones con `drizzle-kit generate`. Nunca edites una migración ya aplicada. Toda migración compatible hacia atrás (expand/contract): prod solo aplica esquema. Evita ALTER complejo (patrón de recrear tabla) y cuida transacciones y lotes.
 - Seeds SQL versionados en `packages/db/seeds`, solo local/dev. Prod sin seeds. El primer admin no es seed: se crea con `/init`.

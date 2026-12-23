@@ -9,6 +9,7 @@ import type {
   heroSlides,
   productImages,
   products,
+  productStatsDaily,
   rateLimitCounters,
   signupIntents,
   slugReservations,
@@ -71,3 +72,6 @@ export type RateLimitCounter = typeof rateLimitCounters.$inferSelect;
 export type NewRateLimitCounter = typeof rateLimitCounters.$inferInsert;
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type NewAuditLog = typeof auditLogs.$inferInsert;
+
+export type ProductStatsDaily = typeof productStatsDaily.$inferSelect;
+export type NewProductStatsDaily = typeof productStatsDaily.$inferInsert;
