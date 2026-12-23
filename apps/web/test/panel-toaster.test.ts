@@ -116,7 +116,10 @@ describe("PanelToaster con Sonner (#101)", () => {
     expect(panel).not.toContain("data-sonner-toaster");
     expect(panel).not.toContain("aria-live=\"polite\"");
 
-    // El storefront no monta el toaster ni importa Sonner en su shell.
+    // El shell del storefront no importa Sonner: su Toaster propio
+    // (`StorefrontToaster`, #151) se monta en root, y el panel no lo monta.
     expect(storefrontShellSource).not.toContain("sonner");
+    expect(panelShellSource).not.toContain("StorefrontToaster");
+    expect(panel).not.toContain("Producto agregado al carrito.");
   });
 });
