@@ -1,4 +1,5 @@
 import {
+  getPanelStats,
   listPanelCategories,
   listPanelHero,
   listPanelProducts,
@@ -18,7 +19,9 @@ import {
   PanelStat,
   StatusBadge,
 } from "~/components/panel/panel-ui";
+import { PanelStatsBlock } from "~/components/panel/stats-block";
 import { panelFlashMessage } from "~/lib/panel";
+import { readStatsPeriod } from "~/lib/panel-stats";
 import {
   handlePanelLoaderError,
   requirePanelContext,
@@ -35,12 +38,15 @@ export async function loader({ request }: Route.LoaderArgs) {
     cookie: context.cookie,
     clientIp: request.headers.get("cf-connecting-ip") ?? undefined,
   };
+  const url = documentUrl(request);
+  const period = readStatsPeriod(url.search);
 
-  const [allProducts, activeProducts, categories, hero] = await Promise.allSettled([
+  const [allProducts, activeProducts, categories, hero, stats] = await Promise.allSettled([
     listPanelProducts(context.runtime.api, apiContext, { status: "all", page: 1 }),
     listPanelProducts(context.runtime.api, apiContext, { status: "active", page: 1 }),
     listPanelCategories(context.runtime.api, apiContext),
     listPanelHero(context.runtime.api, apiContext),
+    getPanelStats(context.runtime.api, apiContext, period),
   ]);
 
   if (allProducts.status === "rejected") {
@@ -54,6 +60,9 @@ export async function loader({ request }: Route.LoaderArgs) {
   }
   if (hero.status === "rejected") {
     handlePanelLoaderError(request, context, hero.reason, "panel.dashboard_hero_failed");
+  }
+  if (stats.status === "rejected") {
+    handlePanelLoaderError(request, context, stats.reason, "panel.dashboard_stats_failed");
   }
 
   const store = context.store;
@@ -137,7 +146,8 @@ export async function loader({ request }: Route.LoaderArgs) {
       activeSlides,
     },
     checklist,
-    flash: panelFlashMessage(documentUrl(request).searchParams.get("ok")),
+    stats: stats.value,
+    flash: panelFlashMessage(url.searchParams.get("ok")),
   };
 }
 
@@ -150,7 +160,7 @@ export function meta({ matches }: Route.MetaArgs) {
 }
 
 export default function PanelDashboard({ loaderData }: Route.ComponentProps) {
-  const { counts, checklist, store, siteId, flash, permissions } = loaderData;
+  const { counts, checklist, stats, store, siteId, flash, permissions } = loaderData;
   const publicUrl = `https://${store.slug}.${PROD_HOSTS.storefrontRoot}`;
 
   return (
@@ -185,6 +195,8 @@ export default function PanelDashboard({ loaderData }: Route.ComponentProps) {
       />
 
       <PanelFlash message={flash} />
+
+      <PanelStatsBlock stats={stats} siteId={siteId} />
 
       <section aria-label="Conteos de la tienda" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <PanelStat
@@ -271,18 +283,11 @@ export default function PanelDashboard({ loaderData }: Route.ComponentProps) {
               </div>
             ) : null}
           </dl>
-          {permissions.canReadSettings || permissions.canWriteHero ? (
+          {permissions.canReadSettings ? (
             <div className="mt-4 flex flex-col gap-2">
-              {permissions.canReadSettings ? (
-                <Button asChild variant="secondary" size="sm">
-                  <Link to={panelHref("settings", { siteId })}>Ajustes de la tienda</Link>
-                </Button>
-              ) : null}
-              {permissions.canWriteHero ? (
-                <Button asChild variant="ghost" size="sm">
-                  <Link to={panelHref("hero", { siteId })}>Editar el hero</Link>
-                </Button>
-              ) : null}
+              <Button asChild variant="secondary" size="sm">
+                <Link to={panelHref("settings", { siteId })}>Ajustes de la tienda</Link>
+              </Button>
             </div>
           ) : null}
         </PanelCard>

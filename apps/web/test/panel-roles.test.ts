@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   listPanelCategories: vi.fn(),
   listPanelHero: vi.fn(),
   listPanelStoreLinks: vi.fn(),
+  getPanelStats: vi.fn(),
   fetcherData: undefined as Record<string, unknown> | undefined,
   actionData: undefined as Record<string, unknown> | undefined,
 }));
@@ -65,6 +66,7 @@ vi.mock("@tucatalogo/api-client", async (importOriginal) => {
     listPanelCategories: mocks.listPanelCategories,
     listPanelHero: mocks.listPanelHero,
     listPanelStoreLinks: mocks.listPanelStoreLinks,
+    getPanelStats: mocks.getPanelStats,
   };
 });
 
@@ -213,6 +215,23 @@ beforeEach(() => {
     items: [{ id: "link-1", label: "Catálogo", url: "/catalogo", sortOrder: 0 }],
     limit: 10,
   });
+  mocks.getPanelStats.mockResolvedValue({
+    period: "7d",
+    from: "2026-12-17",
+    to: "2026-12-23",
+    totals: { productViews: 0, addToCart: 0, whatsappOrders: 0 },
+    previousTotals: { productViews: 0, addToCart: 0, whatsappOrders: 0 },
+    daily: [
+      "2026-12-17",
+      "2026-12-18",
+      "2026-12-19",
+      "2026-12-20",
+      "2026-12-21",
+      "2026-12-22",
+      "2026-12-23",
+    ].map((date) => ({ date, productViews: 0, addToCart: 0, whatsappOrders: 0 })),
+    topProducts: [],
+  });
 });
 
 describe("dashboard por rol", () => {
@@ -237,7 +256,7 @@ describe("dashboard por rol", () => {
     expect(html).not.toContain("Crear el primer producto");
   });
 
-  it("editor y owner ven CTAs permitidas; editor no ve Ajustes de tienda en dashboard si settings:read sí existe", async () => {
+  it("editor y owner ven CTAs permitidas y Ajustes de tienda; «Editar el hero» sale de «Tu tienda»", async () => {
     setSessionRole("editor");
     const data = await dashboardLoader({
       request: new Request("https://luna.localhost/panel-admin?siteId=luna"),
@@ -251,7 +270,9 @@ describe("dashboard por rol", () => {
     );
     expect(html).toContain("Nuevo producto");
     expect(html).toContain("Ajustes de la tienda");
-    expect(html).toContain("Editar el hero");
+    expect(html).toContain(">Editar hero<");
+    expect(html).not.toContain("Editar el hero");
+    expect(html).toContain('aria-label="Estadísticas de la tienda"');
   });
 });
 

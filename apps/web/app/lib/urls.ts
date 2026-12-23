@@ -180,6 +180,11 @@ export function cartCheckHref(
   });
 }
 
+/** Same-origin resource route that receives storefront event batches (issue 154). */
+export function storeEventsHref(options: { siteId?: string | null } = {}): string {
+  return storeHref("/store-events", { siteId: options.siteId });
+}
+
 export function categoryHref(
   slug: string,
   options: {

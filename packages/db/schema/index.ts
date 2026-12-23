@@ -17,6 +17,7 @@ export * from "./enums";
 export * from "./hero-slide";
 export * from "./product";
 export * from "./product-image";
+export * from "./product-stats-daily";
 export * from "./rate-limit-counter";
 export * from "./signup-intent";
 export * from "./slug-reservation";

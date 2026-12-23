@@ -27,6 +27,12 @@ Migraciones SQL versionadas generadas con
   `store_accounts` preservan hijas y FKs durante la reconstrucción en la
   transacción implícita de D1. Generada con drizzle-kit y ajustada al patrón de
   recreación de tabla.
+- `0006_tidy_night_thrasher.sql` (issue #152, E06): aditiva y compatible hacia
+  atrás. Crea `product_stats_daily` (agregados diarios por tienda y producto,
+  día UTC `YYYY-MM-DD`) con FKs cascade a `store` y `product`, conteos
+  `product_views`, `add_to_cart` y `whatsapp_orders` ≥ 0 (CHECK, sin `DEFAULT`),
+  CHECK de forma de `date`, `UNIQUE(store_id, product_id, date)` (clave de
+  idempotencia del cron de #153) e índice `(store_id, date)`.
 
 ## Reglas
 

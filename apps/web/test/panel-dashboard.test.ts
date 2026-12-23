@@ -36,6 +36,23 @@ const dashboardData = {
     activeSlides: 1,
   },
   checklist: [],
+  stats: {
+    period: "7d" as const,
+    from: "2026-12-17",
+    to: "2026-12-23",
+    totals: { productViews: 0, addToCart: 0, whatsappOrders: 0 },
+    previousTotals: { productViews: 0, addToCart: 0, whatsappOrders: 0 },
+    daily: [
+      "2026-12-17",
+      "2026-12-18",
+      "2026-12-19",
+      "2026-12-20",
+      "2026-12-21",
+      "2026-12-22",
+      "2026-12-23",
+    ].map((date) => ({ date, productViews: 0, addToCart: 0, whatsappOrders: 0 })),
+    topProducts: [],
+  },
   flash: null,
 };
 
@@ -74,10 +91,10 @@ describe("PanelDashboard — «Dashboard» y tarjeta «Tu tienda» (#144)", () =
     expect(html).not.toContain(">active<");
   });
 
-  it("mantiene los botones de la tarjeta según permisos", () => {
+  it("mantiene los botones de la tarjeta según permisos y sin «Editar el hero»", () => {
     const owner = renderDashboard();
     expect(owner).toContain('href="/panel-admin/settings"');
-    expect(owner).toContain('href="/panel-admin/hero"');
+    expect(owner).not.toContain("Editar el hero");
 
     const reader = renderDashboard({
       ...dashboardData,
@@ -90,7 +107,7 @@ describe("PanelDashboard — «Dashboard» y tarjeta «Tu tienda» (#144)", () =
     });
     expect(reader).toContain("https://luna.tucatalogo.live");
     expect(reader).not.toContain('href="/panel-admin/settings"');
-    expect(reader).not.toContain('href="/panel-admin/hero"');
+    expect(reader).not.toContain("Editar el hero");
   });
 
   it("con la tienda suspendida el dashboard sigue accesible y sin el enum crudo", () => {

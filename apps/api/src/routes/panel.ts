@@ -12,6 +12,7 @@ import { panelHeroRoutes } from "./panel-hero";
 import { panelLinksRoutes } from "./panel-links";
 import { panelMembersRoutes } from "./panel-members";
 import { panelProductsRoutes } from "./panel-products";
+import { panelStatsRoutes } from "./panel-stats";
 import { panelStoreRoutes } from "./panel-store";
 
 export const panelRoutes = new Hono<AppEnv>()
@@ -21,4 +22,5 @@ export const panelRoutes = new Hono<AppEnv>()
   .route("/categories", panelCategoriesRoutes)
   .route("/hero", panelHeroRoutes)
   .route("/links", panelLinksRoutes)
-  .route("/members", panelMembersRoutes);
+  .route("/members", panelMembersRoutes)
+  .route("/stats", panelStatsRoutes);

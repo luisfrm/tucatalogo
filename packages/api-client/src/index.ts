@@ -81,6 +81,7 @@ export {
   getPublicSitemap,
   listPublicCategories,
   listPublicStoreLinks,
+  sendPublicStatsEvents,
   // Panel — tienda
   getPanelStore,
   updatePanelStore,
@@ -107,6 +108,8 @@ export {
   updatePanelProductImage,
   deletePanelProductImage,
   reorderPanelProductImages,
+  // Panel — estadísticas
+  getPanelStats,
   // Panel — categorías y hero
   listPanelCategories,
   createPanelCategory,

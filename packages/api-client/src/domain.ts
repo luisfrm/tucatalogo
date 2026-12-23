@@ -45,6 +45,7 @@ import type {
   PanelProduct,
   PanelProductList,
   PanelProductsQuery,
+  PanelStats,
   PanelStore,
   PanelStoreLink,
   PanelStoreLinkList,
@@ -73,6 +74,8 @@ import type {
   SignupOtpResponse,
   SignupResponse,
   SlugCheckResponse,
+  StatsEventBatch,
+  StatsPeriod,
   StoreLinkCreateInput,
   StoreLinkReorderInput,
   StoreLinkUpdateInput,
@@ -106,6 +109,7 @@ import {
   panelMemberSchema,
   panelProductListSchema,
   panelProductSchema,
+  panelStatsSchema,
   panelStoreLinkListSchema,
   panelStoreLinkSchema,
   panelStoreLogoResponseSchema,
@@ -629,6 +633,24 @@ export async function getPublicProductsStatus(
   );
 }
 
+/**
+ * Envía un lote de eventos anónimos del storefront (E06, #153) a
+ * `POST /public/:slug/events`. La tienda la resuelve el API del slug; el lote
+ * nunca lleva `storeId`. Lo consume la resource route same-origin de `web`.
+ */
+export async function sendPublicStatsEvents(
+  api: ApiClient,
+  slug: string,
+  batch: StatsEventBatch,
+): Promise<void> {
+  await requestJsonData(
+    api,
+    `/public/${encodeURIComponent(slug)}/events`,
+    jsonInit("POST", undefined, batch),
+    okResponseSchema,
+  );
+}
+
 export async function getPublicSitemap(api: ApiClient, slug: string): Promise<PublicSitemap> {
   return requestJsonData(
     api,
@@ -819,6 +841,24 @@ export async function listPanelProducts(
     })}`,
     jsonInit("GET", context),
     panelProductListSchema,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Panel — estadísticas (E06, issue #152)
+// ---------------------------------------------------------------------------
+
+/** `GET /panel/stats?period=7d|30d` (owner, editor y reader). */
+export async function getPanelStats(
+  api: ApiClient,
+  context: ApiContext,
+  period: StatsPeriod,
+): Promise<PanelStats> {
+  return requestJsonData(
+    api,
+    `/panel/stats${queryString({ period })}`,
+    jsonInit("GET", context),
+    panelStatsSchema,
   );
 }
 
