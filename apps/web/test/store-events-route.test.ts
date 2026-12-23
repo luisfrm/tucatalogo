@@ -1,3 +1,4 @@
+import { resolveErrorCopy } from "@tucatalogo/shared";
 import { STATS_EVENT_BATCH_MAX } from "@tucatalogo/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,8 +13,10 @@ vi.mock("cloudflare:workers", () => ({
   env: mockEnv,
 }));
 
-import { action, loader } from "../app/routes/store-events";
+import { action, loader, STORE_EVENTS_MAX_BODY_BYTES } from "../app/routes/store-events";
 import routesSource from "../app/routes.ts?raw";
+import cartCheckSource from "../app/routes/cart-check.ts?raw";
+import storeEventsSource from "../app/routes/store-events.ts?raw";
 
 interface ErrorBody {
   error: { code: string; message: string; requestId?: string };
@@ -64,6 +67,15 @@ describe("POST /store-events resource route (issue 154)", () => {
 
   it("está registrada en routes.ts", () => {
     expect(routesSource).toContain('route("store-events", "routes/store-events.ts")');
+  });
+
+  it("cart-check y store-events comparten los helpers de resource route (sin duplicarlos)", () => {
+    for (const source of [cartCheckSource, storeEventsSource]) {
+      expect(source).toContain('from "~/lib/resource-route.server"');
+      expect(source).not.toMatch(
+        /function (statusFromThrown|requestIdFromThrown|errorCodeForStatus)\b|const NO_STORE_HEADERS\b/,
+      );
+    }
   });
 
   it("resuelve la tienda por Host y envía el lote a POST /public/:slug/events por binding (204 no-store)", async () => {
@@ -186,6 +198,49 @@ describe("POST /store-events resource route (issue 154)", () => {
       });
     }
     expect(bindingFetch).not.toHaveBeenCalled();
+  });
+
+  it(`cuerpo de más de ${STORE_EVENTS_MAX_BODY_BYTES} bytes → 400 sin parsear ni llamar al binding`, async () => {
+    const bindingFetch = makeBinding(async () => Response.json({ ok: true }, { status: 202 }));
+    const big = "x".repeat(STORE_EVENTS_MAX_BODY_BYTES + 1);
+
+    // Por content-length declarado (no se lee el cuerpo).
+    const declared = await callAction(
+      post("https://luna.tucatalogo.live/store-events", validBatch, {
+        headers: {
+          "content-type": "application/json",
+          "content-length": String(STORE_EVENTS_MAX_BODY_BYTES + 1),
+        },
+      }),
+    );
+    expect(declared.status).toBe(400);
+
+    // Sin content-length fiable: se corta al leer (stream).
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(big));
+        controller.close();
+      },
+    });
+    const streamed = await callAction(
+      new Request("https://luna.tucatalogo.live/store-events", {
+        method: "POST",
+        body: stream,
+        duplex: "half",
+      } as RequestInit),
+    );
+    expect(streamed.status).toBe(400);
+    expect(await streamed.json()).toEqual({
+      error: { code: "VALIDATION_ERROR", message: expect.any(String), requestId: expect.any(String) },
+    });
+    expect(bindingFetch).not.toHaveBeenCalled();
+  });
+
+  it("el copy de los códigos comunes sale del mapa único de @tucatalogo/shared", async () => {
+    makeBinding(async () => Response.json({ ok: true }, { status: 202 }));
+    const response = await callAction(post("https://luna.tucatalogo.live/store-events", "{bad"));
+    const body = (await response.json()) as ErrorBody;
+    expect(body.error.message).toBe(resolveErrorCopy({ app: "web", code: "VALIDATION_ERROR" }));
   });
 
   it("ApiClientError 400 (p. ej. producto borrado en el lote) y 404 del API → mismo código, sin reintento", async () => {

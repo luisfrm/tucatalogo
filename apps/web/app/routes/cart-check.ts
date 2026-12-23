@@ -12,15 +12,16 @@ import {
 import type { Route } from "./+types/cart-check";
 
 import { logError } from "~/lib/log";
+import {
+  errorCodeForStatus,
+  NO_STORE_HEADERS,
+  requestIdFromThrown,
+  statusFromThrown,
+  type ResourceRouteErrorCode,
+} from "~/lib/resource-route.server";
 import { resolveStoreQuery, type StoreRequest } from "~/lib/runtime.server";
 
-const NO_STORE_HEADERS = { "cache-control": "no-store" } as const;
-
-type CartCheckErrorCode =
-  | "VALIDATION_ERROR"
-  | "NOT_FOUND"
-  | "SERVICE_UNAVAILABLE"
-  | "BAD_GATEWAY";
+type CartCheckErrorCode = ResourceRouteErrorCode;
 
 /** Fixed Spanish copy per code; the client only reads `error.code` (ADR 0004). */
 const ERROR_MESSAGES: Record<CartCheckErrorCode, string> = {
@@ -46,34 +47,6 @@ function errorResponse(
     },
     { status, headers: NO_STORE_HEADERS },
   );
-}
-
-function statusFromThrown(error: unknown): number | null {
-  if (error instanceof Response) return error.status;
-  if (typeof error === "object" && error !== null && "init" in error) {
-    const init = (error as { init?: { status?: unknown } }).init;
-    if (typeof init?.status === "number") return init.status;
-  }
-  return null;
-}
-
-/** `requestId` carried by `fail()` payloads (`data({ message, requestId })`). */
-function requestIdFromThrown(error: unknown): string | null {
-  if (typeof error === "object" && error !== null && "data" in error) {
-    const payload = (error as { data?: unknown }).data;
-    if (typeof payload === "object" && payload !== null && "requestId" in payload) {
-      const requestId = (payload as { requestId?: unknown }).requestId;
-      if (typeof requestId === "string" && requestId.length > 0) return requestId;
-    }
-  }
-  return null;
-}
-
-function errorCodeForStatus(status: number): CartCheckErrorCode {
-  if (status === 404) return "NOT_FOUND";
-  if (status === 400) return "VALIDATION_ERROR";
-  if (status === 503) return "SERVICE_UNAVAILABLE";
-  return "BAD_GATEWAY";
 }
 
 function parseIdsParam(request: Request): string[] {

@@ -3,30 +3,45 @@ import {
   ApiTransportError,
   sendPublicStatsEvents,
 } from "@tucatalogo/api-client";
+import { resolveErrorCopy } from "@tucatalogo/shared";
 import { statsEventBatchSchema } from "@tucatalogo/types";
 
 import type { Route } from "./+types/store-events";
 
 import { logError } from "~/lib/log";
+import {
+  errorCodeForStatus,
+  NO_STORE_HEADERS,
+  requestIdFromThrown,
+  statusFromThrown,
+  type ResourceRouteErrorCode,
+} from "~/lib/resource-route.server";
 import { resolveStoreQuery, type StoreRequest } from "~/lib/runtime.server";
 
-const NO_STORE_HEADERS = { "cache-control": "no-store" } as const;
+/**
+ * Body cap. A full batch (50 events with ids of ≤ 64 chars) is ~6 KB of JSON;
+ * anything bigger is rejected with 400 without parsing it.
+ */
+export const STORE_EVENTS_MAX_BODY_BYTES = 16 * 1024;
 
-type StoreEventsErrorCode =
-  | "VALIDATION_ERROR"
-  | "NOT_FOUND"
-  | "METHOD_NOT_ALLOWED"
-  | "SERVICE_UNAVAILABLE"
-  | "BAD_GATEWAY";
+type StoreEventsErrorCode = ResourceRouteErrorCode | "METHOD_NOT_ALLOWED";
 
-/** Fixed Spanish copy per code; nobody shows it (fire-and-forget beacon, ADR 0004). */
-const ERROR_COPY: Record<StoreEventsErrorCode, string> = {
-  VALIDATION_ERROR: "El lote de eventos no es válido.",
-  NOT_FOUND: "La página que buscas no existe.",
-  METHOD_NOT_ALLOWED: "Método no permitido.",
-  SERVICE_UNAVAILABLE: "No pudimos registrar los eventos en este momento.",
-  BAD_GATEWAY: "No pudimos registrar los eventos en este momento.",
-};
+/**
+ * Copy comes from the single map of `@tucatalogo/shared` (ADR 0004).
+ * `METHOD_NOT_ALLOWED` and `BAD_GATEWAY` are not in that map (no other surface
+ * uses them): `METHOD_NOT_ALLOWED` gets its own fixed copy as `fallback` and
+ * `BAD_GATEWAY` falls back to the map's generic web copy. Nobody shows these
+ * messages (fire-and-forget beacon); the client never reads the body.
+ */
+const METHOD_NOT_ALLOWED_COPY = "Método no permitido.";
+
+function errorCopy(code: StoreEventsErrorCode): string {
+  return resolveErrorCopy({
+    app: "web",
+    code,
+    fallback: code === "METHOD_NOT_ALLOWED" ? METHOD_NOT_ALLOWED_COPY : undefined,
+  });
+}
 
 /** Nested error envelope `{error:{code,message,requestId?}}` (ADR 0004). */
 function errorResponse(
@@ -36,7 +51,7 @@ function errorResponse(
   headers: Record<string, string> = {},
 ): Response {
   return Response.json(
-    { error: { code, message: ERROR_COPY[code], ...(requestId ? { requestId } : {}) } },
+    { error: { code, message: errorCopy(code), ...(requestId ? { requestId } : {}) } },
     { status, headers: { ...NO_STORE_HEADERS, ...headers } },
   );
 }
@@ -45,38 +60,48 @@ function methodNotAllowed(): Response {
   return errorResponse(405, "METHOD_NOT_ALLOWED", null, { allow: "POST" });
 }
 
-function statusFromThrown(error: unknown): number | null {
-  if (error instanceof Response) return error.status;
-  if (typeof error === "object" && error !== null && "init" in error) {
-    const init = (error as { init?: { status?: unknown } }).init;
-    if (typeof init?.status === "number") return init.status;
-  }
-  return null;
-}
+type BodyRead = { ok: true; text: string } | { ok: false };
 
-/** `requestId` carried by `fail()` payloads (`data({ message, requestId })`). */
-function requestIdFromThrown(error: unknown): string | null {
-  if (typeof error === "object" && error !== null && "data" in error) {
-    const payload = (error as { data?: unknown }).data;
-    if (typeof payload === "object" && payload !== null && "requestId" in payload) {
-      const requestId = (payload as { requestId?: unknown }).requestId;
-      if (typeof requestId === "string" && requestId.length > 0) return requestId;
-    }
-  }
-  return null;
-}
+/**
+ * Reads the body as text up to `STORE_EVENTS_MAX_BODY_BYTES`: rejects early on
+ * a declared `content-length` above the cap and stops reading (cancelling the
+ * stream) as soon as the received bytes exceed it.
+ */
+async function readCappedBody(request: Request): Promise<BodyRead> {
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > STORE_EVENTS_MAX_BODY_BYTES) return { ok: false };
+  if (!request.body) return { ok: true, text: "" };
 
-function errorCodeForStatus(status: number): StoreEventsErrorCode {
-  if (status === 404) return "NOT_FOUND";
-  if (status === 400) return "VALIDATION_ERROR";
-  if (status === 503) return "SERVICE_UNAVAILABLE";
-  return "BAD_GATEWAY";
-}
-
-/** Reads the beacon body as JSON whatever its content-type; `undefined` if unparsable. */
-async function readJsonBody(request: Request): Promise<unknown> {
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let received = 0;
   try {
-    return JSON.parse(await request.text()) as unknown;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      received += value.byteLength;
+      if (received > STORE_EVENTS_MAX_BODY_BYTES) {
+        await reader.cancel().catch(() => {});
+        return { ok: false };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { ok: false };
+  }
+  const bytes = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, text: new TextDecoder().decode(bytes) };
+}
+
+/** Parses the beacon body as JSON whatever its content-type; `undefined` if unparsable. */
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
   } catch {
     return undefined;
   }
@@ -115,7 +140,11 @@ export async function action({ request }: Route.ActionArgs) {
 
   const { slug, runtime } = storeRequest;
   const { requestId } = runtime;
-  const parsed = statsEventBatchSchema.safeParse(await readJsonBody(request));
+  const body = await readCappedBody(request);
+  if (!body.ok) {
+    return errorResponse(400, "VALIDATION_ERROR", requestId);
+  }
+  const parsed = statsEventBatchSchema.safeParse(parseJson(body.text));
   if (!parsed.success) {
     return errorResponse(400, "VALIDATION_ERROR", requestId);
   }
