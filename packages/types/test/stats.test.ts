@@ -106,6 +106,29 @@ describe("panel stats response", () => {
     expect(panelStatsSchema.safeParse({ ...stats, period: "30d" }).success).toBe(false);
   });
 
+  it("from/to inválidos o daily ausente devuelven success: false sin lanzar", () => {
+    const stats = validStats();
+    const { daily: _daily, ...withoutDaily } = stats;
+    const cases: unknown[] = [
+      { ...stats, from: "bad" },
+      { ...stats, from: "2026-13-01" },
+      { ...stats, to: "bad" },
+      { ...stats, to: "2026-02-30" },
+      withoutDaily,
+      { ...stats, daily: "no" },
+      { ...stats, daily: [null, ...stats.daily.slice(1)] },
+      { ...stats, period: "3d" },
+      null,
+    ];
+    for (const value of cases) {
+      let result: ReturnType<typeof panelStatsSchema.safeParse> | undefined;
+      expect(() => {
+        result = panelStatsSchema.safeParse(value);
+      }).not.toThrow();
+      expect(result?.success).toBe(false);
+    }
+  });
+
   it("rechaza conteos negativos o no enteros", () => {
     expect(
       panelStatsSchema.safeParse(validStats({ totals: { ...zero, productViews: -1 } })).success,

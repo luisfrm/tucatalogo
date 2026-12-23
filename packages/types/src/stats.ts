@@ -84,6 +84,17 @@ export const panelStatsSchema = z
     topProducts: z.array(panelStatsTopProductSchema).max(STATS_TOP_PRODUCTS_LIMIT),
   })
   .superRefine((value, context) => {
+    // Zod 4 runs refinements even when field checks failed (non-aborting
+    // issues): skip the range check if its inputs are already invalid, so
+    // `safeParse` reports `success: false` instead of throwing.
+    if (
+      !statsPeriodSchema.safeParse(value.period).success ||
+      !statsDaySchema.safeParse(value.from).success ||
+      !statsDaySchema.safeParse(value.to).success ||
+      !Array.isArray(value.daily)
+    ) {
+      return;
+    }
     const length = STATS_PERIOD_DAYS[value.period];
     const start = Date.parse(`${value.from}T00:00:00Z`);
     const expected = Array.from({ length }, (_, index) =>
