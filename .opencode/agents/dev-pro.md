@@ -6,6 +6,7 @@ permissions:
   - { action: "*", resource: "*", effect: allow }
   - { action: subagent, resource: "*", effect: deny }
   - { action: question, resource: "*", effect: deny }
+  - { action: "browser_*", resource: "*", effect: allow }
   - { action: external_directory, resource: "*", effect: deny }
   - { action: external_directory, resource: "*tucatalogo.worktrees*", effect: allow }
   - { action: shell, resource: "gh *", effect: deny }

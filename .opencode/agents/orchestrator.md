@@ -7,6 +7,8 @@ permissions:
   - { action: read, resource: "*", effect: allow }
   - { action: glob, resource: "*", effect: allow }
   - { action: grep, resource: "*", effect: allow }
+  - { action: "browser_*", resource: "*", effect: allow }
+  - { action: "mcp__opencode__browser_*", resource: "*", effect: allow }
   - { action: question, resource: "*", effect: allow }
   - { action: skill, resource: "*", effect: allow }
   - { action: external_directory, resource: "*", effect: allow }
