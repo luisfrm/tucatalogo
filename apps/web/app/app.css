@@ -29,7 +29,7 @@
   }
 
   /*
-   * Toasts del panel (#101): Sonner ya lo respeta, pero se refuerza aquí para
+   * Toasts del panel (#101) y del storefront (issue 151): Sonner ya lo respeta, pero se refuerza aquí para
    * que ninguna transición/animación se ejecute con reduced motion.
    */
   @media (prefers-reduced-motion: reduce) {

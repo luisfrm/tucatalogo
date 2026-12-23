@@ -473,8 +473,8 @@ export interface StorefrontCartProps {
 
 /**
  * FAB + hoja del carrito montados en el storefront (`root.tsx`).
- * El estado abierto/cerrado vive en `~/lib/cart-ui` para que la card (#92)
- * pueda abrir la hoja con `openCartSheet()` sin pasar props. El `Dialog`
+ * El estado abierto/cerrado vive en `~/lib/cart-ui`; solo el FAB abre la
+ * hoja (la card y la ficha avisan con toast, issue 151). El `Dialog`
  * controlado mantiene el `DialogTrigger` en el FAB para devolver el foco.
  */
 export function StorefrontCart({ store, siteId }: StorefrontCartProps) {
