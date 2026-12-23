@@ -237,6 +237,34 @@ Reglas:
 - `DELETE /panel/store` y `DELETE /console/stores/:id` borran los `store_link`
   en el mismo batch de D1 antes de `store`.
 
+### Estadísticas (E06, issue #152)
+
+Exige `dashboard:read` (owner, editor y reader). Lee solo D1
+(`product_stats_daily`); la ingesta llega en #153.
+
+| Método | Ruta | Entrada | Respuesta |
+| --- | --- | --- | --- |
+| GET | `/panel/stats?period=7d\|30d` | — | `PanelStats` |
+
+```ts
+PanelStats = {
+  period: "7d" | "30d",
+  from, to,                       // días UTC "YYYY-MM-DD", inclusivos; to = hoy
+  totals: { productViews, addToCart, whatsappOrders },
+  previousTotals: { ... },        // periodo anterior de igual longitud
+  daily: [{ date, productViews, addToCart, whatsappOrders }], // un día por día del periodo, 0 sin datos
+  topProducts: [{ productId, name, slug, thumbUrl: string | null, productViews, addToCart, whatsappOrders }]
+}
+```
+
+- `period` es obligatorio: ausente, vacío, inválido o con parámetros extra
+  (p. ej. `storeId`) → `400 VALIDATION_ERROR`. La tienda sale de la sesión.
+- `topProducts`: máx. 5, solo productos con actividad y sin borrado lógico,
+  orden por vistas desc y desempate estable (añadidos, pedidos, id).
+  `thumbUrl` es la miniatura de la primera imagen o `null` (sin placeholder).
+- Los totales incluyen productos ya borrados lógicamente (la actividad ocurrió).
+  Los agregados caen en cascada al borrar el producto o la tienda.
+
 ### Productos
 
 `GET` exige `products:read`; mutaciones (incluidas imágenes y estado) exigen `products:write`.
