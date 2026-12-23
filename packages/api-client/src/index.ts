@@ -107,6 +107,8 @@ export {
   updatePanelProductImage,
   deletePanelProductImage,
   reorderPanelProductImages,
+  // Panel — estadísticas
+  getPanelStats,
   // Panel — categorías y hero
   listPanelCategories,
   createPanelCategory,

@@ -45,6 +45,7 @@ import type {
   PanelProduct,
   PanelProductList,
   PanelProductsQuery,
+  PanelStats,
   PanelStore,
   PanelStoreLink,
   PanelStoreLinkList,
@@ -73,6 +74,7 @@ import type {
   SignupOtpResponse,
   SignupResponse,
   SlugCheckResponse,
+  StatsPeriod,
   StoreLinkCreateInput,
   StoreLinkReorderInput,
   StoreLinkUpdateInput,
@@ -106,6 +108,7 @@ import {
   panelMemberSchema,
   panelProductListSchema,
   panelProductSchema,
+  panelStatsSchema,
   panelStoreLinkListSchema,
   panelStoreLinkSchema,
   panelStoreLogoResponseSchema,
@@ -819,6 +822,24 @@ export async function listPanelProducts(
     })}`,
     jsonInit("GET", context),
     panelProductListSchema,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Panel — estadísticas (E06, issue #152)
+// ---------------------------------------------------------------------------
+
+/** `GET /panel/stats?period=7d|30d` (owner, editor y reader). */
+export async function getPanelStats(
+  api: ApiClient,
+  context: ApiContext,
+  period: StatsPeriod,
+): Promise<PanelStats> {
+  return requestJsonData(
+    api,
+    `/panel/stats${queryString({ period })}`,
+    jsonInit("GET", context),
+    panelStatsSchema,
   );
 }
 
