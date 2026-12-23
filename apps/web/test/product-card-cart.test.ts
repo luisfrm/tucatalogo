@@ -107,7 +107,7 @@ describe("reestructura de la product card (#92)", () => {
     expect(html).toContain("42,00 US$");
   });
 
-  it("el botón + suma 1 al store y abre la hoja, sin depender del carrito en SSR", () => {
+  it("el botón + suma 1 al store y avisa con toast sin abrir la hoja, sin depender del carrito en SSR (#151)", () => {
     const html = renderCard();
     const tag = html.match(/<button[^>]*aria-label="Agregar Botas al carrito"[^>]*>/)?.[0] ?? "";
 
@@ -119,7 +119,8 @@ describe("reestructura de la product card (#92)", () => {
 
     expect(productCardSource).toContain("useCart(");
     expect(productCardSource).toContain("addItem(");
-    expect(productCardSource).toContain("openCartSheet()");
+    expect(productCardSource).toContain("notifyCartAdded()");
+    expect(productCardSource).not.toContain("openCartSheet");
     expect(productCardSource).toContain("product.whatsappUrl");
   });
 
@@ -215,10 +216,11 @@ describe("ficha: «Agregar al carrito» con cantidad (#92)", () => {
     expect(html).toContain("focus-visible:ring-[var(--color-ring)]");
   });
 
-  it("agrega qty unidades al store (tope 99) y abre la hoja", () => {
+  it("agrega qty unidades al store (tope 99) y avisa con toast sin abrir la hoja (#151)", () => {
     expect(addToCartSource).toContain("useCart(");
     expect(addToCartSource).toContain("addItem(");
-    expect(addToCartSource).toContain("openCartSheet()");
+    expect(addToCartSource).toContain("notifyCartAdded()");
+    expect(addToCartSource).not.toContain("openCartSheet");
     expect(addToCartSource).toContain("CART_QTY_MIN");
     expect(addToCartSource).toContain("CART_QTY_MAX");
     expect(addToCartSource).toContain('from "@tabler/icons-react"');

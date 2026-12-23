@@ -3,7 +3,7 @@ import type { PublicProductCard } from "@tucatalogo/types";
 import { Link } from "react-router";
 
 import { CART_QTY_MAX, useCart } from "~/lib/cart-store";
-import { openCartSheet } from "~/lib/cart-ui";
+import { notifyCartAdded } from "~/lib/cart-toast";
 import { humanizeCategorySlug, productHref } from "~/lib/urls";
 import { resolveWhatsappLink } from "~/lib/whatsapp";
 
@@ -36,7 +36,7 @@ export function CartQtyBadge({ qty }: { qty: number }) {
  * Tarjeta de producto del layout vitrina con tokens semánticos del tema:
  * enlace con imagen inset, fila título/precio y línea secundaria de categoría;
  * fuera del enlace, botones icono-solo de WhatsApp (si hay `whatsappUrl`) y `+`
- * para sumar 1 unidad al carrito y abrir la hoja (#92).
+ * para sumar 1 unidad al carrito con aviso por toast, sin abrir la hoja (#92; la hoja solo se abre desde el FAB).
  */
 const CARD_ACTION_CLASSES =
   "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-[length:var(--border-width)] border-border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)] sm:size-10";
@@ -76,7 +76,7 @@ export function ProductCard({
       currency: product.currency,
       image: product.image?.thumbUrl ?? null,
     });
-    openCartSheet();
+    notifyCartAdded();
   };
 
   return (

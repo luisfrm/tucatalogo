@@ -4,7 +4,7 @@ import { Button } from "@tucatalogo/ui";
 import { useState } from "react";
 
 import { CART_QTY_MAX, CART_QTY_MIN, useCart } from "~/lib/cart-store";
-import { openCartSheet } from "~/lib/cart-ui";
+import { notifyCartAdded } from "~/lib/cart-toast";
 
 const STEPPER_BUTTON_CLASSES =
   "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-md)] border-[length:var(--border-width)] border-border-strong bg-surface text-text transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40";
@@ -24,7 +24,8 @@ export interface AddToCartProduct {
 /**
  * «Agregar al carrito» con cantidad de la ficha de producto (#92):
  * stepper 1-99 junto al botón; agrega `qty` unidades al store del carrito
- * (respetando el tope de 99 por producto) y abre la hoja lateral.
+ * (respetando el tope de 99 por producto) y avisa con toast, sin abrir la
+ * hoja lateral (la hoja solo se abre desde el FAB).
  */
 export function AddToCart({
   product,
@@ -49,7 +50,7 @@ export function AddToCart({
       image: product.image,
     };
     cart.addItem(input, qty);
-    openCartSheet();
+    notifyCartAdded();
   };
 
   return (
