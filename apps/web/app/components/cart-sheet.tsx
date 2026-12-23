@@ -96,6 +96,20 @@ export function CartSheetContent({
   const totalLabel = formatPriceMinor(totalMinor, store.currency, "es");
   const hasWhatsappNumber = Boolean(store.whatsappNumber?.replace(/\D/g, ""));
 
+  // Analítica fire-and-forget (issue 154): beacon síncrono antes de que el
+  // navegador abra wa.me; sin preventDefault ni espera. «Abrir en pestaña
+  // nueva» del menú contextual no dispara eventos y no se puede contar.
+  const handleWhatsappOrder = () => {
+    try {
+      trackWhatsappOrder(
+        availableItems.map((item) => item.id),
+        { siteId },
+      );
+    } catch {
+      // El pedido se abre igual.
+    }
+  };
+
   const whatsappUrl = buildCartWhatsappUrl({
     storeName: store.name,
     whatsappNumber: store.whatsappNumber,
@@ -304,17 +318,10 @@ export function CartSheetContent({
                   href={whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => {
-                    // Analítica fire-and-forget (issue 154): beacon síncrono antes
-                    // de que el navegador abra wa.me; sin preventDefault ni espera.
-                    try {
-                      trackWhatsappOrder(
-                        availableItems.map((item) => item.id),
-                        { siteId },
-                      );
-                    } catch {
-                      // El pedido se abre igual.
-                    }
+                  onClick={handleWhatsappOrder}
+                  onAuxClick={(event) => {
+                    // Clic central (botón 1): abre wa.me sin disparar `click`.
+                    if (event.button === 1) handleWhatsappOrder();
                   }}
                 >
                   <IconBrandWhatsapp
