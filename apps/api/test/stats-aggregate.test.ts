@@ -239,6 +239,7 @@ describe("cron de estadísticas: escritura en D1", () => {
       { productId: product, date: TODAY, productViews: 2, addToCart: 0, whatsappOrders: 0 },
     ]);
     expect(result.written).toBe(1);
+    expect(result.skipped).toBe(1);
   });
 
   it("escribe en varios bloques multi-fila (≤ 100 parámetros) y sigue siendo idempotente", async () => {

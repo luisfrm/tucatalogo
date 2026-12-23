@@ -486,7 +486,7 @@ medianoche) se omite y cuenta en `skipped`. Cada ejecución escribe una fila por
 `N` filas → 1 `DELETE` de purga + `ceil(N / 11)` `INSERT … ON CONFLICT DO UPDATE`
 multi-fila (11 filas × 9 parámetros ≤ 100), todo en **un** `db.batch` (una sola
 query contra el límite por invocación). Orientativo: 500 pares activos →
-46 sentencias por hora y unas 12.000 filas UPSERT al día, más las escrituras de
+47 sentencias por hora (46 UPSERT + 1 DELETE de purga) y unas 12.000 filas UPSERT al día, más las escrituras de
 índice que D1 suma por fila (límite Free de D1: 100.000 filas escritas/día).
 
 **Carrera con un borrado:** entre la lectura de los dueños de los productos y el
