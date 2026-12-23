@@ -1076,7 +1076,7 @@ Nombres reales en `wrangler.jsonc`: `tucatalogo-{api,web,commercial,console}-{de
 
 Modelo **prod-only**: no hay workflow de dev. Los workflows de prod usan el
 **GitHub Environment `prod`**, que **no tiene reglas de protección ni
-aprobaciones**: agrupa los 4 runtime secrets del api y las variables del destino,
+aprobaciones**: agrupa los runtime secrets del api y las variables del destino,
 no añade un paso humano. El deploy sigue siendo automático en cada push a la línea
 principal.
 
@@ -1084,15 +1084,15 @@ principal.
 | --- | --- | --- | --- |
 | `ci.yml` | PR y push a `main` | — | install con lockfile → lint → typecheck → test → build; no despliega |
 | `deploy-prod.yml` | push a `master`/`main` o `workflow_dispatch` | `prod` (+ 2 repository secrets de Cloudflare) | install → check A1 → `pnpm audit --prod --audit-level=high` → lint → typecheck → test → build → migraciones D1 prod → deploy api → web → commercial → console → deployment/D1 del API → smoke prod con `SMOKE_STORE_HOST` |
-| `sync-secrets.yml` | **solo `workflow_dispatch`** (input `target` = `prod` + `confirm` = `sync`) | `prod` | install → `wrangler secret put <NAME> --env prod` para los 4 runtime secrets del api |
+| `sync-secrets.yml` | **solo `workflow_dispatch`** (input `target` = `prod` + `confirm` = `sync`) | `prod` | install → valida y `wrangler secret put <NAME> --env prod` para los 6 runtime secrets del api (incluye `ANALYTICS_ACCOUNT_ID`, copiado de `CLOUDFLARE_ACCOUNT_ID`) |
 
 - Un solo deploy con `concurrency: deploy-cloud` y `cancel-in-progress: false`: un deploy en curso no se corta.
 - `pnpm audit --prod --audit-level=high` corre en el workflow: una vulnerabilidad high/critical (o un fallo de la consulta) detiene el deploy de forma visible. Las excepciones van en `pnpm-workspace.yaml` → `auditConfig.ignoreGhsas` con su motivo escrito (pnpm 10: `ignoreGhsas` para GHSA, `ignoreCves` para CVE) y se retiran en cuanto haya parche. Hoy hay una: `GHSA-fc5q-39xc-vjpf` (picomatch vía `better-auth > vitest`, dev-only, sin versión parcheada).
 - Un fallo de migración detiene el deploy antes de desplegar código.
 - **API sin host público:** el smoke no puede hacer `curl` a `/health` del API. El workflow comprueba `wrangler deployments status` (deployment activo) y `d1 execute … SELECT 1` (D1 remoto); `/health` del API se ejercita en tests y en local. Un smoke real por service binding requiere una ruta en un frontend que llame al API (trabajo de F7 de las apps).
-- **Credenciales en dos niveles:** `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID` son *repository secrets* (accesibles desde cualquier job con Environment); los 4 runtime secrets del api son *Environment secrets* de `prod`; `TURNSTILE_SITE_KEY` y `SMOKE_STORE_HOST` son *Environment variables* de `prod` (`SMOKE_STORE_HOST` también vale a nivel de repo). El Environment `dev` existe y no se usa.
+- **Credenciales en dos niveles:** `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID` son *repository secrets* (accesibles desde cualquier job con Environment; `CLOUDFLARE_ACCOUNT_ID` alimenta además el secreto `ANALYTICS_ACCOUNT_ID` del api); los otros 5 runtime secrets del api son *Environment secrets* de `prod`; `TURNSTILE_SITE_KEY` y `SMOKE_STORE_HOST` son *Environment variables* de `prod` (`SMOKE_STORE_HOST` también vale a nivel de repo). El Environment `dev` existe y no se usa.
 - **`SMOKE_STORE_HOST` con fallback de CI:** si la variable no existe, el smoke apunta a `demo.tucatalogo.live` para no tumbar el deploy. Es un fallback de CI, no de runtime: el owner debe crear la variable cuando tenga una tienda real de bajo riesgo.
-- **Secretos ≠ deploy:** `wrangler deploy` no aplica secretos. `deploy-prod.yml` es **solo deploy** y no duplica el sync; los 4 runtime secrets del api se aplican con el workflow **manual** `sync-secrets.yml` (`wrangler secret put --env prod`). Ojo con la homonimia: `--env prod` es el entorno de **Wrangler**, `environment: prod` es el de **GitHub**.
+- **Secretos ≠ deploy:** `wrangler deploy` no aplica secretos. `deploy-prod.yml` es **solo deploy** y no duplica el sync; los 6 runtime secrets del api se aplican con el workflow **manual** `sync-secrets.yml` (`wrangler secret put --env prod`). Ojo con la homonimia: `--env prod` es el entorno de **Wrangler**, `environment: prod` es el de **GitHub**.
 - **Control de acceso del alta:** `/init` no tiene token; lo protege una aplicación de **Cloudflare Access** (Zero Trust) sobre `console.tucatalogo.live/init`. Debe estar activa **antes** de desplegar la versión sin token; el resto del console (login, `/2fa`, panel) no pasa por Access.
 - **Estado real:** `ci.yml` corre en PR/push; `deploy-prod.yml` y `sync-secrets.yml` se han ejecutado. Recursos creados: zona `tucatalogo.live`, D1 `tucatalogo-prod` (`ed32bca0-2ed9-4a07-97e5-018e8a15049f`) y R2 `tucatalogo-media-prod`.
 - Scripts reales: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm db:migrate:local` y `pnpm db:seed:local`. Las migraciones remotas se ejecutan con `wrangler d1 migrations apply <db> --remote --env <env>` desde el workflow (no hay script `db:migrate:<env>`).
@@ -1130,12 +1130,15 @@ deploy automático no toca secretos y no los borra.
 | `BETTER_AUTH_SECRET_CONSOLE` | Environment secret (`prod`) → Worker secret (**solo** `api`), por `sync-secrets` | Owner, distinto por entorno |
 | `RESEND_API_KEY` | Environment secret (`prod`) → Worker secret (api), por `sync-secrets` | Owner |
 | `TURNSTILE_SECRET_KEY` | Environment secret (`prod`) → Worker secret (api), por `sync-secrets` | Owner |
+| `ANALYTICS_READ_TOKEN` | Environment secret (`prod`) → Worker secret (api), por `sync-secrets` | Owner (token Account Analytics Read, E06) |
+| `ANALYTICS_ACCOUNT_ID` | Repository secret `CLOUDFLARE_ACCOUNT_ID` → Worker secret (api), por `sync-secrets`; nunca en `wrangler.jsonc` (repo público) | Owner (no se duplica en GitHub) |
 | `SMOKE_STORE_HOST` | Environment variable (`prod`) —también admite Repository variable— (no secreta) | Owner: host de la tienda de bajo riesgo para el smoke de prod. Sin ella el workflow usa `demo.tucatalogo.live` |
 | `TURNSTILE_SITE_KEY` | Variable pública de `apps/commercial/wrangler.jsonc` (`env.prod`); copia informativa como Environment variable (`prod`) | Owner; no es secreta. El valor que usa el widget es el del `wrangler.jsonc` |
 | `MEDIA_BASE_URL` | Variable por entorno (**un solo valor**) | Owner. Valores en el cuadro siguiente |
 
-Los 4 runtime secrets se guardan **una vez** como *Environment secrets* del GitHub
-Environment `prod` y se aplican al worker con el workflow **manual**
+Los runtime secrets se guardan **una vez** como *Environment secrets* del GitHub
+Environment `prod` (salvo `ANALYTICS_ACCOUNT_ID`, que sale del Repository secret
+`CLOUDFLARE_ACCOUNT_ID`) y se aplican al worker con el workflow **manual**
 `sync-secrets.yml` (`wrangler secret put <NAME> --env prod`). Es manual a propósito:
 `wrangler deploy` no aplica secretos, y escribir secretos en cada push no aporta
 nada. El Environment `prod` no tiene reglas de protección ni aprobaciones: agrupa
@@ -1285,7 +1288,7 @@ Antes de F1:
 4. Token de API de Cloudflare con permisos de Workers (scripts y rutas), D1 y R2, más lectura de zona. Guardado como repository secrets `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`.
 5. Resend con el dominio de envío verificado (SPF/DKIM) y una API key.
 6. Turnstile: site key (pública, en `apps/commercial/wrangler.jsonc`) y secret key (secreto del api) creadas para los hosts del registro.
-7. Repositorio en GitHub con los repository secrets `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID`, y un GitHub Environment `prod` (sin reglas de protección ni aprobaciones) con los 4 runtime secrets del api como *Environment secrets* (`BETTER_AUTH_SECRET_STORE`, `BETTER_AUTH_SECRET_CONSOLE`, `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`) y las variables `TURNSTILE_SITE_KEY` y `SMOKE_STORE_HOST`. Deploy prod-only; los runtime secrets se aplican con el workflow manual `sync-secrets`. El `INIT_TOKEN` ya no es un secreto.
+7. Repositorio en GitHub con los repository secrets `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID`, y un GitHub Environment `prod` (sin reglas de protección ni aprobaciones) con los runtime secrets del api como *Environment secrets* (`BETTER_AUTH_SECRET_STORE`, `BETTER_AUTH_SECRET_CONSOLE`, `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`, `ANALYTICS_READ_TOKEN`; `ANALYTICS_ACCOUNT_ID` sale de `CLOUDFLARE_ACCOUNT_ID`) y las variables `TURNSTILE_SITE_KEY` y `SMOKE_STORE_HOST`. Deploy prod-only; los runtime secrets se aplican con el workflow manual `sync-secrets`. El `INIT_TOKEN` ya no es un secreto.
 8. **Cloudflare Access** activo para el alta: aplicación self-hosted en `console.tucatalogo.live` con path `init`, política que solo admite el email del owner, verificada con `curl -sI https://console.tucatalogo.live/init` (302 a `cloudflareaccess.com`). Es requisito **previo** al deploy del console sin token; sin Access, `/init` queda abierto.
 9. **`bucket.tucatalogo.live`**: custom domain de R2 **creado y sirviendo** (`404 text/plain` de R2, TLS OK). El gate de F0 queda **resuelto por diseño** porque el wildcard de `web` vive en la subzona `*.tucatalogo.live` y no puede casar con el host del bucket en el dominio padre. Falta revalidar con `curl` cuando la subzona tenga DNS.
 10. Cuentas de correo de prueba y un buzón accesible para E2E de OTP y reset.
@@ -1294,7 +1297,7 @@ Antes de F1:
 
 ## 19. Backlog Fase 2
 
-Stripe y tiers con límites por plan (incluidos límites de asientos/`seats` por plan en V1) · traspaso de propiedad (`owner`, V2; ver [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md) — las cuentas independientes por tienda con el mismo correo ya están en el MVP, E05 [`docs/adr/0006-correo-agnostico-entre-tiendas.md`](./docs/adr/0006-correo-agnostico-entre-tiendas.md)) · Workers Rate Limiting binding como primera capa del rate limit · variantes de producto (talla, color, tono) · Cloudflare Images · dominios propios (Cloudflare for SaaS) · stock, opciones de entrega y checkout configurable · analítica · i18n · impersonación desde console · gestión de admins · "buscar mi tienda" · email de bienvenida · búsqueda full-text · caché en KV · Sentry · OpenAPI/Postman.
+Stripe y tiers con límites por plan (incluidos límites de asientos/`seats` por plan en V1) · traspaso de propiedad (`owner`, V2; ver [`docs/adr/0005-roles-por-tienda.md`](./docs/adr/0005-roles-por-tienda.md) — las cuentas independientes por tienda con el mismo correo ya están en el MVP, E05 [`docs/adr/0006-correo-agnostico-entre-tiendas.md`](./docs/adr/0006-correo-agnostico-entre-tiendas.md)) · Workers Rate Limiting binding como primera capa del rate limit · variantes de producto (talla, color, tono) · Cloudflare Images · dominios propios (Cloudflare for SaaS) · stock, opciones de entrega y checkout configurable · analítica de plataforma o de terceros (las estadísticas por tienda —contadores anónimos de vistas de ficha, añadidos al carrito y pedidos por WhatsApp— pasan a V1 por decisión del dueño del 2026-12-22, épica E06) · i18n · impersonación desde console · gestión de admins · "buscar mi tienda" · email de bienvenida · búsqueda full-text · caché en KV · Sentry · OpenAPI/Postman.
 
 Nada de esta lista entra en F0–F7.
 

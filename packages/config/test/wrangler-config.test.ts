@@ -1,6 +1,10 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import {
+  REPO_ROOT,
   checkAllWorkerConfigs,
   checkWorkerConfig,
   loadWorkerConfig,
@@ -118,6 +122,80 @@ describe("B9: Turnstile en commercial", () => {
     const prodSiteKey = commercial.env?.prod?.vars?.TURNSTILE_SITE_KEY;
     expect(String(prodSiteKey)).not.toContain("REPLACE_ME");
     expect(prodSiteKey).toBe("0x4AAAAAAGF7HGDrrRDDGsww");
+  });
+});
+
+describe("E06: estadísticas del api (Analytics Engine + cron)", () => {
+  type StatsLevel = {
+    analytics_engine_datasets?: { binding?: string; dataset?: string }[];
+    triggers?: { crons?: string[] };
+    vars?: Record<string, unknown>;
+  };
+
+  function levels(): [string, StatsLevel][] {
+    const api = loadWorkerConfig("api") as WorkerConfig & StatsLevel;
+    const env = api.env as Record<string, StatsLevel> | undefined;
+    return [
+      ["top-level", api],
+      ["env.dev", env?.dev ?? {}],
+      ["env.prod", env?.prod ?? {}],
+    ];
+  }
+
+  it("declara el binding STATS_EVENTS con un dataset distinto por entorno", () => {
+    const datasets = levels().map(([label, level]) => {
+      const bindings = level.analytics_engine_datasets ?? [];
+      expect(bindings, label).toHaveLength(1);
+      expect(bindings[0]?.binding, label).toBe("STATS_EVENTS");
+      // El dataset es también la tabla de la SQL API: identificador SQL simple.
+      expect(bindings[0]?.dataset, label).toMatch(/^[A-Za-z_][A-Za-z0-9_]*$/);
+      expect(level.vars?.ANALYTICS_DATASET, label).toBe(bindings[0]?.dataset);
+      return bindings[0]?.dataset;
+    });
+    expect(new Set(datasets).size).toBe(3);
+  });
+
+  it("programa el cron horario en los tres niveles", () => {
+    for (const [label, level] of levels()) {
+      expect(level.triggers?.crons, label).toEqual(["0 * * * *"]);
+    }
+  });
+
+  it("el token de lectura y el account id son secretos: nunca viven en wrangler.jsonc", () => {
+    for (const [label, level] of levels()) {
+      expect(level.vars ?? {}, label).not.toHaveProperty("ANALYTICS_READ_TOKEN");
+      expect(level.vars ?? {}, label).not.toHaveProperty("ANALYTICS_ACCOUNT_ID");
+    }
+    expect(JSON.stringify(loadWorkerConfig("api"))).not.toMatch(/ANALYTICS_ACCOUNT_ID|CF_ACCOUNT_ID/);
+  });
+
+  it("sync-secrets aplica en prod ANALYTICS_ACCOUNT_ID (desde CLOUDFLARE_ACCOUNT_ID) y ANALYTICS_READ_TOKEN", () => {
+    const workflow = readFileSync(join(REPO_ROOT, ".github", "workflows", "sync-secrets.yml"), "utf8");
+
+    // El account id sale del Repository secret existente, sin duplicarlo en GitHub.
+    expect(workflow).toMatch(/ANALYTICS_ACCOUNT_ID: \$\{\{ secrets\.CLOUDFLARE_ACCOUNT_ID \}\}/);
+    expect(workflow).not.toMatch(/secrets\.ANALYTICS_ACCOUNT_ID/);
+    expect(workflow).toMatch(/ANALYTICS_READ_TOKEN: \$\{\{ secrets\.ANALYTICS_READ_TOKEN \}\}/);
+    // Ambos pasan por `put`, que falla si el valor llega vacío (sin fallback).
+    expect(workflow).toMatch(/^\s*put ANALYTICS_ACCOUNT_ID\b/m);
+    expect(workflow).toMatch(/^\s*put ANALYTICS_READ_TOKEN\b/m);
+    expect(workflow).toMatch(/if \[ -z "\$value" \]; then[\s\S]*?exit 1/);
+
+    // Valida los 6 antes de escribir ninguno: cada `require` va antes del primer `put`.
+    const firstPut = workflow.search(/^\s*put [A-Z_]+\s*$/m);
+    expect(firstPut).toBeGreaterThan(-1);
+    for (const name of [
+      "BETTER_AUTH_SECRET_STORE",
+      "BETTER_AUTH_SECRET_CONSOLE",
+      "RESEND_API_KEY",
+      "TURNSTILE_SECRET_KEY",
+      "ANALYTICS_ACCOUNT_ID",
+      "ANALYTICS_READ_TOKEN",
+    ]) {
+      const requireAt = workflow.search(new RegExp(`^\\s*require ${name} "`, "m"));
+      expect(requireAt, name).toBeGreaterThan(-1);
+      expect(requireAt, name).toBeLessThan(firstPut);
+    }
   });
 });
 

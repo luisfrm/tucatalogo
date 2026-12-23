@@ -81,6 +81,7 @@ export {
   getPublicSitemap,
   listPublicCategories,
   listPublicStoreLinks,
+  sendPublicStatsEvents,
   // Panel — tienda
   getPanelStore,
   updatePanelStore,

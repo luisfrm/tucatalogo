@@ -74,6 +74,7 @@ import type {
   SignupOtpResponse,
   SignupResponse,
   SlugCheckResponse,
+  StatsEventBatch,
   StatsPeriod,
   StoreLinkCreateInput,
   StoreLinkReorderInput,
@@ -629,6 +630,24 @@ export async function getPublicProductsStatus(
     `/public/${encodeURIComponent(slug)}/products/status`,
     jsonInit("POST", undefined, input),
     publicProductStatusResponseSchema,
+  );
+}
+
+/**
+ * Envía un lote de eventos anónimos del storefront (E06, #153) a
+ * `POST /public/:slug/events`. La tienda la resuelve el API del slug; el lote
+ * nunca lleva `storeId`. Lo consume la resource route same-origin de `web`.
+ */
+export async function sendPublicStatsEvents(
+  api: ApiClient,
+  slug: string,
+  batch: StatsEventBatch,
+): Promise<void> {
+  await requestJsonData(
+    api,
+    `/public/${encodeURIComponent(slug)}/events`,
+    jsonInit("POST", undefined, batch),
+    okResponseSchema,
   );
 }
 

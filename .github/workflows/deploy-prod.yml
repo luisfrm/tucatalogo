@@ -11,7 +11,8 @@ name: Deploy prod
 #     accesibles desde cualquier job con Environment y siguen siendo la única
 #     credencial de Cloudflare del repo.
 # Este workflow es **solo deploy**: `wrangler deploy` no aplica secretos, así que
-# los 4 runtime secrets del api se sincronizan a mano con `sync-secrets.yml`.
+# los 6 runtime secrets del api (5 Environment secrets + `ANALYTICS_ACCOUNT_ID`
+# desde `CLOUDFLARE_ACCOUNT_ID`) se sincronizan a mano con `sync-secrets.yml`.
 # Un commit cuyo mensaje lleve `[skip ci]` no dispara este workflow.
 on:
   push:
@@ -31,8 +32,9 @@ jobs:
     name: Deploy prod
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Environment `prod`: agrupa los 4 runtime secrets del api, `TURNSTILE_SITE_KEY`
-    # y `SMOKE_STORE_HOST`. No tiene reglas de protección ni revisores: el deploy
+    # Environment `prod`: agrupa 5 runtime secrets del api (el sexto,
+    # `ANALYTICS_ACCOUNT_ID`, sale del Repository secret `CLOUDFLARE_ACCOUNT_ID`),
+    # `TURNSTILE_SITE_KEY` y `SMOKE_STORE_HOST`. No tiene reglas de protección ni revisores: el deploy
     # sigue siendo automático en cada push a la línea principal.
     environment:
       name: prod
