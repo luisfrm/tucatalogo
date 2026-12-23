@@ -42,6 +42,7 @@ const TABLES = {
   slug_reservation: schema.slugReservations,
   audit_log: schema.auditLogs,
   rate_limit_counter: schema.rateLimitCounters,
+  product_stats_daily: schema.productStatsDaily,
 } satisfies Record<string, SQLiteTable>;
 
 const tableConfig = (table: SQLiteTable) => getTableConfig(table);
@@ -118,8 +119,8 @@ describe("estructura de packages/db", () => {
     expect(existsSync(join(packageDir, "drizzle.config.ts"))).toBe(true);
   });
 
-  it("declara las 21 tablas: PLAN §6 más store_link, rate limit, store_members y store_invitations", () => {
-    expect(Object.keys(TABLES)).toHaveLength(21);
+  it("declara las 22 tablas: PLAN §6 más store_link, rate limit, store_members, store_invitations y product_stats_daily", () => {
+    expect(Object.keys(TABLES)).toHaveLength(22);
     for (const [name, table] of Object.entries(TABLES)) {
       expect(tableName(table)).toBe(name);
     }
@@ -259,6 +260,17 @@ const EXPECTED_COLUMNS: Record<keyof typeof TABLES, string[]> = {
     "created_at",
   ],
   rate_limit_counter: ["bucket", "count", "window_started_at", "expires_at", "updated_at"],
+  product_stats_daily: [
+    "id",
+    "store_id",
+    "product_id",
+    "date",
+    "product_views",
+    "add_to_cart",
+    "whatsapp_orders",
+    "created_at",
+    "updated_at",
+  ],
 };
 
 describe("columnas por tabla", () => {
@@ -339,6 +351,13 @@ describe("unicidad", () => {
     );
   });
 
+  it("product_stats_daily: UNIQUE(store_id, product_id, date) es la clave de idempotencia del cron", () => {
+    expectUnique(schema.productStatsDaily, ["store_id", "product_id", "date"]);
+    expect(migrationSql).toContain(
+      "CREATE UNIQUE INDEX `product_stats_daily_store_product_date_uq` ON `product_stats_daily` (`store_id`,`product_id`,`date`);",
+    );
+  });
+
   it("store_invitations: una sola invitación pending por (store_id, email)", () => {
     const index = indexByName(schema.storeInvitations, "store_invitations_pending_uq");
 
@@ -398,6 +417,19 @@ describe("checks", () => {
     expect(migrationSql).not.toMatch(/\bDEFAULT\b/i);
   });
 
+  it("product_stats_daily: conteos ≥ 0 y día UTC con forma YYYY-MM-DD", () => {
+    expect(tableConfig(schema.productStatsDaily).checks.map((check) => check.name)).toEqual([
+      "product_stats_daily_counts_ck",
+      "product_stats_daily_date_ck",
+    ]);
+    expect(migrationSql).toContain(
+      'CHECK("product_stats_daily"."product_views" >= 0 and "product_stats_daily"."add_to_cart" >= 0 and "product_stats_daily"."whatsapp_orders" >= 0)',
+    );
+    expect(migrationSql).toContain(
+      "CHECK(\"product_stats_daily\".\"date\" glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')",
+    );
+  });
+
   it("acota roles de membresía e invitación y estados de invitación", () => {
     expect(tableConfig(schema.storeMembers).checks.map((check) => check.name)).toEqual([
       "store_members_role_ck",
@@ -432,6 +464,7 @@ describe("índices de listado", () => {
     [schema.storeInvitations, "store_invitations_store_id_idx", ["store_id"]],
     [schema.storeInvitations, "store_invitations_expires_at_idx", ["expires_at"]],
     [schema.slugReservations, "slug_reservation_reserved_until_idx", ["reserved_until"]],
+    [schema.productStatsDaily, "product_stats_daily_store_date_idx", ["store_id", "date"]],
   ];
 
   for (const [table, name, columns] of listingIndexes) {
@@ -497,6 +530,20 @@ describe("claves foráneas", () => {
     expect(foreignKeysOf(schema.storeLinks)).toContainEqual({
       column: "store_id",
       table: "store",
+      onDelete: "cascade",
+    });
+  });
+
+  it("product_stats_daily: cascade con la tienda y con el producto", () => {
+    expect(foreignKeysOf(schema.productStatsDaily)).toHaveLength(2);
+    expect(foreignKeysOf(schema.productStatsDaily)).toContainEqual({
+      column: "store_id",
+      table: "store",
+      onDelete: "cascade",
+    });
+    expect(foreignKeysOf(schema.productStatsDaily)).toContainEqual({
+      column: "product_id",
+      table: "product",
       onDelete: "cascade",
     });
   });
@@ -990,5 +1037,143 @@ describe("migración de store_users a cuentas por tienda (issue #128)", () => {
       .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name LIKE '\\_\\_%' ESCAPE '\\'")
       .all() as unknown as Array<{ name: string }>;
     expect(temporaryTables).toEqual([]);
+  });
+});
+
+/**
+ * Issue #152 (E06): agregados diarios por (tienda, producto, día UTC). Se
+ * aplican todas las migraciones en SQLite real y se prueban las constraints
+ * negativas, la clave de idempotencia del cron (#153) y la cascada.
+ */
+describe("migración de product_stats_daily (issue #152)", () => {
+  const statsMigration = migrationEntries.find((entry) =>
+    entry.statements.some((statement) => statement.includes("CREATE TABLE `product_stats_daily`")),
+  );
+
+  function migratedDatabase() {
+    const db = new DatabaseSync(":memory:");
+    db.exec("PRAGMA foreign_keys = ON;");
+    for (const entry of migrationEntries) {
+      for (const statement of entry.statements) db.exec(statement);
+    }
+    db.exec(`
+      INSERT INTO store_users (id, store_id, email, email_verified, name, image, created_at, updated_at) VALUES
+        ('user-a', 'store-a', 'a@example.test', 1, 'A', NULL, 1, 1),
+        ('user-b', 'store-b', 'b@example.test', 1, 'B', NULL, 1, 1);
+      INSERT INTO store (id, owner_id, slug, name, status, suspended_by, suspended_reason, suspended_at, theme_id, primary_color, color_mode_default, currency, plan, whatsapp_number, whatsapp_message_template, address, phone, bio, logo_key, favicon_key, apple_touch_icon_key, created_at, updated_at) VALUES
+        ('store-a', 'user-a', 'store-a', 'Store A', 'active', NULL, NULL, NULL, 'tema', '#000000', 'light', 'USD', 'free', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, 1),
+        ('store-b', 'user-b', 'store-b', 'Store B', 'active', NULL, NULL, NULL, 'tema', '#000000', 'light', 'USD', 'free', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, 1);
+      INSERT INTO product (id, store_id, category_id, name, slug, description, price_minor, is_active, is_deleted, sort_order, created_at, updated_at) VALUES
+        ('prod-a1', 'store-a', NULL, 'A1', 'a1', NULL, 100, 1, 0, 0, 1, 1),
+        ('prod-a2', 'store-a', NULL, 'A2', 'a2', NULL, 100, 1, 0, 1, 1, 1),
+        ('prod-b1', 'store-b', NULL, 'B1', 'b1', NULL, 100, 1, 0, 0, 1, 1);
+    `);
+    return db;
+  }
+
+  const insertStats = (
+    db: DatabaseSync,
+    id: string,
+    storeId: string,
+    productId: string,
+    date: string,
+    counts: [number, number, number] = [1, 0, 0],
+  ) =>
+    db.exec(
+      `INSERT INTO product_stats_daily (id, store_id, product_id, date, product_views, add_to_cart, whatsapp_orders, created_at, updated_at)
+       VALUES ('${id}', '${storeId}', '${productId}', '${date}', ${counts[0]}, ${counts[1]}, ${counts[2]}, 1, 1)`,
+    );
+
+  const countRows = (db: DatabaseSync, where: string) =>
+    (
+      db.prepare(`SELECT COUNT(*) AS count FROM product_stats_daily WHERE ${where}`).get() as unknown as {
+        count: number;
+      }
+    ).count;
+
+  it("se genera como migración propia, aditiva y sin DEFAULT", () => {
+    expect(statsMigration).toBeDefined();
+    expect(statsMigration?.file).toMatch(/^0006_/);
+    const text = statsMigration?.statements.join("\n") ?? "";
+    expect(text).not.toMatch(/\bDEFAULT\b/i);
+    expect(text).not.toMatch(/DROP TABLE|ALTER TABLE/i);
+    expect(text).toContain(
+      "CREATE INDEX `product_stats_daily_store_date_idx` ON `product_stats_daily` (`store_id`,`date`);",
+    );
+  });
+
+  it("acepta un agregado válido y rechaza conteos negativos, fechas mal formadas y nulos", () => {
+    const db = migratedDatabase();
+
+    expect(() => insertStats(db, "s-1", "store-a", "prod-a1", "2026-12-01", [3, 2, 1])).not.toThrow();
+    expect(() => insertStats(db, "s-2", "store-a", "prod-a1", "2026-12-02", [-1, 0, 0])).toThrow(
+      /CHECK constraint failed/,
+    );
+    expect(() => insertStats(db, "s-3", "store-a", "prod-a1", "2026-12-03", [0, -1, 0])).toThrow(
+      /CHECK constraint failed/,
+    );
+    expect(() => insertStats(db, "s-4", "store-a", "prod-a1", "2026-12-04", [0, 0, -1])).toThrow(
+      /CHECK constraint failed/,
+    );
+    expect(() => insertStats(db, "s-5", "store-a", "prod-a1", "2026-12-5")).toThrow(/CHECK constraint failed/);
+    expect(() => insertStats(db, "s-6", "store-a", "prod-a1", "2026-12-05T00:00")).toThrow(
+      /CHECK constraint failed/,
+    );
+    expect(() =>
+      db.exec(
+        `INSERT INTO product_stats_daily (id, store_id, product_id, date, add_to_cart, whatsapp_orders, created_at, updated_at)
+         VALUES ('s-7', 'store-a', 'prod-a1', '2026-12-07', 0, 0, 1, 1)`,
+      ),
+    ).toThrow(/NOT NULL constraint failed: product_stats_daily\.product_views/);
+  });
+
+  it("UNIQUE(store_id, product_id, date) rechaza duplicados y permite el UPSERT idempotente del cron", () => {
+    const db = migratedDatabase();
+    insertStats(db, "s-1", "store-a", "prod-a1", "2026-12-01", [1, 1, 1]);
+
+    expect(() => insertStats(db, "s-2", "store-a", "prod-a1", "2026-12-01")).toThrow(
+      /UNIQUE constraint failed: product_stats_daily\.store_id, product_stats_daily\.product_id, product_stats_daily\.date/,
+    );
+    expect(() => insertStats(db, "s-3", "store-a", "prod-a1", "2026-12-02")).not.toThrow();
+    expect(() => insertStats(db, "s-4", "store-a", "prod-a2", "2026-12-01")).not.toThrow();
+
+    db.exec(`
+      INSERT INTO product_stats_daily (id, store_id, product_id, date, product_views, add_to_cart, whatsapp_orders, created_at, updated_at)
+      VALUES ('s-5', 'store-a', 'prod-a1', '2026-12-01', 9, 8, 7, 2, 2)
+      ON CONFLICT (store_id, product_id, date) DO UPDATE SET
+        product_views = excluded.product_views,
+        add_to_cart = excluded.add_to_cart,
+        whatsapp_orders = excluded.whatsapp_orders,
+        updated_at = excluded.updated_at;
+    `);
+    const row = db
+      .prepare(
+        "SELECT id, product_views, add_to_cart, whatsapp_orders FROM product_stats_daily WHERE product_id = 'prod-a1' AND date = '2026-12-01'",
+      )
+      .get() as unknown as { id: string; product_views: number; add_to_cart: number; whatsapp_orders: number };
+    expect({ ...row }).toEqual({ id: "s-1", product_views: 9, add_to_cart: 8, whatsapp_orders: 7 });
+  });
+
+  it("rechaza tienda o producto inexistentes y cae en cascada al borrar producto o tienda", () => {
+    const db = migratedDatabase();
+    expect(() => insertStats(db, "s-x", "store-z", "prod-a1", "2026-12-01")).toThrow(
+      /FOREIGN KEY constraint failed/,
+    );
+    expect(() => insertStats(db, "s-y", "store-a", "prod-z", "2026-12-01")).toThrow(
+      /FOREIGN KEY constraint failed/,
+    );
+
+    insertStats(db, "s-1", "store-a", "prod-a1", "2026-12-01");
+    insertStats(db, "s-2", "store-a", "prod-a2", "2026-12-01");
+    insertStats(db, "s-3", "store-b", "prod-b1", "2026-12-01");
+
+    db.exec("DELETE FROM product WHERE id = 'prod-a1'");
+    expect(countRows(db, "product_id = 'prod-a1'")).toBe(0);
+    expect(countRows(db, "store_id = 'store-a'")).toBe(1);
+
+    db.exec("DELETE FROM store_members WHERE store_id = 'store-a'");
+    db.exec("DELETE FROM store WHERE id = 'store-a'");
+    expect(countRows(db, "store_id = 'store-a'")).toBe(0);
+    expect(countRows(db, "store_id = 'store-b'")).toBe(1);
   });
 });
