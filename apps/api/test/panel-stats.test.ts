@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { panelStatsSchema } from "@tucatalogo/types";
 import type { PanelStats } from "@tucatalogo/types";
@@ -16,16 +16,29 @@ import {
 } from "./fixtures";
 import { api } from "./helpers";
 
+/**
+ * Reloj fijo (solo `Date`; el test y el handler comparten isolate vía
+ * `SELF.fetch`), a un instante de la medianoche UTC: los días esperados y los
+ * del handler no pueden divergir aunque la ejecución cruce la medianoche real.
+ */
+const FIXED_NOW = Date.parse("2026-12-22T23:59:59.900Z");
+
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(FIXED_NOW);
   await resetAdminRealm();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 const DAY_MS = 86_400_000;
 const zero = { productViews: 0, addToCart: 0, whatsappOrders: 0 };
 
-/** UTC day `YYYY-MM-DD`, `offset` days before today. */
+/** UTC day `YYYY-MM-DD`, `offset` days before the fixed "today" (2026-12-22). */
 function dayAgo(offset: number): string {
-  return new Date(Date.now() - offset * DAY_MS).toISOString().slice(0, 10);
+  return new Date(FIXED_NOW - offset * DAY_MS).toISOString().slice(0, 10);
 }
 
 async function insertProduct(
@@ -93,6 +106,7 @@ describe("GET /panel/stats", () => {
     ] as const) {
       const stats = await getStats(owner, period);
       expect(stats.period).toBe(period);
+      expect(stats.to).toBe("2026-12-22");
       expect(stats.to).toBe(dayAgo(0));
       expect(stats.from).toBe(dayAgo(length - 1));
       expect(stats.totals).toEqual(zero);
