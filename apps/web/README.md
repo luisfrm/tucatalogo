@@ -18,7 +18,7 @@ hacia `apps/api`.
 | `/color-mode` | Resource route (POST) que persiste la cookie `color_mode` y redirige |
 | `/sitemap.xml` | Sitemap por tienda: `/`, `/catalogo`, `/catalogo?category=<slug>` y `/producto/<slug>` |
 | `/robots.txt` | `Disallow: /` fuera de producción; sitemap en producción |
-| `/panel-admin` | Panel por rol (`owner`, `editor`, `reader`): login/CRUD/settings; `/panel-admin/enlaces` gestiona los enlaces de la home (con presets Catálogo/WhatsApp/Instagram/Facebook/TikTok/Otro) y settings incluye la bio, Dirección/Teléfono opcionales y WhatsApp con selector de país + número local |
+| `/panel-admin` | Panel por rol (`owner`, `editor`, `reader`): dashboard con estadísticas V1 (`?period=7d|30d`, tarjetas con variación y conversión, serie diaria SVG, top 5 por vistas), login/CRUD/settings; `/panel-admin/enlaces` gestiona los enlaces de la home (con presets Catálogo/WhatsApp/Instagram/Facebook/TikTok/Otro) y settings incluye la bio, Dirección/Teléfono opcionales y WhatsApp con selector de país + número local |
 | `/panel-admin/miembros` | Gestión de equipo e invitaciones pendientes (solo `owner`) |
 | `/panel-admin/invitacion` | Aceptación pública de invitación (`?token=`) con alta de nombre y contraseña |
 | `/health` | Smoke del worker (no resuelve tienda) |
