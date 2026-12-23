@@ -20,6 +20,7 @@ export function PanelStatsBlock({
   siteId: string | null;
 }) {
   const empty = isStatsEmpty(stats.totals);
+  const hadPreviousActivity = !isStatsEmpty(stats.previousTotals);
   const ranked = rankTopProducts(stats.topProducts);
 
   return (
@@ -35,10 +36,17 @@ export function PanelStatsBlock({
       </div>
 
       {empty ? (
-        <PanelEmpty
-          title="Todavía no hay estadísticas"
-          description="Cuando tu tienda reciba visitas, añadidos al carrito y pedidos por WhatsApp, verás aquí el resumen del periodo."
-        />
+        hadPreviousActivity ? (
+          <PanelEmpty
+            title="Sin actividad en este periodo"
+            description="No hubo vistas, añadidos al carrito ni pedidos en este periodo. Prueba con un periodo más largo."
+          />
+        ) : (
+          <PanelEmpty
+            title="Todavía no hay estadísticas"
+            description="Cuando tu tienda reciba visitas, añadidos al carrito y pedidos por WhatsApp, verás aquí el resumen del periodo."
+          />
+        )
       ) : (
         <>
           <StatsSummaryCards totals={stats.totals} previousTotals={stats.previousTotals} />

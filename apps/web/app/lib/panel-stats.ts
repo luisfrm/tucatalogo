@@ -92,17 +92,24 @@ export function formatStatsDay(date: string): string {
   return `${day}/${month}`;
 }
 
-/** Descripción accesible del SVG de serie diaria. */
+/** Descripción accesible del SVG de serie diaria (las tres series del gráfico). */
 export function statsDailyChartLabel(days: readonly PanelStatsDay[]): string {
   const first = days[0];
   const last = days.at(-1);
-  if (!first || !last) return "Serie diaria de vistas sin datos.";
-  let total = 0;
+  if (!first || !last) return "Serie diaria sin datos.";
+  let views = 0;
+  let addToCart = 0;
+  let orders = 0;
   let peak = first;
   for (const day of days) {
-    total += day.productViews;
+    views += day.productViews;
+    addToCart += day.addToCart;
+    orders += day.whatsappOrders;
     if (day.productViews > peak.productViews) peak = day;
   }
-  const viewsLabel = total === 1 ? "1 vista" : `${total} vistas`;
-  return `Serie diaria de vistas del ${formatStatsDay(first.date)} al ${formatStatsDay(last.date)}: ${viewsLabel}, máximo ${peak.productViews} el ${formatStatsDay(peak.date)}.`;
+  const viewsLabel = views === 1 ? "1 vista" : `${views} vistas`;
+  const cartLabel =
+    addToCart === 1 ? "1 añadido al carrito" : `${addToCart} añadidos al carrito`;
+  const ordersLabel = orders === 1 ? "1 pedido" : `${orders} pedidos`;
+  return `Serie diaria del ${formatStatsDay(first.date)} al ${formatStatsDay(last.date)}: ${viewsLabel}, ${cartLabel} y ${ordersLabel}; máximo de vistas ${peak.productViews} el ${formatStatsDay(peak.date)}.`;
 }

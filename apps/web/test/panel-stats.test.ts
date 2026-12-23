@@ -436,9 +436,17 @@ describe("helpers de estadísticas del panel (issue 155)", () => {
     ]);
   });
 
-  it("statsDailyChartLabel describe los días y el pico en español", () => {
+  it("statsDailyChartLabel describe los totales de las tres series y el pico en español", () => {
     expect(statsDailyChartLabel(stats7d.daily)).toBe(
-      "Serie diaria de vistas del 17/12 al 23/12: 120 vistas, máximo 30 el 18/12.",
+      "Serie diaria del 17/12 al 23/12: 120 vistas, 12 añadidos al carrito y 3 pedidos; máximo de vistas 30 el 18/12.",
+    );
+    expect(
+      statsDailyChartLabel([
+        { date: "2026-12-22", productViews: 1, addToCart: 1, whatsappOrders: 1 },
+        { date: "2026-12-23", productViews: 0, addToCart: 0, whatsappOrders: 0 },
+      ]),
+    ).toBe(
+      "Serie diaria del 22/12 al 23/12: 1 vista, 1 añadido al carrito y 1 pedido; máximo de vistas 1 el 22/12.",
     );
   });
 });
@@ -499,7 +507,7 @@ describe("bloque de estadísticas en el dashboard (issue 155)", () => {
     expect(html).toContain("<svg");
     expect(html).toContain('role="img"');
     expect(html).toContain(
-      'aria-label="Serie diaria de vistas del 17/12 al 23/12: 120 vistas, máximo 30 el 18/12."',
+      'aria-label="Serie diaria del 17/12 al 23/12: 120 vistas, 12 añadidos al carrito y 3 pedidos; máximo de vistas 30 el 18/12."',
     );
     expect(html).toContain("17/12");
     expect(html).toContain("23/12");
@@ -553,12 +561,31 @@ describe("bloque de estadísticas en el dashboard (issue 155)", () => {
     const html = renderBlock(emptyStats);
 
     expect(html).toContain("Todavía no hay estadísticas");
+    expect(html).not.toContain("Sin actividad en este periodo");
     expect(html).toContain("7 días");
     expect(html).not.toContain("<article");
     expect(html).not.toContain("<svg");
     expect(html).not.toContain('role="img"');
     expect(html).not.toContain("Conversión vistas → pedidos");
     expect(html).not.toContain("Productos más vistos");
+  });
+
+  it("vacío con periodo anterior con actividad: copy «Sin actividad en este periodo», sin tarjetas ni serie", () => {
+    const html = renderBlock({
+      ...emptyStats,
+      previousTotals: { productViews: 40, addToCart: 5, whatsappOrders: 2 },
+      topProducts: stats7d.topProducts,
+    });
+
+    expect(html).toContain("Sin actividad en este periodo");
+    expect(html).not.toContain("Todavía no hay estadísticas");
+    expect(html).not.toContain("Cuando tu tienda reciba visitas");
+    expect(html).not.toContain("<article");
+    expect(html).not.toContain("<svg");
+    expect(html).not.toContain('role="img"');
+    expect(html).not.toContain("Productos más vistos");
+    expect(html).toContain("Datos en UTC · se actualizan cada hora");
+    expect(html).toContain("7 días");
   });
 
   it("muestra la nota visible de UTC y actualización horaria", () => {
