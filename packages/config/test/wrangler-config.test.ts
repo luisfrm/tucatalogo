@@ -180,6 +180,22 @@ describe("E06: estadísticas del api (Analytics Engine + cron)", () => {
     expect(workflow).toMatch(/^\s*put ANALYTICS_ACCOUNT_ID\b/m);
     expect(workflow).toMatch(/^\s*put ANALYTICS_READ_TOKEN\b/m);
     expect(workflow).toMatch(/if \[ -z "\$value" \]; then[\s\S]*?exit 1/);
+
+    // Valida los 6 antes de escribir ninguno: cada `require` va antes del primer `put`.
+    const firstPut = workflow.search(/^\s*put [A-Z_]+\s*$/m);
+    expect(firstPut).toBeGreaterThan(-1);
+    for (const name of [
+      "BETTER_AUTH_SECRET_STORE",
+      "BETTER_AUTH_SECRET_CONSOLE",
+      "RESEND_API_KEY",
+      "TURNSTILE_SECRET_KEY",
+      "ANALYTICS_ACCOUNT_ID",
+      "ANALYTICS_READ_TOKEN",
+    ]) {
+      const requireAt = workflow.search(new RegExp(`^\\s*require ${name} "`, "m"));
+      expect(requireAt, name).toBeGreaterThan(-1);
+      expect(requireAt, name).toBeLessThan(firstPut);
+    }
   });
 });
 
