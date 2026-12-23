@@ -21,6 +21,10 @@ export function PanelStatsBlock({
 }) {
   const empty = isStatsEmpty(stats.totals);
   const hadPreviousActivity = !isStatsEmpty(stats.previousTotals);
+  const emptyPeriodHint =
+    stats.period === "7d"
+      ? "No hubo vistas, añadidos al carrito ni pedidos en este periodo. Prueba con un periodo más largo."
+      : "No hubo vistas, añadidos al carrito ni pedidos en los últimos 30 días.";
   const ranked = rankTopProducts(stats.topProducts);
 
   return (
@@ -39,7 +43,7 @@ export function PanelStatsBlock({
         hadPreviousActivity ? (
           <PanelEmpty
             title="Sin actividad en este periodo"
-            description="No hubo vistas, añadidos al carrito ni pedidos en este periodo. Prueba con un periodo más largo."
+            description={emptyPeriodHint}
           />
         ) : (
           <PanelEmpty

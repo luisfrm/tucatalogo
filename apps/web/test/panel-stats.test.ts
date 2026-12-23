@@ -570,22 +570,50 @@ describe("bloque de estadísticas en el dashboard (issue 155)", () => {
     expect(html).not.toContain("Productos más vistos");
   });
 
-  it("vacío con periodo anterior con actividad: copy «Sin actividad en este periodo», sin tarjetas ni serie", () => {
-    const html = renderBlock({
+  it("vacío con actividad previa en 7d sugiere probar un periodo más largo; en 30d no sugiere nada", () => {
+    const chartSeven = renderBlock({
       ...emptyStats,
       previousTotals: { productViews: 40, addToCart: 5, whatsappOrders: 2 },
       topProducts: stats7d.topProducts,
     });
+    expect(chartSeven).toContain("Sin actividad en este periodo");
+    expect(chartSeven).not.toContain("Todavía no hay estadísticas");
+    expect(chartSeven).not.toContain("Cuando tu tienda reciba visitas");
+    expect(chartSeven).toContain(
+      "No hubo vistas, añadidos al carrito ni pedidos en este periodo. Prueba con un periodo más largo.",
+    );
+    expect(chartSeven).not.toContain("<article");
+    expect(chartSeven).not.toContain("<svg");
+    expect(chartSeven).not.toContain('role="img"');
+    expect(chartSeven).not.toContain("Productos más vistos");
+    expect(chartSeven).toContain("Datos en UTC · se actualizan cada hora");
+    expect(chartSeven).toContain("7 días");
 
-    expect(html).toContain("Sin actividad en este periodo");
-    expect(html).not.toContain("Todavía no hay estadísticas");
-    expect(html).not.toContain("Cuando tu tienda reciba visitas");
-    expect(html).not.toContain("<article");
-    expect(html).not.toContain("<svg");
-    expect(html).not.toContain('role="img"');
-    expect(html).not.toContain("Productos más vistos");
-    expect(html).toContain("Datos en UTC · se actualizan cada hora");
-    expect(html).toContain("7 días");
+    const stats30d = buildThirtyDayStats();
+    const chartThirty = renderBlock({
+      ...stats30d,
+      totals: { productViews: 0, addToCart: 0, whatsappOrders: 0 },
+      previousTotals: { productViews: 40, addToCart: 5, whatsappOrders: 2 },
+      daily: stats30d.daily.map((day) => ({
+        date: day.date,
+        productViews: 0,
+        addToCart: 0,
+        whatsappOrders: 0,
+      })),
+      topProducts: stats7d.topProducts,
+    });
+    expect(chartThirty).toContain("Sin actividad en este periodo");
+    expect(chartThirty).toContain(
+      "No hubo vistas, añadidos al carrito ni pedidos en los últimos 30 días.",
+    );
+    expect(chartThirty).not.toContain("Prueba con un periodo más largo");
+    expect(chartThirty).not.toContain("Todavía no hay estadísticas");
+    expect(chartThirty).not.toContain("<article");
+    expect(chartThirty).not.toContain("<svg");
+    expect(chartThirty).not.toContain('role="img"');
+    expect(chartThirty).not.toContain("Productos más vistos");
+    expect(chartThirty).toContain("Datos en UTC · se actualizan cada hora");
+    expect(chartThirty).toContain("30 días");
   });
 
   it("muestra la nota visible de UTC y actualización horaria", () => {
