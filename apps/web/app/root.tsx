@@ -23,6 +23,7 @@ import type { Route } from "./+types/root";
 import "./app.css";
 
 import { StorefrontCart } from "~/components/cart-sheet";
+import { StorefrontToaster } from "~/components/storefront-toaster";
 import { RouteErrorView } from "~/components/route-error";
 import { StorefrontShell } from "~/components/storefront-shell";
 import { shouldRevalidateRoot } from "~/lib/catalog-navigation";
@@ -299,6 +300,7 @@ export default function App() {
       <>
         <Outlet />
         <StorefrontCart store={data.store} siteId={data.siteId} />
+        <StorefrontToaster />
       </>
     );
   }
@@ -314,6 +316,7 @@ export default function App() {
         <Outlet />
       </StorefrontShell>
       <StorefrontCart store={data.store} siteId={data.siteId} />
+      <StorefrontToaster />
     </>
   );
 }

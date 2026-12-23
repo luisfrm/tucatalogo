@@ -63,6 +63,11 @@ vi.mock("~/components/storefront-shell", () => ({
     createElement("section", { "data-shell": "storefront" }, children),
 }));
 
+// El Toaster real no pinta nada en SSR; el marcador permite comprobar dónde se monta.
+vi.mock("~/components/storefront-toaster", () => ({
+  StorefrontToaster: () => createElement("div", { "data-storefront-toaster": "true" }),
+}));
+
 vi.mock("~/lib/runtime.server", () => ({
   createRequestRuntime: mocks.createRequestRuntime,
   fail: vi.fn(),
@@ -208,6 +213,30 @@ describe("FAB del carrito montado en root (#94)", () => {
     mocks.data = rootData({ surface: "storefront", store: null });
     html = renderToStaticMarkup(createElement(App));
     expect(html).not.toContain('aria-label="Ver carrito"');
+  });
+});
+
+describe("Toaster del storefront montado en root (#151)", () => {
+  it("se monta en /, /catalogo y /producto/:slug junto al carrito", () => {
+    for (const pathname of ["/", "/catalogo", "/producto/producto-1"]) {
+      mocks.pathname = pathname;
+      const html = renderToStaticMarkup(createElement(App));
+      expect(html.match(/data-storefront-toaster="true"/g), pathname).toHaveLength(1);
+      expect(html, pathname).toContain('aria-label="Ver carrito"');
+    }
+  });
+
+  it("no se monta en /panel-admin ni sin tienda", () => {
+    mocks.pathname = "/panel-admin/productos";
+    mocks.data = rootData({ surface: "panel-admin", store: { ...store } });
+    expect(renderToStaticMarkup(createElement(App))).not.toContain("data-storefront-toaster");
+
+    mocks.data = rootData({ surface: "panel-admin", store: null });
+    expect(renderToStaticMarkup(createElement(App))).not.toContain("data-storefront-toaster");
+
+    mocks.pathname = "/catalogo";
+    mocks.data = rootData({ surface: "storefront", store: null });
+    expect(renderToStaticMarkup(createElement(App))).not.toContain("data-storefront-toaster");
   });
 });
 
