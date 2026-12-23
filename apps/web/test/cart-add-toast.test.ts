@@ -1,13 +1,14 @@
 import type * as React from "react";
-import { isValidElement, type ReactElement, type ReactNode } from "react";
+import { createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
   openCartSheet: vi.fn(),
   addItem: vi.fn(),
-  qty: 1,
+  stateOverride: null as unknown[] | null,
 }));
 
 vi.mock("sonner", async (importOriginal) => {
@@ -29,16 +30,27 @@ vi.mock("~/lib/cart-store", async (importOriginal) => {
   };
 });
 
-// AddToCart usa `useState` para el stepper: se fija la cantidad elegida para
-// poder invocar el handler fuera de un renderer con DOM.
+// AddToCart usa `useState` para el stepper. Para invocar su handler fuera de
+// un renderer con DOM, `useState` solo se sustituye mientras dura la llamada
+// directa a `AddToCart` (ver `callWithStepperQty`); el resto usa el real.
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof React>();
   return {
     ...actual,
     useState: ((initial: unknown) =>
-      initial === 1 ? [mocks.qty, vi.fn()] : actual.useState(initial)) as typeof actual.useState,
+      mocks.stateOverride ?? actual.useState(initial)) as typeof actual.useState,
   };
 });
+
+/** Ejecuta `render` con el estado del stepper fijado en `qty` y lo restaura al salir. */
+function callWithStepperQty<T>(qty: number, render: () => T): T {
+  mocks.stateOverride = [qty, vi.fn()];
+  try {
+    return render();
+  } finally {
+    mocks.stateOverride = null;
+  }
+}
 
 import { AddToCart } from "../app/components/add-to-cart";
 import { ProductCard, type ProductCardData } from "../app/components/product-card";
@@ -84,7 +96,7 @@ const cartProduct = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.qty = 1;
+  mocks.stateOverride = null;
 });
 
 describe("toast al agregar al carrito (#151)", () => {
@@ -115,8 +127,9 @@ describe("toast al agregar al carrito (#151)", () => {
   });
 
   it("AddToCart: agrega qty unidades, muestra el toast y NO abre la hoja", () => {
-    mocks.qty = 7;
-    const tree = AddToCart({ product: cartProduct, storeSlug: "luna" });
+    const tree = callWithStepperQty(7, () => AddToCart({ product: cartProduct, storeSlug: "luna" }));
+    // El override de `useState` no sobrevive a la llamada.
+    expect(mocks.stateOverride).toBeNull();
     const button = findElement(tree, (props) => props.children === "Agregar al carrito");
     expect(button).not.toBeNull();
 
@@ -129,9 +142,28 @@ describe("toast al agregar al carrito (#151)", () => {
   });
 
   it("el SSR de la card y la ficha no pinta markup de Sonner", () => {
-    const html = renderToStaticMarkup(AddToCart({ product: cartProduct, storeSlug: "luna" }));
-    expect(html).toContain("Agregar al carrito");
-    expect(html).not.toContain("data-sonner-toaster");
-    expect(html).not.toContain(CART_ADDED_MESSAGE);
+    // Render real (useState de React, sin override) de la ficha y de la card en router.
+    const fichaHtml = renderToStaticMarkup(
+      createElement(AddToCart, { product: cartProduct, storeSlug: "luna" }),
+    );
+    expect(fichaHtml).toContain("Agregar al carrito");
+
+    const router = createMemoryRouter(
+      [
+        {
+          path: "/catalogo",
+          element: createElement(ProductCard, { product: card, siteId: null, storeSlug: "luna" }),
+        },
+      ],
+      { initialEntries: ["/catalogo"] },
+    );
+    const cardHtml = renderToStaticMarkup(createElement(RouterProvider, { router }));
+    expect(cardHtml).toContain('aria-label="Agregar Botas al carrito"');
+
+    for (const html of [fichaHtml, cardHtml]) {
+      expect(html).not.toContain("data-sonner-toaster");
+      expect(html).not.toContain("data-sonner-toast");
+      expect(html).not.toContain(CART_ADDED_MESSAGE);
+    }
   });
 });
