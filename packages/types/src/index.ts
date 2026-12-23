@@ -228,6 +228,35 @@ export type {
 } from "./catalog";
 
 export {
+  STATS_EVENT_BATCH_MAX,
+  STATS_EVENT_TYPES,
+  STATS_PERIOD_DAYS,
+  STATS_PERIODS,
+  STATS_TOP_PRODUCTS_LIMIT,
+  panelStatsDaySchema,
+  panelStatsQuerySchema,
+  panelStatsSchema,
+  panelStatsTopProductSchema,
+  statsCountsSchema,
+  statsDaySchema,
+  statsEventBatchSchema,
+  statsEventSchema,
+  statsEventTypeSchema,
+  statsPeriodSchema,
+} from "./stats";
+export type {
+  PanelStats,
+  PanelStatsDay,
+  PanelStatsQuery,
+  PanelStatsTopProduct,
+  StatsCounts,
+  StatsEvent,
+  StatsEventBatch,
+  StatsEventType,
+  StatsPeriod,
+} from "./stats";
+
+export {
   MEMBER_ERROR_REASONS,
   invitationTokenSchema,
   memberInviteAcceptResponseSchema,
