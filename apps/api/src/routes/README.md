@@ -84,6 +84,28 @@ producto.
 | POST | `/public/:slug/products/status` | `{ ids: string[] }` (1..100) → `{ items: PublicProductStatusItem[] }` |
 | GET | `/public/:slug/products/:productSlug` | `PublicProductDetail` |
 | GET | `/public/:slug/sitemap` | `{ categories: [{ slug, updatedAt }], products: [{ slug, updatedAt }] }` |
+| POST | `/public/:slug/events` | `{ events: [{ type, productId }] }` (1..50) → **202** `{ ok: true }` |
+
+### Eventos de estadísticas (E06, issue #153)
+
+`POST /public/:slug/events` recibe lotes anónimos del storefront (los envía la
+resource route same-origin de `web`, #154, con `sendPublicStatsEvents`).
+`type` ∈ `product_view | add_to_cart | whatsapp_order`.
+
+- `storeId` siempre del slug resuelto; el body es `strictObject` (un `storeId`
+  o cualquier campo extra → 400).
+- Todo o nada: si algún `productId` no existe, es de otra tienda o está borrado
+  → 400 `VALIDATION_ERROR` sin escribir nada. La validación es **una** consulta
+  D1 por lote filtrada por `store_id`. Los productos inactivos se aceptan.
+- Pre-agregado: un data point de Analytics Engine por (producto, evento):
+  `{ indexes: [storeId], blobs: [productId, type], doubles: [conteo] }`. Nada
+  de IP, cookies, user-agent, email ni ids de usuario.
+- Lote > 50, body no JSON o inválido → 400; tienda no activa → 404 uniforme;
+  sin binding `STATS_EVENTS` → 503 + log.
+
+El cron horario (`scheduled` en `src/index.ts`, `services/stats-aggregate.ts`)
+lleva esos eventos a `product_stats_daily`; detalle en `apps/api/AGENTS.md` y
+`docs/runbook.md` §13.
 
 ```ts
 PublicStore = {
@@ -240,7 +262,8 @@ Reglas:
 ### Estadísticas (E06, issue #152)
 
 Exige `dashboard:read` (owner, editor y reader). Lee solo D1
-(`product_stats_daily`); la ingesta llega en #153.
+(`product_stats_daily`), que alimenta el cron horario de #153 (ver *Eventos de
+estadísticas*).
 
 | Método | Ruta | Entrada | Respuesta |
 | --- | --- | --- | --- |

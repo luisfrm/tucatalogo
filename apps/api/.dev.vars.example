@@ -37,3 +37,11 @@ BETTER_AUTH_SECRET_CONSOLE=
 # `onboarding@resend.dev` solo entrega al email de la cuenta de Resend.
 # RESEND_FROM=TuCatálogo <no-reply@tu-dominio-verificado>
 # Alternativa: puedes usar EMAIL_FROM como remitente; RESEND_FROM tiene prioridad.
+
+# --- Cron de estadísticas en local (opcional, E06 #153) ---
+# Solo para probar el cron con `wrangler dev --test-scheduled` contra una cuenta
+# real de Analytics Engine. Sin estas dos líneas el cron falla con log (esperado);
+# la ingesta POST /public/:slug/events funciona igual.
+# ANALYTICS_ACCOUNT_ID=<account id de 32 hex>
+# ANALYTICS_READ_TOKEN=<token con Account Analytics Read>
+

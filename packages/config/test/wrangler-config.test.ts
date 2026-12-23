@@ -121,6 +121,49 @@ describe("B9: Turnstile en commercial", () => {
   });
 });
 
+describe("E06: estadísticas del api (Analytics Engine + cron)", () => {
+  type StatsLevel = {
+    analytics_engine_datasets?: { binding?: string; dataset?: string }[];
+    triggers?: { crons?: string[] };
+    vars?: Record<string, unknown>;
+  };
+
+  function levels(): [string, StatsLevel][] {
+    const api = loadWorkerConfig("api") as WorkerConfig & StatsLevel;
+    const env = api.env as Record<string, StatsLevel> | undefined;
+    return [
+      ["top-level", api],
+      ["env.dev", env?.dev ?? {}],
+      ["env.prod", env?.prod ?? {}],
+    ];
+  }
+
+  it("declara el binding STATS_EVENTS con un dataset distinto por entorno", () => {
+    const datasets = levels().map(([label, level]) => {
+      const bindings = level.analytics_engine_datasets ?? [];
+      expect(bindings, label).toHaveLength(1);
+      expect(bindings[0]?.binding, label).toBe("STATS_EVENTS");
+      // El dataset es también la tabla de la SQL API: identificador SQL simple.
+      expect(bindings[0]?.dataset, label).toMatch(/^[A-Za-z_][A-Za-z0-9_]*$/);
+      expect(level.vars?.ANALYTICS_DATASET, label).toBe(bindings[0]?.dataset);
+      return bindings[0]?.dataset;
+    });
+    expect(new Set(datasets).size).toBe(3);
+  });
+
+  it("programa el cron horario en los tres niveles", () => {
+    for (const [label, level] of levels()) {
+      expect(level.triggers?.crons, label).toEqual(["0 * * * *"]);
+    }
+  });
+
+  it("el token de lectura nunca vive en wrangler.jsonc", () => {
+    for (const [label, level] of levels()) {
+      expect(level.vars ?? {}, label).not.toHaveProperty("ANALYTICS_READ_TOKEN");
+    }
+  });
+});
+
 describe("routing: tiendas en la subzona tucatalogo.live", () => {
   const DOMAIN = "tucatalogo.live";
 

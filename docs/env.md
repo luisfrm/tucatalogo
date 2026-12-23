@@ -89,6 +89,10 @@ Leyenda de tipo: **var** = configuración no secreta; **secreto** = Worker secre
 | `BETTER_AUTH_SECRET_CONSOLE` | `.dev.vars` (32+ bytes) | secreto | secreto (Environment secret `prod` → `sync-secrets`) | secreto | Reino console; distinto por entorno |
 | `DB` | `tucatalogo-local` | `tucatalogo-dev` | `tucatalogo-prod` | binding | D1. El `database_id` real de prod es `ed32bca0-2ed9-4a07-97e5-018e8a15049f`; el de dev sigue como `REPLACE_ME_DEV_D1_DATABASE_ID` |
 | `MEDIA_BUCKET` | `tucatalogo-local` | `tucatalogo-media-dev` | `tucatalogo-media-prod` | binding | R2 |
+| `STATS_EVENTS` | dataset `tucatalogo_stats_local` (Miniflare, sin red) | dataset `tucatalogo_stats_dev` | dataset `tucatalogo_stats_prod` | binding | Workers Analytics Engine (`analytics_engine_datasets`). Lo escribe `POST /public/:slug/events`; sin binding → 503 + log. El dataset se crea solo con la primera escritura |
+| `ANALYTICS_DATASET` | `tucatalogo_stats_local` | `tucatalogo_stats_dev` | `tucatalogo_stats_prod` | var | Mismo nombre que el dataset de `STATS_EVENTS` (es la tabla de la SQL API). Solo identificador SQL simple (`[A-Za-z_][A-Za-z0-9_]*`); inválida → el cron falla con log |
+| `ANALYTICS_ACCOUNT_ID` | — (el cron no corre en local) | `REPLACE_ME_DEV_CF_ACCOUNT_ID` | `REPLACE_ME_PROD_CF_ACCOUNT_ID` (lo fija el owner) | var | Account ID de Cloudflare (32 hex, no es secreto) para la SQL API. Ausente, placeholder o mal formado → el cron falla con log; la ingesta sigue funcionando |
+| `ANALYTICS_READ_TOKEN` | — | secreto | secreto (`wrangler secret put --env prod`, no está en `sync-secrets`) | secreto | Token de API con **Account → Account Analytics → Read**, solo lectura. Lo usa únicamente el cron horario; nunca en `wrangler.jsonc` ni en logs. Sin token → el cron falla con log; la ingesta sigue funcionando |
 
 #### Correo en local con Resend
 
@@ -246,13 +250,17 @@ En `wrangler.jsonc` de `apps/api`:
   `tucatalogo-prod` = `ed32bca0-2ed9-4a07-97e5-018e8a15049f` (región ENAM).
 - `REPLACE_ME_DEV_STOREFRONT_HOST`, `REPLACE_ME_DEV_MEDIA_BASE_URL`,
   `REPLACE_ME_DEV_EMAIL_FROM`, `REPLACE_ME_DEV_WEB_ORIGIN`,
-  `REPLACE_ME_DEV_CONSOLE_ORIGIN`.
+  `REPLACE_ME_DEV_CONSOLE_ORIGIN`, `REPLACE_ME_DEV_CF_ACCOUNT_ID`.
+- **Prod:** `REPLACE_ME_PROD_CF_ACCOUNT_ID` (`ANALYTICS_ACCOUNT_ID`, E06 #153). El
+  Account ID no está en el repo; mientras siga el placeholder, el cron de
+  estadísticas falla cada hora con log (la ingesta funciona). Lo fija el owner
+  (ver [`deploy.md`](./deploy.md), *Analytics Engine y cron de estadísticas*).
 
 En `apps/web` y `apps/commercial`: `REPLACE_ME_DEV_STOREFRONT_HOST` (`APP_DOMAIN`)
 y `REPLACE_ME_DEV_MEDIA_BASE_URL`. En `apps/console`:
 `REPLACE_ME_DEV_CONSOLE_HOST` (`APP_DOMAIN`) y `REPLACE_ME_DEV_MEDIA_BASE_URL`.
 
-`env.prod` ya no tiene placeholders: D1 (`tucatalogo-prod`), R2
+Salvo `ANALYTICS_ACCOUNT_ID`, `env.prod` no tiene placeholders: D1 (`tucatalogo-prod`), R2
 (`tucatalogo-media-prod`), `APP_DOMAIN`, `MEDIA_BASE_URL`, `EMAIL_*`,
 `TURNSTILE_MODE`, `TURNSTILE_SITE_KEY`, `STORE_ORIGIN_TEMPLATE` y `CONSOLE_ORIGIN`
 tienen valor real. Ningún ID, dominio de dev ni clave real de dev se versiona. Ver

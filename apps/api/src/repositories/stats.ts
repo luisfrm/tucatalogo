@@ -1,10 +1,11 @@
 /**
- * Repositorio de estadísticas (E06, issue #152): lee los agregados diarios de
- * `product_stats_daily`. Todas las consultas filtran por `store_id`: una tienda
- * nunca lee filas de otra (P4). Los días son texto UTC `YYYY-MM-DD`, así que
- * el rango inclusivo se compara como texto.
+ * Repositorio de estadísticas (E06): lee los agregados diarios de
+ * `product_stats_daily` (#152), valida productos de la ingesta y escribe los
+ * agregados del cron (#153). Las lecturas por tienda filtran por `store_id`:
+ * una tienda nunca lee filas de otra (P4). Los días son texto UTC
+ * `YYYY-MM-DD`, así que los rangos se comparan como texto.
  */
-import { and, asc, desc, eq, gte, lte, sql } from "@tucatalogo/db";
+import { and, asc, desc, eq, gte, lt, lte, sql } from "@tucatalogo/db";
 
 import type { Database } from "@tucatalogo/db";
 import { products, productStatsDaily } from "@tucatalogo/db/schema";
@@ -106,4 +107,120 @@ export async function listTopProductStats(
     .having(sql`${productViewsSum} + ${addToCartSum} + ${whatsappOrdersSum} > 0`)
     .orderBy(desc(productViewsSum), desc(addToCartSum), desc(whatsappOrdersSum), asc(products.id))
     .limit(limit);
+}
+
+// ---------------------------------------------------------------------------
+// Ingesta (#153)
+// ---------------------------------------------------------------------------
+
+/** D1 admite como máximo 100 parámetros por consulta. */
+const MAX_IN_LIST = 90;
+
+function inList(values: readonly string[]) {
+  return sql`(${sql.join(
+    values.map((value) => sql`${value}`),
+    sql`, `,
+  )})`;
+}
+
+/**
+ * Ids (de `productIds`) que existen en la tienda y no están borrados.
+ * UNA sola consulta, filtrada por `store_id`: el lote de ingesta trae como
+ * mucho `STATS_EVENT_BATCH_MAX` ids distintos.
+ */
+export async function listLiveStoreProductIds(
+  db: Database,
+  storeId: string,
+  productIds: readonly string[],
+): Promise<string[]> {
+  if (productIds.length === 0) return [];
+  if (productIds.length > MAX_IN_LIST) {
+    throw new Error(`listLiveStoreProductIds admite como máximo ${MAX_IN_LIST} ids`);
+  }
+  const rows = await db
+    .select({ id: products.id })
+    .from(products)
+    .where(
+      and(
+        eq(products.storeId, storeId),
+        eq(products.isDeleted, false),
+        sql`${products.id} in ${inList(productIds)}`,
+      ),
+    );
+  return rows.map((row) => row.id);
+}
+
+// ---------------------------------------------------------------------------
+// Cron de agregación (#153)
+// ---------------------------------------------------------------------------
+
+export interface ProductOwnerRow {
+  productId: string;
+  storeId: string;
+}
+
+/**
+ * Tienda dueña de cada producto existente (incluye borrados lógicos: siguen
+ * existiendo y sus agregados caen en cascada con la tienda). Los ids que no
+ * existen no aparecen. Una consulta por bloque de 90 ids.
+ */
+export async function listProductOwners(
+  db: Database,
+  productIds: readonly string[],
+): Promise<ProductOwnerRow[]> {
+  const result: ProductOwnerRow[] = [];
+  for (let index = 0; index < productIds.length; index += MAX_IN_LIST) {
+    const chunk = productIds.slice(index, index + MAX_IN_LIST);
+    const rows = await db
+      .select({ productId: products.id, storeId: products.storeId })
+      .from(products)
+      .where(sql`${products.id} in ${inList(chunk)}`);
+    result.push(...rows);
+  }
+  return result;
+}
+
+export interface DailyStatsUpsertRow extends StatsCountsRow {
+  storeId: string;
+  productId: string;
+  date: string;
+}
+
+/**
+ * Sobrescribe (no suma) los agregados de cada (tienda, producto, día) y purga
+ * las filas con `date < purgeBefore`, todo en un único `batch` (transacción
+ * D1): o se aplica entero o no se aplica nada.
+ */
+export async function replaceDailyStats(
+  db: Database,
+  rows: readonly DailyStatsUpsertRow[],
+  purgeBefore: string,
+  now: number,
+): Promise<void> {
+  const upserts = rows.map((row) =>
+    db
+      .insert(productStatsDaily)
+      .values({
+        id: crypto.randomUUID(),
+        storeId: row.storeId,
+        productId: row.productId,
+        date: row.date,
+        productViews: row.productViews,
+        addToCart: row.addToCart,
+        whatsappOrders: row.whatsappOrders,
+        createdAt: new Date(now),
+        updatedAt: new Date(now),
+      })
+      .onConflictDoUpdate({
+        target: [productStatsDaily.storeId, productStatsDaily.productId, productStatsDaily.date],
+        set: {
+          productViews: row.productViews,
+          addToCart: row.addToCart,
+          whatsappOrders: row.whatsappOrders,
+          updatedAt: new Date(now),
+        },
+      }),
+  );
+  const purge = db.delete(productStatsDaily).where(lt(productStatsDaily.date, purgeBefore));
+  await db.batch([purge, ...upserts]);
 }

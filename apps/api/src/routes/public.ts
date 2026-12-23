@@ -7,6 +7,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 
 import {
+  okResponseSchema,
   publicCategoryListSchema,
   publicHeroSchema,
   publicProductDetailSchema,
@@ -17,6 +18,7 @@ import {
   publicSitemapSchema,
   publicStoreLinkListSchema,
   publicStoreSchema,
+  statsEventBatchSchema,
 } from "@tucatalogo/types";
 
 import { parseJsonBody, parseParams, parseQuery } from "../libs/validate";
@@ -30,6 +32,7 @@ import {
   getPublicSitemap,
   listPublicProducts,
 } from "../services/product";
+import { ingestStatsEvents } from "../services/stats-ingest";
 import { toPublicStore } from "../services/store";
 import { listPublicStoreLinks } from "../services/store-links";
 import type { AppEnv } from "../types";
@@ -78,4 +81,13 @@ export const publicRoutes = new Hono<AppEnv>()
   .get("/:slug/sitemap", async (c) => {
     const sitemap = await getPublicSitemap(dbFor(c), publicStore(c));
     return c.json(publicSitemapSchema.parse(sitemap));
+  })
+  /**
+   * POST /public/:slug/events — lote de eventos anónimos (E06, #153) hacia
+   * Analytics Engine. `storeId` del slug; todo o nada; 202 `{ ok: true }`.
+   */
+  .post("/:slug/events", async (c) => {
+    const body = await parseJsonBody(c, statsEventBatchSchema);
+    const result = await ingestStatsEvents(c.env, dbFor(c), publicStore(c), body, c.get("requestId"));
+    return c.json(okResponseSchema.parse(result), 202);
   });

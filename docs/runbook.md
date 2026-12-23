@@ -419,6 +419,10 @@ deshacer por completo: D1 vuelve atrás, los objetos de R2 no.
 - Eventos útiles del frontend: `host.store_not_resolved`,
   `host.site_id_forbidden`, `api.transport_error`, `api.store_error`,
   `panel.store_error`.
+- Eventos del api para estadísticas (§13): `stats.ingest` (error: falta el
+  binding `STATS_EVENTS` → 503) y `stats.aggregate` (cron: `info` con
+  `written`/`skipped`/`purgeBefore`; `error` con `message` y, si aplica, el
+  `status` de la SQL API). El `requestId` del cron empieza por `cron-`.
 - Nunca se registran contraseñas, OTP, tokens, cookies, secretos, cuerpos
   completos, email en claro ni IP en claro (solo hash). Si aparece uno, es un
   incidente de seguridad: rota el secreto afectado y revisa el log.
@@ -439,3 +443,63 @@ deshacer por completo: D1 vuelve atrás, los objetos de R2 no.
 | `/dev/outbox` 404 | `ENVIRONMENT` distinto de `local` o driver distinto de `memory` | Es el comportamiento correcto; usa `EMAIL_DRIVER=console` o el log |
 | `/init` 410 y no hay credenciales | Ya existe un admin | Es one-time; prueba `/login` y el reset (§3); si es irrecuperable, §1.4 |
 | `/init` 200 sin pedir identidad en prod | Cloudflare Access no está aplicada | No des por bueno el alta: revisa aplicación/path/política (§1.1–1.2) |
+| Dashboard de estadísticas sin datos nuevos | Cron de estadísticas fallando (token, account id, dataset o SQL API) | §13: busca `stats.aggregate` con `level: error` en los logs del api |
+
+## 13. Estadísticas por tienda (Analytics Engine + cron)
+
+Flujo (E06): el storefront envía lotes a `POST /public/:slug/events` (por service
+binding) → el api escribe data points en Workers Analytics Engine (binding
+`STATS_EVENTS`, `index1` = storeId, `blob1` = productId, `blob2` = evento,
+`double1` = conteo; sin IP, cookies, user-agent ni email) → el cron horario
+(`0 * * * *`) consulta la SQL API y **sobrescribe** los días UTC de ayer y hoy en
+`product_stats_daily` → `GET /panel/stats` lee solo D1. Configuración en
+[`env.md`](./env.md) y [`deploy.md`](./deploy.md) (*Analytics Engine y cron de
+estadísticas*).
+
+**Comprobar el cron:**
+
+1. Logs del api (§11): cada hora debe aparecer `stats.aggregate` con
+   `level: info` y `written`/`skipped`. En el dashboard del worker
+   `tucatalogo-api-prod`, el cron aparece en sus *Triggers* y sus ejecuciones en
+   los logs/métricas.
+2. D1:
+
+   ```bash
+   cd apps/api
+   pnpm exec wrangler d1 execute tucatalogo-prod --remote --env prod \
+     --command "SELECT date, COUNT(*) AS filas, MAX(updated_at) AS ultima FROM product_stats_daily GROUP BY date ORDER BY date DESC LIMIT 3;"
+   ```
+
+**Relanzarlo:** es idempotente (recalcula y fija los dos últimos días, no
+suma), así que tras corregir la causa basta con esperar a la siguiente hora en
+punto. En local:
+`pnpm exec wrangler dev --test-scheduled` y
+`curl "http://127.0.0.1:9797/__scheduled?cron=0+*+*+*+*"` (necesita
+`ANALYTICS_ACCOUNT_ID` y `ANALYTICS_READ_TOKEN` en `.dev.vars` apuntando a una
+cuenta real; sin ellos falla con log, que es lo esperado). Si el cron estuvo
+caído más de un día, los días anteriores a ayer **no** se recalculan solos.
+
+**Fallos típicos** (todos con log `stats.aggregate` y sin escrituras parciales):
+
+| `message` | Causa | Acción |
+| --- | --- | --- |
+| `Configuración del cron ... : ANALYTICS_READ_TOKEN` | Falta el secreto | `wrangler secret put ANALYTICS_READ_TOKEN --env prod` |
+| `... : ANALYTICS_ACCOUNT_ID` | Falta, placeholder o mal formado | Fija el Account ID real (32 hex) en `wrangler.jsonc` y despliega |
+| `... : ANALYTICS_DATASET` | Falta o no es identificador simple | Debe coincidir con `analytics_engine_datasets[].dataset` |
+| `La SQL API ... respondió 401/403` | Token caducado, revocado o sin *Account Analytics Read* | Crea otro token y repite `secret put` |
+| `La SQL API ... respondió 4xx` con dataset nuevo | Aún no hay eventos (la tabla se crea con la primera escritura) | Espera al primer evento; `SHOW TABLES` lo confirma |
+| `Respuesta de la SQL API ... inválida` | Formato inesperado | Revisa `buildStatsQuery` (`apps/api/src/services/stats-aggregate.ts`) contra la SQL API |
+
+**Retención y borrado (excepción aprobada a la regla 7, decisión del owner
+2026-12-22):** los datos crudos de Analytics Engine (solo ids opacos y conteos)
+**no se borran al eliminar una tienda**: caducan solos a los **3 meses**
+(retención de AE). Los agregados de D1 (`product_stats_daily`) sí caen en
+cascada con la tienda y el producto, y el cron purga los de más de 12 meses.
+Filas de AE de productos o tiendas que ya no existen se omiten al agregar.
+
+**Coste:** AE Free = 100.000 data points/día y 10.000 consultas SQL/día (1 consulta
+por hora y entorno). Cada lote de hasta 50 eventos se pre-agrega (un data
+point por producto y evento). **Cloudflare ha anunciado que empezará a cobrar
+Analytics Engine**: revisa
+<https://developers.cloudflare.com/analytics/analytics-engine/pricing/> antes de
+subir el tráfico.

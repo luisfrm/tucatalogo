@@ -42,6 +42,47 @@ a mano con el workflow `sync-secrets`.
 | D1 | `tucatalogo-local` (Miniflare) | `tucatalogo-dev` (no creado) | `tucatalogo-prod` = `ed32bca0-2ed9-4a07-97e5-018e8a15049f` (ENAM) |
 | R2 | `tucatalogo-local` (Miniflare) | `tucatalogo-media-dev` (no creado) | `tucatalogo-media-prod` (Standard) |
 | Host de media | `http://127.0.0.1:9797/media` | un único valor por entorno | `https://bucket.tucatalogo.live` (custom domain activo) |
+| Analytics Engine (binding `STATS_EVENTS`) | `tucatalogo_stats_local` (Miniflare) | `tucatalogo_stats_dev` | `tucatalogo_stats_prod` |
+| Cron del api | `0 * * * *` (solo con `wrangler dev --test-scheduled`) | `0 * * * *` | `0 * * * *` |
+
+### Analytics Engine y cron de estadísticas (E06, #153)
+
+El dataset **no se crea a mano**: Analytics Engine lo crea con la primera
+escritura del binding tras el deploy. Lo que sí hace el owner, una vez por
+entorno:
+
+1. **Token de lectura.** *Dashboard → My Profile → API Tokens → Create Token →
+   Create Custom Token*, permiso **Account → Account Analytics → Read**,
+   restringido a la cuenta del proyecto. Es distinto de `CLOUDFLARE_API_TOKEN`.
+2. **Account ID.** Sustituye `REPLACE_ME_PROD_CF_ACCOUNT_ID` (o
+   `REPLACE_ME_DEV_CF_ACCOUNT_ID`) por el Account ID real (32 hex) en `vars` de
+   `apps/api/wrangler.jsonc`. No es secreto. Hasta entonces el cron falla cada
+   hora con `Configuración del cron de estadísticas ausente o inválida:
+   ANALYTICS_ACCOUNT_ID`; la ingesta funciona igual.
+3. **Secreto** tras el primer deploy del api con el binding:
+
+   ```bash
+   cd apps/api
+   pnpm exec wrangler secret put ANALYTICS_READ_TOKEN --env prod
+   ```
+
+4. **Comprobar** el token y el dataset (sin imprimir el token en ficheros):
+
+   ```bash
+   curl "https://api.cloudflare.com/client/v4/accounts/<account_id>/analytics_engine/sql" \
+     --header "Authorization: Bearer <token>" --data "SHOW TABLES"
+   ```
+
+   `tucatalogo_stats_prod` aparece tras el primer evento escrito.
+
+Límites (docs de Cloudflare, consultadas 2026-12-22): AE guarda los datos
+**3 meses** y admite 250 data points por invocación; Workers Free = 100.000
+peticiones/día, 5 cron triggers por cuenta y 10 ms de CPU por cron; D1 Free =
+100.000 filas escritas/día. Las llamadas por service binding no cuentan como
+petición adicional (se factura la invocación del worker de entrada). AE Free =
+100.000 data points escritos/día y 10.000 consultas SQL/día; **hoy no se
+factura, pero Cloudflare ha anunciado que empezará a cobrar AE**. Ver
+[`runbook.md`](./runbook.md) §13.
 
 Los recursos de prod ya están creados y `env.prod` de `apps/api/wrangler.jsonc` ya
 lleva el `database_id` real. Para un entorno nuevo o un reemplazo (desde
@@ -114,6 +155,10 @@ Cada app tiene un `wrangler.jsonc` con:
 - **Service bindings** `API` en `web`, `commercial` y `console`, apuntando a
   `tucatalogo-api-dev` / `tucatalogo-api-prod`.
 - `observability.enabled` y `upload_source_maps` activos en los cuatro workers.
+- **`api` además** declara en los tres niveles `analytics_engine_datasets`
+  (binding `STATS_EVENTS`, un dataset por entorno, igual a la var
+  `ANALYTICS_DATASET`) y `triggers.crons: ["0 * * * *"]` (cron de estadísticas).
+  Lo comprueba `packages/config/test/wrangler-config.test.ts`.
 - **Sin hosts accidentales:** `api` con `workers_dev: false` y `preview_urls: false` en todos los entornos; `web`, `commercial` y `console` con `workers_dev: true` solo en `env.dev` (para un deploy manual de dev; ningún workflow lo usa) y `false` en `env.prod`; `preview_urls: false` siempre. El check **A1** (`node packages/config/scripts/check-worker-configs.mjs`) lo valida antes de cada deploy.
 
 `env.dev` no define rutas: se usa `*-dev.workers.dev` y `?siteId` para resolver
@@ -121,7 +166,8 @@ la tienda.
 
 ## Secretos
 
-Solo el worker `api` tiene secretos (4). **`wrangler deploy` no los aplica**: el
+Solo el worker `api` tiene secretos (4 en `sync-secrets` + `ANALYTICS_READ_TOKEN`,
+ver abajo). **`wrangler deploy` no los aplica**: el
 deploy publica código, variables y bindings, y deja intactos los secretos ya
 cargados en el worker. Por eso los secretos no forman parte de `deploy-prod.yml`.
 
@@ -147,6 +193,12 @@ pnpm exec wrangler secret put TURNSTILE_SECRET_KEY --env prod
 En el primer despliegue hay que desplegar el `api` **antes** de sincronizar los
 secretos: `wrangler secret put` necesita que el worker exista. Después, para
 rotar un secreto basta con repetir el workflow; el siguiente deploy no lo borra.
+
+**Quinto secreto, fuera de `sync-secrets`:** `ANALYTICS_READ_TOKEN` (solo lo usa
+el cron de estadísticas). Lo aplica el owner a mano con `wrangler secret put
+ANALYTICS_READ_TOKEN --env prod` (ver *Analytics Engine y cron de
+estadísticas*); `sync-secrets` no lo enumera, así que su ausencia no rompe ese
+workflow. Sin él, el cron falla con log y la ingesta sigue funcionando.
 
 `INIT_TOKEN` ya no es un secreto del worker (ADR 0002). Si quedó de la versión
 anterior, bórralo una vez; no se vuelve a crear:

@@ -10,6 +10,11 @@
  * no secreta y viven aquí por entorno. Los secretos (`BETTER_AUTH_SECRET_*`,
  * `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`) van por `wrangler secret put` y, en
  * local, por `.dev.vars`.
+ *
+ * Estadísticas (E06, #153): binding `STATS_EVENTS` de Workers Analytics Engine
+ * (un dataset por entorno; `ANALYTICS_DATASET` repite su nombre para la SQL
+ * API), `ANALYTICS_ACCOUNT_ID` (no secreto) y cron horario que agrega a D1.
+ * El token `ANALYTICS_READ_TOKEN` es secreto: nunca aquí.
  */
 {
   "name": "tucatalogo-api",
@@ -30,7 +35,17 @@
     "EMAIL_DRIVER": "console",
     "TURNSTILE_MODE": "test",
     "STORE_ORIGIN_TEMPLATE": "http://{slug}.localhost:5173",
-    "CONSOLE_ORIGIN": "http://localhost:5175"
+    "CONSOLE_ORIGIN": "http://localhost:5175",
+    "ANALYTICS_DATASET": "tucatalogo_stats_local"
+  },
+  "analytics_engine_datasets": [
+    {
+      "binding": "STATS_EVENTS",
+      "dataset": "tucatalogo_stats_local"
+    }
+  ],
+  "triggers": {
+    "crons": ["0 * * * *"]
   },
   "d1_databases": [
     {
@@ -59,7 +74,18 @@
         "EMAIL_FROM": "REPLACE_ME_DEV_EMAIL_FROM",
         "TURNSTILE_MODE": "enabled",
         "STORE_ORIGIN_TEMPLATE": "https://REPLACE_ME_DEV_WEB_ORIGIN",
-        "CONSOLE_ORIGIN": "https://REPLACE_ME_DEV_CONSOLE_ORIGIN"
+        "CONSOLE_ORIGIN": "https://REPLACE_ME_DEV_CONSOLE_ORIGIN",
+        "ANALYTICS_ACCOUNT_ID": "REPLACE_ME_DEV_CF_ACCOUNT_ID",
+        "ANALYTICS_DATASET": "tucatalogo_stats_dev"
+      },
+      "analytics_engine_datasets": [
+        {
+          "binding": "STATS_EVENTS",
+          "dataset": "tucatalogo_stats_dev"
+        }
+      ],
+      "triggers": {
+        "crons": ["0 * * * *"]
       },
       "d1_databases": [
         {
@@ -88,7 +114,18 @@
         "EMAIL_FROM": "TuCatálogo <no-reply@tucatalogo.live>",
         "TURNSTILE_MODE": "enabled",
         "STORE_ORIGIN_TEMPLATE": "https://{slug}.tucatalogo.live",
-        "CONSOLE_ORIGIN": "https://console.tucatalogo.live"
+        "CONSOLE_ORIGIN": "https://console.tucatalogo.live",
+        "ANALYTICS_ACCOUNT_ID": "REPLACE_ME_PROD_CF_ACCOUNT_ID",
+        "ANALYTICS_DATASET": "tucatalogo_stats_prod"
+      },
+      "analytics_engine_datasets": [
+        {
+          "binding": "STATS_EVENTS",
+          "dataset": "tucatalogo_stats_prod"
+        }
+      ],
+      "triggers": {
+        "crons": ["0 * * * *"]
       },
       "d1_databases": [
         {
