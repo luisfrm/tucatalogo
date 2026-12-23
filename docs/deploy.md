@@ -267,7 +267,8 @@ la variable en `prod` (o a nivel de repo): el fallback apunta a un host que solo
 válido mientras exista esa tienda.
 
 > **Al primer push con este modelo:** el deploy se dispara solo. Los 2 secrets de
-> Cloudflare, los Environment secrets y las variables ya están creados, así que
+> Cloudflare, los Environment secrets (salvo `ANALYTICS_READ_TOKEN`, que debe
+> crearse; sin él `sync-secrets` falla) y las variables ya están creados, así que
 > el deploy corre; `sync-secrets` sigue siendo manual y **debe lanzarse después**
 > del primer deploy exitoso del `api` (el worker tiene que existir para recibir
 > `wrangler secret put`).

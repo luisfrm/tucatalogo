@@ -1137,7 +1137,8 @@ deploy automático no toca secretos y no los borra.
 | `MEDIA_BASE_URL` | Variable por entorno (**un solo valor**) | Owner. Valores en el cuadro siguiente |
 
 Los runtime secrets se guardan **una vez** como *Environment secrets* del GitHub
-Environment `prod` y se aplican al worker con el workflow **manual**
+Environment `prod` (salvo `ANALYTICS_ACCOUNT_ID`, que sale del Repository secret
+`CLOUDFLARE_ACCOUNT_ID`) y se aplican al worker con el workflow **manual**
 `sync-secrets.yml` (`wrangler secret put <NAME> --env prod`). Es manual a propósito:
 `wrangler deploy` no aplica secretos, y escribir secretos en cada push no aporta
 nada. El Environment `prod` no tiene reglas de protección ni aprobaciones: agrupa
