@@ -399,16 +399,17 @@ secretos, GitHub Environment `prod`). Lo que falta:
 - Deploy **prod-only**: `deploy-prod.yml` despliega en cada push a `master`/`main`
   con el GitHub **Environment `prod`** (sin reglas de protección ni aprobaciones).
   Credenciales: 2 **repository secrets** (`CLOUDFLARE_API_TOKEN`,
-  `CLOUDFLARE_ACCOUNT_ID`); los 4 runtime secrets y las variables
+  `CLOUDFLARE_ACCOUNT_ID`); 5 de los 6 runtime secrets y las variables
   (`TURNSTILE_SITE_KEY`, `SMOKE_STORE_HOST`) viven en el Environment `prod`.
   `SMOKE_STORE_HOST` cae en `demo.tucatalogo.live` mientras no exista la variable:
   el owner debe crearla cuando tenga una tienda real de bajo riesgo.
-- Secretos de runtime del api: los 4 (`BETTER_AUTH_SECRET_STORE`,
-  `BETTER_AUTH_SECRET_CONSOLE`, `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`) son
-  **Environment secrets de `prod`** y se aplican con el
-  workflow **manual** `sync-secrets` (`target: prod`, `confirm: sync`), que ejecuta
-  `wrangler secret put --env prod`. Hay un quinto secreto manual fuera de
-  `sync-secrets`, `ANALYTICS_READ_TOKEN` (cron de estadísticas); ver
+- Secretos de runtime del api: 6. Cinco (`BETTER_AUTH_SECRET_STORE`,
+  `BETTER_AUTH_SECRET_CONSOLE`, `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`,
+  `ANALYTICS_READ_TOKEN`) son **Environment secrets de `prod`**; el sexto,
+  `ANALYTICS_ACCOUNT_ID`, sale del Repository secret `CLOUDFLARE_ACCOUNT_ID` (el
+  repo es público: el Account ID no va en `wrangler.jsonc`). Todos se aplican con
+  el workflow **manual** `sync-secrets` (`target: prod`, `confirm: sync`), que
+  ejecuta `wrangler secret put --env prod`; ver
   [`docs/deploy.md`](./docs/deploy.md#analytics-engine-y-cron-de-estadísticas-e06-153).
   `wrangler deploy` no aplica secretos. Ojo:
   `--env prod` es de Wrangler, el `environment: prod` es de GitHub. La

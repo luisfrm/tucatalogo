@@ -119,8 +119,8 @@ pnpm exec wrangler secret delete INIT_TOKEN --env prod
 ```
 
 y elimina el *Environment secret* homónimo en *Settings → Environments → prod →
-Environment secrets*. No se vuelve a generar: `sync-secrets` ya sincroniza solo los
-4 secretos restantes.
+Environment secrets*. No se vuelve a generar: `sync-secrets` sincroniza los 6
+secretos actuales del api y no lo incluye.
 
 ## 2. Rotar el resto de secretos
 
@@ -500,10 +500,10 @@ omite ese par y recalcula los dos días.
 
 | `message` | Causa | Acción |
 | --- | --- | --- |
-| `Configuración del cron ... : ANALYTICS_READ_TOKEN` | Falta el secreto | `wrangler secret put ANALYTICS_READ_TOKEN --env prod` |
-| `... : ANALYTICS_ACCOUNT_ID` | Falta, placeholder o mal formado | Fija el Account ID real (32 hex) en `wrangler.jsonc` y despliega |
+| `Configuración del cron ... : ANALYTICS_READ_TOKEN` | Falta el secreto del worker | Prod: Environment secret `ANALYTICS_READ_TOKEN` en GitHub (`prod`) + `sync-secrets`. Dev: `wrangler secret put ANALYTICS_READ_TOKEN --env dev` |
+| `... : ANALYTICS_ACCOUNT_ID` | Falta o mal formado (secreto del worker, nunca en `wrangler.jsonc`) | Prod: `sync-secrets` (lo copia de `CLOUDFLARE_ACCOUNT_ID`). Dev: `wrangler secret put ANALYTICS_ACCOUNT_ID --env dev` |
 | `... : ANALYTICS_DATASET` | Falta o no es identificador simple | Debe coincidir con `analytics_engine_datasets[].dataset` |
-| `La SQL API ... respondió 401/403` | Token caducado, revocado o sin *Account Analytics Read* | Crea otro token y repite `secret put` |
+| `La SQL API ... respondió 401/403` | Token caducado, revocado o sin *Account Analytics Read* | Crea otro token, actualiza el Environment secret de GitHub y relanza `sync-secrets` (dev: `secret put`) |
 | `La SQL API ... respondió 4xx` con dataset nuevo | Aún no hay eventos (la tabla se crea con la primera escritura) | Espera al primer evento; `SHOW TABLES` lo confirma |
 | `Respuesta de la SQL API ... inválida` | Formato inesperado | Revisa `buildStatsQuery` (`apps/api/src/services/stats-aggregate.ts`) contra la SQL API |
 

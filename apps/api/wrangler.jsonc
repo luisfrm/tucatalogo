@@ -13,8 +13,9 @@
  *
  * Estadísticas (E06, #153): binding `STATS_EVENTS` de Workers Analytics Engine
  * (un dataset por entorno; `ANALYTICS_DATASET` repite su nombre para la SQL
- * API), `ANALYTICS_ACCOUNT_ID` (no secreto) y cron horario que agrega a D1.
- * El token `ANALYTICS_READ_TOKEN` es secreto: nunca aquí.
+ * API) y cron horario que agrega a D1. `ANALYTICS_ACCOUNT_ID` y
+ * `ANALYTICS_READ_TOKEN` son secretos del worker (el repo es público): nunca
+ * aquí; en prod los aplica `sync-secrets`, en local `.dev.vars`.
  */
 {
   "name": "tucatalogo-api",
@@ -75,7 +76,6 @@
         "TURNSTILE_MODE": "enabled",
         "STORE_ORIGIN_TEMPLATE": "https://REPLACE_ME_DEV_WEB_ORIGIN",
         "CONSOLE_ORIGIN": "https://REPLACE_ME_DEV_CONSOLE_ORIGIN",
-        "ANALYTICS_ACCOUNT_ID": "REPLACE_ME_DEV_CF_ACCOUNT_ID",
         "ANALYTICS_DATASET": "tucatalogo_stats_dev"
       },
       "analytics_engine_datasets": [
@@ -115,7 +115,6 @@
         "TURNSTILE_MODE": "enabled",
         "STORE_ORIGIN_TEMPLATE": "https://{slug}.tucatalogo.live",
         "CONSOLE_ORIGIN": "https://console.tucatalogo.live",
-        "ANALYTICS_ACCOUNT_ID": "REPLACE_ME_PROD_CF_ACCOUNT_ID",
         "ANALYTICS_DATASET": "tucatalogo_stats_prod"
       },
       "analytics_engine_datasets": [

@@ -302,7 +302,7 @@ describe("cron de estadísticas: configuración y fallos (sin fallback)", () => 
   it.each([
     ["ANALYTICS_READ_TOKEN", { ANALYTICS_READ_TOKEN: undefined }],
     ["ANALYTICS_ACCOUNT_ID", { ANALYTICS_ACCOUNT_ID: undefined }],
-    ["ANALYTICS_ACCOUNT_ID", { ANALYTICS_ACCOUNT_ID: "REPLACE_ME_PROD_CF_ACCOUNT_ID" }],
+    ["ANALYTICS_ACCOUNT_ID", { ANALYTICS_ACCOUNT_ID: "no-es-un-account-id" }],
     ["ANALYTICS_DATASET", { ANALYTICS_DATASET: undefined }],
     ["ANALYTICS_DATASET", { ANALYTICS_DATASET: "stats; DROP TABLE x" }],
   ])("sin %s válido → falla con log claro, sin llamar a la SQL API", async (name, overrides) => {

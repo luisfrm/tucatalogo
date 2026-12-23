@@ -19,7 +19,7 @@ a mano con el workflow `sync-secrets`.
 
 > **`prod` × 2.** `--env prod` es el entorno de **Wrangler** (`env.prod` del
 > `wrangler.jsonc`); `environment: prod` es el **GitHub Environment** del que se
-> leen los 4 runtime secrets, `TURNSTILE_SITE_KEY` y `SMOKE_STORE_HOST`.
+> leen los runtime secrets del api, `TURNSTILE_SITE_KEY` y `SMOKE_STORE_HOST`.
 
 ## Prerrequisitos Cloudflare
 
@@ -31,7 +31,7 @@ a mano con el workflow `sync-secrets`.
 | 4 | Token de API | Permisos de Workers Scripts y Routes (edit), D1 (edit), R2 (edit) y Zone (read); se guarda como repository secrets `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` |
 | 5 | Resend | Dominio de envío verificado (SPF/DKIM) y API key |
 | 6 | Turnstile | Site key y secret key para los hosts del registro |
-| 7 | GitHub: Environment `prod` + 2 repo secrets | **Repository secrets**: `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID` (los usan todos los jobs con Environment). **Environment secrets** (`prod`): los 4 runtime secrets del api (`BETTER_AUTH_SECRET_STORE`, `BETTER_AUTH_SECRET_CONSOLE`, `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`). **Environment variables** (`prod`): `TURNSTILE_SITE_KEY` y `SMOKE_STORE_HOST` (esta última cae en `demo.tucatalogo.live` si falta). El Environment `prod` no tiene reglas de protección ni revisores |
+| 7 | GitHub: Environment `prod` + 2 repo secrets | **Repository secrets**: `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID` (los usan todos los jobs con Environment). **Environment secrets** (`prod`): 5 runtime secrets del api (`BETTER_AUTH_SECRET_STORE`, `BETTER_AUTH_SECRET_CONSOLE`, `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`, `ANALYTICS_READ_TOKEN`); el sexto, `ANALYTICS_ACCOUNT_ID`, sale de `CLOUDFLARE_ACCOUNT_ID`. **Environment variables** (`prod`): `TURNSTILE_SITE_KEY` y `SMOKE_STORE_HOST` (esta última cae en `demo.tucatalogo.live` si falta). El Environment `prod` no tiene reglas de protección ni revisores |
 | 8 | **Cloudflare Access** del alta | Aplicación self-hosted en `console.tucatalogo.live` con path `init` y política que solo admite al owner. **Requisito previo** al deploy de la versión sin token: sin ella, `/init` queda abierto. Ver *Cloudflare Access del alta* |
 | 9 | Buzón de pruebas | Para E2E de OTP y reset |
 
@@ -48,32 +48,42 @@ a mano con el workflow `sync-secrets`.
 ### Analytics Engine y cron de estadísticas (E06, #153)
 
 El dataset **no se crea a mano**: Analytics Engine lo crea con la primera
-escritura del binding tras el deploy. Lo que sí hace el owner, una vez por
-entorno:
+escritura del binding tras el deploy. El cron necesita dos **secretos del
+worker** (el repo es público: ninguno va en `wrangler.jsonc`):
+`ANALYTICS_ACCOUNT_ID` y `ANALYTICS_READ_TOKEN`. Mientras falte alguno, el cron
+falla cada hora con `Configuración del cron de estadísticas ausente o inválida:
+<nombre>`; la ingesta funciona igual.
 
-1. **Token de lectura.** *Dashboard → My Profile → API Tokens → Create Token →
-   Create Custom Token*, permiso **Account → Account Analytics → Read**,
+**Prod** (en este orden):
+
+1. **Crear el token de lectura.** *Dashboard → My Profile → API Tokens → Create
+   Token → Create Custom Token*, permiso **Account → Account Analytics → Read**,
    restringido a la cuenta del proyecto. Es distinto de `CLOUDFLARE_API_TOKEN`.
-2. **Account ID.** Sustituye `REPLACE_ME_PROD_CF_ACCOUNT_ID` (o
-   `REPLACE_ME_DEV_CF_ACCOUNT_ID`) por el Account ID real (32 hex) en `vars` de
-   `apps/api/wrangler.jsonc`. No es secreto. Hasta entonces el cron falla cada
-   hora con `Configuración del cron de estadísticas ausente o inválida:
-   ANALYTICS_ACCOUNT_ID`; la ingesta funciona igual.
-3. **Secreto** tras el primer deploy del api con el binding:
+2. **Guardarlo en GitHub** como Environment secret `ANALYTICS_READ_TOKEN` del
+   Environment `prod` (*Settings → Environments → prod → Environment secrets*).
+   El Account ID **no** se guarda aparte: `sync-secrets` usa el Repository
+   secret `CLOUDFLARE_ACCOUNT_ID` que ya existe.
+3. **Ejecutar `sync-secrets`** (*Actions → Sync worker secrets*, `target: prod`,
+   `confirm: sync`) después de que el api con el binding esté desplegado. Si
+   `ANALYTICS_READ_TOKEN` falta en GitHub, el workflow falla antes de escribir
+   ningún secreto, con el nombre del que falta.
 
-   ```bash
-   cd apps/api
-   pnpm exec wrangler secret put ANALYTICS_READ_TOKEN --env prod
-   ```
+**Dev** (sin CI, deploy manual):
 
-4. **Comprobar** el token y el dataset (sin imprimir el token en ficheros):
+```bash
+cd apps/api
+pnpm exec wrangler secret put ANALYTICS_ACCOUNT_ID --env dev
+pnpm exec wrangler secret put ANALYTICS_READ_TOKEN --env dev
+```
 
-   ```bash
-   curl "https://api.cloudflare.com/client/v4/accounts/<account_id>/analytics_engine/sql" \
-     --header "Authorization: Bearer <token>" --data "SHOW TABLES"
-   ```
+**Comprobar** el token y el dataset (sin imprimir el token en ficheros):
 
-   `tucatalogo_stats_prod` aparece tras el primer evento escrito.
+```bash
+curl "https://api.cloudflare.com/client/v4/accounts/<account_id>/analytics_engine/sql" \
+  --header "Authorization: Bearer <token>" --data "SHOW TABLES"
+```
+
+`tucatalogo_stats_prod` aparece tras el primer evento escrito.
 
 Límites (docs de Cloudflare, consultadas 2026-12-22): AE guarda los datos
 **3 meses** y admite 250 data points por invocación; Workers Free = 100.000
@@ -166,19 +176,21 @@ la tienda.
 
 ## Secretos
 
-Solo el worker `api` tiene secretos (4 en `sync-secrets` + `ANALYTICS_READ_TOKEN`,
-ver abajo). **`wrangler deploy` no los aplica**: el
+Solo el worker `api` tiene secretos (6, todos en `sync-secrets`). **`wrangler
+deploy` no los aplica**: el
 deploy publica código, variables y bindings, y deja intactos los secretos ya
 cargados en el worker. Por eso los secretos no forman parte de `deploy-prod.yml`.
 
 En prod se aplican con un workflow **manual**, `sync-secrets.yml`, que corre con
-`environment: prod`, lee los **Environment secrets** de ese Environment y ejecuta
-`wrangler secret put --env prod` para cada uno:
+`environment: prod`, lee los **Environment secrets** de ese Environment (más el
+Repository secret `CLOUDFLARE_ACCOUNT_ID`, que copia como `ANALYTICS_ACCOUNT_ID`)
+y ejecuta `wrangler secret put --env prod` para cada uno:
 
 1. *Actions → Sync worker secrets → Run workflow*.
 2. `target: prod`, `confirm: sync` (sin `sync` exacto el job no corre).
-3. El workflow falla si un Environment secret falta o llega vacío, y no escribe
-   ningún valor en el log.
+3. El workflow comprueba primero que estén los 6 valores: si alguno falta o llega
+   vacío, falla con su nombre **sin escribir ninguno**, y no escribe ningún valor
+   en el log.
 
 Manualmente, el equivalente es:
 
@@ -188,17 +200,18 @@ pnpm exec wrangler secret put BETTER_AUTH_SECRET_STORE --env prod
 pnpm exec wrangler secret put BETTER_AUTH_SECRET_CONSOLE --env prod
 pnpm exec wrangler secret put RESEND_API_KEY --env prod
 pnpm exec wrangler secret put TURNSTILE_SECRET_KEY --env prod
+pnpm exec wrangler secret put ANALYTICS_ACCOUNT_ID --env prod
+pnpm exec wrangler secret put ANALYTICS_READ_TOKEN --env prod
 ```
 
 En el primer despliegue hay que desplegar el `api` **antes** de sincronizar los
 secretos: `wrangler secret put` necesita que el worker exista. Después, para
 rotar un secreto basta con repetir el workflow; el siguiente deploy no lo borra.
 
-**Quinto secreto, fuera de `sync-secrets`:** `ANALYTICS_READ_TOKEN` (solo lo usa
-el cron de estadísticas). Lo aplica el owner a mano con `wrangler secret put
-ANALYTICS_READ_TOKEN --env prod` (ver *Analytics Engine y cron de
-estadísticas*); `sync-secrets` no lo enumera, así que su ausencia no rompe ese
-workflow. Sin él, el cron falla con log y la ingesta sigue funcionando.
+**Al añadir `ANALYTICS_READ_TOKEN` (E06):** `sync-secrets` falla hasta que el
+Environment secret exista en GitHub. Orden: crear el token → guardarlo en
+GitHub → ejecutar `sync-secrets` (ver *Analytics Engine y cron de
+estadísticas*).
 
 `INIT_TOKEN` ya no es un secreto del worker (ADR 0002). Si quedó de la versión
 anterior, bórralo una vez; no se vuelve a crear:
@@ -225,18 +238,20 @@ Si haces un deploy manual de dev, repite con `--env dev` y valores **distintos**
 - **Repository secrets** (`Settings → Secrets and variables → Actions → Secrets`):
   las 2 credenciales de Cloudflare. Disponibles para cualquier job, con
   Environment o sin él.
-- **GitHub Environment `prod`** (`Settings → Environments → prod`): los 4 runtime
-  secrets del api y las variables del destino prod. **Sin reglas de protección ni
+- **GitHub Environment `prod`** (`Settings → Environments → prod`): 5 runtime
+  secrets del api (el sexto, `ANALYTICS_ACCOUNT_ID`, sale de
+  `CLOUDFLARE_ACCOUNT_ID`) y las variables del destino prod. **Sin reglas de protección ni
   revisores**: `deploy-prod.yml` sigue siendo automático en cada push.
 
 | Nombre | Tipo | Dónde | Uso |
 | --- | --- | --- | --- |
 | `CLOUDFLARE_API_TOKEN` | Repository secret | *Actions → Secrets* | wrangler: migraciones, deploy, status, D1 remoto y `secret put` |
-| `CLOUDFLARE_ACCOUNT_ID` | Repository secret | *Actions → Secrets* | idem |
+| `CLOUDFLARE_ACCOUNT_ID` | Repository secret | *Actions → Secrets* | idem; `sync-secrets` lo copia como secreto `ANALYTICS_ACCOUNT_ID` del worker api |
 | `BETTER_AUTH_SECRET_STORE` | Environment secret (`prod`) | *Environments → prod → Environment secrets* | Runtime secret del api; lo aplica `sync-secrets` |
 | `BETTER_AUTH_SECRET_CONSOLE` | Environment secret (`prod`) | idem | idem (valor distinto de `_STORE`) |
 | `RESEND_API_KEY` | Environment secret (`prod`) | idem | idem |
 | `TURNSTILE_SECRET_KEY` | Environment secret (`prod`) | idem | idem |
+| `ANALYTICS_READ_TOKEN` | Environment secret (`prod`) | idem | idem; token Account → Account Analytics → Read del cron de estadísticas |
 | `TURNSTILE_SITE_KEY` | Environment variable (`prod`) | *Environments → prod → Environment variables* | `0x4AAAAAAGF7HGDrrRDDGsww`. Valor canónico en `env.prod` de `apps/commercial/wrangler.jsonc`; la variable de GitHub es una copia informativa y no se inyecta en el build |
 | `SMOKE_STORE_HOST` | Environment variable (`prod`) o Repository variable | *Variables* | host de la tienda de bajo riesgo para el smoke del storefront, sin esquema ni ruta |
 
@@ -252,7 +267,7 @@ la variable en `prod` (o a nivel de repo): el fallback apunta a un host que solo
 válido mientras exista esa tienda.
 
 > **Al primer push con este modelo:** el deploy se dispara solo. Los 2 secrets de
-> Cloudflare, los 4 Environment secrets y las variables ya están creados, así que
+> Cloudflare, los Environment secrets y las variables ya están creados, así que
 > el deploy corre; `sync-secrets` sigue siendo manual y **debe lanzarse después**
 > del primer deploy exitoso del `api` (el worker tiene que existir para recibir
 > `wrangler secret put`).
@@ -371,7 +386,7 @@ workflow solo construye y despliega `env.prod`.
 | --- | --- | --- | --- |
 | [`ci.yml`](../.github/workflows/ci.yml) | push a `main` y PR | — | No |
 | [`deploy-prod.yml`](../.github/workflows/deploy-prod.yml) | push a `master`/`main` o `workflow_dispatch` | `prod` (+ 2 repository secrets de Cloudflare) | `env.prod` |
-| [`sync-secrets.yml`](../.github/workflows/sync-secrets.yml) | **solo `workflow_dispatch`** (`target: prod`, `confirm: sync`) | `prod` | No despliega: `wrangler secret put --env prod` de los 4 secretos del api |
+| [`sync-secrets.yml`](../.github/workflows/sync-secrets.yml) | **solo `workflow_dispatch`** (`target: prod`, `confirm: sync`) | `prod` | No despliega: `wrangler secret put --env prod` de los 6 secretos del api (valida todos antes de escribir) |
 
 - Prod-only: no existe `deploy-dev.yml` y ningún workflow despliega `env.dev`. El
   Environment `dev` existe en GitHub pero **no se usa**.
@@ -567,7 +582,8 @@ No se toca nada más de esa zona (apex, `www`, ni registros de otros proyectos).
     `curl`; si intercepta, ruta de negación sin script.
 - **En GitHub:** Environment `prod` con los 4 Environment secrets
   (`BETTER_AUTH_SECRET_STORE`, `BETTER_AUTH_SECRET_CONSOLE`, `RESEND_API_KEY`,
-  `TURNSTILE_SECRET_KEY`), las variables `TURNSTILE_SITE_KEY` y
+  `TURNSTILE_SECRET_KEY`) — **falta crear `ANALYTICS_READ_TOKEN`** (E06; sin él
+  `sync-secrets` falla) —, las variables `TURNSTILE_SITE_KEY` y
   `SMOKE_STORE_HOST` (`demo.tucatalogo.live`) y los 2 Repository secrets
   de Cloudflare. El antiguo `INIT_TOKEN` se elimina del Environment y del worker
   (ADR 0002).

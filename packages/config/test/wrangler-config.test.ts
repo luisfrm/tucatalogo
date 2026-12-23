@@ -1,6 +1,10 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import {
+  REPO_ROOT,
   checkAllWorkerConfigs,
   checkWorkerConfig,
   loadWorkerConfig,
@@ -157,10 +161,25 @@ describe("E06: estadísticas del api (Analytics Engine + cron)", () => {
     }
   });
 
-  it("el token de lectura nunca vive en wrangler.jsonc", () => {
+  it("el token de lectura y el account id son secretos: nunca viven en wrangler.jsonc", () => {
     for (const [label, level] of levels()) {
       expect(level.vars ?? {}, label).not.toHaveProperty("ANALYTICS_READ_TOKEN");
+      expect(level.vars ?? {}, label).not.toHaveProperty("ANALYTICS_ACCOUNT_ID");
     }
+    expect(JSON.stringify(loadWorkerConfig("api"))).not.toMatch(/ANALYTICS_ACCOUNT_ID|CF_ACCOUNT_ID/);
+  });
+
+  it("sync-secrets aplica en prod ANALYTICS_ACCOUNT_ID (desde CLOUDFLARE_ACCOUNT_ID) y ANALYTICS_READ_TOKEN", () => {
+    const workflow = readFileSync(join(REPO_ROOT, ".github", "workflows", "sync-secrets.yml"), "utf8");
+
+    // El account id sale del Repository secret existente, sin duplicarlo en GitHub.
+    expect(workflow).toMatch(/ANALYTICS_ACCOUNT_ID: \$\{\{ secrets\.CLOUDFLARE_ACCOUNT_ID \}\}/);
+    expect(workflow).not.toMatch(/secrets\.ANALYTICS_ACCOUNT_ID/);
+    expect(workflow).toMatch(/ANALYTICS_READ_TOKEN: \$\{\{ secrets\.ANALYTICS_READ_TOKEN \}\}/);
+    // Ambos pasan por `put`, que falla si el valor llega vacío (sin fallback).
+    expect(workflow).toMatch(/^\s*put ANALYTICS_ACCOUNT_ID\b/m);
+    expect(workflow).toMatch(/^\s*put ANALYTICS_READ_TOKEN\b/m);
+    expect(workflow).toMatch(/if \[ -z "\$value" \]; then[\s\S]*?exit 1/);
   });
 });
 

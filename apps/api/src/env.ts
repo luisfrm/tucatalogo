@@ -19,13 +19,14 @@ export interface Env {
    */
   STATS_EVENTS: AnalyticsEngineDataset;
   /**
-   * Lectura de Analytics Engine por la SQL API (solo el cron horario). Las dos
-   * variables son configuración no secreta por entorno; el token es secreto
-   * (`wrangler secret put`). Si falta alguno, el cron falla con log y la
-   * ingesta sigue funcionando.
+   * Lectura de Analytics Engine por la SQL API (solo el cron horario).
+   * `ANALYTICS_ACCOUNT_ID` y `ANALYTICS_READ_TOKEN` son secretos del worker
+   * (prod: `sync-secrets`; local: `.dev.vars`), nunca `vars` de
+   * `wrangler.jsonc`. Si falta alguno, el cron falla con log y la ingesta
+   * sigue funcionando.
    */
   ANALYTICS_ACCOUNT_ID?: string;
-  /** Nombre del dataset de `STATS_EVENTS` en este entorno (tabla de la SQL API). */
+  /** Nombre del dataset de `STATS_EVENTS` en este entorno (var; tabla de la SQL API). */
   ANALYTICS_DATASET?: string;
   /** Token con permiso Account → Account Analytics → Read. Solo secreto. */
   ANALYTICS_READ_TOKEN?: string;
